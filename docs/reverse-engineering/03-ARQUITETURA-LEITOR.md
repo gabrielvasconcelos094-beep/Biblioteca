@@ -74,7 +74,7 @@ Exibe e exporta CSV/JSON por leitura: instante, formato, rawValue, aceito/rejeit
 - **Nunca gravar sem Confirmar.** Offline: card "Sem conexão" + botão **Salvar com ISBN e completar depois** (único caminho que cria `pending`). *(substitui o §8 original, que salvava na hora)*
 - **Unicidade reversível:** `CREATE UNIQUE INDEX … WHERE isbn13 IS NOT NULL` (não `UNIQUE` na coluna). Exemplares: Consulta 5.
 - **`user_edited_fields`** protege campos editados contra o preenchimento tardio.
-- **drift + SQLite embarcado** (`sqlite3_flutter_libs`). *Nota de implementação:* `drift_flutter` e `drift ≥ 2.34.2` exigem `sqlite3 3.x` (build hooks), incompatível com `build_runner` AOT neste toolchain → fixados `drift 2.31`, `sqlite3 2.9`, `build_runner --force-jit`.
+- **drift + SQLite embarcado** (`sqlite3_flutter_libs`). *Nota de implementação:* `drift_flutter` e `drift ≥ 2.34.2` exigem `sqlite3 3.x` (build hooks), incompatível com `build_runner` AOT neste toolchain → fixados `drift 2.31`, `sqlite3 2.9`, `sqlite3_flutter_libs 0.5.x` (a 0.6.0+eol NÃO embarca SQLite — descoberto ao inspecionar o APK: sem libsqlite3.so), `build_runner --force-jit`.
 - **Correspondência de edição** (A5): provedor só vale se o ISBN-13/10 consultado constar nos identificadores devolvidos.
 - **"Falha de reconhecimento" = estado por tempo** (≈ 8 s → dicas), registrado no diagnóstico.
 - **Release + keystore própria** (fora do git) + `applicationId` `br.app.biblioteca`.
