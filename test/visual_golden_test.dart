@@ -9,7 +9,12 @@ import 'package:biblioteca/data/book_repository.dart';
 import 'package:biblioteca/data/cover_store.dart';
 import 'package:biblioteca/data/library_store.dart';
 import 'package:biblioteca/domain/snapshot.dart';
+import 'package:biblioteca/features/books/calendar_page.dart';
+import 'package:biblioteca/features/books/book_detail_page.dart';
+import 'package:biblioteca/features/books/book_list_page.dart';
+import 'package:biblioteca/features/settings/settings_page.dart';
 import 'package:biblioteca/features/shell/main_shell.dart';
+import 'package:biblioteca/features/stats/stats_page.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -71,7 +76,7 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
-  Widget app() => MultiProvider(
+  Widget app([Widget? home]) => MultiProvider(
         providers: [
           Provider<AppDatabase>.value(value: db),
           Provider<BookRepository>.value(value: BookRepository(db)),
@@ -84,7 +89,7 @@ void main() {
           supportedLocales: const [Locale('pt', 'BR')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           debugShowCheckedModeBanner: false,
-          home: const MainShell(),
+          home: home ?? const MainShell(),
         ),
       );
 
@@ -112,6 +117,52 @@ void main() {
     await t.pump(const Duration(milliseconds: 500));
     await t.pump(const Duration(milliseconds: 500));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/perfil.png'));
+    debugDisableShadows = true;
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('calendario', skip: Platform.environment['VISUAL'] != '1', (t) async {
+    debugDisableShadows = false;
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    final now = DateTime.now();
+    final ids = store.snap.books.map((b) => b.id).toList();
+    for (var i = 0; i < ids.length; i++) {
+      await store.setStatus(ids[i], BookStatus.done, now: DateTime(now.year, now.month, 2 + i * 2, 20));
+      await store.setRating(ids[i], [4.0, 5.0, 3.5, 4.5, 5.0][i]);
+    }
+    await store.addSession(ids[1], startedAt: DateTime(now.year, now.month, 2, 20), seconds: 2400, startPage: 0, endPage: 30);
+    await store.addSession(ids[1], startedAt: DateTime(now.year, now.month, 9, 21), seconds: 900, startPage: 30, endPage: 44);
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await t.pumpWidget(app(const CalendarPage()));
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump(const Duration(milliseconds: 600));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/calendario.png'));
+    debugDisableShadows = true;
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('internas', skip: Platform.environment['VISUAL'] != '1', (t) async {
+    debugDisableShadows = false;
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    final id = store.snap.books.firstWhere((b) => b.title == 'Dom Casmurro').id;
+    final pages = <String, Widget>{
+      'detalhe': BookDetailPage(bookId: id),
+      'lista': const BookListPage(filter: BookFilter(), title: 'Minha biblioteca'),
+      'estatisticas': const StatsPage(),
+      'configuracoes': const SettingsPage(),
+    };
+    for (final e in pages.entries) {
+      await t.pumpWidget(app(e.value));
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump(const Duration(milliseconds: 600));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${e.key}.png'));
+    }
     debugDisableShadows = true;
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));

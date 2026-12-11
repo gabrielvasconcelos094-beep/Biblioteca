@@ -105,7 +105,9 @@ ThemeData buildTheme([AppPalette? palette]) {
       backgroundColor: p.primary,
       foregroundColor: p.dark ? Colors.black : Colors.white,
       elevation: 0,
+      scrolledUnderElevation: 0,
       centerTitle: false,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(bottom: Radius.circular(26))),
     ),
     cardTheme: CardThemeData(
       color: p.card,

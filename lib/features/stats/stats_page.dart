@@ -91,7 +91,9 @@ class _StatsPageState extends State<StatsPage> {
 }
 
 Widget statTile(BuildContext context, String value, String label, IconData icon) => Expanded(
-      child: Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Card(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
           child: Column(children: [
@@ -101,6 +103,7 @@ Widget statTile(BuildContext context, String value, String label, IconData icon)
             Text(label, style: TextStyle(fontSize: 11, color: context.pal.muted)),
           ]),
         ),
+      ),
       ),
     );
 

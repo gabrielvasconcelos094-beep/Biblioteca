@@ -20,7 +20,7 @@
 
 ## Limitações conhecidas (honestas)
 - **Nenhum teste em aparelho físico foi feito por mim** (não há aparelho/emulador neste ambiente). O leitor depende de você: use o Diagnóstico (5 toques no título do Início; o ícone de inseto liga a faixa de depuração sobre a câmera).
-- **Interface refeita (v1.2.0)** no estilo do Bookmory a partir das capturas do usuário (Início, Conquista, barra de 4 ícones). Memorizar/Perfil só reaproveitam o mesmo estilo; telas internas ainda não foram convertidas. Capturas de conferência: `test/goldens/` (`VISUAL=1 flutter test --update-goldens test/visual_golden_test.dart`).
+- **Interface refeita (v1.2.0)** no estilo do Bookmory a partir das capturas do usuário (Início, Conquista, barra de 4 ícones). Calendário redesenhado (v1.3.0: troca de mês por deslize, resumo do mês, capas com nota, calor por tempo lido, detalhe do dia, seletor de mês); barras superiores curvas e cartões de livro com progresso/nota em todo o app. Memorizar/Perfil só reaproveitam o mesmo estilo; telas internas ainda não foram convertidas. Capturas de conferência: `test/goldens/` (`VISUAL=1 flutter test --update-goldens test/visual_golden_test.dart`).
 - Interface apenas em **português (pt-BR)** — o original tem 14 idiomas de interface; não reproduzidos.
 - Sem OCR de texto (usa Cloud Function proprietária no original), sem nuvem/login/anúncios/assinatura (backends proprietários; substituídos por backup local).
 - Provedores de metadados testados só com fixtures escritas a partir da documentação das APIs (rede externa bloqueada no ambiente de desenvolvimento); Google Books sem chave pode responder 429.

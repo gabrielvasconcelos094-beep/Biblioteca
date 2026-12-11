@@ -208,6 +208,29 @@ class BookTile extends StatelessWidget {
                   Text(authors.map((a) => Fmt.author(a, store.authorLastFirst)).join(', '),
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: context.pal.muted)),
                 const SizedBox(height: 6),
+                if (s.statusOf(book) == BookStatus.reading && (book.pageCount ?? 0) > 0) ...[
+                  Builder(builder: (_) {
+                    final cur = s.currentPage(book);
+                    final v = (cur / book.pageCount!).clamp(0.0, 1.0);
+                    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(value: v, minHeight: 6, backgroundColor: context.pal.muted.withValues(alpha: .2), color: context.pal.primary),
+                      ),
+                      const SizedBox(height: 3),
+                      Text('p. $cur de ${book.pageCount} • ${(v * 100).round()}%', style: TextStyle(fontSize: 12, color: context.pal.muted)),
+                      const SizedBox(height: 6),
+                    ]);
+                  }),
+                ],
+                if ((book.rating ?? 0) > 0 && s.statusOf(book) == BookStatus.done) ...[
+                  Row(children: [
+                    for (var i = 1; i <= 5; i++)
+                      Icon(book.rating! >= i ? Icons.star : (book.rating! >= i - .5 ? Icons.star_half : Icons.star_border),
+                          size: 16, color: BibliotecaColors.secondary),
+                  ]),
+                  const SizedBox(height: 4),
+                ],
                 Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   StatusChip(s.statusOf(book)),
                   if (code != null) _Tag(code, Icons.place_outlined),
