@@ -94,3 +94,23 @@ Somente consultas **realmente feitas** constam aqui.
 | E | Enviar mensagem ao usuário **já** | **Aceita e feita** (mensagem enviada nesta etapa) | — |
 
 **Pendência:** a regra de prioridade por ISBN (78 vs 65/85) da fusão ficou "a validar" — só decidirá com respostas reais dos provedores.
+
+---
+
+## Consulta 6 (+ cobre a Consulta 5) — Arquitetura geral e banco v2
+
+**Etapa:** pós-queixa do usuário sobre o APK da PoC ("sem abas, leitor não funciona, sem configurações").
+**Problema:** sair da PoC (lista + leitor) para o app completo; esquema v2 do banco; ordem dos marcos.
+**Evidências:** inventário de 126 páginas (`docs/reverse-engineering/04-TELAS.md`); original guarda leituras em `books[].reads[]` (sessões embutidas); APK v1 já instalado no aparelho do usuário (migração 1→2 será real).
+**Plano apresentado:** drift v2 (reading_sessions, notes, tags, collections, bookcases/shelves/book_locations, app_settings, goals), 4 abas + botão central, marcos M1–M6.
+
+| Orientação do Advisor | Decisão |
+|---|---|
+| Não editar `lib/` enquanto o build release em curso não terminar; entregar esse APK antes do M1; pedir ao usuário a leitura da linha de estado do leitor | **Aceita** |
+| `_start()` do scanner não pode iniciar a câmera duas vezes | **Aceita** — verificado: `_start()` já retorna se `_starting`/`isRunning`/`isStarting`; erro já exibido na linha de estado |
+| Tabela `reads` (book_id, início, fim, status) com `reading_sessions` penduradas nela; status do livro derivado da leitura atual (suporta "ler de novo") | **Aceita** — substitui status/datas direto em `books` |
+| Teste de migração 1→2 abrindo banco v1 com linhas | **Aceita** |
+| Marcos reordenados: M1 já com 4 abas, leitor no botão central, Configurações mínimas **reais** e Início com cards; um APK por marco | **Aceita** |
+| Adicionar `local_auth` e `flutter_local_notifications` já no M1 (risco do 429 do Maven em um build só) | **Aceita** |
+| Estantes: unicidade (prateleira, posição); transferir/reorganizar em transação; uma localização por livro (exemplares múltiplos continuam adiados) | **Aceita** |
+| Consulta 5 não pode sumir | Registrada aqui como coberta junto com a 6 |
