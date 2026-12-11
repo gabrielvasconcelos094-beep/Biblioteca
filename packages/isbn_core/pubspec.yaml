@@ -1,0 +1,11 @@
+name: isbn_core
+description: Validação, normalização e consenso de leitura de ISBN (Dart puro, sem Flutter, sem câmera).
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0
