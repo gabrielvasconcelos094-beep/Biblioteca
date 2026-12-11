@@ -51,3 +51,4 @@ android/key.properties
 
 # Cache do Kotlin/Gradle
 android/.kotlin/
+android/build/
