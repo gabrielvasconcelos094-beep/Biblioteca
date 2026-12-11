@@ -48,3 +48,6 @@ app.*.map.json
 android/key.properties
 *.jks
 *.keystore
+
+# Cache do Kotlin/Gradle
+android/.kotlin/
