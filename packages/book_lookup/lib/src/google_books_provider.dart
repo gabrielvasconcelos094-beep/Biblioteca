@@ -16,14 +16,21 @@ final class GoogleBooksProvider implements BookMetadataProvider {
 
   final http.Client _client;
   final String? apiKey;
+
+  /// Chave lida a cada consulta (permite o usuário informá-la nas configurações
+  /// sem reiniciar o app). Tem precedência sobre [apiKey].
+  final String? Function()? apiKeyProvider;
   final Uri _base;
   final Duration timeout;
+  final Duration retryDelay;
 
   GoogleBooksProvider(
     this._client, {
     this.apiKey,
+    this.apiKeyProvider,
     String baseUrl = 'https://www.googleapis.com/books/v1/volumes',
     this.timeout = const Duration(seconds: 6),
+    this.retryDelay = const Duration(milliseconds: 1200),
   }) : _base = Uri.parse(baseUrl);
 
   @override
@@ -31,16 +38,22 @@ final class GoogleBooksProvider implements BookMetadataProvider {
 
   @override
   Future<ProviderResult> lookup(Isbn13 isbn) async {
+    final key = (apiKeyProvider?.call()?.trim().isNotEmpty ?? false) ? apiKeyProvider!()!.trim() : apiKey;
     final uri = _base.replace(
       queryParameters: {
         'q': 'isbn:${isbn.value}',
         'maxResults': '5',
-        if (apiKey != null && apiKey!.isNotEmpty) 'key': apiKey!,
+        if (key != null && key.isNotEmpty) 'key': key,
       },
     );
-    final http.Response res;
+    http.Response res;
     try {
       res = await _client.get(uri).timeout(timeout);
+      // 429 sem chave é comum (quota por IP): uma nova tentativa curta antes de desistir.
+      if (res.statusCode == 429) {
+        await Future<void>.delayed(retryDelay);
+        res = await _client.get(uri).timeout(timeout);
+      }
     } on TimeoutException {
       return ProviderNetworkError(id, 'tempo esgotado');
     } on Exception catch (e) {

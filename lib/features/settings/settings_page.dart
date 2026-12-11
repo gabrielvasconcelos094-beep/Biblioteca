@@ -135,6 +135,34 @@ class BooksSettings extends StatelessWidget {
         value: store.authorLastFirst,
         onChanged: store.setAuthorLastFirst,
       ),
+      ListTile(
+        title: const Text('Chave da API do Google Books'),
+        subtitle: Text(store.googleBooksKey.isEmpty
+            ? 'Opcional — informe se aparecer “Limite de consultas atingido”'
+            : 'Configurada (${store.googleBooksKey.length} caracteres)'),
+        trailing: const Icon(Icons.vpn_key_outlined),
+        onTap: () async {
+          final c = TextEditingController(text: store.googleBooksKey);
+          final r = await showDialog<String>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Chave da API do Google Books'),
+              content: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Text('Crie uma chave gratuita no Google Cloud (API “Books API”) e cole aqui. '
+                    'Ela fica só neste aparelho e entra no backup.', style: TextStyle(fontSize: 12)),
+                const SizedBox(height: 10),
+                TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'AIza…')),
+              ]),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Remover')),
+                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+                FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Salvar')),
+              ],
+            ),
+          );
+          if (r != null) await store.setGoogleBooksKey(r);
+        },
+      ),
       const Divider(),
       SwitchListTile(
         title: const Text('Vibrar ao ler um código'),

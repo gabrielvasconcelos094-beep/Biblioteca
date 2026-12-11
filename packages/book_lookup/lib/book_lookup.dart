@@ -1,5 +1,6 @@
 library;
 
+export 'src/brasil_api_provider.dart';
 export 'src/google_books_provider.dart';
 export 'src/language_codes.dart';
 export 'src/lookup_orchestrator.dart';

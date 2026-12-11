@@ -39,10 +39,19 @@ Future<void> main() async {
   final notifications = NotificationService();
   final orchestrator = LookupOrchestrator(
     [
-      GoogleBooksProvider(client, apiKey: _googleKey.isEmpty ? null : _googleKey),
+      GoogleBooksProvider(
+        client,
+        apiKey: _googleKey.isEmpty ? null : _googleKey,
+        apiKeyProvider: () => store.googleBooksKey,
+      ),
+      BrasilApiProvider(client),
       OpenLibraryProvider(client),
     ],
-    priority: const [GoogleBooksProvider.providerId, OpenLibraryProvider.providerId],
+    priority: const [
+      GoogleBooksProvider.providerId,
+      BrasilApiProvider.providerId,
+      OpenLibraryProvider.providerId,
+    ],
   );
   final flow = AddBookFlow(
     repo: repo,

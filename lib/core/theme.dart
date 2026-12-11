@@ -42,6 +42,13 @@ class AppPalette extends ThemeExtension<AppPalette> {
 }
 
 const kPalettes = <AppPalette>[
+  // Padrão: azul-petróleo sobre bege (cores amostradas das capturas de tela do usuário).
+  AppPalette(
+    id: 'teal', name: 'Verde-azulado', dark: false,
+    primary: Color(0xFF008081), primaryDark: Color(0xFF006566), primaryLight: Color(0xFF33999A),
+    secondary: Color(0xFFF3C11D), background: Color(0xFFD6C7B0), card: Color(0xFFF9F8F6),
+    text: Color(0xFF3A3A3A), muted: Color(0xFF8A8A8A),
+  ),
   AppPalette(
     id: 'classic', name: 'Clássico claro', dark: false,
     primary: Color(0xFF3B739F), primaryDark: Color(0xFF2D587A), primaryLight: Color(0xFF4E81A8),

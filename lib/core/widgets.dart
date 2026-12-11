@@ -85,43 +85,44 @@ class EmptyState extends StatelessWidget {
       );
 }
 
-/// Cabeçalho curvo (identidade visual das telas principais).
+/// Cabeçalho do app: faixa colorida com borda inferior curva.
 class CurvedHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
   final List<Widget> actions;
   final Widget? bottom;
   final VoidCallback? onTitleTap;
+  final double extra;
   const CurvedHeader(
-      {super.key, required this.title, this.subtitle, this.actions = const [], this.bottom, this.onTitleTap});
+      {super.key, required this.title, this.subtitle, this.actions = const [], this.bottom, this.onTitleTap, this.extra = 0});
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final fg = p.dark ? Colors.black : Colors.white;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 10, 8, 22),
-      decoration: BoxDecoration(
+    const fg = Colors.white;
+    return ClipPath(
+      clipper: const HeaderShape(),
+      child: Container(
+        width: double.infinity,
         color: p.primary,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: GestureDetector(
-              onTap: onTitleTap,
-              behavior: HitTestBehavior.opaque,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: TextStyle(color: fg, fontSize: 26, fontWeight: FontWeight.w800)),
-                if (subtitle != null)
-                  Text(subtitle!, style: TextStyle(color: fg.withValues(alpha: .8), fontSize: 14)),
-              ]),
+        padding: EdgeInsets.fromLTRB(22, MediaQuery.of(context).padding.top + 14, 10, 46 + extra),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: GestureDetector(
+                onTap: onTitleTap,
+                behavior: HitTestBehavior.opaque,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: const TextStyle(color: fg, fontSize: 30, fontWeight: FontWeight.w700)),
+                  if (subtitle != null)
+                    Text(subtitle!, style: TextStyle(color: fg.withValues(alpha: .8), fontSize: 14)),
+                ]),
+              ),
             ),
-          ),
-          IconTheme(data: IconThemeData(color: fg), child: Row(children: actions)),
+            IconTheme(data: const IconThemeData(color: fg, size: 26), child: Row(children: actions)),
+          ]),
+          if (bottom != null) ...[const SizedBox(height: 12), bottom!],
         ]),
-        if (bottom != null) ...[const SizedBox(height: 12), bottom!],
-      ]),
+      ),
     );
   }
 }
@@ -279,4 +280,74 @@ class RingProgress extends StatelessWidget {
           if (child != null) child!,
         ]),
       );
+}
+
+/// Título de seção com "marca-texto" (faixa translúcida atrás da metade de baixo).
+class HighlightTitle extends StatelessWidget {
+  final String text;
+  final VoidCallback? onMore;
+  const HighlightTitle(this.text, {super.key, this.onMore});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 10, 2, 8),
+      child: Row(children: [
+        Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0, .55, .55, 1],
+              colors: [Colors.transparent, Colors.transparent, p.primary.withValues(alpha: .28), p.primary.withValues(alpha: .28)],
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Text(text, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: p.text)),
+        ),
+        const Spacer(),
+        if (onMore != null)
+          GestureDetector(
+            onTap: onMore,
+            child: Text('Mais', style: TextStyle(color: p.primary, fontWeight: FontWeight.w600)),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Cartão branco do app original: cantos grandes e sombra suave.
+class SoftCard extends StatelessWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsets padding;
+  final double radius;
+  final Color? color;
+  const SoftCard({super.key, required this.child, this.onTap, this.padding = const EdgeInsets.all(16), this.radius = 18, this.color});
+  @override
+  Widget build(BuildContext context) => Material(
+        color: color ?? context.pal.card,
+        elevation: 1.5,
+        shadowColor: Colors.black26,
+        borderRadius: BorderRadius.circular(radius),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(radius),
+          onTap: onTap,
+          child: Padding(padding: padding, child: child),
+        ),
+      );
+}
+
+/// Fundo curvo do cabeçalho: a borda inferior sobe para a direita.
+class HeaderShape extends CustomClipper<Path> {
+  final double drop;
+  const HeaderShape({this.drop = 34});
+  @override
+  Path getClip(Size s) => Path()
+    ..lineTo(0, s.height)
+    ..quadraticBezierTo(s.width * .55, s.height + drop * .1, s.width, s.height - drop)
+    ..lineTo(s.width, 0)
+    ..close();
+  @override
+  bool shouldReclip(HeaderShape o) => o.drop != drop;
 }

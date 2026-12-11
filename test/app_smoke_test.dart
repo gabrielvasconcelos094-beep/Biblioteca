@@ -71,9 +71,9 @@ void main() {
   testWidgets('casca: 4 abas renderizam sem erro', (t) async {
     await t.pumpWidget(app(const MainShell()));
     await t.pump(const Duration(milliseconds: 400));
-    expect(find.text('Lendo agora'), findsWidgets);
-    for (final tab in ['Conquistas', 'Memorizar', 'Perfil', 'Início']) {
-      await t.tap(find.text(tab).last);
+    expect(find.text('Adicionar um livro'), findsWidgets);
+    for (final tab in ['Memorizar', 'Conquista', 'Perfil', 'Início']) {
+      await t.tap(find.bySemanticsLabel(tab).last);
       await t.pump(const Duration(milliseconds: 400));
       expect(t.takeException(), isNull, reason: 'aba $tab');
     }

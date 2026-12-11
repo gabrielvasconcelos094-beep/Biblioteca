@@ -5,7 +5,7 @@ import '../data/library_store.dart';
 /// Preferências do usuário, guardadas na tabela `app_settings` (entram no
 /// backup). Cada getter tem padrão; cada setter grava e notifica pela store.
 extension Prefs on LibraryStore {
-  String get themeId => setting('theme') ?? 'classic';
+  String get themeId => setting('theme') ?? 'teal';
   Future<void> setThemeId(String v) => putSetting('theme', v);
 
   /// dd/MM/yyyy · MM/dd/yyyy · yyyy-MM-dd
@@ -20,6 +20,11 @@ extension Prefs on LibraryStore {
   /// Idioma padrão do cadastro ('' = deixar a dica do ISBN decidir).
   String get defaultLanguage => setting('default_language') ?? '';
   Future<void> setDefaultLanguage(String v) => putSetting('default_language', v);
+
+  /// Chave opcional da API do Google Books (evita o limite de consultas sem chave).
+  String get googleBooksKey => (setting('google_books_key') ?? '').trim();
+  Future<void> setGoogleBooksKey(String v) =>
+      v.trim().isEmpty ? removeSetting('google_books_key') : putSetting('google_books_key', v.trim());
 
   bool get scannerHaptic => (setting('scanner_haptic') ?? '1') == '1';
   Future<void> setScannerHaptic(bool v) => putSetting('scanner_haptic', v ? '1' : '0');

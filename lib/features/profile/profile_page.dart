@@ -9,6 +9,7 @@ import '../../domain/stats.dart';
 import '../books/book_list_page.dart';
 import '../books/calendar_page.dart';
 import '../books/rewind_page.dart';
+import '../achievements/medals_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../organize/organize_pages.dart';
 import '../settings/data_pages.dart';
@@ -53,6 +54,7 @@ class ProfilePage extends StatelessWidget {
             tile(Icons.bar_chart, 'Estatísticas', const StatsPage(), sub: 'Geral e por idioma'),
             tile(Icons.calendar_month_outlined, 'Calendário de leitura', const CalendarPage()),
             tile(Icons.auto_awesome_outlined, 'Retrospectiva', RewindPage(year: DateTime.now().year)),
+            tile(Icons.military_tech_outlined, 'Medalhas', const MedalsPage()),
           ])),
           const SizedBox(height: 10),
           Card(child: Column(children: [
