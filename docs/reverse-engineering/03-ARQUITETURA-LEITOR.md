@@ -68,3 +68,18 @@ Exibe e exporta CSV/JSON por leitura: instante, formato, rawValue, aceito/rejeit
 5. `sqflite` com migrações manuais × `drift` — para o restante do app (estatísticas por idioma, localização física).
 6. Armazenamento de capas em arquivo × BLOB; política de cache/TTL.
 7. O que mais pode falhar em aparelhos reais que esta arquitetura não cobre?
+
+---
+## Revisão pós-Consulta 3 (decisões incorporadas — ver `ADVISOR-DECISIONS.md`)
+- **Nunca gravar sem Confirmar.** Offline: card "Sem conexão" + botão **Salvar com ISBN e completar depois** (único caminho que cria `pending`). *(substitui o §8 original, que salvava na hora)*
+- **Unicidade reversível:** `CREATE UNIQUE INDEX … WHERE isbn13 IS NOT NULL` (não `UNIQUE` na coluna). Exemplares: Consulta 5.
+- **`user_edited_fields`** protege campos editados contra o preenchimento tardio.
+- **drift + SQLite embarcado** (`sqlite3_flutter_libs`). *Nota de implementação:* `drift_flutter` e `drift ≥ 2.34.2` exigem `sqlite3 3.x` (build hooks), incompatível com `build_runner` AOT neste toolchain → fixados `drift 2.31`, `sqlite3 2.9`, `build_runner --force-jit`.
+- **Correspondência de edição** (A5): provedor só vale se o ISBN-13/10 consultado constar nos identificadores devolvidos.
+- **"Falha de reconhecimento" = estado por tempo** (≈ 8 s → dicas), registrado no diagnóstico.
+- **Release + keystore própria** (fora do git) + `applicationId` `br.app.biblioteca`.
+- **Cache = payload bruto por provedor** (refaz a fusão com as regras atuais).
+- **Capas em arquivo**, caminho relativo, nome por id do livro.
+- **Idioma:** pré-preenchido (provedor → grupo do ISBN) e editável; **nunca gravado sem o usuário ver** (corrigido ao testar: livro `pending` fica sem idioma).
+- Consenso: contador **por valor**, vence quem chegar a N=2 em 1 s; dois valores no mesmo quadro → "mais de um código".
+- Pendente de verificação: regra de prioridade BrasilAPI × Google × Open Library (hosts bloqueados nesta sessão).
