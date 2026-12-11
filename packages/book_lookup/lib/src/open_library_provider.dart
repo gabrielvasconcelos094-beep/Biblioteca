@@ -1,0 +1,157 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:isbn_core/isbn_core.dart';
+
+import 'language_codes.dart';
+import 'metadata.dart';
+import 'provider.dart';
+
+/// Open Library (`/api/books?bibkeys=ISBN:…&jscmd=details`).
+///
+/// `jscmd=details` é usado (e não `data`) porque só ele traz `languages`.
+/// Capa: `covers.openlibrary.org/b/isbn/{isbn}-L.jpg?default=false` (404 se não
+/// houver capa, em vez de uma imagem em branco).
+final class OpenLibraryProvider implements BookMetadataProvider {
+  static const providerId = 'open_library';
+
+  final http.Client _client;
+  final Uri _base;
+  final Duration timeout;
+
+  OpenLibraryProvider(
+    this._client, {
+    String baseUrl = 'https://openlibrary.org/api/books',
+    this.timeout = const Duration(seconds: 6),
+  }) : _base = Uri.parse(baseUrl);
+
+  @override
+  String get id => providerId;
+
+  @override
+  Future<ProviderResult> lookup(Isbn13 isbn) async {
+    final uri = _base.replace(
+      queryParameters: {
+        'bibkeys': 'ISBN:${isbn.value}',
+        'format': 'json',
+        'jscmd': 'details',
+      },
+    );
+    final http.Response res;
+    try {
+      res = await _client.get(uri).timeout(timeout);
+    } on TimeoutException {
+      return ProviderNetworkError(id, 'tempo esgotado');
+    } on Exception catch (e) {
+      return ProviderNetworkError(id, e.toString());
+    }
+    if (res.statusCode == 429) {
+      final ra = int.tryParse(res.headers['retry-after'] ?? '');
+      return ProviderRateLimited(
+        id,
+        retryAfter: ra == null ? null : Duration(seconds: ra),
+      );
+    }
+    if (res.statusCode >= 500) {
+      return ProviderNetworkError(id, 'HTTP ${res.statusCode}');
+    }
+    if (res.statusCode != 200) {
+      return ProviderParseError(id, 'HTTP ${res.statusCode}');
+    }
+    return parse(isbn, res.body);
+  }
+
+  ProviderResult parse(Isbn13 isbn, String body) {
+    final dynamic json;
+    try {
+      json = jsonDecode(body);
+    } on FormatException catch (e) {
+      return ProviderParseError(id, e.message);
+    }
+    if (json is! Map<String, dynamic>) {
+      return ProviderParseError(id, 'JSON inesperado');
+    }
+    if (json.isEmpty) return ProviderNotFound(id);
+    final entry = json['ISBN:${isbn.value}'] ?? json.values.first;
+    if (entry is! Map<String, dynamic>) {
+      return ProviderParseError(id, 'entrada inesperada');
+    }
+    final d = entry['details'];
+    if (d is! Map<String, dynamic>) {
+      return ProviderParseError(id, 'sem details');
+    }
+
+    // Correspondência de edição pelos identificadores devolvidos, se presentes.
+    final ids = <String>{
+      for (final k in ['isbn_13', 'isbn_10'])
+        if (d[k] is List)
+          for (final e in d[k] as List)
+            if (e is String) e.replaceAll('-', '').toUpperCase(),
+    };
+    final wanted = {isbn.value, if (isbn.isbn10 != null) isbn.isbn10!};
+    if (ids.isNotEmpty && ids.intersection(wanted).isEmpty) {
+      return ProviderNotFound(id, identifierMismatch: true);
+    }
+
+    String? str(Object? x) =>
+        x is String && x.trim().isNotEmpty ? x.trim() : null;
+
+    final authors = <String>[
+      if (d['authors'] is List)
+        for (final a in d['authors'] as List)
+          if (a is Map && str(a['name']) != null) str(a['name'])!,
+    ];
+    final publishers = d['publishers'];
+    final publisher = publishers is List && publishers.isNotEmpty
+        ? (publishers.first is String
+              ? str(publishers.first)
+              : (publishers.first is Map
+                    ? str((publishers.first as Map)['name'])
+                    : null))
+        : null;
+    String? lang;
+    final langs = d['languages'];
+    if (langs is List && langs.isNotEmpty && langs.first is Map) {
+      lang = normalizeLanguageCode(str((langs.first as Map)['key']));
+    }
+    final desc = d['description'];
+    final description = str(desc) ?? (desc is Map ? str(desc['value']) : null);
+    final pages = d['number_of_pages'];
+    final hasCover = entry['thumbnail_url'] is String || d['covers'] is List;
+    final cover = hasCover
+        ? 'https://covers.openlibrary.org/b/isbn/${isbn.value}-L.jpg?default=false'
+        : null;
+    final year = parseYear(str(d['publish_date']));
+    final title = str(d['title']);
+    final subtitle = str(d['subtitle']);
+
+    return ProviderFound(
+      id,
+      BookMetadata(
+        isbn13: isbn,
+        title: title,
+        subtitle: subtitle,
+        authors: authors,
+        publisher: publisher,
+        publishedYear: year,
+        pageCount: pages is int && pages > 0 ? pages : null,
+        languageCode: lang,
+        description: description,
+        coverUrl: cover,
+        sources: {
+          if (title != null) 'title': providerId,
+          if (subtitle != null) 'subtitle': providerId,
+          if (authors.isNotEmpty) 'authors': providerId,
+          if (publisher != null) 'publisher': providerId,
+          if (year != null) 'publishedYear': providerId,
+          if (pages is int && pages > 0) 'pageCount': providerId,
+          if (lang != null) 'languageCode': providerId,
+          if (description != null) 'description': providerId,
+          if (cover != null) 'coverUrl': providerId,
+        },
+      ),
+      body,
+    );
+  }
+}

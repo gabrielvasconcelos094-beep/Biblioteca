@@ -1,0 +1,16 @@
+name: book_lookup
+description: Consulta bibliográfica por ISBN (Google Books, Open Library) com fusão por campo e erros tipados.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  http: ^1.2.0
+  isbn_core:
+    path: ../isbn_core
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0
