@@ -1,0 +1,104 @@
+import 'package:intl/intl.dart';
+
+import '../data/library_store.dart';
+
+/// Preferências do usuário, guardadas na tabela `app_settings` (entram no
+/// backup). Cada getter tem padrão; cada setter grava e notifica pela store.
+extension Prefs on LibraryStore {
+  String get themeId => setting('theme') ?? 'classic';
+  Future<void> setThemeId(String v) => putSetting('theme', v);
+
+  /// dd/MM/yyyy · MM/dd/yyyy · yyyy-MM-dd
+  String get dateFormatPattern => setting('date_format') ?? 'dd/MM/yyyy';
+  Future<void> setDateFormat(String v) => putSetting('date_format', v);
+
+  String dateFormatPatternFormat(DateTime d) => DateFormat(dateFormatPattern).format(d);
+
+  bool get time24h => (setting('time_24h') ?? '1') == '1';
+  Future<void> setTime24h(bool v) => putSetting('time_24h', v ? '1' : '0');
+
+  /// Idioma padrão do cadastro ('' = deixar a dica do ISBN decidir).
+  String get defaultLanguage => setting('default_language') ?? '';
+  Future<void> setDefaultLanguage(String v) => putSetting('default_language', v);
+
+  bool get scannerHaptic => (setting('scanner_haptic') ?? '1') == '1';
+  Future<void> setScannerHaptic(bool v) => putSetting('scanner_haptic', v ? '1' : '0');
+
+  /// Meta diária em minutos (0 = sem meta) e anual em livros.
+  int get dailyGoalMinutes => int.tryParse(setting('goal_daily_min') ?? '') ?? 30;
+  Future<void> setDailyGoalMinutes(int v) => putSetting('goal_daily_min', '$v');
+  int get yearlyGoalBooks => int.tryParse(setting('goal_yearly_books') ?? '') ?? 12;
+  Future<void> setYearlyGoalBooks(int v) => putSetting('goal_yearly_books', '$v');
+
+  /// natural: "Nome Sobrenome" · lastFirst: "Sobrenome, Nome"
+  bool get authorLastFirst => (setting('author_last_first') ?? '0') == '1';
+  Future<void> setAuthorLastFirst(bool v) => putSetting('author_last_first', v ? '1' : '0');
+
+  bool get showRemainingTime => (setting('home_remaining') ?? '1') == '1';
+  Future<void> setShowRemainingTime(bool v) => putSetting('home_remaining', v ? '1' : '0');
+
+  /// Cards ocultos no Início (ids separados por vírgula).
+  Set<String> get hiddenHomeCards =>
+      (setting('home_hidden') ?? '').split(',').where((e) => e.isNotEmpty).toSet();
+  Future<void> setHiddenHomeCards(Set<String> v) => putSetting('home_hidden', v.join(','));
+
+  /// Velocidade de leitura (páginas por hora) usada na estimativa de tempo restante.
+  int get pagesPerHour => int.tryParse(setting('pages_per_hour') ?? '') ?? 40;
+  Future<void> setPagesPerHour(int v) => putSetting('pages_per_hour', '$v');
+
+  bool get lockEnabled => (setting('lock_enabled') ?? '0') == '1';
+  bool get lockBiometric => (setting('lock_biometric') ?? '0') == '1';
+
+  bool get reminderEnabled => (setting('reminder_on') ?? '0') == '1';
+  int get reminderMinutes => int.tryParse(setting('reminder_min') ?? '') ?? 20 * 60;
+
+  bool get congrats => (setting('congrats') ?? '1') == '1';
+  Future<void> setCongrats(bool v) => putSetting('congrats', v ? '1' : '0');
+
+  bool get keepScreenOnTimer => (setting('timer_keep_on') ?? '1') == '1';
+  Future<void> setKeepScreenOnTimer(bool v) => putSetting('timer_keep_on', v ? '1' : '0');
+}
+
+/// Formatação conforme as preferências.
+class Fmt {
+  final String datePattern;
+  final bool h24;
+  Fmt(this.datePattern, this.h24);
+  factory Fmt.of(LibraryStore s) => Fmt(s.dateFormatPattern, s.time24h);
+
+  String date(DateTime d) => DateFormat(datePattern).format(d);
+  String time(DateTime d) => DateFormat(h24 ? 'HH:mm' : 'h:mm a').format(d);
+  String dateTime(DateTime d) => '${date(d)} ${time(d)}';
+  String monthYear(DateTime d) => DateFormat('MMMM yyyy', 'pt_BR').format(d);
+  String monthShort(int m) => DateFormat('MMM', 'pt_BR').format(DateTime(2000, m));
+
+  static String duration(int seconds) {
+    final h = seconds ~/ 3600, m = (seconds % 3600) ~/ 60, s = seconds % 60;
+    if (h > 0) return '${h}h ${m.toString().padLeft(2, '0')}min';
+    if (m > 0) return '${m}min';
+    return '${s}s';
+  }
+
+  static String clock(int seconds) {
+    final h = seconds ~/ 3600, m = (seconds % 3600) ~/ 60, s = seconds % 60;
+    String t(int v) => v.toString().padLeft(2, '0');
+    return h > 0 ? '$h:${t(m)}:${t(s)}' : '${t(m)}:${t(s)}';
+  }
+
+  /// "Sobrenome, Nome" quando [lastFirst].
+  static String author(String name, bool lastFirst) {
+    if (!lastFirst) return name;
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.length < 2) return name;
+    return '${parts.last}, ${parts.sublist(0, parts.length - 1).join(' ')}';
+  }
+}
+
+extension NotificationPrefs on LibraryStore {
+  bool get returnNoticeEnabled => (setting('return_notice') ?? '1') == '1';
+  Future<void> setReturnNotice(bool v) => putSetting('return_notice', v ? '1' : '0');
+  Future<void> setReminder(bool on, int minutes) async {
+    await putSetting('reminder_on', on ? '1' : '0');
+    await putSetting('reminder_min', '$minutes');
+  }
+}

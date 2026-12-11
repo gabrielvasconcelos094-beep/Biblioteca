@@ -59,6 +59,7 @@ class LibraryStore extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) return;
     _disposed = true;
     _debounce?.cancel();
     _sub?.cancel();
@@ -165,7 +166,7 @@ class LibraryStore extends ChangeNotifier {
 
   /// Atualiza a página atual; ao chegar na última página conclui a leitura.
   Future<void> setCurrentPage(int bookId, int page, {DateTime? now}) async {
-    final book = _snap.book(bookId);
+    final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
     if (book == null) return;
     final reads = await (db.select(db.reads)..where((r) => r.bookId.equals(bookId))).get();
     if (reads.isEmpty || reads.every((r) => r.status == 'done' || r.status == 'gaveUp')) {
@@ -195,7 +196,7 @@ class LibraryStore extends ChangeNotifier {
   /// Registra uma sessão de leitura (cronômetro ou manual).
   Future<void> addSession(int bookId,
       {required DateTime startedAt, required int seconds, required int startPage, required int endPage}) async {
-    final book = _snap.book(bookId);
+    final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
     if (book == null) return;
     final reads = await (db.select(db.reads)..where((r) => r.bookId.equals(bookId))).get();
     if (reads.isEmpty || reads.every((r) => r.status == 'done' || r.status == 'gaveUp')) {

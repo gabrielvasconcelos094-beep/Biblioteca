@@ -9,19 +9,21 @@ import '../../core/languages.dart';
 import '../../core/theme.dart';
 import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
+import '../shelves/location_fields.dart';
+import '../../data/library_store.dart';
 import '../diagnostics/diagnostic_log.dart';
 import 'add_book_flow.dart';
 import 'messages.dart';
 
-/// Folha de confirmação do cadastro por ISBN. Devolve `true` se um livro foi salvo.
-Future<bool> showAddBookSheet(BuildContext context, Isbn13 isbn) async {
+/// Folha de confirmação do cadastro por ISBN. Devolve o id do livro salvo (ou do
+/// livro já existente, se o usuário escolheu "Ver na biblioteca"); `null` se cancelou.
+Future<int?> showAddBookSheet(BuildContext context, Isbn13 isbn) async {
   final flow = context.read<AddBookFlow>();
   unawaited(flow.start(isbn));
   final saved = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: BibliotecaColors.background,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -31,8 +33,9 @@ Future<bool> showAddBookSheet(BuildContext context, Isbn13 isbn) async {
     ),
   );
   final ok = saved ?? flow.state.phase == AddPhase.saved;
+  final id = flow.state.savedBookId ?? flow.state.existing?.id;
   await flow.reset();
-  return ok;
+  return ok ? id : null;
 }
 
 class _AddBookSheet extends StatelessWidget {
@@ -192,7 +195,6 @@ class _Failed extends StatelessWidget {
           context: context,
           isScrollControlled: true,
           useSafeArea: true,
-          backgroundColor: BibliotecaColors.background,
           builder: (_) => ChangeNotifierProvider<AddBookFlow>.value(
             value: flow,
             child: Padding(
@@ -227,7 +229,7 @@ class _Notice extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, color: BibliotecaColors.primary),
+            Icon(icon, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -272,6 +274,7 @@ class _DraftFormState extends State<_DraftForm> {
   final _year = TextEditingController();
   final _pages = TextEditingController();
   String? _lang;
+  LocationChoice _location = const LocationChoice(null);
   bool _langTouched = false;
   final _touched = <String>{};
   late BookMetadata? _fetched = widget.metadata;
@@ -370,7 +373,10 @@ class _DraftFormState extends State<_DraftForm> {
       userEditedFields: edited,
     );
     final flow = context.read<AddBookFlow>();
-    await flow.confirm(draft, coverUrl: _fetched?.coverUrl);
+    final newId = await flow.confirm(draft, coverUrl: _fetched?.coverUrl);
+    if (_location.shelfId != null && mounted) {
+      await context.read<LibraryStore>().assignLocation(newId, _location.shelfId!, position: _location.position);
+    }
     DiagnosticLog.instance.add('saved', {
       'isbn': widget.isbn.value,
       'mode': draft.status.name,
@@ -393,7 +399,7 @@ class _DraftFormState extends State<_DraftForm> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Livro encontrado',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700, color: BibliotecaColors.primaryDark)),
+                      fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
               const SizedBox(height: 4),
               Text(
                 widget.fromCache ? 'Dados do cache (offline)' : 'Confira e confirme',
@@ -451,7 +457,8 @@ class _DraftFormState extends State<_DraftForm> {
           }),
         ),
       ),
-      const SizedBox(height: 4),
+      LocationFields(onChanged: (c) => _location = c),
+      const SizedBox(height: 10),
       FilledButton(
         onPressed: _saving ? null : _confirm,
         child: _saving

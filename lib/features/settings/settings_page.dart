@@ -1,0 +1,369 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/languages.dart';
+import '../../core/prefs.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../../data/library_store.dart';
+import '../../services/lock.dart';
+import '../../services/notifications.dart';
+import '../home/home_page.dart';
+import '../books/book_detail_page.dart' show askNumber;
+
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({super.key});
+  void _go(BuildContext c, Widget w) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => w));
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    Widget tile(IconData i, String t, String sub, Widget page) => ListTile(
+          leading: Icon(i, color: p.primary),
+          title: Text(t),
+          subtitle: Text(sub),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _go(context, page),
+        );
+    return Scaffold(
+      appBar: AppBar(title: const Text('Configurações')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Card(child: Column(children: [
+          tile(Icons.palette_outlined, 'Aparência', 'Tema, formato de data e hora', const AppearanceSettings()),
+          tile(Icons.home_outlined, 'Início', 'Cards exibidos e tempo restante', const HomeSettings()),
+          tile(Icons.menu_book_outlined, 'Livros e leitor', 'Idioma padrão, nome dos autores, leitor', const BooksSettings()),
+          tile(Icons.flag_outlined, 'Metas', 'Meta diária e anual', const GoalsSettings()),
+          tile(Icons.timer_outlined, 'Cronômetro', 'Tela ligada, velocidade de leitura', const TimerSettings()),
+          tile(Icons.notifications_outlined, 'Notificações', 'Lembrete diário e devolução', const NotificationSettings()),
+          tile(Icons.lock_outline, 'Bloqueio', 'Senha e biometria', const LockSettings()),
+          tile(Icons.celebration_outlined, 'Parabéns', 'Mensagens ao concluir livros', const CongratsSettings()),
+        ])),
+      ]),
+    );
+  }
+}
+
+Widget _page(String title, List<Widget> children) => Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListView(padding: const EdgeInsets.all(16), children: [Card(child: Column(children: children))]),
+    );
+
+class AppearanceSettings extends StatelessWidget {
+  const AppearanceSettings({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    final now = DateTime(2026, 3, 9, 18, 30);
+    return _page('Aparência', [
+      const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 6), child: Text('Tema', style: TextStyle(fontWeight: FontWeight.w800))),
+      for (final pal in kPalettes)
+        RadioListTile<String>(
+          value: pal.id,
+          groupValue: store.themeId,
+          onChanged: (v) => store.setThemeId(v!),
+          title: Text(pal.name),
+          secondary: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final c in [pal.primary, pal.secondary, pal.background]) Container(width: 18, height: 18, margin: const EdgeInsets.only(left: 4), decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Colors.black26))),
+          ]),
+        ),
+      const Divider(),
+      const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 6), child: Text('Formato de data', style: TextStyle(fontWeight: FontWeight.w800))),
+      for (final f in const ['dd/MM/yyyy', 'MM/dd/yyyy', 'yyyy-MM-dd'])
+        RadioListTile<String>(
+          value: f,
+          groupValue: store.dateFormatPattern,
+          onChanged: (v) => store.setDateFormat(v!),
+          title: Text(Fmt(f, true).date(now)),
+        ),
+      SwitchListTile(
+        title: const Text('Relógio de 24 horas'),
+        subtitle: Text(Fmt(store.dateFormatPattern, store.time24h).time(now)),
+        value: store.time24h,
+        onChanged: store.setTime24h,
+      ),
+    ]);
+  }
+}
+
+class HomeSettings extends StatelessWidget {
+  const HomeSettings({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    final hidden = store.hiddenHomeCards;
+    return _page('Início', [
+      for (final e in kHomeCards.entries)
+        SwitchListTile(
+          title: Text(e.value),
+          value: !hidden.contains(e.key),
+          onChanged: (v) => store.setHiddenHomeCards(v ? (hidden..remove(e.key)) : (hidden..add(e.key))),
+        ),
+      const Divider(),
+      SwitchListTile(
+        title: const Text('Mostrar tempo restante de leitura'),
+        subtitle: const Text('Estimativa a partir das páginas que faltam e da sua velocidade'),
+        value: store.showRemainingTime,
+        onChanged: store.setShowRemainingTime,
+      ),
+    ]);
+  }
+}
+
+class BooksSettings extends StatelessWidget {
+  const BooksSettings({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    return _page('Livros e leitor', [
+      ListTile(
+        title: const Text('Idioma padrão no cadastro'),
+        subtitle: Text(store.defaultLanguage.isEmpty ? 'Automático (pelo ISBN)' : languageLabel(store.defaultLanguage)),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () async {
+          final r = await showDialog<String>(
+            context: context,
+            builder: (ctx) => SimpleDialog(title: const Text('Idioma padrão'), children: [
+              SimpleDialogOption(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Automático (pelo ISBN)')),
+              for (final e in kLanguageNames.entries) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, e.key), child: Text(e.value)),
+            ]),
+          );
+          if (r != null) await store.setDefaultLanguage(r);
+        },
+      ),
+      SwitchListTile(
+        title: const Text('Autores como “Sobrenome, Nome”'),
+        value: store.authorLastFirst,
+        onChanged: store.setAuthorLastFirst,
+      ),
+      const Divider(),
+      SwitchListTile(
+        title: const Text('Vibrar ao ler um código'),
+        subtitle: const Text('Confirmação tátil quando o ISBN é reconhecido'),
+        value: store.scannerHaptic,
+        onChanged: store.setScannerHaptic,
+      ),
+    ]);
+  }
+}
+
+class GoalsSettings extends StatelessWidget {
+  const GoalsSettings({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    return _page('Metas', [
+      ListTile(
+        title: const Text('Meta diária de leitura'),
+        subtitle: Text(store.dailyGoalMinutes == 0 ? 'Sem meta' : '${store.dailyGoalMinutes} minutos por dia'),
+        trailing: const Icon(Icons.edit),
+        onTap: () async {
+          final v = await askNumber(context, 'Minutos por dia (0 = sem meta)', initial: store.dailyGoalMinutes, suffix: 'min');
+          if (v != null) await store.setDailyGoalMinutes(v);
+        },
+      ),
+      ListTile(
+        title: const Text('Meta anual'),
+        subtitle: Text(store.yearlyGoalBooks == 0 ? 'Sem meta' : '${store.yearlyGoalBooks} livros por ano'),
+        trailing: const Icon(Icons.edit),
+        onTap: () async {
+          final v = await askNumber(context, 'Livros por ano (0 = sem meta)', initial: store.yearlyGoalBooks, suffix: 'livros');
+          if (v != null) await store.setYearlyGoalBooks(v);
+        },
+      ),
+    ]);
+  }
+}
+
+class TimerSettings extends StatelessWidget {
+  const TimerSettings({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    return _page('Cronômetro', [
+      SwitchListTile(
+        title: const Text('Manter a tela ligada'),
+        subtitle: const Text('Enquanto o cronômetro estiver rodando'),
+        value: store.keepScreenOnTimer,
+        onChanged: store.setKeepScreenOnTimer,
+      ),
+      ListTile(
+        title: const Text('Velocidade de leitura'),
+        subtitle: Text('${store.pagesPerHour} páginas por hora (usada na estimativa de tempo restante)'),
+        trailing: const Icon(Icons.edit),
+        onTap: () async {
+          final v = await askNumber(context, 'Páginas por hora', initial: store.pagesPerHour);
+          if (v != null && v > 0) await store.setPagesPerHour(v);
+        },
+      ),
+    ]);
+  }
+}
+
+class NotificationSettings extends StatelessWidget {
+  const NotificationSettings({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    final svc = context.read<NotificationService>();
+    final m = store.reminderMinutes;
+    final label = '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+    return _page('Notificações', [
+      SwitchListTile(
+        title: const Text('Lembrete diário de leitura'),
+        subtitle: Text('Todos os dias às $label'),
+        value: store.reminderEnabled,
+        onChanged: (v) async {
+          if (v && !await svc.requestPermission()) {
+            if (context.mounted) toast(context, 'Permita as notificações nas configurações do Android.');
+            return;
+          }
+          await store.setReminder(v, m);
+          await svc.sync(store);
+        },
+      ),
+      ListTile(
+        enabled: store.reminderEnabled,
+        title: const Text('Horário do lembrete'),
+        subtitle: Text(label),
+        trailing: const Icon(Icons.access_time),
+        onTap: !store.reminderEnabled
+            ? null
+            : () async {
+                final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60));
+                if (t != null) {
+                  await store.setReminder(true, t.hour * 60 + t.minute);
+                  await svc.sync(store);
+                }
+              },
+      ),
+      SwitchListTile(
+        title: const Text('Aviso de devolução'),
+        subtitle: const Text('Um dia antes do prazo de livros alugados/emprestados (às 9h)'),
+        value: store.returnNoticeEnabled,
+        onChanged: (v) async {
+          if (v && !await svc.requestPermission()) {
+            if (context.mounted) toast(context, 'Permita as notificações nas configurações do Android.');
+            return;
+          }
+          await store.setReturnNotice(v);
+          await svc.sync(store);
+        },
+      ),
+    ]);
+  }
+}
+
+class LockSettings extends StatefulWidget {
+  const LockSettings({super.key});
+  @override
+  State<LockSettings> createState() => _LockSettingsState();
+}
+
+class _LockSettingsState extends State<LockSettings> {
+  bool? _bioAvailable;
+
+  @override
+  void initState() {
+    super.initState();
+    LockService(context.read<LibraryStore>()).biometricAvailable().then((v) {
+      if (mounted) setState(() => _bioAvailable = v);
+    });
+  }
+
+  Future<String?> _askPin(String title) {
+    final c = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(controller: c, autofocus: true, obscureText: true, keyboardType: TextInputType.number, maxLength: 8, decoration: const InputDecoration(helperText: '4 a 8 dígitos')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => c.text.length >= 4 ? Navigator.pop(ctx, c.text) : null, child: const Text('OK')),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    final lock = LockService(store);
+    return _page('Bloqueio', [
+      SwitchListTile(
+        title: const Text('Proteger com senha'),
+        subtitle: const Text('Pede a senha ao abrir o app e ao voltar de outro app'),
+        value: store.lockEnabled,
+        onChanged: (v) async {
+          if (v) {
+            final a = await _askPin('Nova senha');
+            if (a == null || !mounted) return;
+            final b = await _askPin('Repita a senha');
+            if (!mounted) return;
+            if (a != b) {
+              toast(context, 'As senhas não conferem.');
+              return;
+            }
+            await lock.setPin(a);
+          } else {
+            final cur = await _askPin('Senha atual');
+            if (cur == null || !mounted) return;
+            if (!lock.verify(cur)) {
+              toast(context, 'Senha incorreta.');
+              return;
+            }
+            await lock.disable();
+          }
+        },
+      ),
+      if (store.lockEnabled) ...[
+        ListTile(
+          title: const Text('Alterar senha'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            final cur = await _askPin('Senha atual');
+            if (cur == null || !mounted) return;
+            if (!lock.verify(cur)) {
+              toast(context, 'Senha incorreta.');
+              return;
+            }
+            final a = await _askPin('Nova senha');
+            if (a == null) return;
+            await lock.setPin(a);
+            if (mounted) toast(context, 'Senha alterada.');
+          },
+        ),
+        SwitchListTile(
+          title: const Text('Usar biometria'),
+          subtitle: Text(_bioAvailable == false ? 'Indisponível neste aparelho' : 'Digital ou rosto, conforme o aparelho'),
+          value: store.lockBiometric,
+          onChanged: _bioAvailable == true
+              ? (v) async {
+                  if (v && !await lock.biometricAuth()) return;
+                  await lock.setBiometric(v);
+                }
+              : null,
+        ),
+      ],
+      const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('Se esquecer a senha, só é possível recuperar os dados com um backup (a senha não é incluída no backup).', style: TextStyle(fontSize: 12)),
+      ),
+    ]);
+  }
+}
+
+class CongratsSettings extends StatelessWidget {
+  const CongratsSettings({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    return _page('Parabéns', [
+      SwitchListTile(
+        title: const Text('Parabenizar ao concluir um livro'),
+        value: store.congrats,
+        onChanged: store.setCongrats,
+      ),
+    ]);
+  }
+}

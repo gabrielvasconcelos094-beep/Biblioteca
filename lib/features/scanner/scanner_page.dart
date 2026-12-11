@@ -5,8 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:provider/provider.dart';
 
+import '../../core/prefs.dart';
 import '../../core/theme.dart';
+import '../../data/library_store.dart';
 import '../add_book/add_book_sheet.dart';
 import '../add_book/manual_isbn_dialog.dart';
 import '../add_book/messages.dart';
@@ -171,18 +174,19 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   Future<void> _handleAccepted(Isbn13 isbn, String source) async {
     if (_busy) return;
     _busy = true;
-    HapticFeedback.mediumImpact();
+    if (context.read<LibraryStore>().scannerHaptic) HapticFeedback.mediumImpact();
     setState(() {
       _boxState = ScanBoxState.accepted;
       _hint = false;
     });
     if (source == 'camera') await _controller.pause();
     if (!mounted) return;
-    final saved = await showAddBookSheet(context, isbn);
+    final savedId = await showAddBookSheet(context, isbn);
+    final saved = savedId != null;
     _log.add('sheet_closed', {'isbn': isbn.value, 'saved': saved});
     if (!mounted) return;
     if (saved) {
-      Navigator.of(context).pop(true);
+      Navigator.of(context).pop(savedId);
       return;
     }
     _session.cancelAccepted(isbn, DateTime.now()); // cooldown de 3 s só para este ISBN
@@ -419,12 +423,12 @@ class _CameraError extends StatelessWidget {
             : 'A câmera pode estar em uso por outro app. Feche-o e tente de novo.\n'
                 '(${error.errorCode.name})';
     return ColoredBox(
-      color: BibliotecaColors.background,
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(28),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const Icon(Icons.no_photography, size: 56, color: BibliotecaColors.primary),
+            Icon(Icons.no_photography, size: 56, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: 16),
             Text(title,
                 textAlign: TextAlign.center,

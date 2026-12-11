@@ -3,17 +3,24 @@ import 'dart:async';
 import 'package:book_lookup/book_lookup.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
+import 'core/prefs.dart';
 import 'core/theme.dart';
 import 'data/app_database.dart';
 import 'data/book_repository.dart';
 import 'data/cover_store.dart';
+import 'data/library_store.dart';
 import 'features/add_book/add_book_flow.dart';
-import 'features/library/library_page.dart';
+import 'features/shell/main_shell.dart';
+import 'services/backup.dart';
+import 'services/lock.dart';
+import 'services/notifications.dart';
 
 /// Chave opcional do Google Books (restrinja por pacote + SHA-1; fica no APK):
 /// `flutter build apk --dart-define=GOOGLE_BOOKS_API_KEY=...`
@@ -21,11 +28,15 @@ const _googleKey = String.fromEnvironment('GOOGLE_BOOKS_API_KEY');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('pt_BR');
   final db = AppDatabase();
   final repo = BookRepository(db);
   final client = http.Client();
   final docs = await getApplicationDocumentsDirectory();
   final covers = CoverStore(docs, client);
+  final store = LibraryStore(db, covers: covers);
+  await store.start();
+  final notifications = NotificationService();
   final orchestrator = LookupOrchestrator(
     [
       GoogleBooksProvider(client, apiKey: _googleKey.isEmpty ? null : _googleKey),
@@ -37,7 +48,11 @@ Future<void> main() async {
     repo: repo,
     orchestrator: orchestrator,
     covers: covers,
-    languageHint: languageHintFromIsbn,
+    // dica do grupo do ISBN; se não houver, o idioma padrão das configurações
+    languageHint: (isbn) {
+      final d = store.defaultLanguage;
+      return languageHintFromIsbn(isbn) ?? (d.isEmpty ? null : d);
+    },
   );
 
   // Preenchimento tardio: ao abrir o app e quando a conectividade voltar.
@@ -45,19 +60,37 @@ Future<void> main() async {
   Connectivity().onConnectivityChanged.listen((r) {
     if (r.any((e) => e != ConnectivityResult.none)) unawaited(flow.completePending());
   });
+  // Reagenda lembretes/devoluções ao abrir (não bloqueia a inicialização).
+  unawaited(notifications.sync(store).catchError((Object _) {}));
 
   runApp(MultiProvider(
     providers: [
       Provider<AppDatabase>.value(value: db),
       Provider<BookRepository>.value(value: repo),
       Provider<CoverStore>.value(value: covers),
+      Provider<BackupService>.value(value: BackupService(db, covers)),
+      Provider<NotificationService>.value(value: notifications),
+      ChangeNotifierProvider<LibraryStore>.value(value: store),
       ChangeNotifierProvider<AddBookFlow>.value(value: flow),
     ],
-    child: MaterialApp(
+    child: const BibliotecaApp(),
+  ));
+}
+
+class BibliotecaApp extends StatelessWidget {
+  const BibliotecaApp({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    final palette = paletteById(store.themeId);
+    return MaterialApp(
       title: 'Biblioteca',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
-      home: const LibraryPage(),
-    ),
-  ));
+      theme: buildTheme(palette),
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: const LockGate(child: MainShell()),
+    );
+  }
 }
