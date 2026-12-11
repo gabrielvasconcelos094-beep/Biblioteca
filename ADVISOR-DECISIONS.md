@@ -62,3 +62,35 @@ Somente consultas **realmente feitas** constam aqui.
 | ZXing | Adiado; fronteira de código bruto preservada | Aceito |
 | Tela de diagnóstico | **Aceita** (build de teste exporta log por leitura) | Única forma de produzir evidência objetiva dos testes do usuário |
 | Aparelho | **Bloqueio real**: sem KVM e sem computador do usuário → validação de câmera depende do usuário | Reportado ao usuário |
+
+---
+
+## Consulta 3 — Arquitetura do leitor ISBN (Etapa 2→3)
+
+**Data/etapa:** 2026-12-11 · antes de implementar a PoC. Documento base: `docs/reverse-engineering/03-ARQUITETURA-LEITOR.md`.
+
+**Problema analisado:** a arquitetura captura→validação→consulta→persistência→offline→erros é a solução mais robusta? Comparar sqflite×drift, paralelo×cascata de provedores, salvar antes×depois dos metadados, capas em arquivo×BLOB.
+
+**Evidências apresentadas:** fluxo em 4 etapas; provedores Google Books/Open Library/BrasilAPI; esquema SQLite mínimo; modelo de erros; 7 perguntas específicas.
+
+**Orientação recebida (resumo) e decisão do executor por item:**
+| # | Orientação do Advisor | Decisão | Justificativa |
+|---|---|---|---|
+| A1 | Nunca gravar sem **Confirmar**; offline mostra "Salvar com ISBN e completar depois" e só esse botão cria `pending` | **Aceita** | Pedido do usuário §5.2 ("usuário confirma ou corrige") + evita lixo por leitura acidental; corrige erro do §8 |
+| A2 | Unicidade por `CREATE UNIQUE INDEX … WHERE isbn13 IS NOT NULL` (reversível); livro/edição × exemplar fica para a Consulta 5; PoC: duplicata = Abrir existente/Cancelar | **Aceita** | Original tem "Copy this book" (`books.copy`) [F]; localização física pode exigir exemplares |
+| A3 | `user_edited_fields` (proteção de campos editados no preenchimento tardio) | **Aceita** | Sem isso o esquema não sustenta a regra "nunca sobrescrever" |
+| A4 | **drift + `sqlite3_flutter_libs`** em vez de sqflite | **Aceita** | SQLite do sistema na API 24 ≈ 3.9 (sem window functions, JSON1 incerto); estatísticas por idioma/mês precisam; migrações testáveis; testes em memória neste contêiner. Versão exata do SQLite do sistema **não verificada aqui** — a decisão não depende dela, pois embarcar o SQLite elimina a variação |
+| A5 | Só aceitar resultado de provedor cujo identificador contenha o ISBN-13 (ou ISBN-10 equivalente) consultado | **Aceita** | Evita fusão de edições diferentes |
+| A6 | "Falha de reconhecimento" = **estado por tempo** (~8 s sem leitura aceita → dicas) | **Aceita** | ML Kit não emite evento de falha |
+| A7 | Testar em **release**, com **keystore do projeto** estável, `applicationId` próprio; entregar keystore ao usuário | **Aceita** | Debug (JIT) distorce desempenho; keystore efêmera quebraria atualização e apagaria o banco |
+| B1 | Consenso: contador por valor, vence quem chegar a N=2 primeiro; dois valores em N na mesma captura → "mais de um código" | **Aceita** (descarta "mais central") | Mais simples e determinístico |
+| B2 | Mostrar card no 1º resultado válido, enriquecer ~1,5 s; BrasilAPI já agrega Google/OL → evitar tráfego duplicado; chave do Google restrita por pacote+SHA-1 | **Aceita**; verificação da documentação da BrasilAPI **pendente** (host bloqueado nesta sessão) | Não é possível confirmar o comportamento da BrasilAPI sem acesso; PoC usa Google Books + Open Library atrás da interface e deixa BrasilAPI como 3.º provedor opcional |
+| B3 | Cachear **payload bruto por provedor**, não o resultado fundido | **Aceita** | Permite refazer a fusão |
+| B6 | Capas em **arquivo**, caminho **relativo**, nome por id/hash (não ISBN), incluir pasta no backup | **Aceita** | Evita quebra no restore |
+| B7 | `initialZoom` ≈ 1,5–2×, retrato fixo, proteção contra `start()` duplo, reiniciar em `resumed`, logar zoom/modelo | **Aceita** | Casos reais de foco curto; original também trata "already running" [F] |
+| Idioma | Idioma editável e pré-preenchido: provedor → grupo do ISBN (85/65→pt, 2→fr, 3→de, 84→es, 0/1→en) → `default_language`; MARC→ISO 639-1; definir como "idioma da edição lida" | **Aceita** | Campo central da nova estatística |
+| C | PoC já na estrutura final: `packages/isbn_core` (Dart puro) + `lib/features/*`; diagnóstico atrás de toggle oculto | **Aceita** | Evita protótipo descartável |
+| D | `gradle.properties` com retries/backoff, `--max-workers=2`, `parallel=false` | **Aceita** | 429 do Maven Central confirmado nos logs |
+| E | Enviar mensagem ao usuário **já** | **Aceita e feita** (mensagem enviada nesta etapa) | — |
+
+**Pendência:** a regra de prioridade por ISBN (78 vs 65/85) da fusão ficou "a validar" — só decidirá com respostas reais dos provedores.
