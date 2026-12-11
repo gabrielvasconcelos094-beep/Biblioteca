@@ -21,6 +21,9 @@ class DiagnosticLog extends ChangeNotifier {
   DiagnosticLog._();
   static final DiagnosticLog instance = DiagnosticLog._();
 
+  /// Faixa de depuração sobre a câmera: só depois de abrir o Diagnóstico (5 toques no título do Início).
+  static bool showScannerHud = false;
+
   static const _max = 3000;
   final List<DiagnosticEntry> entries = [];
 

@@ -114,3 +114,22 @@ Somente consultas **realmente feitas** constam aqui.
 | Adicionar `local_auth` e `flutter_local_notifications` já no M1 (risco do 429 do Maven em um build só) | **Aceita** |
 | Estantes: unicidade (prateleira, posição); transferir/reorganizar em transação; uma localização por livro (exemplares múltiplos continuam adiados) | **Aceita** |
 | Consulta 5 não pode sumir | Registrada aqui como coberta junto com a 6 |
+
+---
+
+## Consulta 7 — Problema crítico: consulta de ISBN falhando no aparelho + fidelidade visual
+
+**Etapa:** após o usuário testar o APK 1.1.0 (duas capturas de tela + pedido de "ficar igual ao apk original").
+**Problema:** (a) a câmera leu corretamente 978-65-5921-131-9 ("leituras: 2 • último: 9786559211319"), mas a consulta mostrou "Limite de consultas atingido" (HTTP 429); (b) interface "muito distante" do Bookmory original.
+**Evidências:** captura do usuário (leitura correta + folha de limite); logs do ambiente (Google Books sem chave → 429; Open Library bloqueado aqui e sem cobertura de livros brasileiros); capturas do original (teal `#008081`, fundo bege, barra de 4 ícones com círculo ativo, carrossel com cartão "Adicionar um livro").
+
+| Orientação do Advisor | Decisão / resultado |
+|---|---|
+| Os testes do pacote só provavam que a BrasilAPI *parseia*; provar na cadeia completa que um 429 do Google **cai para** BrasilAPI/Open Library, com três casos (BrasilAPI acha; BrasilAPI não acha + OL acha; todos falham → mensagem de limite com "Salvar com ISBN e completar depois" e "Preencher à mão") | **Aceita** — `packages/book_lookup/test/fallback_chain_test.dart` (4 testes; o 4º prova que os provedores rodam em paralelo, então o retry de 1,2 s do Google não atrasa a BrasilAPI). O teste achou um bug real: a decodificação UTF-8 da resposta da BrasilAPI lançava exceção com bytes inválidos → agora `allowMalformed: true` |
+| Verificar latência dos provedores em sequência | **Verificado** — o orquestrador já consulta em paralelo; o primeiro resultado válido é exibido de imediato |
+| Esconder a faixa "câmera: parada • leituras: N • último: …" do leitor (o original não tem; parece inacabado) | **Aceita** — só aparece depois de ativada no Diagnóstico (5 toques no título do Início → ícone de inseto) |
+| Nenhuma verificação visual foi feita: renderizar capturas (golden) com fontes reais e comparar com as referências antes de gerar APK | **Aceita** — `test/visual_golden_test.dart` (VISUAL=1) gera `test/goldens/*.png` (Início, Início rolado, Conquista, Memorizar, Perfil, 1080×2400 @2,75). Corrigidos pelo que se viu: sombras duras, capas pequenas com texto ilegível, grade da Conquista, ícone de embaralhar invisível |
+| Memorizar/Perfil sem referência: só reaproveitar tokens, sem inventar | **Aceita** |
+| Versão 1.2.0+3; pedir ao usuário que reescaneie o mesmo livro (evidência de aparelho para a Consulta 4) | **Aceita** |
+
+**Limitação registrada:** a BrasilAPI/Open Library não puderam ser testadas em rede real neste ambiente; os testes usam fixtures escritas à mão. A validação real depende do reteste do usuário. Referências visuais: apenas as capturas do usuário, sem acesso a mais telas do original.

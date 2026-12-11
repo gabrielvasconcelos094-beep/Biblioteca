@@ -16,6 +16,13 @@ class DiagnosticsPage extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Diagnóstico do leitor'),
         actions: [
+          StatefulBuilder(
+            builder: (_, set) => IconButton(
+              tooltip: 'Faixa de depuração na câmera',
+              icon: Icon(DiagnosticLog.showScannerHud ? Icons.bug_report : Icons.bug_report_outlined),
+              onPressed: () => set(() => DiagnosticLog.showScannerHud = !DiagnosticLog.showScannerHud),
+            ),
+          ),
           IconButton(
             tooltip: 'Limpar',
             icon: const Icon(Icons.delete_outline),

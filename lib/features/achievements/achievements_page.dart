@@ -117,7 +117,7 @@ class _AchievementsPageState extends State<AchievementsPage> {
             : GridView.builder(
                 padding: const EdgeInsets.fromLTRB(14, 6, 14, 110),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3, mainAxisSpacing: 14, crossAxisSpacing: 12, childAspectRatio: .66),
+                    crossAxisCount: 3, mainAxisSpacing: 16, crossAxisSpacing: 10, childAspectRatio: .62),
                 itemCount: books.length,
                 itemBuilder: (_, i) => _GridBook(book: books[i]),
               ),
@@ -159,35 +159,32 @@ class _GridBook extends StatelessWidget {
     final r = book.rating ?? 0;
     return GestureDetector(
       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: book.id))),
-      child: Stack(clipBehavior: Clip.none, children: [
-        Positioned.fill(
-          top: 28,
-          child: Container(
-            decoration: BoxDecoration(
-              color: p.card,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 3))],
+      behavior: HitTestBehavior.opaque,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                  boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(2, 3))],
+                ),
+                child: LayoutBuilder(
+                  builder: (_, c) => CoverImage(book, width: c.maxWidth, height: c.maxHeight, radius: 6),
+                ),
+              ),
             ),
-            alignment: Alignment.bottomCenter,
-            padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
-            child: Text(book.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: p.text)),
-          ),
-        ),
-        Positioned(
-          left: 10,
-          top: 0,
-          child: CoverImage(book, width: 78, height: 112, radius: 6),
-        ),
-        // estrelas na vertical, ao lado da capa
-        Positioned(
-          right: 6,
-          top: 8,
-          child: Column(children: [
-            for (var i = 1; i <= 5; i++)
-              Icon(r >= i ? Icons.star : (r >= i - .5 ? Icons.star_half : Icons.star_border),
-                  size: 19, color: BibliotecaColors.secondary),
+            const SizedBox(width: 3),
+            // estrelas na vertical, ao lado da capa
+            Column(children: [
+              for (var i = 1; i <= 5; i++)
+                Icon(r >= i ? Icons.star : (r >= i - .5 ? Icons.star_half : Icons.star_border),
+                    size: 17, color: BibliotecaColors.secondary),
+            ]),
           ]),
         ),
+        const SizedBox(height: 6),
+        Text(book.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: p.text)),
       ]),
     );
   }

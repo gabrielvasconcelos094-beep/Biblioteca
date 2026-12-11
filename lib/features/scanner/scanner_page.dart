@@ -234,6 +234,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           ),
           ScanScrim(hole: window),
           Positioned.fromRect(rect: window, child: ScanBox(state: _boxState)),
+          if (DiagnosticLog.showScannerHud)
           Positioned(
             left: 12,
             right: 12,

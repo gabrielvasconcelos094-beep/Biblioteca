@@ -45,7 +45,7 @@ final class BrasilApiProvider implements BookMetadataProvider {
     if (res.statusCode == 400) return ProviderNotFound(id);
     if (res.statusCode >= 500) return ProviderNetworkError(id, 'HTTP ${res.statusCode}');
     if (res.statusCode != 200) return ProviderParseError(id, 'HTTP ${res.statusCode}');
-    return parse(isbn, utf8.decode(res.bodyBytes));
+    return parse(isbn, utf8.decode(res.bodyBytes, allowMalformed: true));
   }
 
   @override

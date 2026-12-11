@@ -26,7 +26,9 @@ class CoverImage extends StatelessWidget {
           color: p.primaryLight,
           alignment: Alignment.center,
           padding: const EdgeInsets.all(4),
-          child: Text(book.title,
+          child: width < 64
+              ? Icon(Icons.menu_book, color: Colors.white70, size: (width * .5).clamp(12, 28))
+              : Text(book.title,
               maxLines: 4,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,

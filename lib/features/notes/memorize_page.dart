@@ -48,6 +48,8 @@ class _MemorizePageState extends State<MemorizePage> {
         actions: [
           IconButton(
             tooltip: 'Nota aleatória',
+            color: Colors.white,
+            disabledColor: Colors.white38,
             icon: const Icon(Icons.shuffle),
             onPressed: s.notes.isEmpty
                 ? null
