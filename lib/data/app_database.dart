@@ -41,6 +41,131 @@ class Books extends Table {
   TextColumn get userEditedFields => text().withDefault(const Constant('[]'))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
+
+  // ---- v2 ----
+  /// Nota de 0 a 5 (passos de 0,5); NULL = sem avaliação.
+  RealColumn get rating => real().nullable()();
+  TextColumn get seriesName => text().nullable()();
+  RealColumn get seriesIndex => real().nullable()();
+
+  /// Lista de desejos (ainda não possuo).
+  BoolColumn get wishlist => boolean().withDefault(const Constant(false))();
+
+  /// owned | purchased | rented | borrowed
+  TextColumn get acquisition => text().withDefault(const Constant('owned'))();
+  RealColumn get price => real().nullable()();
+  DateTimeColumn get acquiredAt => dateTime().nullable()();
+
+  /// Devolução (aluguel/empréstimo).
+  DateTimeColumn get dueAt => dateTime().nullable()();
+}
+
+/// Uma "leitura" de um livro (permite ler de novo). O status do livro é
+/// derivado da leitura mais recente: sem leituras = não iniciado.
+@DataClassName('ReadRow')
+class Reads extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get bookId => integer().references(Books, #id, onDelete: KeyAction.cascade)();
+
+  /// reading | paused | done | gaveUp
+  TextColumn get status => text()();
+  DateTimeColumn get startedAt => dateTime()();
+  DateTimeColumn get finishedAt => dateTime().nullable()();
+  IntColumn get currentPage => integer().withDefault(const Constant(0))();
+}
+
+@DataClassName('SessionRow')
+class ReadingSessions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get readId => integer().references(Reads, #id, onDelete: KeyAction.cascade)();
+  IntColumn get bookId => integer().references(Books, #id, onDelete: KeyAction.cascade)();
+  DateTimeColumn get startedAt => dateTime()();
+  IntColumn get seconds => integer()();
+  IntColumn get startPage => integer().withDefault(const Constant(0))();
+  IntColumn get endPage => integer().withDefault(const Constant(0))();
+}
+
+@DataClassName('NoteRow')
+class Notes extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get bookId => integer().references(Books, #id, onDelete: KeyAction.cascade)();
+
+  /// quote (trecho) | thought (reflexão)
+  TextColumn get kind => text().withDefault(const Constant('quote'))();
+  TextColumn get body => text()();
+  IntColumn get page => integer().nullable()();
+  BoolColumn get liked => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+@DataClassName('TagRow')
+class Tags extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().unique()();
+}
+
+@DataClassName('BookTagRow')
+class BookTags extends Table {
+  IntColumn get bookId => integer().references(Books, #id, onDelete: KeyAction.cascade)();
+  IntColumn get tagId => integer().references(Tags, #id, onDelete: KeyAction.cascade)();
+  @override
+  Set<Column> get primaryKey => {bookId, tagId};
+}
+
+@DataClassName('CollectionRow')
+class Collections extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+@DataClassName('CollectionBookRow')
+class CollectionBooks extends Table {
+  IntColumn get collectionId => integer().references(Collections, #id, onDelete: KeyAction.cascade)();
+  IntColumn get bookId => integer().references(Books, #id, onDelete: KeyAction.cascade)();
+  @override
+  Set<Column> get primaryKey => {collectionId, bookId};
+}
+
+/// Estante física (móvel). `code` é o prefixo do identificador (ex.: LF).
+@DataClassName('BookcaseRow')
+class Bookcases extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  TextColumn get code => text().unique()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+}
+
+/// Prateleira dentro de uma estante (rótulo A1, B2…).
+@DataClassName('ShelfRow')
+class Shelves extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get bookcaseId => integer().references(Bookcases, #id, onDelete: KeyAction.cascade)();
+  TextColumn get label => text()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {bookcaseId, label},
+      ];
+}
+
+/// Uma localização por livro (exemplares múltiplos: decisão adiada, Consulta 6).
+/// Unicidade (prateleira, posição) garantida por índice criado na migração.
+@DataClassName('LocationRow')
+class BookLocations extends Table {
+  IntColumn get bookId => integer().references(Books, #id, onDelete: KeyAction.cascade)();
+  IntColumn get shelfId => integer().references(Shelves, #id, onDelete: KeyAction.cascade)();
+  IntColumn get position => integer()();
+  @override
+  Set<Column> get primaryKey => {bookId};
+}
+
+@DataClassName('SettingRow')
+class AppSettings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+  @override
+  Set<Column> get primaryKey => {key};
 }
 
 /// Payload BRUTO por provedor (permite refazer a fusão se as regras mudarem).
@@ -66,7 +191,22 @@ class PendingLookups extends Table {
   Set<Column> get primaryKey => {isbn13};
 }
 
-@DriftDatabase(tables: [Books, MetadataCache, PendingLookups])
+@DriftDatabase(tables: [
+  Books,
+  MetadataCache,
+  PendingLookups,
+  Reads,
+  ReadingSessions,
+  Notes,
+  Tags,
+  BookTags,
+  Collections,
+  CollectionBooks,
+  Bookcases,
+  Shelves,
+  BookLocations,
+  AppSettings,
+])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ?? _openOnDevice());
@@ -81,16 +221,51 @@ class AppDatabase extends _$AppDatabase {
       });
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+        beforeOpen: (details) async {
+          await customStatement('PRAGMA foreign_keys = ON');
+        },
         onCreate: (m) async {
           await m.createAll();
           await customStatement(
             'CREATE UNIQUE INDEX idx_books_isbn13 ON books(isbn13) '
             'WHERE isbn13 IS NOT NULL',
           );
+          await _createLocationIndex();
         },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            // Livros já cadastrados na v1 são preservados: só colunas novas
+            // (com padrão) e tabelas novas.
+            await m.addColumn(books, books.rating);
+            await m.addColumn(books, books.seriesName);
+            await m.addColumn(books, books.seriesIndex);
+            await m.addColumn(books, books.wishlist);
+            await m.addColumn(books, books.acquisition);
+            await m.addColumn(books, books.price);
+            await m.addColumn(books, books.acquiredAt);
+            await m.addColumn(books, books.dueAt);
+            await m.createTable(reads);
+            await m.createTable(readingSessions);
+            await m.createTable(notes);
+            await m.createTable(tags);
+            await m.createTable(bookTags);
+            await m.createTable(collections);
+            await m.createTable(collectionBooks);
+            await m.createTable(bookcases);
+            await m.createTable(shelves);
+            await m.createTable(bookLocations);
+            await m.createTable(appSettings);
+            await _createLocationIndex();
+          }
+        },
+      );
+
+  Future<void> _createLocationIndex() => customStatement(
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_location_slot '
+        'ON book_locations(shelf_id, position)',
       );
 }
