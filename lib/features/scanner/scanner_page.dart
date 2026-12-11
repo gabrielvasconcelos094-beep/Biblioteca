@@ -26,14 +26,13 @@ class ScannerPage extends StatefulWidget {
 
 class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   late final MobileScannerController _controller = MobileScannerController(
-    autoStart: false, // início controlado: evita "already running" (Consulta 3)
+    // autoStart padrão (true): o widget inicia a câmera sozinho. Só chamamos
+    // start() manualmente para RETOMAR depois de pause()/erro.
     formats: const [BarcodeFormat.ean13],
     detectionSpeed: DetectionSpeed.normal, // NÃO noDuplicates: o consenso precisa repetir
     detectionTimeoutMs: 250,
     facing: CameraFacing.back,
     returnImage: false,
-    autoZoom: true,
-    initialZoom: 0.12, // um pouco de zoom: muitos aparelhos não focam EAN a 10 cm
   );
 
   final ScanSession _session = ScanSession(now: DateTime.now());
@@ -47,7 +46,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   String? _message;
   DateTime? _startedAt;
   DateTime? _firstDetectionAt;
-  double _zoom = 0.12;
+  double _zoom = 0.0;
+  int _detections = 0;
+  String? _lastRaw;
 
   @override
   void initState() {
@@ -59,10 +60,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       'speed': 'normal',
       'timeout_ms': 250,
       'consensus': '${_session.config.consensusCount}/${_session.config.consensusWindow.inMilliseconds}ms',
-      'initial_zoom': _zoom,
     });
     _hintTimer = Timer.periodic(const Duration(seconds: 1), (_) => _tickHint());
-    unawaited(_start());
   }
 
   @override
@@ -76,7 +75,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   }
 
   Future<void> _start() async {
-    if (_starting || _controller.value.isRunning) return;
+    if (_starting || _controller.value.isRunning || _controller.value.isStarting) return;
     _starting = true;
     _startedAt = DateTime.now();
     _firstDetectionAt = null;
@@ -131,6 +130,10 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     ];
     if (dets.isEmpty) return;
     _firstDetectionAt ??= now;
+    setState(() {
+      _detections += dets.length;
+      _lastRaw = dets.last.value;
+    });
     final latency = _startedAt == null ? null : now.difference(_startedAt!).inMilliseconds;
     for (final d in dets) {
       _log.add('detect', {
@@ -216,7 +219,6 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           MobileScanner(
             controller: _controller,
             fit: BoxFit.cover,
-            scanWindow: window,
             tapToFocus: true,
             onDetect: _onDetect,
             placeholderBuilder: (_) => const _Loading(),
@@ -228,6 +230,21 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           ),
           ScanScrim(hole: window),
           Positioned.fromRect(rect: window, child: ScanBox(state: _boxState)),
+          Positioned(
+            left: 12,
+            right: 12,
+            top: MediaQuery.of(context).padding.top + 52,
+            child: ValueListenableBuilder<MobileScannerState>(
+              valueListenable: _controller,
+              builder: (_, st, _) => Text(
+                'câmera: ${st.error != null ? 'ERRO ${st.error!.errorCode.name}' : st.isRunning ? 'ativa' : st.isStarting ? 'iniciando' : 'parada'}'
+                '  •  leituras: $_detections'
+                '${_lastRaw == null ? '' : '  •  último: $_lastRaw'}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white54, fontSize: 11),
+              ),
+            ),
+          ),
           _TopBar(
             controller: _controller,
             onClose: () => Navigator.of(context).pop(false),
