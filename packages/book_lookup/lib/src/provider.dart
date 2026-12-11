@@ -41,4 +41,7 @@ final class ProviderParseError extends ProviderResult {
 abstract interface class BookMetadataProvider {
   String get id;
   Future<ProviderResult> lookup(Isbn13 isbn);
+
+  /// Interpreta um payload bruto já guardado (cache) com as regras atuais.
+  ProviderResult parse(Isbn13 isbn, String body);
 }

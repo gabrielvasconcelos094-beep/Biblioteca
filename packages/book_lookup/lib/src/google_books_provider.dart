@@ -62,7 +62,7 @@ final class GoogleBooksProvider implements BookMetadataProvider {
     return parse(isbn, res.body);
   }
 
-  /// Visível para testes (parsing puro, sem rede).
+  @override
   ProviderResult parse(Isbn13 isbn, String body) {
     final dynamic json;
     try {

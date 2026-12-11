@@ -1,0 +1,203 @@
+// Testes do caso de uso "adicionar livro por ISBN" com SQLite REAL em memória
+// e provedores falsos (sem rede). Camera/ML Kit NÃO são exercitados aqui.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:biblioteca/data/app_database.dart';
+import 'package:biblioteca/data/book_repository.dart';
+import 'package:biblioteca/data/cover_store.dart';
+import 'package:biblioteca/features/add_book/add_book_flow.dart';
+import 'package:book_lookup/book_lookup.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:isbn_core/isbn_core.dart';
+
+final isbn = (parseManual('9780140328721') as IsbnAccepted).isbn;
+
+class FakeProvider implements BookMetadataProvider {
+  @override
+  final String id;
+  ProviderResult Function(Isbn13) handler;
+  int calls = 0;
+  FakeProvider(this.id, this.handler);
+  @override
+  Future<ProviderResult> lookup(Isbn13 i) async {
+    calls++;
+    return handler(i);
+  }
+
+  @override
+  ProviderResult parse(Isbn13 i, String body) => ProviderFound(
+        id,
+        BookMetadata(
+          isbn13: i,
+          title: 'Cached $body',
+          authors: const ['Autor'],
+          coverUrl: 'https://x/c.jpg',
+        ),
+        body,
+      );
+}
+
+BookMetadata fullMeta({String title = 'Fantastic Mr Fox'}) => BookMetadata(
+      isbn13: isbn,
+      title: title,
+      authors: const ['Roald Dahl'],
+      publisher: 'Puffin',
+      publishedYear: 1988,
+      pageCount: 96,
+      languageCode: 'en',
+      coverUrl: 'https://x/c.jpg',
+    );
+
+void main() {
+  late AppDatabase db;
+  late BookRepository repo;
+  late Directory tmp;
+  late FakeProvider provider;
+  late AddBookFlow flow;
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    repo = BookRepository(db);
+    tmp = await Directory.systemTemp.createTemp('bib_test');
+    provider = FakeProvider(
+      'p1',
+      (i) => ProviderFound('p1', fullMeta(), 'RAW'),
+    );
+    final client = MockClient((_) async => http.Response('', 404));
+    flow = AddBookFlow(
+      repo: repo,
+      orchestrator: LookupOrchestrator([provider], priority: const ['p1']),
+      covers: CoverStore(tmp, client),
+      languageHint: languageHintFromIsbn,
+    );
+  });
+
+  tearDown(() async {
+    flow.dispose();
+    await db.close();
+    await tmp.delete(recursive: true);
+  });
+
+  Future<AddBookState> settle(AddPhase phase) async {
+    for (var i = 0; i < 100; i++) {
+      if (flow.state.phase == phase && (flow.state.lookupDone || phase != AddPhase.result)) {
+        return flow.state;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    fail('não chegou a $phase (está em ${flow.state.phase})');
+  }
+
+  test('NÃO grava nada sem confirmação (leitura acidental)', () async {
+    await flow.start(isbn);
+    await settle(AddPhase.result);
+    expect(await db.select(db.books).get(), isEmpty);
+  });
+
+  test('fluxo feliz: rede → resultado → confirmar grava e cacheia payload bruto', () async {
+    await flow.start(isbn);
+    final s = await settle(AddPhase.result);
+    expect(s.metadata?.title, 'Fantastic Mr Fox');
+    final id = await flow.confirm(BookDraft(
+      isbn13: isbn.value,
+      title: 'Fantastic Mr Fox',
+      authors: const ['Roald Dahl'],
+      languageCode: 'en',
+      status: MetadataStatus.complete,
+    ));
+    final row = (await repo.byId(id))!;
+    expect(row.isbn13, isbn.value);
+    expect(row.languageCode, 'en');
+    expect((await repo.freshCache(isbn))['p1'], 'RAW');
+  });
+
+  test('duplicata local é detectada ANTES de qualquer consulta de rede', () async {
+    await repo.insert(BookDraft(
+        isbn13: isbn.value, title: 'Já tenho', status: MetadataStatus.manual));
+    await flow.start(isbn);
+    final s = await settle(AddPhase.duplicate);
+    expect(s.existing?.title, 'Já tenho');
+    expect(provider.calls, 0);
+  });
+
+  test('índice único parcial: mesmo ISBN não duplica; livros sem ISBN podem repetir', () async {
+    await repo.insert(BookDraft(isbn13: isbn.value, title: 'A', status: MetadataStatus.manual));
+    await expectLater(
+      repo.insert(BookDraft(isbn13: isbn.value, title: 'B', status: MetadataStatus.manual)),
+      throwsA(isA<Exception>()),
+    );
+    await repo.insert(const BookDraft(isbn13: null, title: 'Sem ISBN 1', status: MetadataStatus.manual));
+    await repo.insert(const BookDraft(isbn13: null, title: 'Sem ISBN 2', status: MetadataStatus.manual));
+    expect((await db.select(db.books).get()).length, 3);
+  });
+
+  test('cache completo evita a rede', () async {
+    await repo.putCache(isbn, 'p1', 'XYZ');
+    await flow.start(isbn);
+    final s = await settle(AddPhase.result);
+    expect(s.fromCache, isTrue);
+    expect(s.metadata?.title, 'Cached XYZ');
+    expect(provider.calls, 0);
+  });
+
+  test('sem rede → failed(network), ISBN preservado; salvar só com ISBN cria pending', () async {
+    provider.handler = (_) => const ProviderNetworkError('p1', 'sem rede');
+    await flow.start(isbn);
+    final s = await settle(AddPhase.failed);
+    expect(s.failure, LookupFailure.network);
+    expect(s.isbn, isbn);
+    expect(await db.select(db.books).get(), isEmpty, reason: 'nunca grava sozinho');
+
+    final id = await flow.saveWithIsbnOnly(isbn);
+    final row = (await repo.byId(id))!;
+    expect(row.metadataStatus, 'pending');
+    expect(row.isbn13, isbn.value);
+    expect(row.languageCode, isNull, reason: 'idioma não é chutado sem o usuário ver');
+    expect((await repo.duePending(force: true)).length, 1);
+  });
+
+  test('"não encontrado" só quando TODOS dizem não existe; 429 vira rateLimited', () async {
+    provider.handler = (_) => const ProviderNotFound('p1');
+    await flow.start(isbn);
+    expect((await settle(AddPhase.failed)).failure, LookupFailure.notFound);
+
+    provider.handler = (_) => const ProviderRateLimited('p1');
+    await flow.start(isbn);
+    expect((await settle(AddPhase.failed)).failure, LookupFailure.rateLimited);
+  });
+
+  test('preenchimento tardio completa o pendente e NÃO sobrescreve campo editado', () async {
+    provider.handler = (_) => const ProviderNetworkError('p1', 'x');
+    final id = await flow.saveWithIsbnOnly(isbn);
+    // usuário edita o título manualmente enquanto está offline
+    await (db.update(db.books)..where((b) => b.id.equals(id))).write(BooksCompanion(
+      title: const Value('Meu título'),
+      userEditedFields: Value(jsonEncode(['title'])),
+    ));
+
+    provider.handler = (_) => ProviderFound('p1', fullMeta(title: 'Título do provedor'), 'RAW2');
+    final n = await flow.completePending(force: true);
+    expect(n, 1);
+    final row = (await repo.byId(id))!;
+    expect(row.title, 'Meu título', reason: 'campo editado é protegido');
+    expect(BookRepository.decodeList(row.authors), ['Roald Dahl']);
+    expect(row.publisher, 'Puffin');
+    expect(row.pageCount, 96);
+    expect(row.metadataStatus, 'complete');
+    expect(await repo.duePending(force: true), isEmpty);
+  });
+
+  test('pendente sem resposta continua pendente (backoff), não some', () async {
+    provider.handler = (_) => const ProviderNetworkError('p1', 'x');
+    await flow.saveWithIsbnOnly(isbn);
+    expect(await flow.completePending(force: true), 0);
+    final due = await repo.duePending(force: true);
+    expect(due.single.attempts, 1);
+    expect(due.single.nextTryAt.isAfter(DateTime.now()), isTrue);
+  });
+}

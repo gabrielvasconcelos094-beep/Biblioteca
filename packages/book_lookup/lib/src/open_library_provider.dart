@@ -62,6 +62,7 @@ final class OpenLibraryProvider implements BookMetadataProvider {
     return parse(isbn, res.body);
   }
 
+  @override
   ProviderResult parse(Isbn13 isbn, String body) {
     final dynamic json;
     try {

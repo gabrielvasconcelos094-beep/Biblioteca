@@ -75,6 +75,8 @@ class _Fake implements BookMetadataProvider {
   _Fake(this.id, this.delay, this.make);
   @override
   Future<ProviderResult> lookup(Isbn13 isbn) => Future.delayed(delay, make);
+  @override
+  ProviderResult parse(Isbn13 isbn, String body) => make();
 }
 
 void main() {
