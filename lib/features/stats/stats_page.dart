@@ -136,7 +136,7 @@ class _GeneralTab extends StatelessWidget {
       Row(children: [
         statTile(context, '${st.current}', 'dias seguidos', Icons.local_fire_department),
         statTile(context, '${st.best}', 'melhor sequência', Icons.emoji_events_outlined),
-        statTile(context, avg == null ? '—' : avg.toStringAsFixed(1), 'nota média', Icons.star_outline),
+        statTile(context, avg == null ? '—' : avg.toStringAsFixed(1).replaceAll('.', ','), 'nota média', Icons.star_outline),
       ]),
       const SectionTitle('Livros concluídos por mês'),
       Card(
@@ -153,7 +153,7 @@ class _GeneralTab extends StatelessWidget {
             values: [for (final m in perMonth) m.hours],
             labels: [for (var m = 1; m <= 12; m++) fmt.monthShort(m).substring(0, 1).toUpperCase()],
             color: context.pal.primaryLight,
-            format: (v) => v.toStringAsFixed(1),
+            format: (v) => v.toStringAsFixed(1).replaceAll('.', ','),
           ),
         ),
       ),
@@ -259,14 +259,14 @@ class _LanguageTabState extends State<_LanguageTab> {
                     ),
                     Text('${e.m.books}'),
                     Text('${e.m.pages}'),
-                    Text(e.m.hours.toStringAsFixed(1)),
+                    Text(e.m.hours.toStringAsFixed(1).replaceAll('.', ',')),
                     Text(pct(e.m.books, totalBooks)),
                   ]),
                 TableRow(children: [
                   const Padding(padding: EdgeInsets.only(top: 6), child: Text('Total', style: TextStyle(fontWeight: FontWeight.w800))),
                   Padding(padding: const EdgeInsets.only(top: 6), child: Text('$totalBooks', style: const TextStyle(fontWeight: FontWeight.w800))),
                   Padding(padding: const EdgeInsets.only(top: 6), child: Text('$totalPages', style: const TextStyle(fontWeight: FontWeight.w800))),
-                  Padding(padding: const EdgeInsets.only(top: 6), child: Text((totalSecs / 3600).toStringAsFixed(1), style: const TextStyle(fontWeight: FontWeight.w800))),
+                  Padding(padding: const EdgeInsets.only(top: 6), child: Text((totalSecs / 3600).toStringAsFixed(1).replaceAll('.', ','), style: const TextStyle(fontWeight: FontWeight.w800))),
                   const SizedBox.shrink(),
                 ]),
               ],
@@ -347,7 +347,7 @@ class _LanguageTabState extends State<_LanguageTab> {
     double of(String? c) => stats.where((e) => e.code == c).map((e) => f(e.m)).fold(0.0, (a, b) => a + b);
     final a = of(_a), b = of(_b);
     final diff = a - b;
-    String fmt(double v) => v.toStringAsFixed(dec);
+    String fmt(double v) => v.toStringAsFixed(dec).replaceAll('.', ',');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(children: [

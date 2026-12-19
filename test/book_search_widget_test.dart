@@ -25,20 +25,14 @@ import 'package:http/testing.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
-Future<void> _font(String family, List<String> files) async {
-  final l = FontLoader(family);
-  for (final f in files) {
-    l.addFont(File(f).readAsBytes().then((b) => ByteData.view(b.buffer)));
-  }
-  await l.load();
-}
+import 'support/visual.dart';
+
 
 http.Response _json(Object o) =>
     http.Response.bytes(utf8.encode(jsonEncode(o)), 200, headers: {'content-type': 'application/json'});
 
 void main() {
   final visual = Platform.environment['VISUAL'] == '1';
-  const fonts = '/home/user/sdk/flutter/bin/cache/artifacts/material_fonts';
 
   late AppDatabase db;
   late BookRepository repo;
@@ -51,14 +45,7 @@ void main() {
 
   setUpAll(() async {
     if (!visual) return;
-    await _font('Roboto', ['$fonts/Roboto-Regular.ttf', '$fonts/Roboto-Medium.ttf', '$fonts/Roboto-Bold.ttf']);
-    await _font('MaterialIcons', ['$fonts/MaterialIcons-Regular.otf']);
-    await _font(kSerifFamily, [
-      'assets/fonts/Literata-Regular.ttf',
-      'assets/fonts/Literata-SemiBold.ttf',
-      'assets/fonts/Literata-Bold.ttf',
-      'assets/fonts/Literata-Italic.ttf',
-    ]);
+    await loadVisualFonts();
   });
 
   setUp(() async {
@@ -148,6 +135,15 @@ void main() {
     }
   }
 
+  Future<void> shadows(Future<void> Function() f) async {
+    debugDisableShadows = false;
+    try {
+      await f();
+    } finally {
+      debugDisableShadows = true;
+    }
+  }
+
   void phone(WidgetTester t) {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.75;
@@ -169,7 +165,6 @@ void main() {
   testWidgets('busca pelo nome e cadastra pela folha com os dados da busca', (t) async {
     phone(t);
     added = null;
-    if (visual) debugDisableShadows = false;
     await t.pumpWidget(app(launcher()));
     await t.tap(find.text('Buscar'));
     await settle(t, 2);
@@ -181,7 +176,7 @@ void main() {
     expect(find.text('Casa de Pensão'), findsOneWidget);
     expect(find.text('Sem ISBN nesta fonte'), findsOneWidget);
     if (visual) {
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/busca_1_resultados.png'));
+      await shadows(() => expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/busca_1_resultados.png')));
     }
 
     await t.tap(find.text('O Cortiço'));
@@ -244,7 +239,7 @@ void main() {
     await settle(t, 2);
     expect(find.textContaining('Busque o livro pelo nome'), findsOneWidget);
     if (visual) {
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/busca_2_meta_vazia.png'));
+      await shadows(() => expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/busca_2_meta_vazia.png')));
     }
     await t.tap(find.text('Buscar na internet').last);
     await settle(t, 2);

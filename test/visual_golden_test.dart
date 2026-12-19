@@ -13,11 +13,11 @@ import 'package:biblioteca/features/books/calendar_page.dart';
 import 'package:biblioteca/features/books/book_detail_page.dart';
 import 'package:biblioteca/features/books/book_list_page.dart';
 import 'package:biblioteca/features/settings/settings_page.dart';
+import 'package:biblioteca/features/settings/themes_page.dart';
 import 'package:biblioteca/features/shell/main_shell.dart';
 import 'package:biblioteca/features/stats/stats_page.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -26,25 +26,18 @@ import 'package:http/http.dart' as http;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
-Future<void> _font(String family, List<String> files) async {
-  final l = FontLoader(family);
-  for (final f in files) {
-    l.addFont(File(f).readAsBytes().then((b) => ByteData.view(b.buffer)));
-  }
-  await l.load();
-}
+import 'support/visual.dart';
+
 
 void main() {
   late AppDatabase db;
   late LibraryStore store;
   late Directory dir;
-  const fonts = '/home/user/sdk/flutter/bin/cache/artifacts/material_fonts';
 
   setUpAll(() async {
     await initializeDateFormatting('pt_BR');
     if (Platform.environment['VISUAL'] != '1') return;
-    await _font('Roboto', ['$fonts/Roboto-Regular.ttf', '$fonts/Roboto-Medium.ttf', '$fonts/Roboto-Bold.ttf']);
-    await _font('MaterialIcons', ['$fonts/MaterialIcons-Regular.otf']);
+    await loadVisualFonts();
   });
 
   setUp(() async {
@@ -76,7 +69,7 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
-  Widget app([Widget? home]) => MultiProvider(
+  Widget app([Widget? home, AppPalette? palette]) => MultiProvider(
         providers: [
           Provider<AppDatabase>.value(value: db),
           Provider<BookRepository>.value(value: BookRepository(db)),
@@ -84,7 +77,7 @@ void main() {
           ChangeNotifierProvider<LibraryStore>.value(value: store),
         ],
         child: MaterialApp(
-          theme: buildTheme().copyWith(textTheme: buildTheme().textTheme.apply(fontFamily: 'Roboto')),
+          theme: buildTheme(palette ?? kPalettes.first),
           locale: const Locale('pt', 'BR'),
           supportedLocales: const [Locale('pt', 'BR')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -162,6 +155,35 @@ void main() {
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/${e.key}.png'));
+    }
+    debugDisableShadows = true;
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('temas', skip: Platform.environment['VISUAL'] != '1', (t) async {
+    debugDisableShadows = false;
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    Future<void> shot(String name, Widget home, AppPalette pal) async {
+      await t.pumpWidget(app(home, pal));
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump(const Duration(milliseconds: 600));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+    }
+
+    await shot('temas_galeria', const ThemesPage(), kPalettes.first);
+    await t.scrollUntilVisible(find.text('Escuros'), 400, scrollable: find.byType(Scrollable).first);
+    await t.drag(find.byType(ListView).first, const Offset(0, -120));
+    await t.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/temas_galeria_escuros.png'));
+    final id = store.snap.books.firstWhere((b) => b.title == 'Dom Casmurro').id;
+    for (final name in ['sepia', 'lamp', 'amoled', 'plum']) {
+      final pal = paletteById(name);
+      await shot('tema_${name}_inicio', const MainShell(), pal);
+      await shot('tema_${name}_estatisticas', const StatsPage(), pal);
+      if (pal.dark) await shot('tema_${name}_detalhe', BookDetailPage(bookId: id), pal);
     }
     debugDisableShadows = true;
     await t.pumpWidget(const SizedBox());

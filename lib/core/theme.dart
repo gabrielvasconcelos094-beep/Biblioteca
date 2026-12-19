@@ -212,6 +212,10 @@ ThemeData buildTheme([AppPalette? palette, bool serifTitles = true]) {
     onPrimary: p.onPrimary,
     secondary: p.secondary,
     onSecondary: Colors.black,
+    // seleção (segmentos, chips, indicadores): um tom da cor do tema, não a
+    // cor "sorteada" pelo fromSeed (que dava salmão na Sépia, por exemplo)
+    secondaryContainer: Color.lerp(p.card, p.primary, p.dark ? .38 : .2),
+    onSecondaryContainer: p.text,
     surface: p.card,
     onSurface: p.text,
     onSurfaceVariant: p.muted,

@@ -195,3 +195,19 @@ Somente consultas **realmente feitas** constam aqui.
 | Com bloqueio por senha, voltar da câmera/galeria depois de 15 s bloqueava o app por cima da escolha | **Aceita** — `LockGate.whileExternal` em volta do `pickImage`. Morte do processo durante a câmera (`retrieveLostData`) ficou como limitação |
 | Tentar a API do Google (permitida aqui) para ver o `imageLinks` real | **Feito: 429** (cota diária do endereço compartilhado). Registrado nas limitações |
 | Refazer o build depois dessas mudanças e conferir horário, versão, assinatura e as 9 bibliotecas nativas | **Aceita** |
+
+---
+
+## v1.7.0 — Temas, aparência e busca pelo nome (sem Advisor)
+
+**Etapa:** o usuário pediu "use todas as skills que puder para melhorar o design do app e adicione uma variedade de temas" e, no meio do trabalho, uma forma de **buscar livros sem digitar código**, também na escolha dos livros da meta.
+**Advisor:** **desligado pelo usuário** (`/advisor off`) antes desta etapa. Nenhuma consulta foi feita ou simulada; as decisões abaixo vieram das skills de design usadas e do próprio código.
+
+| Fonte | Orientação | Decisão / resultado |
+|---|---|---|
+| skill *frontend-design* | Plano de tokens antes do código; evitar clichês (rótulos em caixa alta, pontos medianos em metadados, mono para dados); gastar a ousadia num elemento só | **Aceita** — tokens por tema (`AppPalette` com `note`, `onPrimary`, `sunken`, `hairline`); títulos em Literata (serifa feita para leitura de livros); o elemento marcante é a **encadernação gerada** para livros sem capa |
+| skill *frontend-design* | Qualidade mínima: contraste e modo escuro | **Aceita** — contraste de cada tema conferido por script; cores fixas (preto 54/87 %) trocadas pelas do tema nas telas que quebravam no escuro |
+| skill *dataviz* | Cor categórica fixa por entidade (nunca por ordem), com variante escura validada; texto nas cores de texto; 2 px entre segmentos; rótulos seletivos | **Aceita** — 8 cores fixas por idioma (`kLanguageSlots`), idioma desconhecido em cinza; barras rotulam só o máximo; números em vírgula decimal |
+| Decisão própria | Busca pelo nome: Google Books + Open Library em paralelo, resultado com ISBN passa pela folha de cadastro normal (a mesma do leitor), sem ISBN tem confirmação própria | **Implementada** — e o "seed" da busca completa o que a consulta por ISBN não trouxer (`BookMetadata.filledFrom`) |
+| Decisão própria | Na meta, a busca fica ao lado de "Escolher da biblioteca" e "Ler ISBN", aparece como atalho quando a busca local não acha e é a ação principal com a biblioteca vazia | **Implementada** — testada com a biblioteca vazia |
+

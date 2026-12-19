@@ -92,7 +92,7 @@ class BookCoverArt extends StatelessWidget {
     final serif = context.display(const TextStyle());
     final trimmed = title.trim();
     final initial = trimmed.isEmpty ? '?' : trimmed.characters.first.toUpperCase();
-    return DecoratedBox(
+    final art = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -159,6 +159,7 @@ class BookCoverArt extends StatelessWidget {
         ),
       ]),
     );
+    return SizedBox(width: width, height: height, child: art);
   }
 }
 

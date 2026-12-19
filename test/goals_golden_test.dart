@@ -25,30 +25,21 @@ import 'package:http/http.dart' as http;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
-Future<void> _font(String family, List<String> files) async {
-  final l = FontLoader(family);
-  for (final f in files) {
-    l.addFont(File(f).readAsBytes().then((b) => ByteData.view(b.buffer)));
-  }
-  await l.load();
-}
+import 'support/visual.dart';
+
 
 void main() {
   final visual = Platform.environment['VISUAL'] == '1';
   late AppDatabase db;
   late LibraryStore store;
   late Directory dir;
-  const fonts = '/home/user/sdk/flutter/bin/cache/artifacts/material_fonts';
   final dec19 = DateTime(2026, 12, 19, 10);
   final unreadIds = <String, int>{};
 
   setUpAll(() async {
     await initializeDateFormatting('pt_BR');
     if (!visual) return;
-    await _font('Roboto', ['$fonts/Roboto-Regular.ttf', '$fonts/Roboto-Medium.ttf', '$fonts/Roboto-Bold.ttf']);
-    await _font('MaterialIcons', ['$fonts/MaterialIcons-Regular.otf']);
-    // No Android, 'monospace' é a fonte mono do sistema; aqui, a DejaVu.
-    await _font('monospace', ['/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf']);
+    await loadVisualFonts();
   });
 
   setUp(() async {
@@ -118,7 +109,7 @@ void main() {
           ChangeNotifierProvider<LibraryStore>.value(value: store),
         ],
         child: MaterialApp(
-          theme: buildTheme().copyWith(textTheme: buildTheme().textTheme.apply(fontFamily: 'Roboto')),
+          theme: buildTheme(),
           locale: const Locale('pt', 'BR'),
           supportedLocales: const [Locale('pt', 'BR')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,

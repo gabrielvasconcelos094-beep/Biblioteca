@@ -548,7 +548,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
         Text('Quais livros vão fazer parte de ${widget.year}?', style: _h1),
         const SizedBox(height: 8),
         const Text(
-          'Escolha da sua estante e da lista de desejos. A ordem vira o seu roteiro: '
+          'Escolha da sua estante, da lista de desejos ou busque pelo nome. A ordem vira o seu roteiro: '
           'cada livro ganha um prazo, e todo dia você sabe até que página ir.',
           style: _body,
         ),

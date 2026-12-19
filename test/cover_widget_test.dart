@@ -25,6 +25,8 @@ import 'package:image/image.dart' as img;
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
+import 'support/visual.dart';
+
 final isbn = (parseManual('9788535914849') as IsbnAccepted).isbn;
 const amzUrl = 'https://m.media-amazon.com/images/P/8535914846.01.L.jpg';
 
@@ -37,13 +39,6 @@ Uint8List fakeCover(String title, img.Color bg, img.Color band, {int w = 320, in
   return Uint8List.fromList(img.encodeJpg(im, quality: 90));
 }
 
-Future<void> _font(String family, List<String> files) async {
-  final l = FontLoader(family);
-  for (final f in files) {
-    l.addFont(File(f).readAsBytes().then((b) => ByteData.view(b.buffer)));
-  }
-  await l.load();
-}
 
 extension on String {
   List<int> toUtf8() => utf8.encode(this);
@@ -51,7 +46,6 @@ extension on String {
 
 void main() {
   final visual = Platform.environment['VISUAL'] == '1';
-  const fonts = '/home/user/sdk/flutter/bin/cache/artifacts/material_fonts';
   final amazon = fakeCover('O CORTICO', img.ColorRgb8(196, 84, 52), img.ColorRgb8(40, 30, 28));
   final other1 = fakeCover('O Cortico', img.ColorRgb8(30, 92, 110), img.ColorRgb8(230, 180, 60), w: 300, h: 460);
   final other2 = fakeCover('CORTICO', img.ColorRgb8(236, 226, 205), img.ColorRgb8(120, 30, 40), w: 128, h: 196);
@@ -65,8 +59,7 @@ void main() {
 
   setUpAll(() async {
     if (!visual) return;
-    await _font('Roboto', ['$fonts/Roboto-Regular.ttf', '$fonts/Roboto-Medium.ttf', '$fonts/Roboto-Bold.ttf']);
-    await _font('MaterialIcons', ['$fonts/MaterialIcons-Regular.otf']);
+    await loadVisualFonts();
   });
 
   setUp(() async {
@@ -123,7 +116,7 @@ void main() {
           ChangeNotifierProvider<AddBookFlow>.value(value: flow),
         ],
         child: MaterialApp(
-          theme: visual ? buildTheme().copyWith(textTheme: buildTheme().textTheme.apply(fontFamily: 'Roboto')) : buildTheme(),
+          theme: buildTheme(),
           locale: const Locale('pt', 'BR'),
           supportedLocales: const [Locale('pt', 'BR')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,

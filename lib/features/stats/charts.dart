@@ -87,7 +87,7 @@ class StackedBars extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                 if (totals[i] > 0)
-                  Text(totals[i] % 1 == 0 ? totals[i].round().toString() : totals[i].toStringAsFixed(1),
+                  Text(totals[i] % 1 == 0 ? totals[i].round().toString() : totals[i].toStringAsFixed(1).replaceAll('.', ','),
                       style: TextStyle(fontSize: 9, color: p.muted)),
                 const SizedBox(height: 2),
                 ClipRRect(
