@@ -112,12 +112,6 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
     }
   }
 
-  List<String> _extraLines() => [
-    if (_pagesOn) '${_fmtN.format(_pages)} páginas',
-    if (_hoursOn) '$_hours horas de leitura',
-    if (_langOn) '$_langBooks em ${languageLabel(_lang).toLowerCase()}',
-  ];
-
   Future<void> _seal() async {
     final store = context.read<LibraryStore>();
     await store.saveYearGoal(
@@ -257,7 +251,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
       style: FilledButton.styleFrom(
         backgroundColor: GoalColors.gold,
         foregroundColor: GoalColors.ink,
-        textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 17, fontWeight: FontWeight.w800),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       ),
       onPressed: onTap,
@@ -597,7 +591,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
           dropdownColor: context.pal.primaryDark,
           iconEnabledColor: Colors.white,
           underline: const SizedBox.shrink(),
-          style: const TextStyle(color: Colors.white, fontSize: 15),
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.white, fontSize: 15),
           items: [for (final l in langs) DropdownMenuItem(value: l, child: Text(languageLabel(l)))],
           onChanged: (v) => setState(() => _lang = v ?? _lang),
         ),
@@ -617,12 +611,17 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
   Widget _ticket({bool stamped = false}) {
     final store = context.read<LibraryStore>();
     final plan = planFor(store.snap, _books, widget.year, store.pagesPerHour);
-    final extras = _extraLines();
+    final extras = ticketExtras(
+      pages: _pagesOn ? _pages : null,
+      hours: _hoursOn ? _hours : null,
+      langLabel: _langOn ? languageLabel(_lang) : null,
+      langBooks: _langOn ? _langBooks : null,
+    );
     return GoalTicket(
       year: widget.year,
       books: _books,
       reader: _name.text,
-      lines: ['Ritmo: ${plan.everyText}', if (extras.isNotEmpty) 'E mais: ${extras.join(' · ')}'],
+      lines: ['Ritmo: ${plan.everyText}', if (extras.isNotEmpty) 'Além: $extras'],
       motto: _motto.text,
       stamped: stamped,
       sealedOn: DateFormat('dd/MM/yy').format(_now),

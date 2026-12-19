@@ -277,6 +277,7 @@ class YearRecap {
     if (goal == null) return null;
     final d = totals.books - goal!;
     if (d > 0) return 'Você leu $d a mais do que a meta!';
+    if (d == -1) return 'Faltou 1 para a meta de $goal.';
     if (d < 0) return 'Faltaram ${-d} para a meta de $goal.';
     return 'Você leu exatamente a meta!';
   }

@@ -1,4 +1,4 @@
-# Status do projeto (v1.1.0)
+# Status do projeto (v1.4.0)
 
 ## O que existe
 | Área | Estado | Verificação |
@@ -16,6 +16,7 @@
 | Conquistas (19) | implementado | — |
 | Configurações: tema (4), data/hora, cards do Início, idioma padrão, nome do autor, vibração do leitor, metas, cronômetro, notificações, bloqueio (senha + biometria), parabéns | implementado | widget (abre) |
 | Backup/restauração local (JSON + capas), exportar CSV/notas, importar CSV | implementado | teste de ida-e-volta do backup |
+| **Metas anuais por ano** (livros + extras opcionais: páginas, horas, livros em outro idioma; frase) e **cerimônia da meta do próximo ano** (retrospectiva do ano, sugestões e ritmo, extras, ficha de compromisso selada ao segurar o botão, confete, ficha compartilhável); convite no Início em dezembro/janeiro; tela Metas anuais com ritmo, projeção e histórico; parabéns ao bater a meta | implementado (v1.4.0) | 13 testes (domínio + fluxo completo de widget) + 12 capturas em `test/goldens/meta_*.png` (`VISUAL=1 flutter test --update-goldens test/goals_golden_test.dart`); **não testado em aparelho** (vibração, compartilhamento da imagem e confete só vistos em renderização) |
 | Banco v2 + migração a partir do APK v1 | implementado | teste com banco v1 real |
 
 ## Limitações conhecidas (honestas)
@@ -26,4 +27,5 @@
 - Provedores de metadados testados só com fixtures escritas a partir da documentação das APIs (rede externa bloqueada no ambiente de desenvolvimento); Google Books sem chave pode responder 429.
 - Notificações usam agendamento inexato do Android (pode atrasar alguns minutos).
 - Estantes: uma localização por livro (exemplares múltiplos adiados — ver `ADVISOR-DECISIONS.md`, Consulta 6).
+- Metas: a ficha usa a fonte mono do sistema (`monospace`); nas capturas de conferência foi usada a DejaVu Sans Mono, então o desenho no aparelho pode variar um pouco.
 - Desejos: "Quero ler" e "Não iniciado" são estados distintos; livros adicionados pelo menu "Adicionar à lista de desejos" ficam como Quero ler.

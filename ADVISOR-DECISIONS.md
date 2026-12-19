@@ -133,3 +133,17 @@ Somente consultas **realmente feitas** constam aqui.
 | Versão 1.2.0+3; pedir ao usuário que reescaneie o mesmo livro (evidência de aparelho para a Consulta 4) | **Aceita** |
 
 **Limitação registrada:** a BrasilAPI/Open Library não puderam ser testadas em rede real neste ambiente; os testes usam fixtures escritas à mão. A validação real depende do reteste do usuário. Referências visuais: apenas as capturas do usuário, sem acesso a mais telas do original.
+
+---
+
+## Consulta extra — Meta de leitura do próximo ano (v1.4.0)
+
+**Etapa:** pedido do usuário por uma "opção bem caprichada de criar uma meta de leitura do ano seguinte", tratada como um evento.
+**Plano apresentado:** metas guardadas por ano (`goal_yearly_<tipo>_<ano>`, migrando a chave única antiga) e uma cerimônia em passos (retrospectiva → número com sugestões e tradução em ritmo → extras opcionais → ficha de compromisso selada ao segurar → comemoração), com convite sazonal no Início.
+
+| Orientação do Advisor | Decisão / resultado |
+|---|---|
+| Plano aprovado | **Aceita** — implementado como descrito |
+| Verificar como no calendário: capturas `VISUAL=1` de cada passo com histórico de 2026 no seed, ler os PNGs e corrigir o que estiver estranho antes do build | **Aceita** — `test/goals_golden_test.dart` (12 capturas). Corrigido pelo que se viu: estilos de texto de botão e de seleção de idioma que descartavam a fonte do tema, "Faltaram 1" → "Faltou 1", "Falta 1: um a cada…" → "Falta 1 livro, e ainda há N dias no ano.", extras cortados na ficha (forma curta + redução automática), frase de duas linhas fora da pauta |
+| Rodar analyze e testes, subir para `1.4.0+5`, build, `apksigner`/`aapt2` e conferir as bibliotecas nativas antes de enviar | **Aceita** |
+| Dizer claramente ao usuário que a comemoração e o fluxo só foram conferidos em renderizações e testes, não em aparelho | **Aceita** — registrado em `docs/STATUS.md` |

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/theme.dart';
 
@@ -329,7 +330,7 @@ class CountUp extends StatelessWidget {
 }
 
 /// A ficha de compromisso: uma ficha de biblioteca pautada, datilografada.
-/// [stamped] mostra o carimbo "META <ano>" (animado ao aparecer).
+/// [stamped] mostra o carimbo "META ano" (animado ao aparecer).
 class GoalTicket extends StatelessWidget {
   final int year;
   final int books;
@@ -354,12 +355,37 @@ class GoalTicket extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const lineH = 30.0;
+    // A ficha tem 5 linhas de pauta; a frase ocupa duas. "Período" sai primeiro
+    // quando falta espaço (o ano já está no cabeçalho).
+    final hasMotto = motto != null && motto!.trim().isNotEmpty;
+    final used = 1 + lines.length + (hasMotto ? 2 : 0);
     final rows = <Widget>[
       _row('Leitor(a)', reader?.trim().isNotEmpty == true ? reader!.trim() : '____________'),
-      _row('Período', '01/01/$year a 31/12/$year'),
+      if (used + 1 <= 5) _row('Período', '01/01/$year a 31/12/$year'),
       for (final l in lines) _row('', l),
-      if (motto != null && motto!.trim().isNotEmpty) _row('Porque', '“${motto!.trim()}”', maxLines: 3),
     ];
+    final mottoRow = hasMotto
+        ? SizedBox(
+            height: lineH * 2,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: 'Porque: ',
+                      style: _mono.copyWith(fontSize: 10, color: GoalColors.ink.withValues(alpha: .6)),
+                    ),
+                    TextSpan(text: '“${motto!.trim()}”'),
+                  ],
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: _mono.copyWith(fontSize: 13, height: lineH / 13, leadingDistribution: TextLeadingDistribution.even),
+              ),
+            ),
+          )
+        : null;
     return AspectRatio(
       aspectRatio: 340 / 300,
       child: Builder(
@@ -434,6 +460,7 @@ class GoalTicket extends StatelessWidget {
                               height: lineH,
                               child: Align(alignment: Alignment.bottomLeft, child: r),
                             ),
+                          ?mottoRow,
                         ],
                       ),
                     ),
@@ -453,7 +480,7 @@ class GoalTicket extends StatelessWidget {
     );
   }
 
-  Widget _row(String label, String value, {int maxLines = 1}) => Padding(
+  Widget _row(String label, String value) => Padding(
     padding: const EdgeInsets.only(bottom: 5),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -463,7 +490,11 @@ class GoalTicket extends StatelessWidget {
           const SizedBox(width: 6),
         ],
         Expanded(
-          child: Text(value, maxLines: maxLines, overflow: TextOverflow.ellipsis, style: _mono.copyWith(fontSize: 13)),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.bottomLeft,
+            child: Text(value, maxLines: 1, style: _mono.copyWith(fontSize: 13)),
+          ),
         ),
       ],
     ),
@@ -494,7 +525,7 @@ class _RulePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter old) => false;
 }
 
-/// Carimbo "META <ano> · SELADA" que cai sobre a ficha.
+/// Carimbo "META ano · SELADA" que cai sobre a ficha.
 class _Stamp extends StatelessWidget {
   final int year;
   final String? date;
@@ -548,3 +579,10 @@ class _Stamp extends StatelessWidget {
     );
   }
 }
+
+/// Extras em forma curta para caber numa linha da ficha.
+String ticketExtras({int? pages, int? hours, String? langLabel, int? langBooks}) => [
+  if (pages != null) '${NumberFormat.decimalPattern('pt_BR').format(pages)} pág',
+  if (hours != null) '$hours h',
+  if (langLabel != null && langBooks != null) '$langBooks em ${langLabel.toLowerCase()}',
+].join(' · ');

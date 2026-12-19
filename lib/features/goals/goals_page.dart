@@ -138,7 +138,7 @@ class _PlanCard extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: GoalColors.gold,
               foregroundColor: GoalColors.ink,
-              textStyle: const TextStyle(fontWeight: FontWeight.w800),
+              textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
             onPressed: () => openGoalCeremony(context, year),
             child: Text(button),
@@ -270,6 +270,7 @@ class _CurrentGoal extends StatelessWidget {
     if (left <= 0) return '';
     final days = DateTime(now.year + 1).difference(now).inDays;
     if (days <= 0) return '';
+    if (left == 1) return 'Falta 1 livro, e ainda há ${days == 1 ? '1 dia' : '$days dias'} no ano.';
     final per = days / left;
     return per >= 7
         ? 'Faltam $left: um a cada ${(per / 7).toStringAsFixed(per < 14 ? 1 : 0).replaceAll('.', ',')} semanas.'
@@ -336,11 +337,12 @@ class _NextGoal extends StatelessWidget {
     final store = context.watch<LibraryStore>();
     final plan = planFor(store.snap, goal.books, goal.year, store.pagesPerHour);
     final p = context.pal;
-    final extras = [
-      if (goal.pages != null) '${NumberFormat.decimalPattern('pt_BR').format(goal.pages)} páginas',
-      if (goal.hours != null) '${goal.hours} horas',
-      if (goal.langCode != null) '${goal.langBooks} em ${languageLabel(goal.langCode).toLowerCase()}',
-    ];
+    final extras = ticketExtras(
+      pages: goal.pages,
+      hours: goal.hours,
+      langLabel: goal.langCode == null ? null : languageLabel(goal.langCode),
+      langBooks: goal.langBooks,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -357,7 +359,7 @@ class _NextGoal extends StatelessWidget {
             year: goal.year,
             books: goal.books,
             reader: store.readerName,
-            lines: ['Ritmo: ${plan.everyText}', if (extras.isNotEmpty) 'E mais: ${extras.join(' · ')}'],
+            lines: ['Ritmo: ${plan.everyText}', if (extras.isNotEmpty) 'Além: $extras'],
             motto: goal.motto,
             stamped: goal.setAt != null,
             sealedOn: goal.setAt == null ? null : DateFormat('dd/MM/yy').format(goal.setAt!),
@@ -401,7 +403,11 @@ class _HistoryRow extends StatelessWidget {
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(ok ? '$done de ${goal.books} — meta batida' : '$done de ${goal.books} — faltaram ${goal.books - done}'),
+          Text(
+            ok
+                ? '$done de ${goal.books} — meta batida'
+                : '$done de ${goal.books} — ${goal.books - done == 1 ? 'faltou 1' : 'faltaram ${goal.books - done}'}',
+          ),
           const SizedBox(height: 4),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
