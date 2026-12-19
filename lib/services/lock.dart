@@ -71,6 +71,20 @@ class LockService {
 class LockGate extends StatefulWidget {
   final Widget child;
   const LockGate({super.key, required this.child});
+
+  static int _external = 0;
+
+  /// Roda [action] que abre outro app (câmera, galeria): o app vai para o
+  /// segundo plano, mas isso não deve bloquear — senão a tela de senha cobre
+  /// a escolha da capa e a foto se perde.
+  static Future<T> whileExternal<T>(Future<T> Function() action) async {
+    _external++;
+    try {
+      return await action();
+    } finally {
+      _external--;
+    }
+  }
   @override
   State<LockGate> createState() => _LockGateState();
 }
@@ -96,7 +110,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final store = context.read<LibraryStore>();
     if (state == AppLifecycleState.paused) {
-      _pausedAt = DateTime.now();
+      _pausedAt = LockGate._external > 0 ? null : DateTime.now();
     } else if (state == AppLifecycleState.resumed && store.lockEnabled) {
       final p = _pausedAt;
       if (p != null && DateTime.now().difference(p) > const Duration(seconds: 15)) {

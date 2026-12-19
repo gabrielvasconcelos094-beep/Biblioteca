@@ -185,3 +185,13 @@ Somente consultas **realmente feitas** constam aqui.
 | Câmera: com `CAMERA` no manifesto, `ACTION_IMAGE_CAPTURE` falha sem a permissão concedida | **Verificado no código do plugin** (`image_picker_android` 0.8.13): ele mesmo pede a permissão e devolve `camera_access_denied`, que o app trata com aviso. Galeria também via `image_picker` (seletor de fotos do Android, sem permissão) |
 | Reduzir fotos (~800–1200 px, JPEG) por causa do backup em base64; apagar o arquivo antigo ao trocar | **Aceita** — 1200 px de altura, JPEG 86; `LibraryStore.setCover` apaga o anterior |
 | Testes com `MockClient` dos casos (placeholder, 404 → próxima, primeira válida, provedor tardio, bytes manuais) e capturas da folha | **Aceita** — 13 + 5 + 2 testes; capturas lidas. Os testes acharam um bug: a busca de capa notificava a interface depois de o fluxo ser descartado |
+
+**Revisão final (com o APK já em build):**
+
+| Orientação do Advisor | Decisão / resultado |
+|---|---|
+| Conferir se o `LibraryStore` do `main.dart` recebe o `CoverStore` (senão trocar a capa no detalhe/edição lança erro) | **Verificado: recebe** (`LibraryStore(db, covers: covers)`) |
+| Teste de widget do caminho "livro já cadastrado → tocar na capa → escolher" com a montagem do `main.dart` | **Aceita** — feito; o rótulo de acessibilidade da capa se misturava ao título desenhado no marcador e foi isolado |
+| Com bloqueio por senha, voltar da câmera/galeria depois de 15 s bloqueava o app por cima da escolha | **Aceita** — `LockGate.whileExternal` em volta do `pickImage`. Morte do processo durante a câmera (`retrieveLostData`) ficou como limitação |
+| Tentar a API do Google (permitida aqui) para ver o `imageLinks` real | **Feito: 429** (cota diária do endereço compartilhado). Registrado nas limitações |
+| Refazer o build depois dessas mudanças e conferir horário, versão, assinatura e as 9 bibliotecas nativas | **Aceita** |

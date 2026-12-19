@@ -12,6 +12,7 @@ import 'package:biblioteca/data/cover_store.dart';
 import 'package:biblioteca/data/library_store.dart';
 import 'package:biblioteca/features/add_book/add_book_flow.dart';
 import 'package:biblioteca/features/add_book/add_book_sheet.dart';
+import 'package:biblioteca/features/books/book_detail_page.dart';
 import 'package:book_lookup/book_lookup.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -72,7 +73,7 @@ void main() {
     dir = Directory.systemTemp.createTempSync('bib_cover');
     db = AppDatabase(NativeDatabase.memory());
     repo = BookRepository(db);
-    store = LibraryStore(db);
+    store = LibraryStore(db, covers: null); // trocado abaixo, igual ao main.dart
     final client = MockClient((req) async {
       final u = req.url.toString();
       http.Response jpg(Uint8List b) => http.Response.bytes(b, 200, headers: {'content-type': 'image/jpeg'});
@@ -97,6 +98,8 @@ void main() {
       return http.Response('', 404);
     });
     covers = CoverStore(dir, client);
+    store.dispose();
+    store = LibraryStore(db, covers: covers);
     flow = AddBookFlow(
       repo: repo,
       orchestrator: LookupOrchestrator([GoogleBooksProvider(client)], priority: const ['google_books']),
@@ -111,7 +114,7 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
-  Widget app() => MultiProvider(
+  Widget app({Widget? home}) => MultiProvider(
         providers: [
           Provider<AppDatabase>.value(value: db),
           Provider<BookRepository>.value(value: repo),
@@ -125,7 +128,7 @@ void main() {
           supportedLocales: const [Locale('pt', 'BR')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           debugShowCheckedModeBanner: false,
-          home: Scaffold(
+          home: home ?? Scaffold(
             body: Builder(
               builder: (c) => Center(
                 child: FilledButton(onPressed: () => showAddBookSheet(c, isbn), child: const Text('Adicionar')),
@@ -241,6 +244,33 @@ void main() {
     final row = (await db.select(db.books).get()).single;
     expect(row.coverFile, isNull);
     expect(BookRepository.coverEditedByUser(row), isTrue);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('livro já cadastrado: tocar na capa do detalhe e escolher grava a capa', (t) async {
+    phone(t);
+    final id = await repo.insert(BookDraft(isbn13: isbn.value, title: 'O Cortiço', authors: const ['Aluísio Azevedo'], status: MetadataStatus.complete));
+    await store.start(); // como no main.dart: escuta mudanças do banco
+    await t.pumpWidget(app(home: BookDetailPage(bookId: id)));
+    await settle(t);
+    Finder coverButton(String label) =>
+        find.byWidgetPredicate((w) => w is Semantics && w.properties.label == label);
+    await t.tap(coverButton('Adicionar capa'));
+    await settle(t);
+    expect(find.text('Capa do livro'), findsOneWidget);
+    expect(find.text('Tirar a capa'), findsNothing);
+    await t.tap(find.text('320×480'));
+    for (var i = 0; i < 8; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    final row = (await repo.byId(id))!;
+    expect(row.coverFile, isNotNull);
+    expect(await t.runAsync(() => covers.resolve(row.coverFile!).readAsBytes()), amazon);
+    expect(find.text('Capa atualizada'), findsOneWidget);
+    await settle(t);
+    expect(coverButton('Trocar capa'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
   });

@@ -14,6 +14,7 @@ import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/cover_store.dart';
 import '../../data/library_store.dart';
+import '../../services/lock.dart';
 import '../add_book/add_book_flow.dart';
 
 /// Resultado da escolha: uma capa nova, ou `cover == null` = tirar a capa.
@@ -115,7 +116,8 @@ class _CoverPickerSheetState extends State<CoverPickerSheet> {
     final camera = src == ImageSource.camera;
     XFile? f;
     try {
-      f = await ImagePicker().pickImage(source: src, maxWidth: 2400, maxHeight: 2400, imageQuality: 92);
+      f = await LockGate.whileExternal(
+          () => ImagePicker().pickImage(source: src, maxWidth: 2400, maxHeight: 2400, imageQuality: 92));
     } on PlatformException catch (e) {
       if (mounted) {
         toast(

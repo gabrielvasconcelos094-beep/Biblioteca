@@ -82,6 +82,7 @@ class BookDetailPage extends StatelessWidget {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Semantics(
             button: true,
+            excludeSemantics: true,
             label: b.coverFile == null ? 'Adicionar capa' : 'Trocar capa',
             child: GestureDetector(
               onTap: () => changeBookCover(context, b),
