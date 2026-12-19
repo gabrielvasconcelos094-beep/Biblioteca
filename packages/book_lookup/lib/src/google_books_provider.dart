@@ -75,6 +75,42 @@ final class GoogleBooksProvider implements BookMetadataProvider {
     return parse(isbn, res.body);
   }
 
+  /// Capas de OUTRAS edições/volumes pelo título (e autor): para livros sem
+  /// ISBN ou cuja edição não tem capa cadastrada. Devolve, por volume e na
+  /// ordem de relevância do Google, as variações de URL da capa (a primeira
+  /// válida vale). Falhas viram lista vazia.
+  Future<List<List<String>>> searchCovers(String title, {String? author, int max = 12}) async {
+    final t = title.trim();
+    if (t.isEmpty) return const [];
+    final key = (apiKeyProvider?.call()?.trim().isNotEmpty ?? false) ? apiKeyProvider!()!.trim() : apiKey;
+    final a = author?.trim() ?? '';
+    final uri = _base.replace(queryParameters: {
+      'q': a.isEmpty ? 'intitle:$t' : 'intitle:$t inauthor:$a',
+      'maxResults': '20',
+      'printType': 'books',
+      if (key != null && key.isNotEmpty) 'key': key,
+    });
+    try {
+      final res = await _client.get(uri).timeout(timeout);
+      if (res.statusCode != 200) return const [];
+      final json = jsonDecode(res.body);
+      final items = json is Map ? json['items'] : null;
+      if (items is! List) return const [];
+      final out = <List<String>>[];
+      final seen = <String>{};
+      for (final item in items) {
+        final links = item is Map && item['volumeInfo'] is Map ? (item['volumeInfo'] as Map)['imageLinks'] : null;
+        if (links is! Map) continue;
+        final v = googleCoverVariants(links);
+        if (v.isNotEmpty && seen.add(v.last)) out.add(v);
+        if (out.length >= max) break;
+      }
+      return out;
+    } on Object {
+      return const [];
+    }
+  }
+
   @override
   ProviderResult parse(Isbn13 isbn, String body) {
     final dynamic json;
@@ -127,13 +163,9 @@ final class GoogleBooksProvider implements BookMetadataProvider {
         for (final a in v['authors'] as List)
           if (a is String && a.trim().isNotEmpty) a.trim(),
     ];
-    String? cover;
     final links = v['imageLinks'];
-    if (links is Map) {
-      cover = (links['thumbnail'] ?? links['smallThumbnail']) as String?;
-      // Google devolve http:// e zoom=1; forçamos https (cleartext é bloqueado no Android).
-      cover = cover?.replaceFirst('http://', 'https://');
-    }
+    final covers = links is Map ? googleCoverVariants(links) : const <String>[];
+    final cover = covers.isEmpty ? null : covers.first;
     final pages = v['pageCount'];
     final fields = {
       for (final k in [
@@ -160,7 +192,37 @@ final class GoogleBooksProvider implements BookMetadataProvider {
       languageCode: normalizeLanguageCode(str('language')),
       description: str('description'),
       coverUrl: cover,
+      coverUrls: covers,
       sources: fields,
     );
   }
+}
+
+/// URLs de capa do Google Books, da maior para a menor. O Google devolve
+/// `http://`, `zoom=1` (≈128 px) e às vezes `edge=curl` (canto "dobrado"):
+/// forçamos https (cleartext é bloqueado no Android), tiramos a dobra e pedimos
+/// uma versão maior via `fife=w800`, mantendo a original como reserva.
+List<String> googleCoverVariants(Map<dynamic, dynamic> links) {
+  final out = <String>[];
+  for (final k in const [
+    'extraLarge',
+    'large',
+    'medium',
+    'small',
+    'thumbnail',
+    'smallThumbnail',
+  ]) {
+    final u = links[k];
+    if (u is! String || u.trim().isEmpty) continue;
+    final s = u
+        .trim()
+        .replaceFirst('http://', 'https://')
+        .replaceAll('&edge=curl', '')
+        .replaceAll('edge=curl&', '');
+    if (s.contains('books/content') && !s.contains('fife=')) {
+      out.add('$s&fife=w800');
+    }
+    out.add(s);
+  }
+  return dedupUrls(out);
 }

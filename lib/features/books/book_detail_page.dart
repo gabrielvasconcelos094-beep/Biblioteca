@@ -18,6 +18,7 @@ import '../organize/organize_pages.dart';
 import '../shelves/shelves_page.dart';
 import '../timer/reading_timer_page.dart';
 import 'book_edit_page.dart';
+import 'cover_picker.dart';
 
 class BookDetailPage extends StatelessWidget {
   final int bookId;
@@ -57,6 +58,8 @@ class BookDetailPage extends StatelessWidget {
             onSelected: (v) async {
               if (v == 'edit') {
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookEditPage(bookId: bookId)));
+              } else if (v == 'cover') {
+                await changeBookCover(context, b);
               } else if (v == 'delete') {
                 final ok = await confirmDialog(context, 'Excluir livro?',
                     'Leituras, sessões e notas de “${b.title}” também serão apagadas. Isso não pode ser desfeito.',
@@ -69,6 +72,7 @@ class BookDetailPage extends StatelessWidget {
             },
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'edit', child: Text('Editar dados')),
+              PopupMenuItem(value: 'cover', child: Text('Trocar capa')),
               PopupMenuItem(value: 'delete', child: Text('Excluir livro')),
             ],
           ),
@@ -76,7 +80,30 @@ class BookDetailPage extends StatelessWidget {
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 40), children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          CoverImage(b, width: 110, radius: 12),
+          Semantics(
+            button: true,
+            label: b.coverFile == null ? 'Adicionar capa' : 'Trocar capa',
+            child: GestureDetector(
+              onTap: () => changeBookCover(context, b),
+              child: Stack(children: [
+                CoverImage(b, width: 110, radius: 12),
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: .55),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(b.coverFile == null ? Icons.add_a_photo_outlined : Icons.photo_camera_outlined,
+                        size: 15, color: Colors.white),
+                  ),
+                ),
+              ]),
+            ),
+          ),
           const SizedBox(width: 16),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

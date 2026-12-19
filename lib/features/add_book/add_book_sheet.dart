@@ -9,6 +9,8 @@ import '../../core/languages.dart';
 import '../../core/theme.dart';
 import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
+import '../../data/cover_store.dart';
+import '../books/cover_picker.dart';
 import '../shelves/location_fields.dart';
 import '../../data/library_store.dart';
 import '../diagnostics/diagnostic_log.dart';
@@ -280,6 +282,27 @@ class _DraftFormState extends State<_DraftForm> {
   late BookMetadata? _fetched = widget.metadata;
   String? _titleError;
   bool _saving = false;
+  // Capa escolhida pelo usuário nesta folha (vence a automática); ou tirada.
+  CoverImageData? _pickedCover;
+  bool _coverRemoved = false;
+
+  Future<void> _pickCover(CoverImageData? shown) async {
+    final flow = context.read<AddBookFlow>();
+    final title = _title.text.trim();
+    final author = _authors.text.split(RegExp(r'[,;]')).first.trim();
+    final pick = await showCoverPicker(
+      context,
+      title: title.isEmpty ? 'ISBN ${widget.isbn}' : title,
+      edition: () async => flow.coverUrls.isEmpty ? coverCandidates(widget.isbn, _fetched) : flow.coverUrls,
+      others: title.isEmpty ? null : () => flow.otherEditionCovers(title, author.isEmpty ? null : author),
+      hasCover: shown != null,
+    );
+    if (pick == null || !mounted) return;
+    setState(() {
+      _pickedCover = pick.cover;
+      _coverRemoved = pick.remove;
+    });
+  }
 
   Map<String, TextEditingController> get _byField => {
         'title': _title,
@@ -373,7 +396,7 @@ class _DraftFormState extends State<_DraftForm> {
       userEditedFields: edited,
     );
     final flow = context.read<AddBookFlow>();
-    final newId = await flow.confirm(draft, coverUrl: _fetched?.coverUrl);
+    final newId = await flow.confirm(draft, cover: _pickedCover, noCover: _coverRemoved);
     if (_location.shelfId != null && mounted) {
       await context.read<LibraryStore>().assignLocation(newId, _location.shelfId!, position: _location.position);
     }
@@ -390,10 +413,33 @@ class _DraftFormState extends State<_DraftForm> {
   @override
   Widget build(BuildContext context) {
     final m = _fetched;
+    final flow = context.watch<AddBookFlow>();
+    final shown = _coverRemoved ? null : (_pickedCover ?? flow.autoCover);
+    final searching = !_coverRemoved && _pickedCover == null && flow.coverSearching;
+    final cover = _CoverSlot(cover: shown, searching: searching, onTap: () => _pickCover(shown));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (!widget.manual && m != null)
+      if (widget.manual || m == null)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _Cover(url: m.coverUrl),
+          cover,
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Capa do livro',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
+              const SizedBox(height: 4),
+              Text(
+                shown != null
+                    ? (_pickedCover != null ? 'Capa escolhida por você' : 'Achamos esta capa pelo ISBN')
+                    : (searching ? 'Procurando capa pelo ISBN…' : 'Toque para fotografar, escolher da galeria ou colar um link'),
+                style: const TextStyle(color: Colors.black54),
+              ),
+            ]),
+          ),
+        ])
+      else
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          cover,
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -419,6 +465,18 @@ class _DraftFormState extends State<_DraftForm> {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     'Fonte: ${m.sources.values.toSet().map(_sourceName).join(' + ')}',
+                    style: const TextStyle(fontSize: 11, color: Colors.black45),
+                  ),
+                ),
+              if (!searching)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    shown == null
+                        ? 'Sem capa nas fontes — toque no quadro para adicionar a sua'
+                        : (_pickedCover != null
+                            ? 'Capa escolhida por você · toque para trocar'
+                            : 'Capa: ${shown.sourceLabel} · toque para trocar'),
                     style: const TextStyle(fontSize: 11, color: Colors.black45),
                   ),
                 ),
@@ -500,27 +558,62 @@ class _DraftFormState extends State<_DraftForm> {
   }
 }
 
-class _Cover extends StatelessWidget {
-  final String? url;
-  const _Cover({this.url});
+/// Quadro da capa na folha de cadastro: mostra exatamente os bytes que serão
+/// gravados; toque abre a escolha (fontes, foto, galeria, link).
+class _CoverSlot extends StatelessWidget {
+  final CoverImageData? cover;
+  final bool searching;
+  final VoidCallback onTap;
+  const _CoverSlot({required this.cover, required this.searching, required this.onTap});
   @override
   Widget build(BuildContext context) {
     const w = 84.0;
     const h = 124.0;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: SizedBox(
-        width: w,
-        height: h,
-        child: url == null
-            ? const _NoCover()
-            : Image.network(
-                url!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const _NoCover(),
-                loadingBuilder: (c, child, p) =>
-                    p == null ? child : const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+    final c = cover;
+    return Semantics(
+      button: true,
+      label: c == null ? 'Adicionar capa' : 'Trocar capa',
+      child: GestureDetector(
+        onTap: onTap,
+        child: SizedBox(
+          width: w + 6,
+          height: h + 6,
+          child: Stack(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                width: w,
+                height: h,
+                child: c != null
+                    ? Image.memory(c.bytes, fit: BoxFit.cover, gaplessPlayback: true)
+                    : searching
+                        ? const ColoredBox(
+                            color: BibliotecaColors.primaryLight,
+                            child: Center(
+                                child: SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))),
+                          )
+                        : const _NoCover(),
               ),
+            ),
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: Icon(c == null ? Icons.add_a_photo_outlined : Icons.edit, size: 14, color: Colors.white),
+              ),
+            ),
+          ]),
+        ),
       ),
     );
   }

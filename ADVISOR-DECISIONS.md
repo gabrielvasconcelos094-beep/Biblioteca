@@ -165,3 +165,23 @@ Somente consultas **realmente feitas** constam aqui.
 | UI em ordem: passo "Monte sua lista" (seletor com filtros e ISBN, ordem arrastável, total vivo, alerta de realismo), depois o painel, depois Início/detalhe | **Aceita** — os três feitos |
 | Capturas `VISUAL=1` do seletor e do painel, ler os PNGs | **Aceita** — corrigido pelo que se viu: filtros ilegíveis (cor do tema), "✓" sem glifo na fonte, rótulos "0/1" confusos no mês a mês, selo "começar já" poluindo a lista, cartão da meta com ritmo em livros contradizendo o plano em páginas |
 | Versão 1.5.0+6; dizer que nada foi testado em aparelho | **Aceita** |
+
+---
+
+## Consulta extra — Capas: busca melhor e capa manual (v1.6.0)
+
+**Etapa:** o usuário relatou que "às vezes a capa não vai" ao adicionar e pediu uma opção para adicionar a capa à mão.
+**Diagnóstico apresentado:** o app tentava uma única URL (a escolhida na fusão) e desistia; a validação era só "≥ 1 KB e content-type image/"; a prévia carregava a URL e o salvamento baixava de novo; não havia como trocar a capa depois. A CDN da Amazon respondeu para o ISBN de teste do usuário.
+
+| Orientação do Advisor | Decisão / resultado |
+|---|---|
+| Não pedir liberação de `covers.openlibrary.org` neste ambiente: as capas baixam no aparelho; testar com `MockClient` | **Aceita** |
+| A sondagem da Amazon usou o dígito verificador errado (…318 em vez de …312) — refazer antes de concluir; 979 não tem ISBN-10 | **Aceita** — refeita: 317×500 JPEG; Amazon só para 978, testado |
+| `coverUrls` em `BookMetadata` (mantendo `coverUrl`), fusão juntando as capas de todos os provedores; derivadas: Google https/sem dobra/maior, Open Library `default=false`, Amazon por último | **Aceita** — `cover_candidates.dart`, `googleCoverVariants` |
+| Validar pelo cabeçalho (dimensões e proporção), não só pelo tamanho; `fetchFirst` devolvendo bytes | **Aceita** — leitura de JPEG/PNG/GIF/WebP sem decodificar; paralelo com ordem preservada |
+| Prévia e arquivo gravado devem ser os mesmos bytes; resolver a capa uma vez no fluxo | **Aceita** — `AddBookFlow.autoCover` + `Image.memory` |
+| Corrida do enriquecimento: provedor que chega depois pode trazer a capa; tentar de novo em segundo plano após salvar | **Aceita** — e um cuidado próprio: a busca tardia só aproveita o resultado em andamento se ainda for do mesmo livro (o usuário pode já estar no próximo ISBN); senão consulta de novo. Testado |
+| Capa manual também dentro da folha de cadastro, não só no detalhe; galeria, link, "buscar de novo" com grade, remover | **Aceita** — mais "Outras edições" (busca por título no Google Books) e a busca em lote "Buscar capas que faltam" |
+| Câmera: com `CAMERA` no manifesto, `ACTION_IMAGE_CAPTURE` falha sem a permissão concedida | **Verificado no código do plugin** (`image_picker_android` 0.8.13): ele mesmo pede a permissão e devolve `camera_access_denied`, que o app trata com aviso. Galeria também via `image_picker` (seletor de fotos do Android, sem permissão) |
+| Reduzir fotos (~800–1200 px, JPEG) por causa do backup em base64; apagar o arquivo antigo ao trocar | **Aceita** — 1200 px de altura, JPEG 86; `LibraryStore.setCover` apaga o anterior |
+| Testes com `MockClient` dos casos (placeholder, 404 → próxima, primeira válida, provedor tardio, bytes manuais) e capturas da folha | **Aceita** — 13 + 5 + 2 testes; capturas lidas. Os testes acharam um bug: a busca de capa notificava a interface depois de o fluxo ser descartado |

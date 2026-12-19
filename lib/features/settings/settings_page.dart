@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -5,7 +7,9 @@ import '../../core/languages.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
+import '../add_book/add_book_flow.dart';
 import '../../services/lock.dart';
 import '../../services/notifications.dart';
 import '../goals/goals_page.dart';
@@ -136,6 +140,7 @@ class BooksSettings extends StatelessWidget {
         value: store.authorLastFirst,
         onChanged: store.setAuthorLastFirst,
       ),
+      const _MissingCoversTile(),
       ListTile(
         title: const Text('Chave da API do Google Books'),
         subtitle: Text(store.googleBooksKey.isEmpty
@@ -395,5 +400,53 @@ class CongratsSettings extends StatelessWidget {
         onChanged: store.setCongrats,
       ),
     ]);
+  }
+}
+
+/// "Buscar capas que faltam": percorre os livros com ISBN e sem capa (exceto
+/// os que o usuário deixou sem capa de propósito) e tenta todas as fontes.
+class _MissingCoversTile extends StatelessWidget {
+  const _MissingCoversTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    final missing = store.snap.books
+        .where((b) => b.isbn13 != null && b.coverFile == null && !BookRepository.coverEditedByUser(b))
+        .length;
+    return ListTile(
+      title: const Text('Buscar capas que faltam'),
+      subtitle: Text(missing == 0
+          ? 'Todos os livros com ISBN já têm capa'
+          : '$missing ${missing == 1 ? 'livro com ISBN está' : 'livros com ISBN estão'} sem capa'),
+      trailing: const Icon(Icons.image_search_outlined),
+      enabled: missing > 0,
+      onTap: () => _run(context),
+    );
+  }
+
+  Future<void> _run(BuildContext context) async {
+    final flow = context.read<AddBookFlow>();
+    final progress = ValueNotifier<(int, int)>((0, 0));
+    var closed = false;
+    unawaited(showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Buscando capas'),
+        content: ValueListenableBuilder<(int, int)>(
+          valueListenable: progress,
+          builder: (_, v, _) => Column(mainAxisSize: MainAxisSize.min, children: [
+            LinearProgressIndicator(value: v.$2 == 0 ? null : v.$1 / v.$2),
+            const SizedBox(height: 12),
+            Text(v.$2 == 0 ? 'Preparando…' : '${v.$1} de ${v.$2}'),
+          ]),
+        ),
+      ),
+    ).then((_) => closed = true));
+    final found = await flow.findMissingCovers(onProgress: (d, t) => progress.value = (d, t));
+    if (!context.mounted) return;
+    if (!closed) Navigator.of(context, rootNavigator: true).pop();
+    toast(context, found == 0 ? 'Nenhuma capa nova encontrada.' : '$found ${found == 1 ? 'capa encontrada' : 'capas encontradas'}.');
   }
 }

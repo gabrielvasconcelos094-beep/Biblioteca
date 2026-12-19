@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/snapshot.dart';
 import 'app_database.dart';
+import 'book_repository.dart';
 import 'cover_store.dart';
 
 /// Mantém um [Snapshot] sempre atualizado e concentra TODAS as operações de
@@ -88,6 +89,17 @@ class LibraryStore extends ChangeNotifier {
         ),
       );
     });
+  }
+
+  /// Troca a capa (ou tira, com `null`) e apaga o arquivo antigo. Escolha do
+  /// usuário: as buscas automáticas deixam de mexer na capa deste livro.
+  Future<void> setCover(int bookId, CoverImageData? cover) async {
+    final cs = covers;
+    if (cs == null) throw StateError('CoverStore indisponível');
+    final old = (await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull())?.coverFile;
+    final rel = cover == null ? null : await cs.save(bookId, cover);
+    await updateBook(bookId, BooksCompanion(coverFile: Value(rel)), edited: {BookRepository.coverField});
+    if (old != null && old != rel) await cs.deleteFile(old);
   }
 
   Future<void> setRating(int id, double? rating) => updateBook(id, BooksCompanion(rating: Value(rating)));

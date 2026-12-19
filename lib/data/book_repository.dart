@@ -79,6 +79,22 @@ class BookRepository {
         ),
       );
 
+  Future<List<BookRow>> allBooks() => db.select(db.books).get();
+
+  /// Campo de "editado pelo usuário" para a capa: escolhida/tirada à mão, as
+  /// buscas automáticas (pendentes, "buscar capas que faltam") não mexem.
+  static const coverField = 'coverUrl';
+
+  static bool coverEditedByUser(BookRow b) => decodeList(b.userEditedFields).contains(coverField);
+
+  Future<void> markCoverEdited(int id) async {
+    final row = await byId(id);
+    if (row == null) return;
+    final e = decodeList(row.userEditedFields).toSet()..add(coverField);
+    await (db.update(db.books)..where((b) => b.id.equals(id)))
+        .write(BooksCompanion(userEditedFields: Value(jsonEncode(e.toList()..sort()))));
+  }
+
   static List<String> decodeList(String json) =>
       (jsonDecode(json) as List).cast<String>();
 

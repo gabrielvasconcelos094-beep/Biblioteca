@@ -7,11 +7,15 @@ import 'package:provider/provider.dart';
 
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
 import '../../domain/snapshot.dart';
+import '../add_book/add_book_flow.dart';
 import 'book_detail_page.dart';
+import 'cover_picker.dart';
 
 /// Cadastro manual (sem ISBN ou sem dados na internet) e edição de dados.
 /// Campos editados entram em `user_edited_fields` (a busca tardia não os sobrescreve).
@@ -33,6 +37,70 @@ class _BookEditPageState extends State<BookEditPage> {
   bool _wishlist = false;
   BookRow? _orig;
   String? _isbnError;
+  // Capa escolhida nesta tela; só é gravada ao salvar.
+  CoverPick? _coverPick;
+
+  Future<void> _chooseCover() async {
+    final flow = context.read<AddBookFlow>();
+    final title = _c['title']!.text.trim();
+    final author = _c['authors']!.text.split(RegExp(r'[,;]')).first.trim();
+    final isbn = switch (_nz('isbn') == null ? null : parseManual(_nz('isbn')!)) {
+      IsbnAccepted(:final isbn) => isbn,
+      _ => null,
+    };
+    final hasCover = _coverPick != null ? !_coverPick!.remove : _orig?.coverFile != null;
+    final pick = await showCoverPicker(
+      context,
+      title: title.isEmpty ? 'Novo livro' : title,
+      edition: isbn == null ? null : () => flow.editionCoverUrls(isbn),
+      others: title.isEmpty ? null : () => flow.otherEditionCovers(title, author.isEmpty ? null : author),
+      hasCover: hasCover,
+    );
+    if (pick != null && mounted) setState(() => _coverPick = pick);
+  }
+
+  Widget _coverRow() {
+    final p = context.pal;
+    final pick = _coverPick;
+    final Widget img;
+    if (pick != null && pick.cover != null) {
+      img = ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Image.memory(pick.cover!.bytes, width: 72, height: 105, fit: BoxFit.cover),
+      );
+    } else if (pick == null && _orig != null && _orig!.coverFile != null) {
+      img = CoverImage(_orig!, width: 72, radius: 10);
+    } else {
+      img = Container(
+        width: 72,
+        height: 105,
+        decoration: BoxDecoration(color: p.primaryLight, borderRadius: BorderRadius.circular(10)),
+        child: const Icon(Icons.add_a_photo_outlined, color: Colors.white),
+      );
+    }
+    final has = pick != null ? !pick.remove : _orig?.coverFile != null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: _chooseCover,
+        child: Row(children: [
+          img,
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(has ? 'Trocar capa' : 'Adicionar capa',
+                  style: TextStyle(fontWeight: FontWeight.w700, color: p.primary, fontSize: 15)),
+              const SizedBox(height: 2),
+              Text('Fontes da internet, foto, galeria ou link',
+                  style: TextStyle(color: p.muted, fontSize: 12.5)),
+            ]),
+          ),
+          Icon(Icons.chevron_right, color: p.muted),
+        ]),
+      ),
+    );
+  }
 
   TextEditingController _ctl(String k, [String v = '']) => _c.putIfAbsent(k, () => TextEditingController(text: v));
 
@@ -116,6 +184,7 @@ class _BookEditPageState extends State<BookEditPage> {
         dueAt: Value(_dueAt),
       ));
       if (_wishlist) await store.setStatus(id, BookStatus.wishlist);
+      if (_coverPick?.cover != null) await store.setCover(id, _coverPick!.cover);
       if (!mounted) return;
       Navigator.pop(context);
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: id)));
@@ -152,6 +221,7 @@ class _BookEditPageState extends State<BookEditPage> {
         ),
         edited: edited,
       );
+      if (_coverPick != null) await store.setCover(o.id, _coverPick!.cover);
       if (!mounted) return;
       Navigator.pop(context);
     }
@@ -188,6 +258,7 @@ class _BookEditPageState extends State<BookEditPage> {
       body: Form(
         key: _form,
         child: ListView(padding: const EdgeInsets.all(16), children: [
+          _coverRow(),
           _field('title', 'Título *', required: true),
           _field('subtitle', 'Subtítulo'),
           _field('authors', 'Autores (separe por vírgula)'),

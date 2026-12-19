@@ -75,6 +75,9 @@ BookMetadata? mergeMetadata(
     languageCode: pick('languageCode', (m) => m.languageCode),
     description: pick('description', (m) => m.description),
     coverUrl: pick('coverUrl', (m) => m.coverUrl),
+    // Todas as capas oferecidas, na ordem de prioridade: se a primeira falhar
+    // no download (404, placeholder), o app tenta as seguintes.
+    coverUrls: dedupUrls([for (final f in ordered) ...f.metadata.allCoverUrls]),
     sources: sources,
   );
 }

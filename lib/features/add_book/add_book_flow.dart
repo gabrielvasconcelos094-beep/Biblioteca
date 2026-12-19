@@ -79,7 +79,59 @@ class AddBookFlow extends ChangeNotifier {
 
   void _emit(AddBookState s) {
     _state = s;
+    if (s.isbn != null &&
+        (s.phase == AddPhase.result ||
+            (s.phase == AddPhase.failed && s.failure == LookupFailure.notFound))) {
+      _resolveCover(s.isbn!, s.metadata);
+    }
     notifyListeners();
+  }
+
+  // ── capa ─────────────────────────────────────────────────────────────────
+  // A capa é resolvida AQUI, uma vez, e a prévia mostra exatamente os bytes que
+  // serão gravados (antes a prévia carregava uma URL e o salvamento baixava de
+  // novo — podia aparecer capa e gravar sem, ou o contrário).
+
+  CoverImageData? _autoCover;
+  bool _coverSearching = false;
+  String _coverKey = '';
+  int _coverJob = 0;
+  Future<void>? _coverFuture;
+  final _coverMemo = <String, Future<CoverImageData?>>{};
+
+  /// Melhor capa encontrada automaticamente para o ISBN em andamento.
+  CoverImageData? get autoCover => _autoCover;
+  bool get coverSearching => _coverSearching;
+
+  /// URLs que a busca automática tenta, na ordem (provedores → ISBN).
+  List<String> get coverUrls =>
+      _state.isbn == null ? const [] : coverCandidates(_state.isbn!, _state.metadata);
+
+  void _resolveCover(Isbn13 isbn, BookMetadata? m) {
+    final urls = coverCandidates(isbn, m);
+    final key = '${isbn.value}|${urls.join('|')}';
+    if (key == _coverKey) return;
+    _coverKey = key;
+    final job = ++_coverJob;
+    _coverSearching = true;
+    _coverFuture = () async {
+      final c = await covers.fetchFirst(urls, memo: _coverMemo);
+      if (job != _coverJob) return;
+      // Um provedor que chega depois pode trazer capa melhor; se a nova rodada
+      // não achar nada, fica a que já estava.
+      if (c != null) _autoCover = c;
+      _coverSearching = false;
+      notifyListeners();
+    }();
+  }
+
+  void _clearCover() {
+    _coverJob++;
+    _autoCover = null;
+    _coverSearching = false;
+    _coverKey = '';
+    _coverFuture = null;
+    _coverMemo.clear();
   }
 
   /// Idioma pré-preenchido: provedor → pista do grupo do ISBN.
@@ -89,6 +141,7 @@ class AddBookFlow extends ChangeNotifier {
   Future<void> start(Isbn13 isbn) async {
     final gen = ++_generation;
     await _sub?.cancel();
+    _clearCover();
     _emit(AddBookState(phase: AddPhase.checking, isbn: isbn));
 
     // 1) duplicata local
@@ -161,17 +214,53 @@ class AddBookFlow extends ChangeNotifier {
   }
 
   /// Confirma o que o usuário vê (já editado ou não) e grava.
-  Future<int> confirm(BookDraft draft, {String? coverUrl}) async {
+  ///
+  /// Capa: [cover] (escolhida pelo usuário) > capa automática já resolvida.
+  /// [noCover] = o usuário tirou a capa de propósito. Se a busca ainda não
+  /// achou nada, ela continua em segundo plano e a capa entra assim que vier.
+  Future<int> confirm(BookDraft draft, {CoverImageData? cover, bool noCover = false}) async {
     final id = await repo.insert(draft);
     if (draft.isbn13 != null) await repo.removePending(draft.isbn13!);
-    if (coverUrl != null) {
-      final rel = await covers.download(id, coverUrl);
-      if (rel != null) await repo.setCover(id, rel);
+    if (noCover) {
+      await repo.markCoverEdited(id);
+    } else if (cover != null) {
+      await repo.setCover(id, await covers.save(id, cover));
+      if (cover.source == null) await repo.markCoverEdited(id);
+    } else if (_autoCover != null) {
+      await repo.setCover(id, await covers.save(id, _autoCover!));
+    } else if (_state.isbn != null) {
+      final isbn = _state.isbn!;
+      final pending = _coverFuture;
+      final job = _coverJob;
+      final m = _state.metadata;
+      lateCover = () async {
+        // Espera a rodada em andamento. Só aproveita o resultado dela se ainda
+        // for deste livro (a folha fecha e o usuário pode já estar no próximo
+        // ISBN); senão, consulta de novo — provedores que não tinham
+        // respondido na hora de salvar podem trazer a capa.
+        await pending;
+        CoverImageData? c = _coverJob == job ? _autoCover : null;
+        if (c == null) {
+          BookMetadata? fresh;
+          try {
+            fresh = (await orchestrator.lookup(isbn).last).metadata;
+          } on Object {/* sem rede */}
+          c = await covers.fetchFirst(coverCandidates(isbn, fresh ?? m));
+        }
+        if (c == null) return;
+        final row = await repo.byId(id);
+        if (row == null || row.coverFile != null) return;
+        await repo.setCover(id, await covers.save(id, c));
+      }();
     }
     _emit(AddBookState(
         phase: AddPhase.saved, isbn: _state.isbn, savedBookId: id, lookupDone: true));
     return id;
   }
+
+  /// Busca de capa que ficou correndo depois de salvar (exposta para testes).
+  @visibleForTesting
+  Future<void>? lateCover;
 
   /// Offline/sem dados: grava SÓ o ISBN como `pending` (só por ação explícita).
   Future<int> saveWithIsbnOnly(Isbn13 isbn) async {
@@ -196,6 +285,7 @@ class AddBookFlow extends ChangeNotifier {
   Future<void> reset() async {
     _generation++;
     await _sub?.cancel();
+    _clearCover();
     _emit(const AddBookState());
   }
 
@@ -225,9 +315,9 @@ class AddBookFlow extends ChangeNotifier {
         continue;
       }
       await repo.applyLateMetadata(book, m);
-      if (book.coverFile == null && m.coverUrl != null) {
-        final rel = await covers.download(book.id, m.coverUrl!);
-        if (rel != null) await repo.setCover(book.id, rel);
+      if (book.coverFile == null && !BookRepository.coverEditedByUser(book)) {
+        final c = await covers.fetchFirst(coverCandidates(isbn, m));
+        if (c != null) await repo.setCover(book.id, await covers.save(book.id, c));
       }
       await repo.removePending(p.isbn13);
       done++;
@@ -235,8 +325,62 @@ class AddBookFlow extends ChangeNotifier {
     return done;
   }
 
+  /// Todas as URLs de capa conhecidas para uma edição: cache de consultas →
+  /// (se não houver capa no cache) nova consulta aos provedores → derivadas do ISBN.
+  Future<List<String>> editionCoverUrls(Isbn13 isbn) async {
+    if (_state.isbn == isbn && _state.metadata != null) return coverCandidates(isbn, _state.metadata);
+    final cached = await repo.freshCache(isbn);
+    final fromCache = <ProviderFound>[
+      for (final e in cached.entries)
+        if (providersById[e.key]?.parse(isbn, e.value) case final ProviderFound r) r,
+    ];
+    var m = mergeMetadata(isbn, fromCache, priority: orchestrator.priority);
+    if (m == null || m.allCoverUrls.isEmpty) {
+      try {
+        final last = await orchestrator.lookup(isbn).last;
+        for (final r in last.results.whereType<ProviderFound>()) {
+          await repo.putCache(isbn, r.providerId, r.rawPayload);
+        }
+        m = last.metadata ?? m;
+      } on Object {/* sem rede: fica com o que há */}
+    }
+    return coverCandidates(isbn, m);
+  }
+
+  /// Capas de outras edições (busca por título/autor no Google Books).
+  Future<List<List<String>>> otherEditionCovers(String title, String? author) async {
+    final g = providersById[GoogleBooksProvider.providerId];
+    if (g is! GoogleBooksProvider) return const [];
+    return g.searchCovers(title, author: author);
+  }
+
+  /// Procura capa para os livros com ISBN que estão sem capa (e cuja capa o
+  /// usuário não tirou de propósito). Usa o cache de consultas quando há;
+  /// senão consulta os provedores. Devolve quantas capas foram encontradas.
+  Future<int> findMissingCovers({void Function(int done, int total)? onProgress}) async {
+    final books = (await repo.allBooks())
+        .where((b) => b.isbn13 != null && b.coverFile == null && !BookRepository.coverEditedByUser(b))
+        .toList();
+    var found = 0;
+    for (var i = 0; i < books.length; i++) {
+      onProgress?.call(i, books.length);
+      final b = books[i];
+      final parsed = parseManual(b.isbn13!);
+      if (parsed is! IsbnAccepted) continue;
+      final c = await covers.fetchFirst(await editionCoverUrls(parsed.isbn));
+      if (c == null) continue;
+      final row = await repo.byId(b.id);
+      if (row == null || row.coverFile != null) continue;
+      await repo.setCover(b.id, await covers.save(b.id, c));
+      found++;
+    }
+    onProgress?.call(books.length, books.length);
+    return found;
+  }
+
   @override
   void dispose() {
+    _coverJob++; // descarta a busca de capa em andamento
     _sub?.cancel();
     super.dispose();
   }

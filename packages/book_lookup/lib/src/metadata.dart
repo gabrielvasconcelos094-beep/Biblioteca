@@ -17,6 +17,10 @@ final class BookMetadata {
   final String? description;
   final String? coverUrl;
 
+  /// Outras URLs de capa do mesmo provedor (tamanhos/variações), da melhor para
+  /// a pior. A primeira capa VÁLIDA vence no app ([coverCandidates]).
+  final List<String> coverUrls;
+
   /// Provedor de origem de cada campo (`title` → `google_books`…), para auditoria
   /// e para o "preenchimento tardio" não sobrescrever campos editados.
   final Map<String, String> sources;
@@ -32,8 +36,12 @@ final class BookMetadata {
     this.languageCode,
     this.description,
     this.coverUrl,
+    this.coverUrls = const [],
     this.sources = const {},
   });
+
+  /// [coverUrl] seguida de [coverUrls], sem repetição.
+  List<String> get allCoverUrls => dedupUrls([?coverUrl, ...coverUrls]);
 
   bool get hasTitle => title != null && title!.trim().isNotEmpty;
 
@@ -48,4 +56,13 @@ int? parseYear(String? raw) {
   if (m == null) return null;
   final y = int.parse(m.group(1)!);
   return y <= DateTime.now().year + 2 ? y : null;
+}
+
+/// Remove vazias e repetidas, preservando a ordem.
+List<String> dedupUrls(Iterable<String> urls) {
+  final seen = <String>{};
+  return [
+    for (final u in urls)
+      if (u.trim().isNotEmpty && seen.add(u.trim())) u.trim(),
+  ];
 }

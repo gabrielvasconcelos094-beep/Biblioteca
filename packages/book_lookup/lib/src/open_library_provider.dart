@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:isbn_core/isbn_core.dart';
 
+import 'cover_candidates.dart';
 import 'language_codes.dart';
 import 'metadata.dart';
 import 'provider.dart';
@@ -119,10 +120,19 @@ final class OpenLibraryProvider implements BookMetadataProvider {
     final desc = d['description'];
     final description = str(desc) ?? (desc is Map ? str(desc['value']) : null);
     final pages = d['number_of_pages'];
-    final hasCover = entry['thumbnail_url'] is String || d['covers'] is List;
-    final cover = hasCover
-        ? 'https://covers.openlibrary.org/b/isbn/${isbn.value}-L.jpg?default=false'
-        : null;
+    final coverIds = [
+      if (d['covers'] is List)
+        for (final c in d['covers'] as List)
+          if (c is int && c > 0) c,
+    ];
+    final hasCover = entry['thumbnail_url'] is String || coverIds.isNotEmpty;
+    final covers = hasCover
+        ? dedupUrls([
+            openLibraryIsbnCover(isbn),
+            for (final c in coverIds) 'https://covers.openlibrary.org/b/id/$c-L.jpg',
+          ])
+        : const <String>[];
+    final cover = covers.isEmpty ? null : covers.first;
     final year = parseYear(str(d['publish_date']));
     final title = str(d['title']);
     final subtitle = str(d['subtitle']);
@@ -140,6 +150,7 @@ final class OpenLibraryProvider implements BookMetadataProvider {
         languageCode: lang,
         description: description,
         coverUrl: cover,
+        coverUrls: covers,
         sources: {
           if (title != null) 'title': providerId,
           if (subtitle != null) 'subtitle': providerId,
