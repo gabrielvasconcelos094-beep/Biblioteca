@@ -365,6 +365,33 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('painel do plano atrasado não promete "ritmo"', (t) async {
+      t.view.physicalSize = const Size(1080, 2400);
+      t.view.devicePixelRatio = 2.75;
+      addTearDown(t.view.reset);
+      final mar1 = DateTime(2027, 3, 1, 10);
+      await t.runAsync(() async {
+        final x = await book('Xis', pages: 730);
+        await store.saveYearGoal(YearGoal(year: 2027, books: 1, bookIds: [x], setAt: DateTime(2026, 12, 19)));
+        await store.reload();
+      });
+      await t.pumpWidget(app(ReadingPlanPage(year: 2027, now: mar1)));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.text('59 dias atrasado'), findsOneWidget);
+      expect(find.text('páginas para fechar o ano em 31/12'), findsOneWidget);
+      expect(find.textContaining('ficar no ritmo'), findsNothing);
+      expect(find.text('Para sair do atraso: 11 págs/dia por 2 semanas.'), findsOneWidget);
+      expect(find.text('Em Xis, chegue à página 3.'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(app(GoalsPage(key: UniqueKey(), now: mar1)));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('Hoje: 3 págs para fechar o ano em 31/12'), findsOneWidget);
+      expect(find.textContaining('ficar no ritmo'), findsNothing);
+      expect(find.text('59 dias atrasado'), findsOneWidget, reason: 'cartão da meta usa o plano');
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('Metas anuais mostra ritmo, ficha do próximo ano e histórico', (t) async {
       t.view.physicalSize = const Size(1080, 2400);
       t.view.devicePixelRatio = 2.75;

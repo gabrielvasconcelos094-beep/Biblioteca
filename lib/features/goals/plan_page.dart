@@ -127,14 +127,20 @@ class _TodayHero extends StatelessWidget {
       body = _HeroLayout(
         kicker: 'Hoje',
         big: left > 0 ? '$left' : '✓',
-        unit: left > 0 ? (left == 1 ? 'página para ficar no ritmo' : 'páginas para ficar no ritmo') : 'meta de hoje cumprida!',
+        unit: left > 0
+            ? (plan.behind
+                  ? (left == 1 ? 'página para fechar o ano em 31/12' : 'páginas para fechar o ano em 31/12')
+                  : (left == 1 ? 'página para ficar no ritmo' : 'páginas para ficar no ritmo'))
+            : (plan.behind ? 'mínimo de hoje feito' : 'meta de hoje cumprida!'),
         lines: [
           if (c != null && target != null)
             target >= c.pages
                 ? 'Termine ${c.book.title}${plan.entries.indexOf(c) + 1 < plan.entries.length ? ' e comece o próximo' : ''}.'
                 : 'Em ${c.book.title}, chegue à página $target.',
           'Lidas hoje: ${plan.pagesToday} de ${plan.neededPerDay} · ≈ ${plan.minutesPerDay} min/dia',
-          if (left == 0 && plan.pagesToday > plan.neededPerDay)
+          if (plan.behind && plan.catchUpPerDay() != null)
+            'Para sair do atraso: ${plan.catchUpPerDay()} págs/dia por ${plan.catchUpDays == 14 ? '2 semanas' : '${plan.catchUpDays} dias'}.'
+          else if (left == 0 && plan.pagesToday > plan.neededPerDay)
             '${plan.pagesToday - plan.neededPerDay} páginas além — isso vira folga.',
         ],
         ring: plan.neededPerDay <= 0 ? 1 : (plan.pagesToday / plan.neededPerDay).clamp(0.0, 1.0),

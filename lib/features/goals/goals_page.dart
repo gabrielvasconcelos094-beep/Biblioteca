@@ -229,8 +229,10 @@ class _CurrentGoal extends StatelessWidget {
           if (!pace.reached && now.year == goal.year) ...[
             const SizedBox(height: 10),
             Text(
-              'No ritmo atual, você termina o ano com ${pace.projected} ${pace.projected == 1 ? 'livro' : 'livros'}. '
-              '${_remainingText(goal.books - pace.done, now)}',
+              usePlan
+                  ? _planProjection(plan)
+                  : 'No ritmo atual, você termina o ano com ${pace.projected} ${pace.projected == 1 ? 'livro' : 'livros'}. '
+                        '${_remainingText(goal.books - pace.done, now)}',
               style: TextStyle(color: p.muted, height: 1.35),
             ),
           ],
@@ -272,6 +274,18 @@ class _CurrentGoal extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Projeção em páginas, coerente com o andamento do plano.
+  static String _planProjection(YearPlan plan) {
+    final f = NumberFormat.decimalPattern('pt_BR');
+    final proj = plan.projectedFinish;
+    if (proj == null) return 'Faltam ${f.format(plan.remainingPages)} páginas: ${plan.neededPerDay} por dia até 31/12.';
+    if (!proj.isBefore(plan.end)) {
+      final short = (plan.remainingPages - plan.pace * plan.daysLeft).ceil();
+      return 'No ritmo atual, faltariam ${f.format(short)} páginas em 31/12. Para fechar: ${plan.neededPerDay} por dia.';
+    }
+    return 'No ritmo atual, você termina o plano em ${DateFormat('dd/MM').format(proj)}.';
   }
 
   static String _remainingText(int left, DateTime now) {
@@ -514,13 +528,7 @@ class _PlanButton extends StatelessWidget {
     final store = context.watch<LibraryStore>();
     final plan = buildPlan(store.snap, goal, now, pagesPerHour: store.pagesPerHour);
     final p = context.pal;
-    final line = !plan.started
-        ? '${plan.neededPerDay} págs/dia a partir de 1º de janeiro'
-        : plan.finished
-        ? 'Plano concluído!'
-        : plan.todayLeft > 0
-        ? 'Hoje: ${plan.todayLeft} págs para ficar no ritmo · ${plan.statusLabel.toLowerCase()}'
-        : 'Meta de hoje cumprida · ${plan.statusLabel.toLowerCase()}';
+    final line = plan.started && !plan.finished ? '${plan.todayShort} · ${plan.statusLabel.toLowerCase()}' : plan.todayShort;
     return Material(
       color: p.primary,
       borderRadius: BorderRadius.circular(16),

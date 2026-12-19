@@ -672,7 +672,7 @@ class _YearlyCard extends StatelessWidget {
               Text('$done ${done == 1 ? 'livro lido' : 'livros lidos'}${goal == 0 ? '.' : ' de $goal.'}', style: TextStyle(color: p.muted)),
               if (plan != null && plan.started && !plan.finished)
                 Text(
-                  plan.todayLeft > 0 ? 'Hoje: ${plan.todayLeft} págs · ${plan.statusLabel.toLowerCase()}' : 'Hoje: feito ✓ · ${plan.statusLabel.toLowerCase()}',
+                  '${plan.todayShort} · ${plan.statusLabel.toLowerCase()}',
                   style: TextStyle(color: p.primary, fontSize: 13, fontWeight: FontWeight.w600),
                 )
               else if (pace != null)

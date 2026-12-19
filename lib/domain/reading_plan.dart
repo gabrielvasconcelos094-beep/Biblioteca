@@ -224,6 +224,20 @@ class YearPlan {
 
   int get catchUpDays => math.min(14, daysLeft);
 
+  /// Atrasado em relação à linha do plano (então o "necessário por dia" só
+  /// fecha o ano em 31/12 — não recupera o atraso).
+  bool get behind => started && !over && aheadDays <= -1;
+
+  /// Frase curta de hoje, sem prometer "ritmo" quando se está atrasado.
+  String get todayShort {
+    if (!started) return '$neededPerDay págs/dia a partir de 1º de janeiro';
+    if (finished) return 'Plano concluído!';
+    if (todayLeft > 0) {
+      return behind ? 'Hoje: $todayLeft págs para fechar o ano em 31/12' : 'Hoje: $todayLeft págs para ficar no ritmo';
+    }
+    return behind ? 'Mínimo de hoje feito' : 'Meta de hoje cumprida';
+  }
+
   /// O livro da vez: o primeiro "lendo" da lista; senão o próximo a começar.
   PlanEntry? get current {
     for (final e in entries) {
@@ -264,7 +278,10 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
   final today = dayOf(now);
   final tomorrow = today.add(const Duration(days: 1));
 
-  final listIds = [for (final id in goal.bookIds) if (s.book(id) != null) id];
+  final listIds = [
+    for (final id in goal.bookIds)
+      if (s.book(id) != null) id,
+  ];
   final allEvents = <PageEvent>[]; // avanços desde o início do plano, dos livros que contam
   final entries = <PlanEntry>[];
 
@@ -365,8 +382,7 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
     dueMonths.add(d.year == year ? d.month : 12);
   }
   final months = [
-    for (var m = 1; m <= 12; m++)
-      MonthPlan(m, dueMonths.where((x) => x == m).length, totals(s, DateRange.month(year, m)).books),
+    for (var m = 1; m <= 12; m++) MonthPlan(m, dueMonths.where((x) => x == m).length, totals(s, DateRange.month(year, m)).books),
   ];
 
   // Ritmo real: últimos 30 dias (desde o início do plano, se mais recente).
