@@ -147,3 +147,21 @@ Somente consultas **realmente feitas** constam aqui.
 | Verificar como no calendário: capturas `VISUAL=1` de cada passo com histórico de 2026 no seed, ler os PNGs e corrigir o que estiver estranho antes do build | **Aceita** — `test/goals_golden_test.dart` (12 capturas). Corrigido pelo que se viu: estilos de texto de botão e de seleção de idioma que descartavam a fonte do tema, "Faltaram 1" → "Faltou 1", "Falta 1: um a cada…" → "Falta 1 livro, e ainda há N dias no ano.", extras cortados na ficha (forma curta + redução automática), frase de duas linhas fora da pauta |
 | Rodar analyze e testes, subir para `1.4.0+5`, build, `apksigner`/`aapt2` e conferir as bibliotecas nativas antes de enviar | **Aceita** |
 | Dizer claramente ao usuário que a comemoração e o fluxo só foram conferidos em renderizações e testes, não em aparelho | **Aceita** — registrado em `docs/STATUS.md` |
+
+---
+
+## Consulta extra — Plano de leitura: escolher os livros da meta (v1.5.0)
+
+**Etapa:** o usuário achou a cerimônia "muito simples": quer escolher os livros da meta e ter estatísticas (páginas por dia para terminar, adiantado ou atrasado e outras ajudas), "pensando à frente".
+**Plano apresentado:** lista ordenada por ano, cálculo do plano em funções puras, passo de escolha na cerimônia, painel do plano, atalhos no Início e no detalhe do livro.
+
+| Orientação do Advisor | Decisão / resultado |
+|---|---|
+| Guardar a lista como configuração ordenada (`goal_yearly_list_<ano>`), sem tabela nova; filtrar livros apagados | **Aceita** |
+| Cuidado: em `toSettings`, `null` apaga a chave; o caminho de edição e `setYearGoalBooks` precisam preservar a lista; testar | **Aceita** — `copyWith`; testes "ajustar preserva a lista" (widget) e "mudar o número não apaga a lista" (domínio). O teste achou um bug: duas mudanças seguidas na lista liam o snapshot antigo; as funções agora recarregam antes de ler |
+| Cálculo em páginas (contínuas), não em livros: restante por livro, vagas livres pela média, páginas/dia, adiantado/atrasado em dias, ritmo real de 30 dias, previsão de término, recuperação, prazos por livro, meta de hoje | **Aceita** — `lib/domain/reading_plan.dart` |
+| Verificar se `setCurrentPage` cria sessão; se não, as sessões subcontam e é preciso outra fonte | **Verificado: não cria.** Decisão própria (a orientação pedia uma alternativa): tabela `page_marks` (banco v3) com cada avanço de página datado; entra no backup; teste de migração v2→v3. O que não tem data entra na conclusão |
+| Dezembro com meta do ano seguinte: mostrar só a prévia, sem adiantado/atrasado; livro lido no ano anterior não conta; livros fora da lista contam como vagas/bônus | **Aceita** — testado com datas fixas |
+| UI em ordem: passo "Monte sua lista" (seletor com filtros e ISBN, ordem arrastável, total vivo, alerta de realismo), depois o painel, depois Início/detalhe | **Aceita** — os três feitos |
+| Capturas `VISUAL=1` do seletor e do painel, ler os PNGs | **Aceita** — corrigido pelo que se viu: filtros ilegíveis (cor do tema), "✓" sem glifo na fonte, rótulos "0/1" confusos no mês a mês, selo "começar já" poluindo a lista, cartão da meta com ritmo em livros contradizendo o plano em páginas |
+| Versão 1.5.0+6; dizer que nada foi testado em aparelho | **Aceita** |

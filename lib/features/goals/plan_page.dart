@@ -8,7 +8,6 @@ import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
-import '../../domain/stats.dart' show dayOf;
 import '../../domain/reading_plan.dart';
 import '../books/book_detail_page.dart';
 import 'goal_widgets.dart';
@@ -174,10 +173,13 @@ class _HeroLayout extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  big,
-                  style: const TextStyle(color: Colors.white, fontSize: 64, fontWeight: FontWeight.w900, height: 1.05),
-                ),
+                if (big == '✓')
+                  const Icon(Icons.check_circle_rounded, color: GoalColors.gold, size: 66)
+                else
+                  Text(
+                    big,
+                    style: const TextStyle(color: Colors.white, fontSize: 64, fontWeight: FontWeight.w900, height: 1.05),
+                  ),
                 Text(
                   unit,
                   style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
@@ -632,11 +634,7 @@ class _EntryRow extends StatelessWidget {
         !plan.started ? null : (slack >= 0 ? 'no prazo' : '${-slack} d atrasado'),
         slack >= 0 ? _green : _red,
       ),
-      EntryState.upcoming => (
-        '${e.estimated ? '≈ ' : ''}${e.pages} págs · começar até ${fmtDay(e.startBy)}',
-        plan.started && dayOf(plan.now).isAfter(e.startBy) ? 'começar já' : null,
-        GoalColors.stamp,
-      ),
+      EntryState.upcoming => ('${e.estimated ? '≈ ' : ''}${e.pages} págs · começar até ${fmtDay(e.startBy)}', null, null),
       EntryState.gaveUp => ('Abandonado — abriu uma vaga livre', null, null),
     };
     return InkWell(
@@ -757,8 +755,8 @@ class _Months extends StatelessWidget {
             spacing: 14,
             runSpacing: 4,
             children: [
-              _Legend(color: p.primary.withValues(alpha: .25), label: 'previstos'),
-              _Legend(color: p.primary, label: 'lidos'),
+              _Legend(color: p.primary.withValues(alpha: .25), label: 'livros com prazo no mês'),
+              _Legend(color: p.primary, label: 'livros lidos'),
             ],
           ),
           const SizedBox(height: 12),
@@ -776,10 +774,7 @@ class _Months extends StatelessWidget {
                           height: 14,
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(
-                              m.done > 0 || m.planned > 0 ? '${m.done}/${m.planned}' : '',
-                              style: TextStyle(color: p.muted, fontSize: 9.5),
-                            ),
+                            child: Text(m.done > 0 ? '${m.done}' : '', style: TextStyle(color: p.muted, fontSize: 9.5)),
                           ),
                         ),
                         const SizedBox(height: 2),

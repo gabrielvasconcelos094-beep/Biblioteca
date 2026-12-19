@@ -14,6 +14,7 @@ import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/features/goals/goal_ceremony_page.dart';
 import 'package:biblioteca/features/goals/goal_widgets.dart';
 import 'package:biblioteca/features/goals/goals_page.dart';
+import 'package:biblioteca/features/goals/plan_page.dart';
 import 'package:biblioteca/features/home/home_page.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -39,6 +40,7 @@ void main() {
   late Directory dir;
   const fonts = '/home/user/sdk/flutter/bin/cache/artifacts/material_fonts';
   final dec19 = DateTime(2026, 12, 19, 10);
+  final unreadIds = <String, int>{};
 
   setUpAll(() async {
     await initializeDateFormatting('pt_BR');
@@ -80,6 +82,23 @@ void main() {
       final id = await repo.insert(BookDraft(
           isbn13: null, title: 'Livro de 2025 $i', authors: const ['A'], languageCode: 'pt', pageCount: 220, status: MetadataStatus.manual));
       await store.setStatus(id, BookStatus.done, now: DateTime(2025, 2 + i, 10, 21));
+    }
+    // Livros ainda não lidos (candidatos ao plano de 2027).
+    const unread = [
+      ('O Nome do Vento', 'pt', 656, 'notStarted'),
+      ('Ensaio sobre a Cegueira', 'pt', 312, 'wish'),
+      ('Persépolis', 'pt', 352, 'wish'),
+      ('Middlemarch', 'en', 880, 'notStarted'),
+      ('A Revolução dos Bichos', 'pt', 152, 'reading'),
+      ('Quarto de Despejo', 'pt', 0, 'notStarted'),
+      ('Pedro Páramo', 'es', 128, 'wish'),
+    ];
+    for (final (t, lang, pages, st) in unread) {
+      final id = await repo.insert(BookDraft(
+          isbn13: null, title: t, authors: const ['Autor'], languageCode: lang, pageCount: pages == 0 ? null : pages, status: MetadataStatus.manual));
+      unreadIds[t] = id;
+      if (st == 'wish') await store.setStatus(id, BookStatus.wishlist);
+      if (st == 'reading') await store.setCurrentPage(id, 40, now: DateTime(2026, 12, 15, 21));
     }
     await store.saveYearGoal(const YearGoal(year: 2025, books: 10));
     await store.saveYearGoal(const YearGoal(year: 2026, books: 12, pages: 3000));
@@ -149,6 +168,23 @@ void main() {
 
     await t.tap(find.text('Continuar'));
     await settle(t);
+    await shot('meta_2b_lista_vazia');
+    await t.tap(find.text('Escolher livros'));
+    await settle(t);
+    for (final b in ['A Revolução dos Bichos', 'Ensaio sobre a Cegueira', 'O Nome do Vento', 'Persépolis', 'Quarto de Despejo']) {
+      await t.tap(find.text(b));
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    await settle(t);
+    await shot('meta_2c_seletor');
+    await t.tap(find.text('Pronto'));
+    await settle(t);
+    await shot('meta_2d_lista');
+    await t.drag(find.byType(Scrollable).at(2), const Offset(0, -700));
+    await t.pump(const Duration(milliseconds: 500));
+    await shot('meta_2d_lista_baixo');
+    await t.tap(find.text('Continuar'));
+    await settle(t);
     for (var i = 0; i < 3; i++) {
       await t.tap(find.byType(Switch).at(i));
       await t.pump(const Duration(milliseconds: 300));
@@ -198,6 +234,48 @@ void main() {
     await t.drag(find.byType(ListView), const Offset(0, -1400));
     await t.pump(const Duration(milliseconds: 500));
     await shot('meta_pagina_baixo');
+    await finish(t);
+  });
+
+  testWidgets('plano', skip: !visual, (t) async {
+    phone(t);
+    final jun15 = DateTime(2027, 6, 15, 20);
+    await t.runAsync(() async {
+      final ids = [for (final b in ['A Revolução dos Bichos', 'Ensaio sobre a Cegueira', 'O Nome do Vento', 'Persépolis', 'Middlemarch', 'Quarto de Despejo']) unreadIds[b]!];
+      await store.saveYearGoal(YearGoal(year: 2027, books: 10, bookIds: ids, motto: 'ler mais clássicos', setAt: dec19));
+      // Revolução dos Bichos: terminado em janeiro; Ensaio: terminado em março.
+      await store.setCurrentPage(ids[0], 152, now: DateTime(2027, 1, 12, 21));
+      await store.setCurrentPage(ids[1], 120, now: DateTime(2027, 2, 10, 21));
+      await store.setCurrentPage(ids[1], 312, now: DateTime(2027, 3, 20, 21));
+      // O Nome do Vento: em andamento.
+      for (var d = 0; d < 20; d++) {
+        await store.setCurrentPage(ids[2], 20 + d * 14, now: DateTime(2027, 5, 20 + (d ~/ 2), 21));
+      }
+      await store.addSession(ids[2], startedAt: DateTime(2027, 6, 15, 7), seconds: 1500, startPage: 286, endPage: 300);
+      // Um fora da lista preenche uma vaga.
+      final extra = await BookRepository(db).insert(BookDraft(
+          isbn13: null, title: 'Fora da lista', authors: const ['A'], languageCode: 'pt', pageCount: 200, status: MetadataStatus.manual));
+      await store.setStatus(extra, BookStatus.done, now: DateTime(2027, 4, 2, 21));
+      await store.reload();
+    });
+    await t.pumpWidget(app(ReadingPlanPage(key: UniqueKey(), year: 2027, now: jun15)));
+    await settle(t);
+    await shot('plano_1_topo');
+    await t.drag(find.byType(ListView), const Offset(0, -640));
+    await t.pump(const Duration(milliseconds: 500));
+    await shot('plano_2_meio');
+    await t.drag(find.byType(ListView), const Offset(0, -700));
+    await t.pump(const Duration(milliseconds: 500));
+    await shot('plano_3_roteiro');
+    await t.drag(find.byType(ListView), const Offset(0, -1400));
+    await t.pump(const Duration(milliseconds: 500));
+    await shot('plano_4_meses');
+    await t.pumpWidget(app(ReadingPlanPage(key: UniqueKey(), year: 2027, now: dec19)));
+    await settle(t);
+    await shot('plano_0_antes');
+    await t.pumpWidget(app(GoalsPage(now: jun15)));
+    await settle(t);
+    await shot('plano_metas');
     await finish(t);
   });
 }

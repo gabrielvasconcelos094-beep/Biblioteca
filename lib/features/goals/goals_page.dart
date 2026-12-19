@@ -164,7 +164,11 @@ class _CurrentGoal extends StatelessWidget {
     final pace = goalPace(s, goal.year, goal.books, now);
     final m = totals(s, DateRange.year(goal.year));
     final fmtN = NumberFormat.decimalPattern('pt_BR');
-    final paceColor = pace.reached || pace.ahead >= 0 ? const Color(0xFF2E7D5B) : const Color(0xFFB8432F);
+    // O andamento vem do plano (páginas): livros "pulam" e dariam outro número.
+    final plan = buildPlan(s, goal, now, pagesPerHour: store.pagesPerHour);
+    final usePlan = plan.started && !plan.over && !pace.reached;
+    final ok = usePlan ? plan.aheadDays >= 0 : (pace.reached || pace.ahead >= 0);
+    final paceColor = ok ? const Color(0xFF2E7D5B) : const Color(0xFFB8432F);
     return SoftCard(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -195,14 +199,14 @@ class _CurrentGoal extends StatelessWidget {
                     Row(
                       children: [
                         Icon(
-                          pace.reached ? Icons.emoji_events : (pace.ahead >= 0 ? Icons.trending_up : Icons.trending_down),
+                          pace.reached ? Icons.emoji_events : (ok ? Icons.trending_up : Icons.trending_down),
                           size: 18,
                           color: paceColor,
                         ),
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
-                            pace.label,
+                            usePlan ? plan.statusLabel : pace.label,
                             style: TextStyle(color: paceColor, fontWeight: FontWeight.w700),
                           ),
                         ),

@@ -351,16 +351,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
     final sum = summarizeSelection(s, _sel, _sel.length, widget.year, store.pagesPerHour);
     Widget chip(String label, _Filter f) => Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: _f == f,
-        onSelected: (_) => setState(() => _f = f),
-        selectedColor: GoalColors.gold,
-        backgroundColor: Colors.white.withValues(alpha: .08),
-        labelStyle: TextStyle(color: _f == f ? GoalColors.ink : Colors.white, fontWeight: FontWeight.w600),
-        side: BorderSide.none,
-        showCheckmark: false,
-      ),
+      child: _Pill(label: label, on: _f == f, onTap: () => setState(() => _f = f)),
     );
     return Scaffold(
       backgroundColor: p.primaryDark,
@@ -412,15 +403,11 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
                   for (final c in s.collections)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
-                        label: Text(c.name),
-                        selected: _collection == c.id,
-                        onSelected: (v) => setState(() => _collection = v ? c.id : null),
-                        selectedColor: Colors.white24,
-                        backgroundColor: Colors.transparent,
-                        checkmarkColor: Colors.white,
-                        labelStyle: const TextStyle(color: Colors.white70, fontSize: 13),
-                        side: const BorderSide(color: Colors.white24),
+                      child: _Pill(
+                        label: c.name,
+                        on: _collection == c.id,
+                        outlined: true,
+                        onTap: () => setState(() => _collection = _collection == c.id ? null : c.id),
                       ),
                     ),
                 ],
@@ -647,4 +634,38 @@ Future<void> togglePlanBook(BuildContext context, int year, int bookId) async {
     await store.addToYearGoalList(year, bookId);
     if (context.mounted) toast(context, 'Adicionado à meta de $year.');
   }
+}
+
+class _Pill extends StatelessWidget {
+  final String label;
+  final bool on;
+  final bool outlined;
+  final VoidCallback onTap;
+  const _Pill({required this.label, required this.on, required this.onTap, this.outlined = false});
+  @override
+  Widget build(BuildContext context) => Semantics(
+    selected: on,
+    button: true,
+    child: Material(
+      color: on
+          ? (outlined ? Colors.white24 : GoalColors.gold)
+          : (outlined ? Colors.transparent : Colors.white.withValues(alpha: .10)),
+      shape: StadiumBorder(side: outlined ? const BorderSide(color: Colors.white24) : BorderSide.none),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: on && !outlined ? GoalColors.ink : Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: outlined ? 13 : 14,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
