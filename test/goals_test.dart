@@ -254,6 +254,51 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('ajustar uma meta selada preserva extras, frase e nome', (t) async {
+      t.view.physicalSize = const Size(1080, 2400);
+      t.view.devicePixelRatio = 2.75;
+      addTearDown(t.view.reset);
+      await t.runAsync(() async {
+        await finished(10, 2026);
+        await store.saveYearGoal(
+          YearGoal(year: 2027, books: 16, pages: 4000, hours: 90, langCode: 'en', langBooks: 3, motto: 'clássicos', setAt: dec19),
+        );
+        await store.setReaderName('Gabriel');
+        await store.reload();
+      });
+      await t.pumpWidget(app(GoalCeremonyPage(year: 2027, editing: true, now: dec19)));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.text('Quantos livros você quer ler em 2027?'), findsOneWidget, reason: 'edição começa no número');
+      expect(find.text('16'), findsWidgets);
+      for (var i = 0; i < 2; i++) {
+        await t.tap(find.text('Continuar'));
+        await t.pump(const Duration(milliseconds: 600));
+        await t.pump(const Duration(milliseconds: 600));
+      }
+      final g = await t.startGesture(t.getCenter(find.byType(HoldToConfirm)));
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump(const Duration(milliseconds: 700));
+      await g.up();
+      for (var i = 0; i < 6; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+        await t.pump(const Duration(milliseconds: 200));
+      }
+      await t.runAsync(() => store.reload());
+      final goal = store.yearGoal(2027, now: dec19)!;
+      expect(goal.books, 16);
+      expect(goal.pages, 4000);
+      expect(goal.hours, 90);
+      expect(goal.langCode, 'en');
+      expect(goal.langBooks, 3);
+      expect(goal.motto, 'clássicos');
+      expect(store.readerName, 'Gabriel');
+      await t.pump(const Duration(seconds: 4));
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('Metas anuais mostra ritmo, ficha do próximo ano e histórico', (t) async {
       t.view.physicalSize = const Size(1080, 2400);
       t.view.devicePixelRatio = 2.75;
