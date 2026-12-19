@@ -11,6 +11,7 @@ import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/features/goals/goal_ceremony_page.dart';
 import 'package:biblioteca/features/goals/goal_widgets.dart';
 import 'package:biblioteca/features/goals/goals_page.dart';
+import 'package:biblioteca/features/goals/plan_page.dart';
 import 'package:biblioteca/services/backup.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -190,9 +191,13 @@ void main() {
       t.view.physicalSize = const Size(1080, 2400);
       t.view.devicePixelRatio = 2.75;
       addTearDown(t.view.reset);
+      late int torto, hobbit;
       await t.runAsync(() async {
         await store.saveYearGoal(const YearGoal(year: 2026, books: 12));
         await finished(10, 2026);
+        torto = await book('Torto Arado', pages: 264);
+        hobbit = await book('The Hobbit', pages: 310, lang: 'en');
+        await store.reload();
       });
       await t.pumpWidget(app(GoalCeremonyPage(year: 2027, now: dec19)));
       await t.pump(const Duration(milliseconds: 500));
@@ -207,6 +212,25 @@ void main() {
       await t.tap(find.byTooltip('Mais um')); // 16
       await t.pump(const Duration(milliseconds: 300));
       expect(find.text('16'), findsWidgets);
+      await t.tap(find.text('Continuar'));
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump(const Duration(milliseconds: 600));
+
+      // passo da lista: escolhe The Hobbit e depois Torto Arado (ordem do toque)
+      expect(find.text('Quais livros vão fazer parte de 2027?'), findsOneWidget);
+      await t.tap(find.text('Escolher livros'));
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump(const Duration(milliseconds: 600));
+      await t.tap(find.text('The Hobbit'));
+      await t.pump(const Duration(milliseconds: 200));
+      await t.tap(find.text('Torto Arado'));
+      await t.pump(const Duration(milliseconds: 200));
+      expect(find.text('2 livros'), findsOneWidget);
+      await t.tap(find.text('Pronto'));
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.text('livros escolhidos de 16'), findsOneWidget);
+      expect(find.textContaining('14 vagas livres'), findsOneWidget);
       await t.tap(find.text('Continuar'));
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));
@@ -245,6 +269,7 @@ void main() {
       expect(goal.langBooks, 4);
       expect(goal.motto, 'ler mais clássicos');
       expect(goal.setAt, dec19);
+      expect(goal.bookIds, [hobbit, torto]);
       expect(store.readerName, 'Gabriel');
       expect(store.yearGoal(2026, now: dec19)!.books, 12, reason: '2026 intacta');
       expect(find.text('Meta de 2027 selada!'), findsOneWidget);
@@ -261,7 +286,17 @@ void main() {
       await t.runAsync(() async {
         await finished(10, 2026);
         await store.saveYearGoal(
-          YearGoal(year: 2027, books: 16, pages: 4000, hours: 90, langCode: 'en', langBooks: 3, motto: 'clássicos', setAt: dec19),
+          YearGoal(
+            year: 2027,
+            books: 16,
+            pages: 4000,
+            hours: 90,
+            langCode: 'en',
+            langBooks: 3,
+            motto: 'clássicos',
+            setAt: dec19,
+            bookIds: [await book('Primeiro'), await book('Segundo')],
+          ),
         );
         await store.setReaderName('Gabriel');
         await store.reload();
@@ -270,7 +305,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 500));
       expect(find.text('Quantos livros você quer ler em 2027?'), findsOneWidget, reason: 'edição começa no número');
       expect(find.text('16'), findsWidgets);
-      for (var i = 0; i < 2; i++) {
+      final listBefore = store.yearGoal(2027, now: dec19)!.bookIds;
+      for (var i = 0; i < 3; i++) {
         await t.tap(find.text('Continuar'));
         await t.pump(const Duration(milliseconds: 600));
         await t.pump(const Duration(milliseconds: 600));
@@ -292,8 +328,38 @@ void main() {
       expect(goal.langCode, 'en');
       expect(goal.langBooks, 3);
       expect(goal.motto, 'clássicos');
+      expect(goal.bookIds, listBefore, reason: 'a lista sobrevive à edição');
       expect(store.readerName, 'Gabriel');
       await t.pump(const Duration(seconds: 4));
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('painel do plano: hoje, adiantado, previsão e roteiro', (t) async {
+      t.view.physicalSize = const Size(1080, 2400);
+      t.view.devicePixelRatio = 2.75;
+      addTearDown(t.view.reset);
+      final mar1 = DateTime(2027, 3, 1, 10);
+      await t.runAsync(() async {
+        final a = await book('Alfa', pages: 365), b = await book('Beta', pages: 365);
+        await store.setCurrentPage(a, 100, now: DateTime(2027, 1, 10));
+        await store.setCurrentPage(a, 120, now: DateTime(2027, 2, 28));
+        await store.saveYearGoal(YearGoal(year: 2027, books: 2, bookIds: [a, b], setAt: DateTime(2026, 12, 19)));
+        await store.reload();
+      });
+      await t.pumpWidget(app(ReadingPlanPage(year: 2027, now: mar1)));
+      await t.pump(const Duration(milliseconds: 500));
+      // 730 págs, 120 lidas, linha reta 118 → 2 págs à frente (1 dia)
+      expect(find.text('1 dia adiantado'), findsOneWidget);
+      expect(find.text('+2 páginas em relação à linha do plano'), findsOneWidget);
+      expect(find.text('Em Alfa, chegue à página 122.'), findsOneWidget);
+      expect(find.text('120 / 730'), findsOneWidget);
+      expect(find.text('2 págs/dia'), findsOneWidget);
+      await t.drag(find.byType(ListView), const Offset(0, -900));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Pág. 120 de 365 · prazo 02/07'), findsOneWidget);
+      expect(find.text('365 págs · começar até 03/07'), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 1));
@@ -315,8 +381,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 500));
       expect(find.text('Meta de 2026'), findsOneWidget);
       expect(find.text('Sua ficha de 2027'), findsOneWidget);
-      await t.drag(find.byType(ListView), const Offset(0, -2000));
-      await t.pump(const Duration(milliseconds: 500));
+      await t.scrollUntilVisible(find.text('11 de 10 — meta batida'), 400, scrollable: find.byType(Scrollable).first);
+      await t.pump(const Duration(milliseconds: 300));
       expect(find.text('11 de 10 — meta batida'), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());

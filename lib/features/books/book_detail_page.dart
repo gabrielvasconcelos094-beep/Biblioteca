@@ -10,7 +10,9 @@ import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
 import '../../domain/snapshot.dart';
+import '../../domain/reading_plan.dart';
 import '../goals/goals_page.dart';
+import '../goals/plan_widgets.dart';
 import '../notes/note_edit_page.dart';
 import '../organize/organize_pages.dart';
 import '../shelves/shelves_page.dart';
@@ -96,6 +98,7 @@ class BookDetailPage extends StatelessWidget {
           const SizedBox(height: 10),
           _ProgressCard(book: b),
         ],
+        _PlanMembership(book: b, status: status),
         const SizedBox(height: 10),
         Card(
           child: Column(children: [
@@ -400,4 +403,52 @@ Future<void> addManualSession(BuildContext context, int bookId) async {
   final ep = int.tryParse(end.text.trim()) ?? sp;
   if (m <= 0) return;
   await store.addSession(bookId, startedAt: when, seconds: m * 60, startPage: sp, endPage: ep < sp ? sp : ep);
+}
+
+/// "Na meta de AAAA": entra ou sai da lista do plano (ano corrente e próximo).
+class _PlanMembership extends StatelessWidget {
+  final BookRow book;
+  final BookStatus status;
+  const _PlanMembership({required this.book, required this.status});
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    final now = DateTime.now();
+    final p = context.pal;
+    final rows = <Widget>[];
+    for (final y in [now.year, now.year + 1]) {
+      final g = store.yearGoal(y, now: now);
+      if (g == null) continue;
+      final inList = g.bookIds.contains(book.id);
+      if (!inList && (status == BookStatus.done || status == BookStatus.gaveUp) && y == now.year) continue;
+      String sub;
+      if (inList) {
+        final plan = buildPlan(store.snap, g, now, pagesPerHour: store.pagesPerHour);
+        final e = plan.entries.where((x) => x.book.id == book.id).firstOrNull;
+        final pos = g.bookIds.indexOf(book.id) + 1;
+        sub = e == null
+            ? '$posº da lista'
+            : e.state == EntryState.done
+            ? '$posº da lista · lido'
+            : '$posº da lista · prazo ${fmtDay(e.dueBy)}';
+      } else {
+        sub = 'Adicionar ao roteiro de $y';
+      }
+      rows.add(
+        SwitchListTile(
+          dense: true,
+          secondary: Icon(Icons.route, color: p.primary),
+          title: Text('Na meta de $y', style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(sub),
+          value: inList,
+          onChanged: (_) => togglePlanBook(context, y, book.id),
+        ),
+      );
+    }
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Card(child: Column(children: rows)),
+    );
+  }
 }

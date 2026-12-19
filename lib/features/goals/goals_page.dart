@@ -10,7 +10,9 @@ import '../../data/library_store.dart';
 import '../../domain/goals.dart';
 import '../../domain/stats.dart';
 import 'goal_ceremony_page.dart';
+import '../../domain/reading_plan.dart';
 import 'goal_widgets.dart';
+import 'plan_page.dart';
 
 /// Abre a cerimônia da meta do [year].
 Future<void> openGoalCeremony(BuildContext context, int year, {bool editing = false}) => Navigator.of(context).push(
@@ -71,7 +73,7 @@ class GoalsPage extends StatelessWidget {
                 highlight: true,
               )
             else
-              _NextGoal(goal: next),
+              _NextGoal(goal: next, now: t),
           ],
           if (history.isNotEmpty) ...[
             const SizedBox(height: 22),
@@ -245,7 +247,9 @@ class _CurrentGoal extends StatelessWidget {
               style: TextStyle(fontStyle: FontStyle.italic, color: p.text, fontSize: 15),
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
+          _PlanButton(goal: goal, now: now),
+          const SizedBox(height: 4),
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             spacing: 8,
@@ -331,7 +335,8 @@ Future<void> _confirmRemove(BuildContext context, int year) async {
 
 class _NextGoal extends StatelessWidget {
   final YearGoal goal;
-  const _NextGoal({required this.goal});
+  final DateTime now;
+  const _NextGoal({required this.goal, required this.now});
   @override
   Widget build(BuildContext context) {
     final store = context.watch<LibraryStore>();
@@ -359,12 +364,21 @@ class _NextGoal extends StatelessWidget {
             year: goal.year,
             books: goal.books,
             reader: store.readerName,
-            lines: ['Ritmo: ${plan.everyText}', if (extras.isNotEmpty) 'Além: $extras'],
+            lines: [
+              if (goal.bookIds.isEmpty)
+                'Ritmo: ${plan.everyText}'
+              else
+                'Roteiro: ${goal.bookIds.length} escolhido${goal.bookIds.length == 1 ? '' : 's'} · '
+                    '${summarizeSelection(store.snap, goal.bookIds, goal.books, goal.year, store.pagesPerHour).perDay} pág/dia',
+              if (extras.isNotEmpty) 'Além: $extras',
+            ],
             motto: goal.motto,
             stamped: goal.setAt != null,
             sealedOn: goal.setAt == null ? null : DateFormat('dd/MM/yy').format(goal.setAt!),
           ),
         ),
+        const SizedBox(height: 14),
+        _PlanButton(goal: goal, now: now),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           spacing: 8,
@@ -484,4 +498,54 @@ Future<void> maybeCelebrateYearGoal(BuildContext context) async {
       ],
     ),
   );
+}
+
+/// Botão do plano com a linha de hoje ("Hoje: 18 págs · 3 dias adiantado").
+class _PlanButton extends StatelessWidget {
+  final YearGoal goal;
+  final DateTime now;
+  const _PlanButton({required this.goal, required this.now});
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    final plan = buildPlan(store.snap, goal, now, pagesPerHour: store.pagesPerHour);
+    final p = context.pal;
+    final line = !plan.started
+        ? '${plan.neededPerDay} págs/dia a partir de 1º de janeiro'
+        : plan.finished
+        ? 'Plano concluído!'
+        : plan.todayLeft > 0
+        ? 'Hoje: ${plan.todayLeft} págs para ficar no ritmo · ${plan.statusLabel.toLowerCase()}'
+        : 'Meta de hoje cumprida · ${plan.statusLabel.toLowerCase()}';
+    return Material(
+      color: p.primary,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => openReadingPlan(context, goal.year, now: now),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          child: Row(
+            children: [
+              const Icon(Icons.route, color: Colors.white),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Plano de leitura de ${goal.year}',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
+                    ),
+                    Text(line, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: Colors.white),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

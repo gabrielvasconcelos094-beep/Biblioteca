@@ -14,7 +14,10 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/goals.dart';
+import '../../domain/reading_plan.dart';
 import 'goal_widgets.dart';
+import 'plan_page.dart';
+import 'plan_widgets.dart';
 
 /// A cerimônia de definir a meta de leitura de um ano, em passos de tela cheia:
 /// 0 · retrospectiva do ano anterior · 1 · quantos livros · 2 · metas extras
@@ -45,6 +48,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
   late final TextEditingController _motto;
   late final TextEditingController _name;
   bool _sealed = false;
+  late List<int> _list;
   final _ticketKey = GlobalKey();
   final _fmtN = NumberFormat.decimalPattern('pt_BR');
 
@@ -65,6 +69,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
     _lang = existing?.langCode ?? _suggestLanguage();
     _langBooks = existing?.langBooks ?? (_books ~/ 4).clamp(1, _books);
     _daily = store.dailyGoalMinutes <= 0 ? _round(plan.minutesPerDay, 5) : store.dailyGoalMinutes;
+    _list = [...?existing?.bookIds];
     _motto = TextEditingController(text: existing?.motto ?? '');
     _name = TextEditingController(text: store.readerName);
     _step = widget.editing ? 1 : 0;
@@ -117,7 +122,8 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
     await store.saveYearGoal(
       YearGoal(
         year: widget.year,
-        books: _books,
+        books: _list.length > _books ? _list.length : _books,
+        bookIds: _list,
         pages: _pagesOn ? _pages : null,
         hours: _hoursOn ? _hours : null,
         langCode: _langOn ? _lang : null,
@@ -130,7 +136,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
     await store.setReaderName(_name.text);
     if (!mounted) return;
     setState(() => _sealed = true);
-    _go(4);
+    _go(5);
   }
 
   Future<void> _share() async {
@@ -183,7 +189,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
                     child: PageView(
                       controller: _pager,
                       physics: const NeverScrollableScrollPhysics(),
-                      children: [_retro(), _number(), _extras(), _commit(), _celebration()],
+                      children: [_retro(), _number(), _listStep(), _extras(), _commit(), _celebration()],
                     ),
                   ),
                 ],
@@ -214,7 +220,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
               ? const SizedBox.shrink()
               : Row(
                   children: [
-                    for (var i = 0; i < 4; i++)
+                    for (var i = 0; i < 5; i++)
                       Expanded(
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 300),
@@ -462,87 +468,112 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
     final plan = planFor(store.snap, _books, widget.year, store.pagesPerHour);
     final max = (_books * 1.5).clamp(60, 500).toDouble();
     void set(int v) => setState(() => _books = v.clamp(1, 999));
-    return _scroll(
-      [
-        Text('Quantos livros você quer ler em ${widget.year}?', style: _h1),
-        const SizedBox(height: 26),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            RepeatButton(icon: Icons.remove, tooltip: 'Menos um', onStep: _books > 1 ? () => set(_books - 1) : null),
-            Expanded(
-              child: Column(
-                children: [
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 160),
-                    transitionBuilder: (c, a) => ScaleTransition(
-                      scale: Tween(begin: .85, end: 1.0).animate(a),
-                      child: FadeTransition(opacity: a, child: c),
-                    ),
-                    child: Text(
-                      '$_books',
-                      key: ValueKey(_books),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 104,
-                        fontWeight: FontWeight.w900,
-                        height: 1,
-                        letterSpacing: -3,
-                      ),
+    return _scroll([
+      Text('Quantos livros você quer ler em ${widget.year}?', style: _h1),
+      const SizedBox(height: 26),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          RepeatButton(icon: Icons.remove, tooltip: 'Menos um', onStep: _books > 1 ? () => set(_books - 1) : null),
+          Expanded(
+            child: Column(
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 160),
+                  transitionBuilder: (c, a) => ScaleTransition(
+                    scale: Tween(begin: .85, end: 1.0).animate(a),
+                    child: FadeTransition(opacity: a, child: c),
+                  ),
+                  child: Text(
+                    '$_books',
+                    key: ValueKey(_books),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 104,
+                      fontWeight: FontWeight.w900,
+                      height: 1,
+                      letterSpacing: -3,
                     ),
                   ),
-                  Text(_books == 1 ? 'livro' : 'livros', style: const TextStyle(color: Colors.white70, fontSize: 18)),
-                ],
-              ),
+                ),
+                Text(_books == 1 ? 'livro' : 'livros', style: const TextStyle(color: Colors.white70, fontSize: 18)),
+              ],
             ),
-            RepeatButton(icon: Icons.add, tooltip: 'Mais um', onStep: () => set(_books + 1)),
+          ),
+          RepeatButton(icon: Icons.add, tooltip: 'Mais um', onStep: () => set(_books + 1)),
+        ],
+      ),
+      SliderTheme(
+        data: SliderTheme.of(context).copyWith(
+          activeTrackColor: GoalColors.gold,
+          inactiveTrackColor: Colors.white24,
+          thumbColor: GoalColors.gold,
+          overlayColor: GoalColors.gold.withValues(alpha: .2),
+        ),
+        child: Slider(value: _books.toDouble().clamp(1, max), min: 1, max: max, onChanged: (v) => set(v.round())),
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [for (final g in _suggestions) _SuggestionChip(g: g, selected: g.value == _books, onTap: () => set(g.value))],
+      ),
+      const SizedBox(height: 22),
+      Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .09), borderRadius: BorderRadius.circular(18)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Na prática, isso é', style: TextStyle(color: Colors.white60, fontSize: 13)),
+            const SizedBox(height: 10),
+            _line(Icons.event_repeat, plan.everyText),
+            _line(Icons.calendar_month_outlined, plan.perMonthText),
+            _line(Icons.menu_book_outlined, '≈ ${plan.pagesPerDay} páginas por dia'),
+            _line(Icons.timer_outlined, '≈ ${plan.minutesPerDay} minutos de leitura por dia'),
+            Text(
+              'Calculado com a média de ${plan.avgPages} páginas por livro e ${plan.pagesPerHour} páginas por hora.',
+              style: const TextStyle(color: Colors.white38, fontSize: 12),
+            ),
           ],
         ),
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            activeTrackColor: GoalColors.gold,
-            inactiveTrackColor: Colors.white24,
-            thumbColor: GoalColors.gold,
-            overlayColor: GoalColors.gold.withValues(alpha: .2),
-          ),
-          child: Slider(value: _books.toDouble().clamp(1, max), min: 1, max: max, onChanged: (v) => set(v.round())),
-        ),
+      ),
+    ], bottom: _primary('Continuar', () => _go(2)));
+  }
+
+  /// Passo 2: os livros da meta, em ordem (o roteiro do ano).
+  Widget _listStep() {
+    return _scroll(
+      [
+        Text('Quais livros vão fazer parte de ${widget.year}?', style: _h1),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [for (final g in _suggestions) _SuggestionChip(g: g, selected: g.value == _books, onTap: () => set(g.value))],
+        const Text(
+          'Escolha da sua estante e da lista de desejos. A ordem vira o seu roteiro: '
+          'cada livro ganha um prazo, e todo dia você sabe até que página ir.',
+          style: _body,
         ),
-        const SizedBox(height: 22),
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: Colors.white.withValues(alpha: .09), borderRadius: BorderRadius.circular(18)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Na prática, isso é', style: TextStyle(color: Colors.white60, fontSize: 13)),
-              const SizedBox(height: 10),
-              _line(Icons.event_repeat, plan.everyText),
-              _line(Icons.calendar_month_outlined, plan.perMonthText),
-              _line(Icons.menu_book_outlined, '≈ ${plan.pagesPerDay} páginas por dia'),
-              _line(Icons.timer_outlined, '≈ ${plan.minutesPerDay} minutos de leitura por dia'),
-              Text(
-                'Calculado com a média de ${plan.avgPages} páginas por livro e ${plan.pagesPerHour} páginas por hora.',
-                style: const TextStyle(color: Colors.white38, fontSize: 12),
-              ),
-            ],
-          ),
+        const SizedBox(height: 18),
+        PlanListEditor(
+          year: widget.year,
+          ids: _list,
+          goalBooks: _books,
+          now: _now,
+          onChanged: (l) => setState(() {
+            _list = l;
+            if (l.length > _books) _books = l.length;
+          }),
         ),
       ],
-      bottom: _primary('Continuar', () {
-        // As metas extras acompanham o número escolhido enquanto estão desligadas.
-        final plan = planFor(context.read<LibraryStore>().snap, _books, widget.year, context.read<LibraryStore>().pagesPerHour);
+      bottom: _primary(_list.isEmpty ? 'Continuar sem lista' : 'Continuar', () {
+        // As metas extras acompanham o plano enquanto estão desligadas.
+        final store = context.read<LibraryStore>();
+        final sum = summarizeSelection(store.snap, _list, _books, widget.year, store.pagesPerHour);
         setState(() {
-          if (!_pagesOn) _pages = _round(plan.totalPages, 500);
-          if (!_hoursOn) _hours = _round(plan.totalHours, 10);
+          if (!_pagesOn) _pages = _round(sum.pages, 500);
+          if (!_hoursOn) _hours = _round(sum.hours, 10);
           if (!_langOn) _langBooks = (_books ~/ 4).clamp(1, _books);
         });
-        _go(2);
+        _go(3);
       }),
     );
   }
@@ -605,7 +636,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
         onMinus: _daily > 0 ? () => setState(() => _daily = (_daily - 5).clamp(0, 600)) : null,
         onPlus: () => setState(() => _daily = (_daily + 5).clamp(0, 600)),
       ),
-    ], bottom: _primary('Continuar', () => _go(3)));
+    ], bottom: _primary('Continuar', () => _go(4)));
   }
 
   Widget _ticket({bool stamped = false}) {
@@ -621,7 +652,14 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
       year: widget.year,
       books: _books,
       reader: _name.text,
-      lines: ['Ritmo: ${plan.everyText}', if (extras.isNotEmpty) 'Além: $extras'],
+      lines: [
+        if (_list.isEmpty)
+          'Ritmo: ${plan.everyText}'
+        else
+          'Roteiro: ${_list.length} escolhido${_list.length == 1 ? '' : 's'} · '
+              '${summarizeSelection(store.snap, _list, _books, widget.year, store.pagesPerHour).perDay} pág/dia',
+        if (extras.isNotEmpty) 'Além: $extras',
+      ],
       motto: _motto.text,
       stamped: stamped,
       sealedOn: DateFormat('dd/MM/yy').format(_now),
@@ -675,7 +713,10 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
         Text('Meta de ${widget.year} selada!', style: _h1, textAlign: TextAlign.center),
         const SizedBox(height: 8),
         Text(
-          '$_books livros, ${plan.everyText.toLowerCase()}. A gente acompanha o ritmo com você.',
+          _list.isEmpty
+              ? '$_books livros, ${plan.everyText.toLowerCase()}. A gente acompanha o ritmo com você.'
+              : '$_books livros, começando por ${context.read<LibraryStore>().snap.book(_list.first)?.title ?? 'sua lista'}. '
+                    'Todo dia o plano mostra até que página ir.',
           style: _body,
           textAlign: TextAlign.center,
         ),
@@ -702,7 +743,14 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
             ),
           ),
           const SizedBox(height: 10),
-          _primary('Concluir', () => Navigator.of(context).pop(true)),
+          _primary(
+            'Ver meu plano',
+            () => Navigator.of(context).pushReplacement(
+              MaterialPageRoute<void>(
+                builder: (_) => ReadingPlanPage(year: widget.year, now: widget.now),
+              ),
+            ),
+          ),
         ],
       ),
     );

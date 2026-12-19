@@ -21,7 +21,9 @@ import '../books/random_draw_page.dart';
 import '../books/rewind_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../goals/goal_widgets.dart';
+import '../../domain/reading_plan.dart';
 import '../goals/goals_page.dart';
+import '../goals/plan_page.dart';
 import '../notes/note_edit_page.dart';
 import '../organize/organize_pages.dart';
 import '../settings/settings_page.dart';
@@ -655,6 +657,8 @@ class _YearlyCard extends StatelessWidget {
     final goal = store.yearGoal(year)?.books ?? 0;
     final v = goal == 0 ? 0.0 : done / goal;
     final pace = goal == 0 ? null : goalPace(s, year, goal, DateTime.now());
+    final yg = store.yearGoal(year);
+    final plan = yg == null ? null : buildPlan(s, yg, DateTime.now(), pagesPerHour: store.pagesPerHour);
     final months = [for (var m = 1; m <= 12; m++) totals(s, DateRange.month(year, m)).books];
     final max = months.fold<int>(1, (a, b) => b > a ? b : a);
     final cur = DateTime.now().month;
@@ -666,12 +670,19 @@ class _YearlyCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Estatísticas anuais', style: TextStyle(fontSize: 21, color: p.text)),
               Text('$done ${done == 1 ? 'livro lido' : 'livros lidos'}${goal == 0 ? '.' : ' de $goal.'}', style: TextStyle(color: p.muted)),
-              if (pace != null)
+              if (plan != null && plan.started && !plan.finished)
+                Text(
+                  plan.todayLeft > 0 ? 'Hoje: ${plan.todayLeft} págs · ${plan.statusLabel.toLowerCase()}' : 'Hoje: feito ✓ · ${plan.statusLabel.toLowerCase()}',
+                  style: TextStyle(color: p.primary, fontSize: 13, fontWeight: FontWeight.w600),
+                )
+              else if (pace != null)
                 Text(pace.label, style: TextStyle(color: p.primary, fontSize: 13, fontWeight: FontWeight.w600)),
             ]),
           ),
           GestureDetector(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GoalsPage())),
+            onTap: () => yg != null
+                ? openReadingPlan(context, year)
+                : Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GoalsPage())),
             child: goal == 0
                 ? Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
