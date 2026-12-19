@@ -138,7 +138,10 @@ class AddBookFlow extends ChangeNotifier {
   String? suggestedLanguage(BookMetadata? m, Isbn13 isbn) =>
       m?.languageCode ?? languageHint?.call(isbn);
 
-  Future<void> start(Isbn13 isbn) async {
+  /// [seed]: dados já conhecidos (ex.: vindos da busca por título). Aparecem
+  /// na hora e são substituídos pelo que a consulta por ISBN trouxer; se a
+  /// consulta não achar nada, o cadastro segue com eles.
+  Future<void> start(Isbn13 isbn, {BookMetadata? seed}) async {
     final gen = ++_generation;
     await _sub?.cancel();
     _clearCover();
@@ -176,10 +179,11 @@ class AddBookFlow extends ChangeNotifier {
     }
 
     // 3) rede
+    final known = cachedMerged?.filledFrom(seed) ?? seed;
     _emit(AddBookState(
-      phase: cachedMerged != null ? AddPhase.result : AddPhase.lookingUp,
+      phase: known != null ? AddPhase.result : AddPhase.lookingUp,
       isbn: isbn,
-      metadata: cachedMerged,
+      metadata: known,
       fromCache: cachedMerged != null,
     ));
     _sub = orchestrator.lookup(isbn).listen((snap) async {
@@ -188,14 +192,14 @@ class AddBookFlow extends ChangeNotifier {
         await repo.putCache(isbn, r.providerId, r.rawPayload);
       }
       if (gen != _generation) return;
-      final m = snap.metadata ?? cachedMerged;
+      final m = snap.metadata?.filledFrom(seed) ?? known;
       if (m != null) {
         _emit(AddBookState(
           phase: AddPhase.result,
           isbn: isbn,
           metadata: m,
           lookupDone: snap.done,
-          fromCache: snap.metadata == null,
+          fromCache: snap.metadata == null && cachedMerged != null,
         ));
       } else if (snap.done) {
         // 4) falha → o usuário decide (salvar só com ISBN, tentar de novo, digitar)

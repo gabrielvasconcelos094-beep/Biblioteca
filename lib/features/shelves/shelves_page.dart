@@ -84,7 +84,7 @@ class ShelvesPage extends StatelessWidget {
                     child: ListTile(
                       leading: CircleAvatar(
                         backgroundColor: context.pal.primary,
-                        child: Text(bc.code, style: TextStyle(fontSize: 11, color: context.pal.dark ? Colors.black : Colors.white, fontWeight: FontWeight.w800)),
+                        child: Text(bc.code, style: TextStyle(fontSize: 11, color: context.pal.onPrimary, fontWeight: FontWeight.w800)),
                       ),
                       title: Text(bc.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Text(

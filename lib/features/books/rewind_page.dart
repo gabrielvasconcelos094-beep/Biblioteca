@@ -49,8 +49,8 @@ class RewindPage extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(22),
                   child: Column(children: [
-                    Text('${t.books}', style: TextStyle(fontSize: 64, fontWeight: FontWeight.w900, color: p.dark ? Colors.black : Colors.white)),
-                    Text('livros lidos em $year', style: TextStyle(color: p.dark ? Colors.black87 : Colors.white70)),
+                    Text('${t.books}', style: TextStyle(fontSize: 64, fontWeight: FontWeight.w900, color: p.onPrimary)),
+                    Text('livros lidos em $year', style: TextStyle(color: p.onPrimary.withValues(alpha: .8))),
                   ]),
                 ),
               ),

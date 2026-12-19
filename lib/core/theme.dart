@@ -15,14 +15,24 @@ abstract final class BibliotecaColors {
 }
 
 /// Paleta completa de um tema; os widgets leem `context.pal`.
+///
+/// Regra das paletas (conferida por contraste WCAG): texto branco sobre
+/// [primary] ≥ 4,5:1; [primary] sobre [card] ≥ 3:1 (ícones e rótulos em
+/// negrito); [text] sobre [background] ≥ 7:1; [muted] sobre [card] ≥ 4,5:1.
+/// Nos temas escuros a cor principal é de tom médio (não pastel) para o texto
+/// branco continuar legível sobre ela.
 class AppPalette extends ThemeExtension<AppPalette> {
   final String id;
   final String name;
+
+  /// Uma linha que diz de onde vem o tema (mostrada na galeria).
+  final String note;
   final bool dark;
   final Color primary, primaryDark, primaryLight, secondary, background, card, text, muted;
   const AppPalette({
     required this.id,
     required this.name,
+    this.note = '',
     required this.dark,
     required this.primary,
     required this.primaryDark,
@@ -33,80 +43,210 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.text,
     required this.muted,
   });
+
+  /// Texto e ícones sobre [primary] (cabeçalhos, botões, aba ativa).
   Color get onPrimary => Colors.white;
+
+  /// Fundo de campos e trilhos (um degrau entre o fundo e o cartão).
+  Color get sunken => Color.lerp(card, background, dark ? .55 : .45)!;
+
+  /// Linha fina de separação.
+  Color get hairline => text.withValues(alpha: dark ? .14 : .10);
 
   @override
   AppPalette copyWith() => this;
+
+  /// Interpolação de verdade: a troca de tema é uma transição suave de cores,
+  /// não um salto no meio da animação.
   @override
-  AppPalette lerp(ThemeExtension<AppPalette>? other, double t) => t < .5 ? this : (other as AppPalette? ?? this);
+  AppPalette lerp(ThemeExtension<AppPalette>? other, double t) {
+    if (other is! AppPalette) return this;
+    Color l(Color a, Color b) => Color.lerp(a, b, t)!;
+    return AppPalette(
+      id: t < .5 ? id : other.id,
+      name: t < .5 ? name : other.name,
+      note: t < .5 ? note : other.note,
+      dark: t < .5 ? dark : other.dark,
+      primary: l(primary, other.primary),
+      primaryDark: l(primaryDark, other.primaryDark),
+      primaryLight: l(primaryLight, other.primaryLight),
+      secondary: l(secondary, other.secondary),
+      background: l(background, other.background),
+      card: l(card, other.card),
+      text: l(text, other.text),
+      muted: l(muted, other.muted),
+    );
+  }
 }
 
 const kPalettes = <AppPalette>[
+  // ── claros ──
   // Padrão: azul-petróleo sobre bege (cores amostradas das capturas de tela do usuário).
   AppPalette(
-    id: 'teal', name: 'Verde-azulado', dark: false,
+    id: 'teal', name: 'Verde-azulado', note: 'O padrão: tecido petróleo sobre papel kraft', dark: false,
     primary: Color(0xFF008081), primaryDark: Color(0xFF006566), primaryLight: Color(0xFF33999A),
     secondary: Color(0xFFF3C11D), background: Color(0xFFD6C7B0), card: Color(0xFFF9F8F6),
-    text: Color(0xFF3A3A3A), muted: Color(0xFF8A8A8A),
+    text: Color(0xFF2F2F2F), muted: Color(0xFF6A6A6A),
   ),
   AppPalette(
-    id: 'classic', name: 'Clássico claro', dark: false,
+    id: 'classic', name: 'Azul clássico', note: 'Capa de caderno escolar', dark: false,
     primary: Color(0xFF3B739F), primaryDark: Color(0xFF2D587A), primaryLight: Color(0xFF4E81A8),
     secondary: Color(0xFFF3C11D), background: Color(0xFFF8F0E5), card: Color(0xFFFCF9F5),
     text: Color(0xFF222222), muted: Color(0xFF6B6B6B),
   ),
   AppPalette(
-    id: 'forest', name: 'Floresta', dark: false,
+    id: 'sepia', name: 'Sépia', note: 'Couro marrom e papel envelhecido', dark: false,
+    primary: Color(0xFF7B4B2A), primaryDark: Color(0xFF5C361D), primaryLight: Color(0xFF95653F),
+    secondary: Color(0xFFD9A441), background: Color(0xFFEADFCB), card: Color(0xFFFBF7EE),
+    text: Color(0xFF2E241C), muted: Color(0xFF75675A),
+  ),
+  AppPalette(
+    id: 'forest', name: 'Floresta', note: 'Encadernação verde-musgo', dark: false,
     primary: Color(0xFF3F7D58), primaryDark: Color(0xFF2B5A3E), primaryLight: Color(0xFF58936F),
     secondary: Color(0xFFE8B84A), background: Color(0xFFF1F4EA), card: Color(0xFFFAFCF6),
-    text: Color(0xFF1F2A22), muted: Color(0xFF63706A),
+    text: Color(0xFF1F2A22), muted: Color(0xFF5F6C66),
   ),
   AppPalette(
-    id: 'rose', name: 'Rosa antigo', dark: false,
+    id: 'ocean', name: 'Oceano', note: 'Azul-marinho de atlas antigo', dark: false,
+    primary: Color(0xFF1F5F8B), primaryDark: Color(0xFF154666), primaryLight: Color(0xFF3B7AA6),
+    secondary: Color(0xFFF2B134), background: Color(0xFFDCE7EF), card: Color(0xFFF7FAFC),
+    text: Color(0xFF1B2731), muted: Color(0xFF59697A),
+  ),
+  AppPalette(
+    id: 'bordeaux', name: 'Bordô', note: 'Clássicos de lombada vinho', dark: false,
+    primary: Color(0xFF8A2C3B), primaryDark: Color(0xFF67202C), primaryLight: Color(0xFFA2475A),
+    secondary: Color(0xFFE5B647), background: Color(0xFFEFE4E0), card: Color(0xFFFCF8F7),
+    text: Color(0xFF2B1D1F), muted: Color(0xFF735E61),
+  ),
+  AppPalette(
+    id: 'rose', name: 'Rosa antigo', note: 'Papel de carta e flor seca', dark: false,
     primary: Color(0xFFA24B65), primaryDark: Color(0xFF7C354C), primaryLight: Color(0xFFB8647D),
     secondary: Color(0xFFF0B74B), background: Color(0xFFF8EDEE), card: Color(0xFFFDF8F8),
-    text: Color(0xFF2A1F22), muted: Color(0xFF75666A),
+    text: Color(0xFF2A1F22), muted: Color(0xFF715F64),
   ),
   AppPalette(
-    id: 'night', name: 'Noturno', dark: true,
-    primary: Color(0xFF6FA3CC), primaryDark: Color(0xFF4E81A8), primaryLight: Color(0xFF8DB8DA),
+    id: 'lavender', name: 'Lavanda', note: 'Poesia e marcador de cetim', dark: false,
+    primary: Color(0xFF6A5A9C), primaryDark: Color(0xFF4F4278), primaryLight: Color(0xFF8475B3),
+    secondary: Color(0xFFF0B95A), background: Color(0xFFE9E4F2), card: Color(0xFFFBFAFD),
+    text: Color(0xFF262233), muted: Color(0xFF67617C),
+  ),
+  AppPalette(
+    id: 'sunflower', name: 'Girassol', note: 'Ocre de edição de bolso', dark: false,
+    primary: Color(0xFF93600D), primaryDark: Color(0xFF6F4808), primaryLight: Color(0xFFAD7A26),
+    secondary: Color(0xFF3F7D74), background: Color(0xFFF3E7C9), card: Color(0xFFFFFBF0),
+    text: Color(0xFF2F2615), muted: Color(0xFF6F6145),
+  ),
+  AppPalette(
+    id: 'graphite', name: 'Grafite', note: 'Lápis, régua e caderno quadriculado', dark: false,
+    primary: Color(0xFF46525E), primaryDark: Color(0xFF333C45), primaryLight: Color(0xFF5E6B78),
+    secondary: Color(0xFFE3A33B), background: Color(0xFFE4E6E9), card: Color(0xFFFAFAFB),
+    text: Color(0xFF1E2226), muted: Color(0xFF646C74),
+  ),
+  // ── escuros ──
+  AppPalette(
+    id: 'night', name: 'Noturno', note: 'Azul de leitura depois das dez', dark: true,
+    primary: Color(0xFF3D79A8), primaryDark: Color(0xFF2E5F86), primaryLight: Color(0xFF7FAED3),
     secondary: Color(0xFFF3C11D), background: Color(0xFF14181D), card: Color(0xFF1E252C),
     text: Color(0xFFEDEDED), muted: Color(0xFF9AA3AB),
+  ),
+  AppPalette(
+    id: 'lamp', name: 'Abajur', note: 'Luz âmbar sobre a página', dark: true,
+    primary: Color(0xFFA8692A), primaryDark: Color(0xFF85511E), primaryLight: Color(0xFFE0A458),
+    secondary: Color(0xFF8FB8A8), background: Color(0xFF1B1712), card: Color(0xFF27211A),
+    text: Color(0xFFF1E8DC), muted: Color(0xFFA89C8C),
+  ),
+  AppPalette(
+    id: 'emerald', name: 'Esmeralda', note: 'Sala de leitura com luminária verde', dark: true,
+    primary: Color(0xFF2E8466), primaryDark: Color(0xFF22664E), primaryLight: Color(0xFF6CC4A1),
+    secondary: Color(0xFFE8C46A), background: Color(0xFF0E1C18), card: Color(0xFF172B25),
+    text: Color(0xFFE6F0EC), muted: Color(0xFF93A9A1),
+  ),
+  AppPalette(
+    id: 'plum', name: 'Ameixa', note: 'Veludo roxo de poltrona', dark: true,
+    primary: Color(0xFF7E5AA8), primaryDark: Color(0xFF634587), primaryLight: Color(0xFFC4A4E8),
+    secondary: Color(0xFFF0C36A), background: Color(0xFF18131D), card: Color(0xFF241C2B),
+    text: Color(0xFFEEE8F3), muted: Color(0xFFA69CB0),
+  ),
+  AppPalette(
+    id: 'amoled', name: 'Preto total', note: 'Economiza bateria em telas OLED', dark: true,
+    primary: Color(0xFF3C78B4), primaryDark: Color(0xFF2D5D8C), primaryLight: Color(0xFF7FB2E5),
+    secondary: Color(0xFFF3C11D), background: Color(0xFF000000), card: Color(0xFF121316),
+    text: Color(0xFFF2F2F2), muted: Color(0xFF9A9A9A),
   ),
 ];
 
 AppPalette paletteById(String? id) =>
     kPalettes.firstWhere((p) => p.id == id, orElse: () => kPalettes.first);
 
-extension PaletteContext on BuildContext {
-  AppPalette get pal => Theme.of(this).extension<AppPalette>()!;
+/// Família dos títulos (livros, telas, números grandes). `null` = a do sistema.
+class AppTypeface extends ThemeExtension<AppTypeface> {
+  final String? display;
+  const AppTypeface(this.display);
+  @override
+  AppTypeface copyWith({String? display}) => AppTypeface(display ?? this.display);
+  @override
+  AppTypeface lerp(ThemeExtension<AppTypeface>? other, double t) =>
+      t < .5 ? this : (other as AppTypeface? ?? this);
 }
 
-ThemeData buildTheme([AppPalette? palette]) {
+const kSerifFamily = 'Literata';
+
+extension PaletteContext on BuildContext {
+  AppPalette get pal => Theme.of(this).extension<AppPalette>()!;
+
+  /// Aplica a família de títulos (Literata, se ligada) a um estilo.
+  TextStyle display(TextStyle base) {
+    final f = Theme.of(this).extension<AppTypeface>()?.display;
+    return f == null ? base : base.copyWith(fontFamily: f);
+  }
+}
+
+ThemeData buildTheme([AppPalette? palette, bool serifTitles = true]) {
   final p = palette ?? kPalettes.first;
+  final display = serifTitles ? kSerifFamily : null;
   final scheme = ColorScheme.fromSeed(
     seedColor: p.primary,
     brightness: p.dark ? Brightness.dark : Brightness.light,
   ).copyWith(
     primary: p.primary,
-    onPrimary: p.dark ? Colors.black : Colors.white,
+    onPrimary: p.onPrimary,
     secondary: p.secondary,
     onSecondary: Colors.black,
     surface: p.card,
     onSurface: p.text,
+    onSurfaceVariant: p.muted,
+    outline: p.muted,
+    outlineVariant: p.hairline,
+  );
+  final base = ThemeData(useMaterial3: true, brightness: p.dark ? Brightness.dark : Brightness.light);
+  TextStyle? d(TextStyle? s) => display == null ? s : s?.copyWith(fontFamily: display);
+  final t = base.textTheme.apply(bodyColor: p.text, displayColor: p.text);
+  final textTheme = t.copyWith(
+    displayLarge: d(t.displayLarge),
+    displayMedium: d(t.displayMedium),
+    displaySmall: d(t.displaySmall),
+    headlineLarge: d(t.headlineLarge),
+    headlineMedium: d(t.headlineMedium),
+    headlineSmall: d(t.headlineSmall),
+    titleLarge: d(t.titleLarge),
   );
   return ThemeData(
     useMaterial3: true,
+    brightness: p.dark ? Brightness.dark : Brightness.light,
     colorScheme: scheme,
-    extensions: [p],
+    textTheme: textTheme,
+    extensions: [p, AppTypeface(display)],
     scaffoldBackgroundColor: p.background,
     canvasColor: p.background,
+    iconTheme: IconThemeData(color: p.text),
     appBarTheme: AppBarTheme(
       backgroundColor: p.primary,
-      foregroundColor: p.dark ? Colors.black : Colors.white,
+      foregroundColor: p.onPrimary,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
+      titleTextStyle: TextStyle(
+          fontFamily: display, fontSize: 21, fontWeight: FontWeight.w600, color: p.onPrimary),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(bottom: Radius.circular(26))),
     ),
     cardTheme: CardThemeData(
@@ -118,15 +258,33 @@ ThemeData buildTheme([AppPalette? palette]) {
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: p.background,
       surfaceTintColor: Colors.transparent,
+      dragHandleColor: p.muted,
     ),
     dialogTheme: DialogThemeData(backgroundColor: p.card, surfaceTintColor: Colors.transparent),
+    popupMenuTheme: PopupMenuThemeData(color: p.card, surfaceTintColor: Colors.transparent),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: p.dark ? p.text : const Color(0xFF2B2B2B),
+      contentTextStyle: TextStyle(color: p.dark ? p.background : Colors.white),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: p.primary,
-        foregroundColor: p.dark ? Colors.black : Colors.white,
+        foregroundColor: p.onPrimary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
       ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: p.dark ? p.primaryLight : p.primary,
+        side: BorderSide(color: (p.dark ? p.primaryLight : p.primary).withValues(alpha: .6)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: p.dark ? p.primaryLight : p.primary),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
@@ -134,11 +292,19 @@ ThemeData buildTheme([AppPalette? palette]) {
       trackColor: WidgetStateProperty.resolveWith((s) =>
           s.contains(WidgetState.selected) ? p.primary.withValues(alpha: .35) : p.muted.withValues(alpha: .25)),
     ),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? (p.dark ? p.primaryLight : p.primary) : p.muted),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: p.dark ? p.primaryLight : p.primary),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: p.card,
+      labelStyle: TextStyle(color: p.muted),
+      floatingLabelStyle: TextStyle(color: p.dark ? p.primaryLight : p.primary),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
     ),
-    dividerTheme: DividerThemeData(color: p.muted.withValues(alpha: .2)),
+    listTileTheme: ListTileThemeData(iconColor: p.dark ? p.primaryLight : p.primary, textColor: p.text),
+    dividerTheme: DividerThemeData(color: p.hairline),
   );
 }

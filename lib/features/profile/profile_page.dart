@@ -94,7 +94,7 @@ class ProfilePage extends StatelessWidget {
   }
 
   Widget _stat(BuildContext c, String v, String l) {
-    final fg = c.pal.dark ? Colors.black : Colors.white;
+    final fg = c.pal.onPrimary;
     return Expanded(
       child: Column(children: [
         Text(v, style: TextStyle(color: fg, fontSize: 18, fontWeight: FontWeight.w800)),

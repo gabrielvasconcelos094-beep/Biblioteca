@@ -87,6 +87,20 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Literata (SIL OFL 1.1, ver assets/fonts/Literata-OFL.txt): fonte feita para
+  # leitura de livros; usada nos títulos. Pesos fixos extraídos da versão variável
+  # e reduzidos ao alfabeto latino.
+  fonts:
+    - family: Literata
+      fonts:
+        - asset: assets/fonts/Literata-Regular.ttf
+        - asset: assets/fonts/Literata-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Literata-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Literata-Italic.ttf
+          style: italic
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

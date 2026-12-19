@@ -36,6 +36,12 @@ final class GoogleBooksProvider implements BookMetadataProvider {
   @override
   String get id => providerId;
 
+  /// Chave em uso agora (configurações têm precedência sobre [apiKey]).
+  String? get currentKey =>
+      (apiKeyProvider?.call()?.trim().isNotEmpty ?? false) ? apiKeyProvider!()!.trim() : apiKey;
+
+  String get baseUrl => _base.toString();
+
   @override
   Future<ProviderResult> lookup(Isbn13 isbn) async {
     final key = (apiKeyProvider?.call()?.trim().isNotEmpty ?? false) ? apiKeyProvider!()!.trim() : apiKey;

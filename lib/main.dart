@@ -38,13 +38,14 @@ Future<void> main() async {
   await store.start();
   await store.migrateLegacyGoal(DateTime.now());
   final notifications = NotificationService();
+  final google = GoogleBooksProvider(
+    client,
+    apiKey: _googleKey.isEmpty ? null : _googleKey,
+    apiKeyProvider: () => store.googleBooksKey,
+  );
   final orchestrator = LookupOrchestrator(
     [
-      GoogleBooksProvider(
-        client,
-        apiKey: _googleKey.isEmpty ? null : _googleKey,
-        apiKeyProvider: () => store.googleBooksKey,
-      ),
+      google,
       BrasilApiProvider(client),
       OpenLibraryProvider(client),
     ],
@@ -82,6 +83,7 @@ Future<void> main() async {
       Provider<NotificationService>.value(value: notifications),
       ChangeNotifierProvider<LibraryStore>.value(value: store),
       ChangeNotifierProvider<AddBookFlow>.value(value: flow),
+      Provider<BookSearch>.value(value: BookSearch(client, google: google)),
     ],
     child: const BibliotecaApp(),
   ));
@@ -93,10 +95,17 @@ class BibliotecaApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = context.watch<LibraryStore>();
     final palette = paletteById(store.themeId);
+    final auto = store.themeFollowSystem;
+    final serif = store.serifTitles;
     return MaterialApp(
       title: 'Biblioteca',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(palette),
+      // No automático, o tema de dia precisa ser claro; o escuro vem à parte.
+      theme: buildTheme(auto && palette.dark ? kPalettes.first : palette, serif),
+      darkTheme: auto ? buildTheme(paletteById(store.darkThemeId), serif) : null,
+      themeMode: auto ? ThemeMode.system : ThemeMode.light,
+      themeAnimationDuration: const Duration(milliseconds: 380),
+      themeAnimationCurve: Curves.easeOutCubic,
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

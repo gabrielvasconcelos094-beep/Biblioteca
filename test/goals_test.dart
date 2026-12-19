@@ -218,7 +218,7 @@ void main() {
 
       // passo da lista: escolhe The Hobbit e depois Torto Arado (ordem do toque)
       expect(find.text('Quais livros vão fazer parte de 2027?'), findsOneWidget);
-      await t.tap(find.text('Escolher livros'));
+      await t.tap(find.text('Escolher da biblioteca'));
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));
       await t.tap(find.text('The Hobbit'));

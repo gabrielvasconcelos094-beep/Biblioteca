@@ -9,10 +9,11 @@ import '../books/book_detail_page.dart';
 import '../books/book_edit_page.dart';
 import '../scanner/scanner_page.dart';
 import 'add_book_sheet.dart';
+import 'book_search_page.dart';
 import 'manual_isbn_dialog.dart';
 
-/// Menu "Adicionar livro": leitor de código de barras (principal), ISBN digitado
-/// e cadastro manual.
+/// Menu "Adicionar livro": busca por título/autor, leitor de código de barras,
+/// ISBN digitado e cadastro manual.
 Future<void> showAddBookMenu(BuildContext context, {bool wishlist = false}) {
   return showModalBottomSheet<void>(
     context: context,
@@ -21,6 +22,15 @@ Future<void> showAddBookMenu(BuildContext context, {bool wishlist = false}) {
         const SizedBox(height: 12),
         Text(wishlist ? 'Adicionar à lista de desejos' : 'Adicionar um livro',
             style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        ListTile(
+          leading: Icon(Icons.travel_explore, color: ctx.pal.primary),
+          title: const Text('Buscar por título ou autor'),
+          subtitle: const Text('Sem código: procure pelo nome do livro'),
+          onTap: () {
+            Navigator.pop(ctx);
+            searchAndAdd(context, wishlist: wishlist);
+          },
+        ),
         ListTile(
           leading: Icon(Icons.qr_code_scanner, color: ctx.pal.primary),
           title: const Text('Ler código de barras (ISBN)'),
@@ -57,6 +67,11 @@ Future<void> showAddBookMenu(BuildContext context, {bool wishlist = false}) {
 Future<void> scanAndAdd(BuildContext context, {bool wishlist = false}) async {
   final id = await Navigator.of(context)
       .push<int?>(MaterialPageRoute(builder: (_) => const ScannerPage()));
+  if (id != null && context.mounted) await _afterAdded(context, id, wishlist);
+}
+
+Future<void> searchAndAdd(BuildContext context, {bool wishlist = false}) async {
+  final id = await searchAndAddBook(context);
   if (id != null && context.mounted) await _afterAdded(context, id, wishlist);
 }
 

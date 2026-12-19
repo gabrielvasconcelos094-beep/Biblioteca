@@ -164,7 +164,7 @@ class _CoverPickerSheetState extends State<CoverPickerSheet> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Center(
             child: Container(
-                width: 44, height: 4, decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(2))),
+                width: 44, height: 4, decoration: BoxDecoration(color: context.pal.muted.withValues(alpha: .5), borderRadius: BorderRadius.circular(2))),
           ),
           const SizedBox(height: 14),
           Text('Capa do livro',

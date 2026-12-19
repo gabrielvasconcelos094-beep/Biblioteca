@@ -19,9 +19,9 @@ import 'messages.dart';
 
 /// Folha de confirmação do cadastro por ISBN. Devolve o id do livro salvo (ou do
 /// livro já existente, se o usuário escolheu "Ver na biblioteca"); `null` se cancelou.
-Future<int?> showAddBookSheet(BuildContext context, Isbn13 isbn) async {
+Future<int?> showAddBookSheet(BuildContext context, Isbn13 isbn, {BookMetadata? seed}) async {
   final flow = context.read<AddBookFlow>();
-  unawaited(flow.start(isbn));
+  unawaited(flow.start(isbn, seed: seed));
   final saved = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -64,7 +64,7 @@ class _AddBookSheet extends StatelessWidget {
                 width: 44,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.black26,
+                  color: context.pal.muted.withValues(alpha: .5),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -75,7 +75,7 @@ class _AddBookSheet extends StatelessWidget {
                   style: Theme.of(context)
                       .textTheme
                       .labelLarge
-                      ?.copyWith(color: Colors.black54, letterSpacing: .5)),
+                      ?.copyWith(color: context.pal.muted, letterSpacing: .5)),
             const SizedBox(height: 10),
             switch (s.phase) {
               AddPhase.idle || AddPhase.checking => const _Busy('Verificando…'),
@@ -237,7 +237,7 @@ class _Notice extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
-                Text(body, style: const TextStyle(color: Colors.black87)),
+                Text(body, style: TextStyle(color: context.pal.text)),
               ]),
             ),
           ]),
@@ -432,7 +432,7 @@ class _DraftFormState extends State<_DraftForm> {
                 shown != null
                     ? (_pickedCover != null ? 'Capa escolhida por você' : 'Achamos esta capa pelo ISBN')
                     : (searching ? 'Procurando capa pelo ISBN…' : 'Toque para fotografar, escolher da galeria ou colar um link'),
-                style: const TextStyle(color: Colors.black54),
+                style: TextStyle(color: context.pal.muted),
               ),
             ]),
           ),
@@ -449,7 +449,7 @@ class _DraftFormState extends State<_DraftForm> {
               const SizedBox(height: 4),
               Text(
                 widget.fromCache ? 'Dados do cache (offline)' : 'Confira e confirme',
-                style: const TextStyle(color: Colors.black54),
+                style: TextStyle(color: context.pal.muted),
               ),
               if (widget.enriching)
                 const Padding(
@@ -465,7 +465,7 @@ class _DraftFormState extends State<_DraftForm> {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     'Fonte: ${m.sources.values.toSet().map(_sourceName).join(' + ')}',
-                    style: const TextStyle(fontSize: 11, color: Colors.black45),
+                    style: TextStyle(fontSize: 11, color: context.pal.muted),
                   ),
                 ),
               if (!searching)
@@ -477,7 +477,7 @@ class _DraftFormState extends State<_DraftForm> {
                         : (_pickedCover != null
                             ? 'Capa escolhida por você · toque para trocar'
                             : 'Capa: ${shown.sourceLabel} · toque para trocar'),
-                    style: const TextStyle(fontSize: 11, color: Colors.black45),
+                    style: TextStyle(fontSize: 11, color: context.pal.muted),
                   ),
                 ),
             ]),
@@ -587,9 +587,9 @@ class _CoverSlot extends StatelessWidget {
                 child: c != null
                     ? Image.memory(c.bytes, fit: BoxFit.cover, gaplessPlayback: true)
                     : searching
-                        ? const ColoredBox(
-                            color: BibliotecaColors.primaryLight,
-                            child: Center(
+                        ? ColoredBox(
+                            color: context.pal.primaryLight,
+                            child: const Center(
                                 child: SizedBox(
                                     width: 22,
                                     height: 22,
@@ -622,8 +622,8 @@ class _CoverSlot extends StatelessWidget {
 class _NoCover extends StatelessWidget {
   const _NoCover();
   @override
-  Widget build(BuildContext context) => const ColoredBox(
-        color: BibliotecaColors.primaryLight,
-        child: Center(child: Icon(Icons.menu_book, color: Colors.white70, size: 36)),
+  Widget build(BuildContext context) => ColoredBox(
+        color: context.pal.primaryLight,
+        child: const Center(child: Icon(Icons.menu_book, color: Colors.white70, size: 36)),
       );
 }

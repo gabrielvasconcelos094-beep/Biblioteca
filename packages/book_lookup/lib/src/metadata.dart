@@ -47,6 +47,27 @@ final class BookMetadata {
 
   /// "Completo" = título, autor e capa. Sem isso o card destaca campos faltantes.
   bool get isComplete => hasTitle && authors.isNotEmpty && coverUrl != null;
+
+  /// Completa os campos vazios com os de [o] (mesma edição, outra fonte).
+  /// Capas: as deste primeiro, depois as de [o].
+  BookMetadata filledFrom(BookMetadata? o) {
+    if (o == null) return this;
+    final covers = dedupUrls([...allCoverUrls, ...o.allCoverUrls]);
+    return BookMetadata(
+      isbn13: isbn13,
+      title: hasTitle ? title : o.title,
+      subtitle: subtitle ?? o.subtitle,
+      authors: authors.isNotEmpty ? authors : o.authors,
+      publisher: publisher ?? o.publisher,
+      publishedYear: publishedYear ?? o.publishedYear,
+      pageCount: pageCount ?? o.pageCount,
+      languageCode: languageCode ?? o.languageCode,
+      description: description ?? o.description,
+      coverUrl: covers.isEmpty ? null : covers.first,
+      coverUrls: covers.length > 1 ? covers.sublist(1) : const [],
+      sources: sources,
+    );
+  }
 }
 
 /// Extrai um ano plausível de datas livres: "2008", "2008-08-01", "Aug 2008", "c1999".

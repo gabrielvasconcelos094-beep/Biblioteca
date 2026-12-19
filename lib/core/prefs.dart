@@ -9,6 +9,18 @@ extension Prefs on LibraryStore {
   String get themeId => setting('theme') ?? 'teal';
   Future<void> setThemeId(String v) => putSetting('theme', v);
 
+  /// Seguir o modo claro/escuro do sistema: de dia [themeId] (se for claro),
+  /// à noite [darkThemeId].
+  bool get themeFollowSystem => (setting('theme_auto') ?? '0') == '1';
+  Future<void> setThemeFollowSystem(bool v) => putSetting('theme_auto', v ? '1' : '0');
+
+  String get darkThemeId => setting('theme_dark') ?? 'night';
+  Future<void> setDarkThemeId(String v) => putSetting('theme_dark', v);
+
+  /// Títulos em Literata (serifada, feita para livros) ou na fonte do sistema.
+  bool get serifTitles => (setting('serif_titles') ?? '1') == '1';
+  Future<void> setSerifTitles(bool v) => putSetting('serif_titles', v ? '1' : '0');
+
   /// dd/MM/yyyy · MM/dd/yyyy · yyyy-MM-dd
   String get dateFormatPattern => setting('date_format') ?? 'dd/MM/yyyy';
   Future<void> setDateFormat(String v) => putSetting('date_format', v);

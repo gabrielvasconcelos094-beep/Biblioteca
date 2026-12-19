@@ -1,0 +1,429 @@
+import 'dart:async';
+
+import 'package:book_lookup/book_lookup.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../../data/app_database.dart';
+import '../../data/book_repository.dart';
+import '../../data/cover_store.dart';
+import '../../data/library_store.dart';
+import '../books/book_edit_page.dart';
+import 'add_book_sheet.dart';
+
+/// Busca por título/autor na internet e cadastra o escolhido. Devolve o id do
+/// livro (novo, ou o que já estava na biblioteca); `null` se desistiu.
+Future<int?> searchAndAddBook(BuildContext context, {String initial = ''}) async {
+  final r = await Navigator.of(context)
+      .push<BookSearchResult>(MaterialPageRoute(builder: (_) => BookSearchPage(initial: initial)));
+  if (r == null || !context.mounted) return null;
+  return addSearchResult(context, r);
+}
+
+/// Cadastra um resultado: com ISBN, passa pela folha de confirmação normal
+/// (que completa os dados pelo ISBN); sem ISBN, uma confirmação própria.
+Future<int?> addSearchResult(BuildContext context, BookSearchResult r) async {
+  final repo = context.read<BookRepository>();
+  if (r.isbn != null) {
+    final existing = await repo.findByIsbn(r.isbn!);
+    if (existing != null) {
+      if (context.mounted) toast(context, 'Já está na sua biblioteca.');
+      return existing.id;
+    }
+    if (!context.mounted) return null;
+    return showAddBookSheet(context, r.isbn!, seed: r.toMetadata());
+  }
+  final same = _sameTitle(context.read<LibraryStore>(), r);
+  if (same != null) {
+    if (context.mounted) toast(context, 'Já está na sua biblioteca.');
+    return same;
+  }
+  return showModalBottomSheet<int>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    builder: (_) => _NoIsbnSheet(result: r),
+  );
+}
+
+int? _sameTitle(LibraryStore store, BookSearchResult r) {
+  String n(String s) => s.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+  for (final b in store.snap.books) {
+    if (n(b.title) != n(r.title)) continue;
+    final a = BookRepository.decodeList(b.authors);
+    if (r.authors.isEmpty || a.isEmpty || n(a.first) == n(r.authors.first)) return b.id;
+  }
+  return null;
+}
+
+class BookSearchPage extends StatefulWidget {
+  final String initial;
+  const BookSearchPage({super.key, this.initial = ''});
+  @override
+  State<BookSearchPage> createState() => _BookSearchPageState();
+}
+
+class _BookSearchPageState extends State<BookSearchPage> {
+  late final _q = TextEditingController(text: widget.initial);
+  Timer? _debounce;
+  List<BookSearchResult>? _results;
+  bool _loading = false;
+  String _searched = '';
+  int _gen = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initial.trim().length >= 2) _run(widget.initial);
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _q.dispose();
+    super.dispose();
+  }
+
+  void _changed(String v) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 450), () => _run(v));
+    setState(() {});
+  }
+
+  Future<void> _run(String v) async {
+    final q = v.trim();
+    if (q.length < 2) {
+      setState(() {
+        _results = null;
+        _loading = false;
+      });
+      return;
+    }
+    final gen = ++_gen;
+    setState(() => _loading = true);
+    final r = await context.read<BookSearch>().search(q);
+    if (!mounted || gen != _gen) return;
+    setState(() {
+      _results = r;
+      _searched = q;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final store = context.watch<LibraryStore>();
+    final owned = {for (final b in store.snap.books) ?b.isbn13};
+    final results = _results;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Buscar livro')),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+          child: TextField(
+            controller: _q,
+            autofocus: widget.initial.isEmpty,
+            textInputAction: TextInputAction.search,
+            onChanged: _changed,
+            onSubmitted: (v) {
+              _debounce?.cancel();
+              _run(v);
+            },
+            decoration: InputDecoration(
+              hintText: 'Título, autor ou os dois',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _q.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Limpar',
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        _q.clear();
+                        _run('');
+                      },
+                    ),
+            ),
+          ),
+        ),
+        SizedBox(height: 3, child: _loading ? const LinearProgressIndicator() : null),
+        Expanded(
+          child: results == null
+              ? _Hint(loading: _loading)
+              : results.isEmpty
+                  ? _Empty(query: _searched)
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                      itemCount: results.length + 1,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (_, i) {
+                        if (i == results.length) {
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              'Fontes: Google Books e Open Library. Não achou a edição certa? '
+                              'Tente com o nome do autor ou cadastre à mão.',
+                              style: TextStyle(color: p.muted, fontSize: 12.5),
+                            ),
+                          );
+                        }
+                        final r = results[i];
+                        return _ResultTile(
+                          result: r,
+                          owned: r.isbn != null && owned.contains(r.isbn!.value),
+                          onTap: () => Navigator.pop(context, r),
+                        );
+                      },
+                    ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Hint extends StatelessWidget {
+  final bool loading;
+  const _Hint({required this.loading});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    if (loading) return const SizedBox.shrink();
+    return ListView(padding: const EdgeInsets.fromLTRB(24, 28, 24, 24), children: [
+      Icon(Icons.travel_explore, size: 44, color: p.muted),
+      const SizedBox(height: 12),
+      Text('Encontre pelo nome',
+          textAlign: TextAlign.center,
+          style: context.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: p.text))),
+      const SizedBox(height: 6),
+      Text(
+        'Digite o título, o autor ou os dois juntos, como “dom casmurro machado”. '
+        'Os dados e a capa vêm da internet; você confere antes de salvar.',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: p.muted, height: 1.35),
+      ),
+    ]);
+  }
+}
+
+class _Empty extends StatelessWidget {
+  final String query;
+  const _Empty({required this.query});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return ListView(padding: const EdgeInsets.fromLTRB(24, 28, 24, 24), children: [
+      Text('Nada encontrado para “$query”',
+          textAlign: TextAlign.center,
+          style: context.display(TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: p.text))),
+      const SizedBox(height: 6),
+      Text('Confira a conexão, tente menos palavras ou só o sobrenome do autor.',
+          textAlign: TextAlign.center, style: TextStyle(color: p.muted)),
+      const SizedBox(height: 18),
+      Center(
+        child: OutlinedButton.icon(
+          onPressed: () => Navigator.of(context)
+              .pushReplacement(MaterialPageRoute<void>(builder: (_) => const BookEditPage())),
+          icon: const Icon(Icons.edit_outlined),
+          label: const Text('Cadastrar à mão'),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _ResultTile extends StatelessWidget {
+  final BookSearchResult result;
+  final bool owned;
+  final VoidCallback onTap;
+  const _ResultTile({required this.result, required this.owned, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final r = result;
+    final details = [
+      if (r.year != null) '${r.year}',
+      ?r.publisher,
+      if (r.pageCount != null) '${r.pageCount} páginas',
+    ].join(', ');
+    return SoftCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(12),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: SizedBox(width: 52, height: 76, child: _NetCover(result: r)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(r.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: context.display(TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.text, height: 1.2))),
+            if (r.authors.isNotEmpty)
+              Text(r.authors.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted)),
+            if (details.isNotEmpty) ...[
+              const SizedBox(height: 3),
+              Text(details, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: 12)),
+            ],
+            const SizedBox(height: 6),
+            if (owned)
+              _Badge(icon: Icons.check_circle, text: 'Na sua biblioteca', color: BibliotecaColors.ok)
+            else if (r.isbn == null)
+              _Badge(icon: Icons.info_outline, text: 'Sem ISBN nesta fonte', color: p.muted),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, top: 2),
+          child: Icon(owned ? Icons.chevron_right : Icons.add_circle_outline, color: p.dark ? p.primaryLight : p.primary),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final Color color;
+  const _Badge({required this.icon, required this.text, required this.color});
+  @override
+  Widget build(BuildContext context) {
+    final c = context.pal.dark ? Color.lerp(color, Colors.white, .35)! : color;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 14, color: c),
+      const SizedBox(width: 4),
+      Flexible(
+        child: Text(text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: c, fontWeight: FontWeight.w600)),
+      ),
+    ]);
+  }
+}
+
+/// Capa da internet com a encadernação gerada enquanto carrega ou se falhar.
+class _NetCover extends StatelessWidget {
+  final BookSearchResult result;
+  const _NetCover({required this.result});
+  @override
+  Widget build(BuildContext context) {
+    final art = BookCoverArt(
+        title: result.title, author: result.authors.isEmpty ? null : result.authors.first, width: 52, height: 76);
+    // A primeira URL de cada fonte costuma ser a versão grande; para a lista,
+    // a menor (última do Google) carrega mais rápido.
+    final urls = result.coverUrls;
+    if (urls.isEmpty) return art;
+    final url = urls.firstWhere((u) => !u.contains('fife='), orElse: () => urls.first);
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => art,
+      frameBuilder: (_, child, frame, sync) => frame == null && !sync ? art : child,
+    );
+  }
+}
+
+/// Confirmação de um resultado sem ISBN: mostra o que será salvo e baixa a capa.
+class _NoIsbnSheet extends StatefulWidget {
+  final BookSearchResult result;
+  const _NoIsbnSheet({required this.result});
+  @override
+  State<_NoIsbnSheet> createState() => _NoIsbnSheetState();
+}
+
+class _NoIsbnSheetState extends State<_NoIsbnSheet> {
+  CoverImageData? _cover;
+  bool _coverDone = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(() async {
+      final c = await context.read<CoverStore>().fetchFirst(widget.result.coverUrls);
+      if (mounted) {
+        setState(() {
+          _cover = c;
+          _coverDone = true;
+        });
+      }
+    }());
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    final r = widget.result;
+    final repo = context.read<BookRepository>();
+    final covers = context.read<CoverStore>();
+    final id = await repo.insert(BookDraft(
+      isbn13: null,
+      title: r.title,
+      subtitle: r.subtitle,
+      authors: r.authors,
+      publisher: r.publisher,
+      publishedYear: r.year,
+      pageCount: r.pageCount,
+      languageCode: r.languageCode,
+      description: r.description,
+      status: MetadataStatus.partial,
+    ));
+    if (_cover != null) await repo.setCover(id, await covers.save(id, _cover!));
+    if (mounted) Navigator.pop(context, id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final r = widget.result;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: 84,
+              height: 124,
+              child: _cover != null
+                  ? Image.memory(_cover!.bytes, fit: BoxFit.cover)
+                  : Stack(fit: StackFit.expand, children: [
+                      BookCoverArt(
+                          title: r.title, author: r.authors.isEmpty ? null : r.authors.first, width: 84, height: 124),
+                      if (!_coverDone)
+                        const Center(
+                            child: SizedBox(
+                                width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))),
+                    ]),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(r.title,
+                  style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text, height: 1.2))),
+              if (r.authors.isNotEmpty) Text(r.authors.join(', '), style: TextStyle(color: p.muted)),
+              const SizedBox(height: 6),
+              if (r.pageCount != null) Text('${r.pageCount} páginas', style: TextStyle(color: p.muted, fontSize: 13)),
+              if (r.year != null) Text('Publicado em ${r.year}', style: TextStyle(color: p.muted, fontSize: 13)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        Text('Esta fonte não informa o ISBN da edição. Você pode completar depois em “Editar dados”.',
+            style: TextStyle(color: p.muted, fontSize: 13)),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: Text(_saving ? 'Salvando…' : 'Adicionar à biblioteca'),
+        ),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancelar')),
+      ]),
+    );
+  }
+}

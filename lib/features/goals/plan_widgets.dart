@@ -12,6 +12,7 @@ import '../../data/library_store.dart';
 import '../../domain/goals.dart';
 import '../../domain/reading_plan.dart';
 import '../../domain/snapshot.dart';
+import '../add_book/book_search_page.dart';
 import '../scanner/scanner_page.dart';
 import 'goal_widgets.dart';
 
@@ -46,6 +47,13 @@ class PlanListEditor extends StatelessWidget {
 
   Future<void> _scan(BuildContext context) async {
     final id = await Navigator.of(context).push<int?>(MaterialPageRoute(builder: (_) => const ScannerPage()));
+    if (id == null || ids.contains(id)) return;
+    if (context.mounted) await context.read<LibraryStore>().reload();
+    onChanged([...ids, id]);
+  }
+
+  Future<void> _search(BuildContext context) async {
+    final id = await searchAndAddBook(context);
     if (id == null || ids.contains(id)) return;
     if (context.mounted) await context.read<LibraryStore>().reload();
     onChanged([...ids, id]);
@@ -124,10 +132,17 @@ class PlanListEditor extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
+        _DarkButton(
+          icon: Icons.playlist_add_check,
+          label: 'Escolher da biblioteca',
+          filled: true,
+          onTap: () => _pick(context),
+        ),
+        const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
-              child: _DarkButton(icon: Icons.playlist_add_check, label: 'Escolher livros', onTap: () => _pick(context)),
+              child: _DarkButton(icon: Icons.travel_explore, label: 'Buscar pelo nome', onTap: () => _search(context)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -215,14 +230,16 @@ class _DarkButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  const _DarkButton({required this.icon, required this.label, required this.onTap});
+  final bool filled;
+  const _DarkButton({required this.icon, required this.label, required this.onTap, this.filled = false});
   @override
   Widget build(BuildContext context) => SizedBox(
     height: 48,
     child: OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.white,
-        side: const BorderSide(color: Colors.white38),
+        foregroundColor: filled ? GoalColors.ink : Colors.white,
+        backgroundColor: filled ? GoalColors.gold : null,
+        side: BorderSide(color: filled ? GoalColors.gold : Colors.white38),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         padding: const EdgeInsets.symmetric(horizontal: 12),
       ),
@@ -342,6 +359,16 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
     });
   }
 
+  Future<void> _search([String initial = '']) async {
+    final id = await searchAndAddBook(context, initial: initial);
+    if (id == null || !mounted) return;
+    await context.read<LibraryStore>().reload();
+    setState(() {
+      if (!_sel.contains(id)) _sel.add(id);
+      _q.clear();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
@@ -360,7 +387,10 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
         foregroundColor: Colors.white,
         shape: const RoundedRectangleBorder(),
         title: Text('Livros de ${widget.year}'),
-        actions: [IconButton(tooltip: 'Ler ISBN', onPressed: _scan, icon: const Icon(Icons.qr_code_scanner))],
+        actions: [
+          IconButton(tooltip: 'Buscar na internet', onPressed: _search, icon: const Icon(Icons.travel_explore)),
+          IconButton(tooltip: 'Ler ISBN', onPressed: _scan, icon: const Icon(Icons.qr_code_scanner)),
+        ],
       ),
       body: Column(
         children: [
@@ -417,21 +447,50 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
           Expanded(
             child: list.isEmpty
                 ? Center(
-                    child: Padding(
+                    child: SingleChildScrollView(
                       padding: const EdgeInsets.all(32),
-                      child: Text(
-                        s.books.isEmpty
-                            ? 'Sua biblioteca está vazia. Use o leitor de ISBN (no canto de cima) para adicionar livros.'
-                            : 'Nenhum livro aqui.',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.white70),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            s.books.isEmpty
+                                ? 'Sua biblioteca ainda está vazia. Busque o livro pelo nome e ele entra '
+                                      'na biblioteca e na meta de uma vez.'
+                                : _q.text.trim().isEmpty
+                                ? 'Nenhum livro aqui.'
+                                : 'Nenhum livro com “${_q.text.trim()}” na sua biblioteca.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white70, height: 1.4),
+                          ),
+                          const SizedBox(height: 16),
+                          _DarkButton(
+                            icon: Icons.travel_explore,
+                            filled: true,
+                            label: _q.text.trim().isEmpty ? 'Buscar na internet' : 'Buscar “${_q.text.trim()}” na internet',
+                            onTap: () => _search(_q.text.trim()),
+                          ),
+                        ],
                       ),
                     ),
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
-                    itemCount: list.length,
+                    itemCount: list.length + (_q.text.trim().isEmpty ? 0 : 1),
                     itemBuilder: (_, i) {
+                      if (i == list.length) {
+                        return ListTile(
+                          onTap: () => _search(_q.text.trim()),
+                          leading: const SizedBox(width: 36, child: Icon(Icons.travel_explore, color: GoalColors.gold)),
+                          title: Text(
+                            'Buscar “${_q.text.trim()}” na internet',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: const Text(
+                            'Para livros que ainda não estão na biblioteca',
+                            style: TextStyle(color: Colors.white60, fontSize: 12.5),
+                          ),
+                        );
+                      }
                       final b = list[i];
                       final on = _sel.contains(b.id);
                       final st = s.statusOf(b);

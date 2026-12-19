@@ -78,7 +78,7 @@ class _AchievementsPageState extends State<AchievementsPage> {
                 controller: _q,
                 autofocus: true,
                 onChanged: (_) => setState(() {}),
-                style: const TextStyle(color: Colors.black87),
+                style: TextStyle(color: context.pal.text),
                 decoration: const InputDecoration(hintText: 'Buscar título ou autor', prefixIcon: Icon(Icons.search), isDense: true),
               )
             : null,

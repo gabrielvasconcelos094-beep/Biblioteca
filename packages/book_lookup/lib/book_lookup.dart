@@ -1,5 +1,6 @@
 library;
 
+export 'src/book_search.dart';
 export 'src/brasil_api_provider.dart';
 export 'src/cover_candidates.dart';
 export 'src/google_books_provider.dart';

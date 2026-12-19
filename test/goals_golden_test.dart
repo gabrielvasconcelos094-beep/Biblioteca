@@ -169,7 +169,7 @@ void main() {
     await t.tap(find.text('Continuar'));
     await settle(t);
     await shot('meta_2b_lista_vazia');
-    await t.tap(find.text('Escolher livros'));
+    await t.tap(find.text('Escolher da biblioteca'));
     await settle(t);
     for (final b in ['A Revolução dos Bichos', 'Ensaio sobre a Cegueira', 'O Nome do Vento', 'Persépolis', 'Quarto de Despejo']) {
       await t.tap(find.text(b));

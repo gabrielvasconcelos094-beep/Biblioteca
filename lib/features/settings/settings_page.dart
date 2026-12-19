@@ -13,6 +13,7 @@ import '../add_book/add_book_flow.dart';
 import '../../services/lock.dart';
 import '../../services/notifications.dart';
 import '../goals/goals_page.dart';
+import 'themes_page.dart';
 import '../home/home_page.dart';
 import '../books/book_detail_page.dart' show askNumber;
 
@@ -34,7 +35,7 @@ class SettingsPage extends StatelessWidget {
       appBar: AppBar(title: const Text('Configurações')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Card(child: Column(children: [
-          tile(Icons.palette_outlined, 'Aparência', 'Tema, formato de data e hora', const AppearanceSettings()),
+          tile(Icons.palette_outlined, 'Aparência', 'Temas, fonte dos títulos, data e hora', const AppearanceSettings()),
           tile(Icons.home_outlined, 'Início', 'Cards exibidos e tempo restante', const HomeSettings()),
           tile(Icons.menu_book_outlined, 'Livros e leitor', 'Idioma padrão, nome dos autores, leitor', const BooksSettings()),
           tile(Icons.flag_outlined, 'Metas', 'Meta diária e anual', const GoalsSettings()),
@@ -60,17 +61,22 @@ class AppearanceSettings extends StatelessWidget {
     final store = context.watch<LibraryStore>();
     final now = DateTime(2026, 3, 9, 18, 30);
     return _page('Aparência', [
-      const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 6), child: Text('Tema', style: TextStyle(fontWeight: FontWeight.w800))),
-      for (final pal in kPalettes)
-        RadioListTile<String>(
-          value: pal.id,
-          groupValue: store.themeId,
-          onChanged: (v) => store.setThemeId(v!),
-          title: Text(pal.name),
-          secondary: Row(mainAxisSize: MainAxisSize.min, children: [
-            for (final c in [pal.primary, pal.secondary, pal.background]) Container(width: 18, height: 18, margin: const EdgeInsets.only(left: 4), decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Colors.black26))),
-          ]),
-        ),
+      Builder(builder: (context) {
+        final pal = paletteById(store.themeId);
+        return ListTile(
+          contentPadding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+          leading: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(width: 44, height: 69, child: FittedBox(child: ThemePreview(palette: pal, serif: store.serifTitles))),
+          ),
+          title: const Text('Temas', style: TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(store.themeFollowSystem
+              ? 'Automático: ${paletteById(store.themeId).dark ? kPalettes.first.name : pal.name} de dia, ${paletteById(store.darkThemeId).name} à noite'
+              : '${pal.name} · ${kPalettes.length} temas, claros e escuros'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ThemesPage())),
+        );
+      }),
       const Divider(),
       const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 6), child: Text('Formato de data', style: TextStyle(fontWeight: FontWeight.w800))),
       for (final f in const ['dd/MM/yyyy', 'MM/dd/yyyy', 'yyyy-MM-dd'])

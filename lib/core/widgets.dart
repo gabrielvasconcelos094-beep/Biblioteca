@@ -9,7 +9,7 @@ import '../domain/snapshot.dart';
 import 'prefs.dart';
 import 'theme.dart';
 
-/// Capa do livro (arquivo local) ou um marcador com o título.
+/// Capa do livro (arquivo local) ou uma encadernação gerada com o título.
 class CoverImage extends StatelessWidget {
   final BookRow book;
   final double width;
@@ -21,18 +21,11 @@ class CoverImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = height ?? width * 1.46;
     final covers = context.read<CoverStore>();
-    final p = context.pal;
-    Widget fallback() => Container(
-          color: p.primaryLight,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.all(4),
-          child: width < 64
-              ? Icon(Icons.menu_book, color: Colors.white70, size: (width * .5).clamp(12, 28))
-              : Text(book.title,
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white, fontSize: (width / 6).clamp(8, 14))),
+    Widget fallback() => BookCoverArt(
+          title: book.title,
+          author: _firstAuthor(book.authors),
+          width: width,
+          height: h,
         );
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
@@ -44,6 +37,127 @@ class CoverImage extends StatelessWidget {
             : Image.file(covers.resolve(book.coverFile!),
                 fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback()),
       ),
+    );
+  }
+
+  static String? _firstAuthor(String json) {
+    try {
+      final l = BookRepository.decodeList(json);
+      return l.isEmpty ? null : l.first;
+    } on Object {
+      return null;
+    }
+  }
+}
+
+/// Encadernação de biblioteca para livro sem capa: tecido com cor fixa por
+/// título (o mesmo livro tem sempre a mesma cor), lombada sombreada, filetes e
+/// título em dourado. Em tamanhos pequenos, só a inicial.
+class BookCoverArt extends StatelessWidget {
+  final String title;
+  final String? author;
+  final double width;
+  final double height;
+  const BookCoverArt({super.key, required this.title, this.author, required this.width, required this.height});
+
+  /// Tecidos de encadernação (independem do tema do app).
+  static const cloths = [
+    Color(0xFF2F4B6E), // azul-marinho
+    Color(0xFF6E2A35), // vinho
+    Color(0xFF2F5D4A), // verde-garrafa
+    Color(0xFF85581F), // ocre
+    Color(0xFF4B3B63), // ameixa
+    Color(0xFF2E5E66), // petróleo
+    Color(0xFF5A4636), // couro
+    Color(0xFF7A3E2B), // ferrugem
+    Color(0xFF3E4A3A), // oliva
+    Color(0xFF283746), // ardósia
+  ];
+  static const gilt = Color(0xFFE2C27A);
+
+  static Color clothFor(String title) {
+    var h = 0;
+    for (final c in title.trim().toLowerCase().codeUnits) {
+      h = (h * 31 + c) & 0x7fffffff;
+    }
+    return cloths[h % cloths.length];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cloth = clothFor(title);
+    final small = width < 64;
+    final spine = (width * .075).clamp(3.0, 12.0);
+    final rule = (height * .09).clamp(5.0, 22.0);
+    final serif = context.display(const TextStyle());
+    final trimmed = title.trim();
+    final initial = trimmed.isEmpty ? '?' : trimmed.characters.first.toUpperCase();
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(cloth, Colors.white, .10)!, cloth, Color.lerp(cloth, Colors.black, .18)!],
+          stops: const [0, .55, 1],
+        ),
+      ),
+      child: Stack(children: [
+        // lombada: faixa mais escura + vinco claro
+        Positioned(
+          left: 0, top: 0, bottom: 0, width: spine,
+          child: ColoredBox(color: Colors.black.withValues(alpha: .22)),
+        ),
+        Positioned(
+          left: spine, top: 0, bottom: 0, width: 1,
+          child: ColoredBox(color: Colors.white.withValues(alpha: .10)),
+        ),
+        // filetes dourados
+        for (final top in [rule, height - rule - 1.5])
+          Positioned(
+            left: spine + width * .1, right: width * .1, top: top, height: small ? 1 : 1.5,
+            child: ColoredBox(color: gilt.withValues(alpha: .85)),
+          ),
+        Positioned.fill(
+          left: spine + width * .1,
+          right: width * .1,
+          top: rule + 4,
+          bottom: rule + 4,
+          child: small
+              ? Center(
+                  child: Text(initial,
+                      style: serif.copyWith(
+                          color: gilt, fontSize: width * .5, fontWeight: FontWeight.w600, height: 1)),
+                )
+              : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Flexible(
+                    child: Text(
+                      trimmed,
+                      textAlign: TextAlign.center,
+                      maxLines: 5,
+                      overflow: TextOverflow.ellipsis,
+                      style: serif.copyWith(
+                          color: gilt,
+                          fontSize: (width / 7.2).clamp(8.0, 22.0),
+                          fontWeight: FontWeight.w600,
+                          height: 1.15),
+                    ),
+                  ),
+                  if (author != null && height > 110) ...[
+                    SizedBox(height: height * .05),
+                    Text(
+                      author!,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: serif.copyWith(
+                          color: gilt.withValues(alpha: .8),
+                          fontSize: (width / 12).clamp(7.0, 13.0),
+                          fontStyle: FontStyle.italic),
+                    ),
+                  ],
+                ]),
+        ),
+      ]),
     );
   }
 }
@@ -114,7 +228,7 @@ class CurvedHeader extends StatelessWidget {
                 onTap: onTitleTap,
                 behavior: HitTestBehavior.opaque,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: const TextStyle(color: fg, fontSize: 30, fontWeight: FontWeight.w700)),
+                  Text(title, style: context.display(const TextStyle(color: fg, fontSize: 29, fontWeight: FontWeight.w600, height: 1.15))),
                   if (subtitle != null)
                     Text(subtitle!, style: TextStyle(color: fg.withValues(alpha: .8), fontSize: 14)),
                 ]),
@@ -163,14 +277,17 @@ class StatusChip extends StatelessWidget {
   const StatusChip(this.status, {super.key});
   @override
   Widget build(BuildContext context) {
-    final c = switch (status) {
-      BookStatus.reading => BibliotecaColors.primary,
+    final p = context.pal;
+    final base = switch (status) {
+      BookStatus.reading => p.primary,
       BookStatus.done => BibliotecaColors.ok,
-      BookStatus.paused => const Color(0xFFB07D1A),
+      BookStatus.paused => const Color(0xFFA06F12),
       BookStatus.gaveUp => BibliotecaColors.danger,
-      BookStatus.wishlist => const Color(0xFF8B5FBF),
-      BookStatus.notStarted => const Color(0xFF7A7A7A),
+      BookStatus.wishlist => const Color(0xFF7E55B5),
+      BookStatus.notStarted => p.muted,
     };
+    // No escuro, o mesmo matiz mais claro para o texto continuar legível.
+    final c = p.dark && status != BookStatus.notStarted ? Color.lerp(base, Colors.white, .45)! : base;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(color: c.withValues(alpha: .15), borderRadius: BorderRadius.circular(10)),
@@ -203,7 +320,7 @@ class BookTile extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                    style: context.display(TextStyle(fontWeight: FontWeight.w600, fontSize: 16.5, height: 1.2, color: context.pal.text))),
                 if (authors.isNotEmpty)
                   Text(authors.map((a) => Fmt.author(a, store.authorLastFirst)).join(', '),
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: context.pal.muted)),
@@ -328,7 +445,7 @@ class HighlightTitle extends StatelessWidget {
             ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 3),
-          child: Text(text, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: p.text)),
+          child: Text(text, style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
         ),
         const Spacer(),
         if (onMore != null)

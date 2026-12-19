@@ -712,7 +712,7 @@ class _YearlyCard extends StatelessWidget {
                       child: Container(
                         height: months[m - 1] == 0 ? 3 : 8 + (months[m - 1] / max) * 112,
                         decoration: BoxDecoration(
-                          color: m == cur ? p.primary : const Color(0xFF858585),
+                          color: m == cur ? p.primary : p.muted,
                           borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
                         ),
                       ),
@@ -822,8 +822,8 @@ class _PendingBannerState extends State<_PendingBanner> {
         child: ListTile(
           leading: Icon(Icons.cloud_sync, color: Colors.brown.shade700),
           title: Text(widget.count == 1 ? '1 livro com dados pendentes' : '${widget.count} livros com dados pendentes',
-              style: const TextStyle(color: Colors.black87)),
-          subtitle: const Text('Foram salvos só com o ISBN.', style: TextStyle(color: Colors.black54)),
+              style: TextStyle(color: context.pal.text)),
+          subtitle: Text('Foram salvos só com o ISBN.', style: TextStyle(color: context.pal.muted)),
           trailing: _busy
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
               : TextButton(

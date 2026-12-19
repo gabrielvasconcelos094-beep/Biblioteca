@@ -238,7 +238,7 @@ class _LanguageTabState extends State<_LanguageTab> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Participação de cada idioma', style: TextStyle(fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
-            ShareBar(parts: [for (final e in stats) (languageColor(e.code), e.m.books.toDouble() + (totalBooks == 0 ? e.m.hours : 0))]),
+            ShareBar(parts: [for (final e in stats) (languageColor(e.code, dark: context.pal.dark), e.m.books.toDouble() + (totalBooks == 0 ? e.m.hours : 0))]),
             const SizedBox(height: 10),
             Table(
               columnWidths: const {0: FlexColumnWidth(2.2), 1: FlexColumnWidth(), 2: FlexColumnWidth(), 3: FlexColumnWidth(1.2), 4: FlexColumnWidth(0.8)},
@@ -252,7 +252,7 @@ class _LanguageTabState extends State<_LanguageTab> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 5),
                       child: Row(children: [
-                        Container(width: 10, height: 10, decoration: BoxDecoration(color: languageColor(e.code), shape: BoxShape.circle)),
+                        Container(width: 10, height: 10, decoration: BoxDecoration(color: languageColor(e.code, dark: context.pal.dark), shape: BoxShape.circle)),
                         const SizedBox(width: 6),
                         Expanded(child: Text(languageLabel(e.code), overflow: TextOverflow.ellipsis)),
                       ]),
@@ -309,7 +309,7 @@ class _LanguageTabState extends State<_LanguageTab> {
       Wrap(spacing: 12, runSpacing: 4, children: [
         for (final e in stats)
           Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 10, height: 10, decoration: BoxDecoration(color: languageColor(e.code), shape: BoxShape.circle)),
+            Container(width: 10, height: 10, decoration: BoxDecoration(color: languageColor(e.code, dark: context.pal.dark), shape: BoxShape.circle)),
             const SizedBox(width: 4),
             Text(languageLabel(e.code), style: const TextStyle(fontSize: 12)),
           ]),
@@ -351,14 +351,14 @@ class _LanguageTabState extends State<_LanguageTab> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(children: [
-        Expanded(child: Text(fmt(a), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, color: languageColor(_a)))),
+        Expanded(child: Text(fmt(a), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, color: context.pal.text))),
         Expanded(
           child: Column(children: [
             Text(label, style: TextStyle(fontSize: 11, color: context.pal.muted)),
             Text(diff == 0 ? 'empate' : '${diff > 0 ? '+' : '−'}${fmt(diff.abs())}', style: const TextStyle(fontSize: 11)),
           ]),
         ),
-        Expanded(child: Text(fmt(b), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, color: languageColor(_b)))),
+        Expanded(child: Text(fmt(b), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, color: context.pal.text))),
       ]),
     );
   }
