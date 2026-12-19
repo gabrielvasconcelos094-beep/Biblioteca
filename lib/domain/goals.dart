@@ -6,7 +6,8 @@ import 'stats.dart';
 /// Metas anuais, uma por ano, guardadas em `app_settings` (entram no backup).
 ///
 /// Chaves: `goal_yearly_<tipo>_<ano>` — tipos `books`, `pages`, `hours`,
-/// `lang` ("pt:5"), `motto`, `set_at` (ISO) e `congrats` (comemoração já feita).
+/// `lang` ("pt:5"), `motto`, `set_at` (ISO), `list` (ids dos livros escolhidos,
+/// em ordem: "45,12,78") e `congrats` (comemoração já feita).
 /// A chave antiga `goal_yearly_books` (sem ano) vale só para o ano corrente e é
 /// migrada para `goal_yearly_books_<ano>` na abertura do app.
 const kLegacyGoalKey = 'goal_yearly_books';
@@ -23,6 +24,9 @@ class YearGoal {
   final String? motto;
   final DateTime? setAt;
 
+  /// Livros escolhidos para a meta, na ordem de leitura.
+  final List<int> bookIds;
+
   const YearGoal({
     required this.year,
     required this.books,
@@ -32,7 +36,20 @@ class YearGoal {
     this.langBooks,
     this.motto,
     this.setAt,
+    this.bookIds = const [],
   });
+
+  YearGoal copyWith({int? books, List<int>? bookIds, DateTime? setAt}) => YearGoal(
+    year: year,
+    books: books ?? this.books,
+    pages: pages,
+    hours: hours,
+    langCode: langCode,
+    langBooks: langBooks,
+    motto: motto,
+    setAt: setAt ?? this.setAt,
+    bookIds: bookIds ?? this.bookIds,
+  );
 
   /// Valores para gravar; `null` = remover a chave.
   Map<String, String?> toSettings() => {
@@ -42,11 +59,12 @@ class YearGoal {
     goalKey('lang', year): langCode != null && (langBooks ?? 0) > 0 ? '$langCode:$langBooks' : null,
     goalKey('motto', year): (motto ?? '').trim().isEmpty ? null : motto!.trim(),
     goalKey('set_at', year): setAt?.toIso8601String(),
+    goalKey('list', year): bookIds.isEmpty ? null : bookIds.join(','),
   };
 
   /// Todas as chaves de um ano (para remover a meta).
   static List<String> keysOf(int year) => [
-    for (final k in ['books', 'pages', 'hours', 'lang', 'motto', 'set_at', 'congrats']) goalKey(k, year),
+    for (final k in ['books', 'pages', 'hours', 'lang', 'motto', 'set_at', 'list', 'congrats']) goalKey(k, year),
   ];
 }
 
@@ -73,7 +91,18 @@ YearGoal? readGoal(Map<String, String> st, int year, {DateTime? now}) {
     langBooks: lang != null && lang.length == 2 ? int.tryParse(lang[1]) : null,
     motto: st[goalKey('motto', year)],
     setAt: DateTime.tryParse(st[goalKey('set_at', year)] ?? ''),
+    bookIds: parseIdList(st[goalKey('list', year)]),
   );
+}
+
+/// "45,12,78" → [45, 12, 78] (ignora lixo e repetidos, mantém a ordem).
+List<int> parseIdList(String? v) {
+  final out = <int>[];
+  for (final p in (v ?? '').split(',')) {
+    final n = int.tryParse(p.trim());
+    if (n != null && n > 0 && !out.contains(n)) out.add(n);
+  }
+  return out;
 }
 
 /// Anos que têm meta, do mais recente ao mais antigo.

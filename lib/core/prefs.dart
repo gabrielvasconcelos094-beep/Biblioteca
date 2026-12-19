@@ -48,16 +48,31 @@ extension Prefs on LibraryStore {
   /// Muda só o número de livros (mantém os outros campos da meta).
   Future<void> setYearGoalBooks(int year, int books) async {
     if (books <= 0) return removeYearGoal(year);
+    await reload(); // lê o valor gravado, não o snapshot da tela
     final g = yearGoal(year);
-    await saveYearGoal(YearGoal(
-        year: year,
-        books: books,
-        pages: g?.pages,
-        hours: g?.hours,
-        langCode: g?.langCode,
-        langBooks: g?.langBooks,
-        motto: g?.motto,
-        setAt: g?.setAt ?? DateTime.now()));
+    await saveYearGoal(g?.copyWith(books: books) ?? YearGoal(year: year, books: books, setAt: DateTime.now()));
+  }
+
+  /// Troca a lista de livros da meta (a meta sobe se a lista passar do número).
+  Future<void> setYearGoalList(int year, List<int> ids) async {
+    await reload(); // lê o valor gravado, não o snapshot da tela
+    final g = yearGoal(year);
+    if (g == null) return;
+    await saveYearGoal(g.copyWith(bookIds: ids, books: ids.length > g.books ? ids.length : g.books));
+  }
+
+  Future<void> addToYearGoalList(int year, int bookId) async {
+    await reload(); // lê o valor gravado, não o snapshot da tela
+    final g = yearGoal(year);
+    if (g == null || g.bookIds.contains(bookId)) return;
+    await setYearGoalList(year, [...g.bookIds, bookId]);
+  }
+
+  Future<void> removeFromYearGoalList(int year, int bookId) async {
+    await reload(); // lê o valor gravado, não o snapshot da tela
+    final g = yearGoal(year);
+    if (g == null) return;
+    await setYearGoalList(year, [for (final id in g.bookIds) if (id != bookId) id]);
   }
 
   Future<void> removeYearGoal(int year) => db.transaction(() async {

@@ -19,6 +19,7 @@ class Snapshot {
   final List<BookRow> books;
   final List<ReadRow> reads;
   final List<SessionRow> sessions;
+  final List<PageMarkRow> marks;
   final List<NoteRow> notes;
   final List<TagRow> tags;
   final List<BookTagRow> bookTags;
@@ -33,6 +34,7 @@ class Snapshot {
     this.books = const [],
     this.reads = const [],
     this.sessions = const [],
+    this.marks = const [],
     this.notes = const [],
     this.tags = const [],
     this.bookTags = const [],
@@ -58,12 +60,16 @@ class Snapshot {
     for (final l in locations) {
       _locByBook[l.bookId] = l;
     }
+    for (final m in marks) {
+      _marksByBook.putIfAbsent(m.bookId, () => []).add(m);
+    }
   }
 
   final Map<int, BookRow> _byId = {};
   final Map<int, List<ReadRow>> _readsByBook = {};
   final Map<int, List<SessionRow>> _sessionsByBook = {};
   final Map<int, LocationRow> _locByBook = {};
+  final Map<int, List<PageMarkRow>> _marksByBook = {};
 
   BookRow? book(int id) => _byId[id];
   List<ReadRow> readsOf(int bookId) => _readsByBook[bookId] ?? const [];
@@ -74,6 +80,7 @@ class Snapshot {
 
   List<SessionRow> sessionsOf(int bookId) => _sessionsByBook[bookId] ?? const [];
   LocationRow? locationOf(int bookId) => _locByBook[bookId];
+  List<PageMarkRow> marksOf(int bookId) => _marksByBook[bookId] ?? const [];
 
   BookStatus statusOf(BookRow b) {
     final r = latestRead(b.id);

@@ -85,6 +85,19 @@ class ReadingSessions extends Table {
   IntColumn get endPage => integer().withDefault(const Constant(0))();
 }
 
+/// Avanço de página registrado fora do cronômetro (ex.: "estou na página 142").
+/// Junto com as sessões, diz QUANDO cada página foi lida — base do ritmo diário
+/// e do "quanto li hoje" do plano de leitura.
+@DataClassName('PageMarkRow')
+class PageMarks extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get readId => integer().references(Reads, #id, onDelete: KeyAction.cascade)();
+  IntColumn get bookId => integer().references(Books, #id, onDelete: KeyAction.cascade)();
+  DateTimeColumn get at => dateTime()();
+  IntColumn get fromPage => integer()();
+  IntColumn get toPage => integer()();
+}
+
 @DataClassName('NoteRow')
 class Notes extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -197,6 +210,7 @@ class PendingLookups extends Table {
   PendingLookups,
   Reads,
   ReadingSessions,
+  PageMarks,
   Notes,
   Tags,
   BookTags,
@@ -221,7 +235,7 @@ class AppDatabase extends _$AppDatabase {
       });
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -260,6 +274,9 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(bookLocations);
             await m.createTable(appSettings);
             await _createLocationIndex();
+          }
+          if (from < 3) {
+            await m.createTable(pageMarks);
           }
         },
       );

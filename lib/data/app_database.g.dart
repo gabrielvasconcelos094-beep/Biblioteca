@@ -2772,6 +2772,400 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
   }
 }
 
+class $PageMarksTable extends PageMarks
+    with TableInfo<$PageMarksTable, PageMarkRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PageMarksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _readIdMeta = const VerificationMeta('readId');
+  @override
+  late final GeneratedColumn<int> readId = GeneratedColumn<int>(
+    'read_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES reads (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _bookIdMeta = const VerificationMeta('bookId');
+  @override
+  late final GeneratedColumn<int> bookId = GeneratedColumn<int>(
+    'book_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES books (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<DateTime> at = GeneratedColumn<DateTime>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fromPageMeta = const VerificationMeta(
+    'fromPage',
+  );
+  @override
+  late final GeneratedColumn<int> fromPage = GeneratedColumn<int>(
+    'from_page',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _toPageMeta = const VerificationMeta('toPage');
+  @override
+  late final GeneratedColumn<int> toPage = GeneratedColumn<int>(
+    'to_page',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    readId,
+    bookId,
+    at,
+    fromPage,
+    toPage,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'page_marks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PageMarkRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('read_id')) {
+      context.handle(
+        _readIdMeta,
+        readId.isAcceptableOrUnknown(data['read_id']!, _readIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_readIdMeta);
+    }
+    if (data.containsKey('book_id')) {
+      context.handle(
+        _bookIdMeta,
+        bookId.isAcceptableOrUnknown(data['book_id']!, _bookIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookIdMeta);
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    if (data.containsKey('from_page')) {
+      context.handle(
+        _fromPageMeta,
+        fromPage.isAcceptableOrUnknown(data['from_page']!, _fromPageMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fromPageMeta);
+    }
+    if (data.containsKey('to_page')) {
+      context.handle(
+        _toPageMeta,
+        toPage.isAcceptableOrUnknown(data['to_page']!, _toPageMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_toPageMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PageMarkRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PageMarkRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      readId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}read_id'],
+      )!,
+      bookId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}book_id'],
+      )!,
+      at: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}at'],
+      )!,
+      fromPage: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}from_page'],
+      )!,
+      toPage: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}to_page'],
+      )!,
+    );
+  }
+
+  @override
+  $PageMarksTable createAlias(String alias) {
+    return $PageMarksTable(attachedDatabase, alias);
+  }
+}
+
+class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
+  final int id;
+  final int readId;
+  final int bookId;
+  final DateTime at;
+  final int fromPage;
+  final int toPage;
+  const PageMarkRow({
+    required this.id,
+    required this.readId,
+    required this.bookId,
+    required this.at,
+    required this.fromPage,
+    required this.toPage,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['read_id'] = Variable<int>(readId);
+    map['book_id'] = Variable<int>(bookId);
+    map['at'] = Variable<DateTime>(at);
+    map['from_page'] = Variable<int>(fromPage);
+    map['to_page'] = Variable<int>(toPage);
+    return map;
+  }
+
+  PageMarksCompanion toCompanion(bool nullToAbsent) {
+    return PageMarksCompanion(
+      id: Value(id),
+      readId: Value(readId),
+      bookId: Value(bookId),
+      at: Value(at),
+      fromPage: Value(fromPage),
+      toPage: Value(toPage),
+    );
+  }
+
+  factory PageMarkRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PageMarkRow(
+      id: serializer.fromJson<int>(json['id']),
+      readId: serializer.fromJson<int>(json['readId']),
+      bookId: serializer.fromJson<int>(json['bookId']),
+      at: serializer.fromJson<DateTime>(json['at']),
+      fromPage: serializer.fromJson<int>(json['fromPage']),
+      toPage: serializer.fromJson<int>(json['toPage']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'readId': serializer.toJson<int>(readId),
+      'bookId': serializer.toJson<int>(bookId),
+      'at': serializer.toJson<DateTime>(at),
+      'fromPage': serializer.toJson<int>(fromPage),
+      'toPage': serializer.toJson<int>(toPage),
+    };
+  }
+
+  PageMarkRow copyWith({
+    int? id,
+    int? readId,
+    int? bookId,
+    DateTime? at,
+    int? fromPage,
+    int? toPage,
+  }) => PageMarkRow(
+    id: id ?? this.id,
+    readId: readId ?? this.readId,
+    bookId: bookId ?? this.bookId,
+    at: at ?? this.at,
+    fromPage: fromPage ?? this.fromPage,
+    toPage: toPage ?? this.toPage,
+  );
+  PageMarkRow copyWithCompanion(PageMarksCompanion data) {
+    return PageMarkRow(
+      id: data.id.present ? data.id.value : this.id,
+      readId: data.readId.present ? data.readId.value : this.readId,
+      bookId: data.bookId.present ? data.bookId.value : this.bookId,
+      at: data.at.present ? data.at.value : this.at,
+      fromPage: data.fromPage.present ? data.fromPage.value : this.fromPage,
+      toPage: data.toPage.present ? data.toPage.value : this.toPage,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PageMarkRow(')
+          ..write('id: $id, ')
+          ..write('readId: $readId, ')
+          ..write('bookId: $bookId, ')
+          ..write('at: $at, ')
+          ..write('fromPage: $fromPage, ')
+          ..write('toPage: $toPage')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, readId, bookId, at, fromPage, toPage);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PageMarkRow &&
+          other.id == this.id &&
+          other.readId == this.readId &&
+          other.bookId == this.bookId &&
+          other.at == this.at &&
+          other.fromPage == this.fromPage &&
+          other.toPage == this.toPage);
+}
+
+class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
+  final Value<int> id;
+  final Value<int> readId;
+  final Value<int> bookId;
+  final Value<DateTime> at;
+  final Value<int> fromPage;
+  final Value<int> toPage;
+  const PageMarksCompanion({
+    this.id = const Value.absent(),
+    this.readId = const Value.absent(),
+    this.bookId = const Value.absent(),
+    this.at = const Value.absent(),
+    this.fromPage = const Value.absent(),
+    this.toPage = const Value.absent(),
+  });
+  PageMarksCompanion.insert({
+    this.id = const Value.absent(),
+    required int readId,
+    required int bookId,
+    required DateTime at,
+    required int fromPage,
+    required int toPage,
+  }) : readId = Value(readId),
+       bookId = Value(bookId),
+       at = Value(at),
+       fromPage = Value(fromPage),
+       toPage = Value(toPage);
+  static Insertable<PageMarkRow> custom({
+    Expression<int>? id,
+    Expression<int>? readId,
+    Expression<int>? bookId,
+    Expression<DateTime>? at,
+    Expression<int>? fromPage,
+    Expression<int>? toPage,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (readId != null) 'read_id': readId,
+      if (bookId != null) 'book_id': bookId,
+      if (at != null) 'at': at,
+      if (fromPage != null) 'from_page': fromPage,
+      if (toPage != null) 'to_page': toPage,
+    });
+  }
+
+  PageMarksCompanion copyWith({
+    Value<int>? id,
+    Value<int>? readId,
+    Value<int>? bookId,
+    Value<DateTime>? at,
+    Value<int>? fromPage,
+    Value<int>? toPage,
+  }) {
+    return PageMarksCompanion(
+      id: id ?? this.id,
+      readId: readId ?? this.readId,
+      bookId: bookId ?? this.bookId,
+      at: at ?? this.at,
+      fromPage: fromPage ?? this.fromPage,
+      toPage: toPage ?? this.toPage,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (readId.present) {
+      map['read_id'] = Variable<int>(readId.value);
+    }
+    if (bookId.present) {
+      map['book_id'] = Variable<int>(bookId.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<DateTime>(at.value);
+    }
+    if (fromPage.present) {
+      map['from_page'] = Variable<int>(fromPage.value);
+    }
+    if (toPage.present) {
+      map['to_page'] = Variable<int>(toPage.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PageMarksCompanion(')
+          ..write('id: $id, ')
+          ..write('readId: $readId, ')
+          ..write('bookId: $bookId, ')
+          ..write('at: $at, ')
+          ..write('fromPage: $fromPage, ')
+          ..write('toPage: $toPage')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -5156,6 +5550,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ReadingSessionsTable readingSessions = $ReadingSessionsTable(
     this,
   );
+  late final $PageMarksTable pageMarks = $PageMarksTable(this);
   late final $NotesTable notes = $NotesTable(this);
   late final $TagsTable tags = $TagsTable(this);
   late final $BookTagsTable bookTags = $BookTagsTable(this);
@@ -5177,6 +5572,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     pendingLookups,
     reads,
     readingSessions,
+    pageMarks,
     notes,
     tags,
     bookTags,
@@ -5209,6 +5605,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('reading_sessions', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'reads',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('page_marks', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'books',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('page_marks', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -5360,6 +5770,24 @@ final class $$BooksTableReferences
     final cache = $_typedResult.readTableOrNull(
       _readingSessionsRefsTable($_db),
     );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$PageMarksTable, List<PageMarkRow>>
+  _pageMarksRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.pageMarks,
+    aliasName: $_aliasNameGenerator(db.books.id, db.pageMarks.bookId),
+  );
+
+  $$PageMarksTableProcessedTableManager get pageMarksRefs {
+    final manager = $$PageMarksTableTableManager(
+      $_db,
+      $_db.pageMarks,
+    ).filter((f) => f.bookId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_pageMarksRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -5605,6 +6033,31 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
           }) => $$ReadingSessionsTableFilterComposer(
             $db: $db,
             $table: $db.readingSessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> pageMarksRefs(
+    Expression<bool> Function($$PageMarksTableFilterComposer f) f,
+  ) {
+    final $$PageMarksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pageMarks,
+      getReferencedColumn: (t) => t.bookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PageMarksTableFilterComposer(
+            $db: $db,
+            $table: $db.pageMarks,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5986,6 +6439,31 @@ class $$BooksTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> pageMarksRefs<T extends Object>(
+    Expression<T> Function($$PageMarksTableAnnotationComposer a) f,
+  ) {
+    final $$PageMarksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pageMarks,
+      getReferencedColumn: (t) => t.bookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PageMarksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.pageMarks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> notesRefs<T extends Object>(
     Expression<T> Function($$NotesTableAnnotationComposer a) f,
   ) {
@@ -6103,6 +6581,7 @@ class $$BooksTableTableManager
           PrefetchHooks Function({
             bool readsRefs,
             bool readingSessionsRefs,
+            bool pageMarksRefs,
             bool notesRefs,
             bool bookTagsRefs,
             bool collectionBooksRefs,
@@ -6230,6 +6709,7 @@ class $$BooksTableTableManager
               ({
                 readsRefs = false,
                 readingSessionsRefs = false,
+                pageMarksRefs = false,
                 notesRefs = false,
                 bookTagsRefs = false,
                 collectionBooksRefs = false,
@@ -6240,6 +6720,7 @@ class $$BooksTableTableManager
                   explicitlyWatchedTables: [
                     if (readsRefs) db.reads,
                     if (readingSessionsRefs) db.readingSessions,
+                    if (pageMarksRefs) db.pageMarks,
                     if (notesRefs) db.notes,
                     if (bookTagsRefs) db.bookTags,
                     if (collectionBooksRefs) db.collectionBooks,
@@ -6280,6 +6761,27 @@ class $$BooksTableTableManager
                                 table,
                                 p0,
                               ).readingSessionsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.bookId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (pageMarksRefs)
+                        await $_getPrefetchedData<
+                          BookRow,
+                          $BooksTable,
+                          PageMarkRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$BooksTableReferences
+                              ._pageMarksRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$BooksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).pageMarksRefs,
                           referencedItemsForCurrentItem:
                               (item, referencedItems) => referencedItems.where(
                                 (e) => e.bookId == item.id,
@@ -6389,6 +6891,7 @@ typedef $$BooksTableProcessedTableManager =
       PrefetchHooks Function({
         bool readsRefs,
         bool readingSessionsRefs,
+        bool pageMarksRefs,
         bool notesRefs,
         bool bookTagsRefs,
         bool collectionBooksRefs,
@@ -6817,6 +7320,24 @@ final class $$ReadsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$PageMarksTable, List<PageMarkRow>>
+  _pageMarksRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.pageMarks,
+    aliasName: $_aliasNameGenerator(db.reads.id, db.pageMarks.readId),
+  );
+
+  $$PageMarksTableProcessedTableManager get pageMarksRefs {
+    final manager = $$PageMarksTableTableManager(
+      $_db,
+      $_db.pageMarks,
+    ).filter((f) => f.readId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_pageMarksRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ReadsTableFilterComposer extends Composer<_$AppDatabase, $ReadsTable> {
@@ -6891,6 +7412,31 @@ class $$ReadsTableFilterComposer extends Composer<_$AppDatabase, $ReadsTable> {
           }) => $$ReadingSessionsTableFilterComposer(
             $db: $db,
             $table: $db.readingSessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> pageMarksRefs(
+    Expression<bool> Function($$PageMarksTableFilterComposer f) f,
+  ) {
+    final $$PageMarksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pageMarks,
+      getReferencedColumn: (t) => t.readId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PageMarksTableFilterComposer(
+            $db: $db,
+            $table: $db.pageMarks,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -7034,6 +7580,31 @@ class $$ReadsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> pageMarksRefs<T extends Object>(
+    Expression<T> Function($$PageMarksTableAnnotationComposer a) f,
+  ) {
+    final $$PageMarksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pageMarks,
+      getReferencedColumn: (t) => t.readId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PageMarksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.pageMarks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ReadsTableTableManager
@@ -7049,7 +7620,11 @@ class $$ReadsTableTableManager
           $$ReadsTableUpdateCompanionBuilder,
           (ReadRow, $$ReadsTableReferences),
           ReadRow,
-          PrefetchHooks Function({bool bookId, bool readingSessionsRefs})
+          PrefetchHooks Function({
+            bool bookId,
+            bool readingSessionsRefs,
+            bool pageMarksRefs,
+          })
         > {
   $$ReadsTableTableManager(_$AppDatabase db, $ReadsTable table)
     : super(
@@ -7101,11 +7676,16 @@ class $$ReadsTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({bookId = false, readingSessionsRefs = false}) {
+              ({
+                bookId = false,
+                readingSessionsRefs = false,
+                pageMarksRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (readingSessionsRefs) db.readingSessions,
+                    if (pageMarksRefs) db.pageMarks,
                   ],
                   addJoins:
                       <
@@ -7162,6 +7742,27 @@ class $$ReadsTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (pageMarksRefs)
+                        await $_getPrefetchedData<
+                          ReadRow,
+                          $ReadsTable,
+                          PageMarkRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ReadsTableReferences
+                              ._pageMarksRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ReadsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).pageMarksRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.readId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -7182,7 +7783,11 @@ typedef $$ReadsTableProcessedTableManager =
       $$ReadsTableUpdateCompanionBuilder,
       (ReadRow, $$ReadsTableReferences),
       ReadRow,
-      PrefetchHooks Function({bool bookId, bool readingSessionsRefs})
+      PrefetchHooks Function({
+        bool bookId,
+        bool readingSessionsRefs,
+        bool pageMarksRefs,
+      })
     >;
 typedef $$ReadingSessionsTableCreateCompanionBuilder =
     ReadingSessionsCompanion Function({
@@ -7629,6 +8234,424 @@ typedef $$ReadingSessionsTableProcessedTableManager =
       $$ReadingSessionsTableUpdateCompanionBuilder,
       (SessionRow, $$ReadingSessionsTableReferences),
       SessionRow,
+      PrefetchHooks Function({bool readId, bool bookId})
+    >;
+typedef $$PageMarksTableCreateCompanionBuilder =
+    PageMarksCompanion Function({
+      Value<int> id,
+      required int readId,
+      required int bookId,
+      required DateTime at,
+      required int fromPage,
+      required int toPage,
+    });
+typedef $$PageMarksTableUpdateCompanionBuilder =
+    PageMarksCompanion Function({
+      Value<int> id,
+      Value<int> readId,
+      Value<int> bookId,
+      Value<DateTime> at,
+      Value<int> fromPage,
+      Value<int> toPage,
+    });
+
+final class $$PageMarksTableReferences
+    extends BaseReferences<_$AppDatabase, $PageMarksTable, PageMarkRow> {
+  $$PageMarksTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $ReadsTable _readIdTable(_$AppDatabase db) => db.reads.createAlias(
+    $_aliasNameGenerator(db.pageMarks.readId, db.reads.id),
+  );
+
+  $$ReadsTableProcessedTableManager get readId {
+    final $_column = $_itemColumn<int>('read_id')!;
+
+    final manager = $$ReadsTableTableManager(
+      $_db,
+      $_db.reads,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_readIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $BooksTable _bookIdTable(_$AppDatabase db) => db.books.createAlias(
+    $_aliasNameGenerator(db.pageMarks.bookId, db.books.id),
+  );
+
+  $$BooksTableProcessedTableManager get bookId {
+    final $_column = $_itemColumn<int>('book_id')!;
+
+    final manager = $$BooksTableTableManager(
+      $_db,
+      $_db.books,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_bookIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$PageMarksTableFilterComposer
+    extends Composer<_$AppDatabase, $PageMarksTable> {
+  $$PageMarksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fromPage => $composableBuilder(
+    column: $table.fromPage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get toPage => $composableBuilder(
+    column: $table.toPage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ReadsTableFilterComposer get readId {
+    final $$ReadsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.readId,
+      referencedTable: $db.reads,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ReadsTableFilterComposer(
+            $db: $db,
+            $table: $db.reads,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$BooksTableFilterComposer get bookId {
+    final $$BooksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableFilterComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PageMarksTableOrderingComposer
+    extends Composer<_$AppDatabase, $PageMarksTable> {
+  $$PageMarksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fromPage => $composableBuilder(
+    column: $table.fromPage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get toPage => $composableBuilder(
+    column: $table.toPage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ReadsTableOrderingComposer get readId {
+    final $$ReadsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.readId,
+      referencedTable: $db.reads,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ReadsTableOrderingComposer(
+            $db: $db,
+            $table: $db.reads,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$BooksTableOrderingComposer get bookId {
+    final $$BooksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableOrderingComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PageMarksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PageMarksTable> {
+  $$PageMarksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<int> get fromPage =>
+      $composableBuilder(column: $table.fromPage, builder: (column) => column);
+
+  GeneratedColumn<int> get toPage =>
+      $composableBuilder(column: $table.toPage, builder: (column) => column);
+
+  $$ReadsTableAnnotationComposer get readId {
+    final $$ReadsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.readId,
+      referencedTable: $db.reads,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ReadsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.reads,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$BooksTableAnnotationComposer get bookId {
+    final $$BooksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PageMarksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PageMarksTable,
+          PageMarkRow,
+          $$PageMarksTableFilterComposer,
+          $$PageMarksTableOrderingComposer,
+          $$PageMarksTableAnnotationComposer,
+          $$PageMarksTableCreateCompanionBuilder,
+          $$PageMarksTableUpdateCompanionBuilder,
+          (PageMarkRow, $$PageMarksTableReferences),
+          PageMarkRow,
+          PrefetchHooks Function({bool readId, bool bookId})
+        > {
+  $$PageMarksTableTableManager(_$AppDatabase db, $PageMarksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PageMarksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PageMarksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PageMarksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> readId = const Value.absent(),
+                Value<int> bookId = const Value.absent(),
+                Value<DateTime> at = const Value.absent(),
+                Value<int> fromPage = const Value.absent(),
+                Value<int> toPage = const Value.absent(),
+              }) => PageMarksCompanion(
+                id: id,
+                readId: readId,
+                bookId: bookId,
+                at: at,
+                fromPage: fromPage,
+                toPage: toPage,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int readId,
+                required int bookId,
+                required DateTime at,
+                required int fromPage,
+                required int toPage,
+              }) => PageMarksCompanion.insert(
+                id: id,
+                readId: readId,
+                bookId: bookId,
+                at: at,
+                fromPage: fromPage,
+                toPage: toPage,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$PageMarksTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({readId = false, bookId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (readId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.readId,
+                                referencedTable: $$PageMarksTableReferences
+                                    ._readIdTable(db),
+                                referencedColumn: $$PageMarksTableReferences
+                                    ._readIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+                    if (bookId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.bookId,
+                                referencedTable: $$PageMarksTableReferences
+                                    ._bookIdTable(db),
+                                referencedColumn: $$PageMarksTableReferences
+                                    ._bookIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PageMarksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PageMarksTable,
+      PageMarkRow,
+      $$PageMarksTableFilterComposer,
+      $$PageMarksTableOrderingComposer,
+      $$PageMarksTableAnnotationComposer,
+      $$PageMarksTableCreateCompanionBuilder,
+      $$PageMarksTableUpdateCompanionBuilder,
+      (PageMarkRow, $$PageMarksTableReferences),
+      PageMarkRow,
       PrefetchHooks Function({bool readId, bool bookId})
     >;
 typedef $$NotesTableCreateCompanionBuilder =
@@ -10346,6 +11369,8 @@ class $AppDatabaseManager {
       $$ReadsTableTableManager(_db, _db.reads);
   $$ReadingSessionsTableTableManager get readingSessions =>
       $$ReadingSessionsTableTableManager(_db, _db.readingSessions);
+  $$PageMarksTableTableManager get pageMarks =>
+      $$PageMarksTableTableManager(_db, _db.pageMarks);
   $$NotesTableTableManager get notes =>
       $$NotesTableTableManager(_db, _db.notes);
   $$TagsTableTableManager get tags => $$TagsTableTableManager(_db, _db.tags);

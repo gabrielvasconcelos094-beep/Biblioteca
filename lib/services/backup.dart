@@ -34,6 +34,7 @@ class BackupService {
       'books': [for (final r in books) r.toJson()],
       'reads': [for (final r in await db.select(db.reads).get()) r.toJson()],
       'sessions': [for (final r in await db.select(db.readingSessions).get()) r.toJson()],
+      'pageMarks': [for (final r in await db.select(db.pageMarks).get()) r.toJson()],
       'notes': [for (final r in await db.select(db.notes).get()) r.toJson()],
       'tags': [for (final r in await db.select(db.tags).get()) r.toJson()],
       'bookTags': [for (final r in await db.select(db.bookTags).get()) r.toJson()],
@@ -73,7 +74,7 @@ class BackupService {
     final m = jsonDecode(json) as Map<String, dynamic>;
     List<Map<String, dynamic>> l(String k) => (m[k] as List? ?? const []).cast<Map<String, dynamic>>();
     await db.transaction(() async {
-      for (final t in <TableInfo<Table, dynamic>>[db.bookLocations, db.shelves, db.bookcases, db.collectionBooks, db.collections, db.bookTags, db.tags, db.notes, db.readingSessions, db.reads, db.pendingLookups, db.books]) {
+      for (final t in <TableInfo<Table, dynamic>>[db.bookLocations, db.shelves, db.bookcases, db.collectionBooks, db.collections, db.bookTags, db.tags, db.notes, db.pageMarks, db.readingSessions, db.reads, db.pendingLookups, db.books]) {
         await db.delete(t).go();
       }
       await db.delete(db.appSettings).go();
@@ -86,6 +87,7 @@ class BackupService {
       await ins(db.books, l('books'), BookRow.fromJson);
       await ins(db.reads, l('reads'), ReadRow.fromJson);
       await ins(db.readingSessions, l('sessions'), SessionRow.fromJson);
+      await ins(db.pageMarks, l('pageMarks'), PageMarkRow.fromJson);
       await ins(db.notes, l('notes'), NoteRow.fromJson);
       await ins(db.tags, l('tags'), TagRow.fromJson);
       await ins(db.bookTags, l('bookTags'), BookTagRow.fromJson);

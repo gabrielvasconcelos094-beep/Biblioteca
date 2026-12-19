@@ -37,6 +37,7 @@ class LibraryStore extends ChangeNotifier {
       books: await (db.select(db.books)..orderBy([(b) => OrderingTerm.desc(b.createdAt)])).get(),
       reads: await db.select(db.reads).get(),
       sessions: await db.select(db.readingSessions).get(),
+      marks: await db.select(db.pageMarks).get(),
       notes: await (db.select(db.notes)..orderBy([(n) => OrderingTerm.desc(n.createdAt)])).get(),
       tags: await db.select(db.tags).get(),
       bookTags: await db.select(db.bookTags).get(),
@@ -165,7 +166,9 @@ class LibraryStore extends ChangeNotifier {
   }
 
   /// Atualiza a página atual; ao chegar na última página conclui a leitura.
-  Future<void> setCurrentPage(int bookId, int page, {DateTime? now}) async {
+  /// [logMark]: registra o avanço com data (as sessões já têm a sua; por isso
+  /// `addSession` passa `false`).
+  Future<void> setCurrentPage(int bookId, int page, {DateTime? now, bool logMark = true}) async {
     final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
     if (book == null) return;
     final reads = await (db.select(db.reads)..where((r) => r.bookId.equals(bookId))).get();
@@ -175,6 +178,10 @@ class LibraryStore extends ChangeNotifier {
     final last = await _latestRead(bookId);
     final total = book.pageCount;
     final p = page < 0 ? 0 : (total != null && page > total ? total : page);
+    if (logMark && p != last.currentPage) {
+      await db.into(db.pageMarks).insert(PageMarksCompanion.insert(
+          readId: last.id, bookId: bookId, at: now ?? DateTime.now(), fromPage: last.currentPage, toPage: p));
+    }
     await (db.update(db.reads)..where((r) => r.id.equals(last.id)))
         .write(ReadsCompanion(currentPage: Value(p), status: last.status == 'paused' ? const Value('reading') : const Value.absent()));
     if (total != null && p >= total) await setStatus(bookId, BookStatus.done, now: now);
@@ -211,7 +218,7 @@ class LibraryStore extends ChangeNotifier {
           startPage: Value(startPage),
           endPage: Value(endPage),
         ));
-    if (endPage > 0) await setCurrentPage(bookId, endPage, now: startedAt.add(Duration(seconds: seconds)));
+    if (endPage > 0) await setCurrentPage(bookId, endPage, now: startedAt.add(Duration(seconds: seconds)), logMark: false);
   }
 
   Future<void> deleteSession(int id) =>
