@@ -13,7 +13,9 @@ import 'book_detail_page.dart';
 /// dias só de leitura ganham cor proporcional ao tempo lido e o tempo escrito.
 /// Deslize para trocar de mês, toque no mês para saltar, toque num dia para ver o que aconteceu.
 class CalendarPage extends StatefulWidget {
-  const CalendarPage({super.key});
+  /// Mês aberto inicialmente (padrão: o atual).
+  final DateTime? initialMonth;
+  const CalendarPage({super.key, this.initialMonth});
   @override
   State<CalendarPage> createState() => _CalendarPageState();
 }
@@ -29,7 +31,7 @@ class _CalendarPageState extends State<CalendarPage> {
   @override
   void initState() {
     super.initState();
-    _page = _nowPage;
+    _page = widget.initialMonth == null ? _nowPage : _pageOf(widget.initialMonth!);
     _pager = PageController(initialPage: _page);
   }
 
