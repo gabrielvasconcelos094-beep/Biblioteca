@@ -1,0 +1,846 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../core/languages.dart';
+import '../../core/prefs.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../../data/library_store.dart';
+import '../../domain/goals.dart';
+import 'goal_widgets.dart';
+
+/// A cerimônia de definir a meta de leitura de um ano, em passos de tela cheia:
+/// 0 · retrospectiva do ano anterior · 1 · quantos livros · 2 · metas extras
+/// 3 · ficha de compromisso (segurar para selar) · 4 · comemoração.
+class GoalCeremonyPage extends StatefulWidget {
+  final int year;
+
+  /// Edição de uma meta existente: começa direto no número.
+  final bool editing;
+
+  /// Relógio injetável (testes).
+  final DateTime? now;
+  const GoalCeremonyPage({super.key, required this.year, this.editing = false, this.now});
+
+  @override
+  State<GoalCeremonyPage> createState() => _GoalCeremonyPageState();
+}
+
+class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
+  late final DateTime _now = widget.now ?? DateTime.now();
+  late final PageController _pager;
+  late int _step;
+  late int _books;
+  late List<GoalSuggestion> _suggestions;
+  bool _pagesOn = false, _hoursOn = false, _langOn = false;
+  int _pages = 0, _hours = 0, _langBooks = 1, _daily = 30;
+  String _lang = 'en';
+  late final TextEditingController _motto;
+  late final TextEditingController _name;
+  bool _sealed = false;
+  final _ticketKey = GlobalKey();
+  final _fmtN = NumberFormat.decimalPattern('pt_BR');
+
+  @override
+  void initState() {
+    super.initState();
+    final store = context.read<LibraryStore>();
+    final s = store.snap;
+    final existing = store.yearGoal(widget.year, now: _now);
+    _suggestions = suggestGoals(s, s.settings, widget.year, _now);
+    _books = existing?.books ?? defaultGoal(_suggestions);
+    final plan = planFor(s, _books, widget.year, store.pagesPerHour);
+    _pagesOn = existing?.pages != null;
+    _pages = existing?.pages ?? _round(plan.totalPages, 500);
+    _hoursOn = existing?.hours != null;
+    _hours = existing?.hours ?? _round(plan.totalHours, 10);
+    _langOn = existing?.langCode != null;
+    _lang = existing?.langCode ?? _suggestLanguage();
+    _langBooks = existing?.langBooks ?? (_books ~/ 4).clamp(1, _books);
+    _daily = store.dailyGoalMinutes <= 0 ? _round(plan.minutesPerDay, 5) : store.dailyGoalMinutes;
+    _motto = TextEditingController(text: existing?.motto ?? '');
+    _name = TextEditingController(text: store.readerName);
+    _step = widget.editing ? 1 : 0;
+    _pager = PageController(initialPage: _step);
+  }
+
+  @override
+  void dispose() {
+    _pager.dispose();
+    _motto.dispose();
+    _name.dispose();
+    super.dispose();
+  }
+
+  static int _round(int v, int step) => v <= step ? step : ((v / step).round() * step);
+
+  /// Idioma sugerido para a meta extra: o 2º mais lido; senão inglês.
+  String _suggestLanguage() {
+    final s = context.read<LibraryStore>().snap;
+    final count = <String, int>{};
+    for (final b in s.books) {
+      if (b.languageCode != null) count[b.languageCode!] = (count[b.languageCode!] ?? 0) + 1;
+    }
+    final sorted = count.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    if (sorted.length >= 2) return sorted[1].key;
+    if (sorted.length == 1 && sorted.first.key != 'pt') return sorted.first.key;
+    return sorted.isNotEmpty && sorted.first.key == 'en' ? 'es' : 'en';
+  }
+
+  void _go(int step) {
+    FocusScope.of(context).unfocus();
+    setState(() => _step = step);
+    if (MediaQuery.of(context).disableAnimations) {
+      _pager.jumpToPage(step);
+    } else {
+      _pager.animateToPage(step, duration: const Duration(milliseconds: 420), curve: Curves.easeInOutCubic);
+    }
+  }
+
+  void _back() {
+    if (_sealed || _step == 0 || (widget.editing && _step == 1)) {
+      Navigator.of(context).maybePop();
+    } else {
+      _go(_step - 1);
+    }
+  }
+
+  List<String> _extraLines() => [
+    if (_pagesOn) '${_fmtN.format(_pages)} páginas',
+    if (_hoursOn) '$_hours horas de leitura',
+    if (_langOn) '$_langBooks em ${languageLabel(_lang).toLowerCase()}',
+  ];
+
+  Future<void> _seal() async {
+    final store = context.read<LibraryStore>();
+    await store.saveYearGoal(
+      YearGoal(
+        year: widget.year,
+        books: _books,
+        pages: _pagesOn ? _pages : null,
+        hours: _hoursOn ? _hours : null,
+        langCode: _langOn ? _lang : null,
+        langBooks: _langOn ? _langBooks : null,
+        motto: _motto.text,
+        setAt: _now,
+      ),
+    );
+    if (_daily != store.dailyGoalMinutes) await store.setDailyGoalMinutes(_daily);
+    await store.setReaderName(_name.text);
+    if (!mounted) return;
+    setState(() => _sealed = true);
+    _go(4);
+  }
+
+  Future<void> _share() async {
+    try {
+      final boundary = _ticketKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 3);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) return;
+      final dir = await getTemporaryDirectory();
+      final f = File('${dir.path}/meta-de-leitura-${widget.year}.png');
+      await f.writeAsBytes(data.buffer.asUint8List());
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(f.path, mimeType: 'image/png')],
+          text: 'Minha meta de leitura para ${widget.year}: $_books livros.',
+        ),
+      );
+    } on Exception catch (e) {
+      if (mounted) toast(context, 'Não foi possível compartilhar: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return PopScope(
+      canPop: _sealed || _step == 0 || (widget.editing && _step == 1),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        backgroundColor: p.primaryDark,
+        body: Stack(
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [p.primary, Color.lerp(p.primaryDark, Colors.black, .25)!],
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Column(
+                children: [
+                  _topBar(),
+                  Expanded(
+                    child: PageView(
+                      controller: _pager,
+                      physics: const NeverScrollableScrollPhysics(),
+                      children: [_retro(), _number(), _extras(), _commit(), _celebration()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (_sealed) const Positioned.fill(child: ConfettiBurst()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _topBar() => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 4, 16, 0),
+    child: Row(
+      children: [
+        IconButton(
+          tooltip: _step == 0 || _sealed ? 'Fechar' : 'Voltar',
+          icon: Icon(
+            _step == 0 || _sealed || (widget.editing && _step == 1) ? Icons.close : Icons.arrow_back,
+            color: Colors.white,
+          ),
+          onPressed: _sealed ? () => Navigator.of(context).pop() : _back,
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: _sealed
+              ? const SizedBox.shrink()
+              : Row(
+                  children: [
+                    for (var i = 0; i < 4; i++)
+                      Expanded(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: i <= _step ? GoalColors.gold : Colors.white24,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    ),
+  );
+
+  // ── passos ─────────────────────────────────────────────────────────────
+
+  Widget _scroll(List<Widget> children, {Widget? bottom}) => Column(
+    children: [
+      Expanded(
+        child: ListView(padding: const EdgeInsets.fromLTRB(24, 18, 24, 24), children: children),
+      ),
+      if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 20), child: bottom),
+    ],
+  );
+
+  Widget _primary(String label, VoidCallback onTap) => SizedBox(
+    width: double.infinity,
+    height: 56,
+    child: FilledButton(
+      style: FilledButton.styleFrom(
+        backgroundColor: GoalColors.gold,
+        foregroundColor: GoalColors.ink,
+        textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      ),
+      onPressed: onTap,
+      child: Text(label),
+    ),
+  );
+
+  static const _h1 = TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, height: 1.15);
+  static const _body = TextStyle(color: Colors.white70, fontSize: 15, height: 1.4);
+
+  Widget _retro() {
+    final store = context.watch<LibraryStore>();
+    final s = store.snap;
+    final prev = widget.year - 1;
+    final r = yearRecap(s, s.settings, prev, _now);
+    final fmt = Fmt.of(store);
+    if (r.empty) {
+      return _scroll([
+        const SizedBox(height: 40),
+        Icon(Icons.auto_stories, size: 72, color: GoalColors.gold.withValues(alpha: .9)),
+        const SizedBox(height: 24),
+        Text('${widget.year}: uma página em branco.', style: _h1),
+        const SizedBox(height: 12),
+        Text(
+          'Ainda não há leituras registradas em $prev, então vamos começar do jeito certo: '
+          'escolhendo quantos livros você quer ler em ${widget.year}.',
+          style: _body,
+        ),
+      ], bottom: _primary('Escolher minha meta', () => _go(1)));
+    }
+    final unfinished = _now.year == prev;
+    final fav = r.favorite == null ? null : s.book(r.favorite!.id);
+    final ring = r.goal == null ? null : (r.totals.books / r.goal!).clamp(0.0, 1.0);
+    return _scroll([
+      Text('Antes de olhar para ${widget.year}, um brinde a $prev.', style: _body),
+      const SizedBox(height: 18),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CountUp(
+                  r.totals.books,
+                  style: const TextStyle(color: Colors.white, fontSize: 96, fontWeight: FontWeight.w900, height: 1),
+                ),
+                Text(
+                  r.totals.books == 1 ? 'livro lido em $prev' : 'livros lidos em $prev',
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+          if (ring != null)
+            SizedBox(
+              width: 96,
+              height: 96,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: ring),
+                    duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 1600),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, _) => SizedBox.expand(
+                      child: CircularProgressIndicator(
+                        value: v,
+                        strokeWidth: 8,
+                        strokeCap: StrokeCap.round,
+                        backgroundColor: Colors.white12,
+                        color: r.totals.books >= r.goal! ? GoalColors.gold : const Color(0xFF7FD1CF),
+                      ),
+                    ),
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${(r.totals.books / r.goal! * 100).round()}%',
+                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+                      ),
+                      Text('de ${r.goal}', style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+      if (r.goalVerdict != null) ...[
+        const SizedBox(height: 14),
+        Text(
+          r.goalVerdict!,
+          style: TextStyle(
+            color: r.totals.books >= r.goal! ? GoalColors.gold : Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+      const SizedBox(height: 22),
+      Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .09), borderRadius: BorderRadius.circular(18)),
+        child: Row(
+          children: [
+            _fact(_fmtN.format(r.totals.pages), 'páginas'),
+            _fact(r.totals.seconds == 0 ? '—' : Fmt.duration(r.totals.seconds), 'lendo'),
+            _fact('${r.activeDays}', r.activeDays == 1 ? 'dia de leitura' : 'dias de leitura'),
+          ],
+        ),
+      ),
+      const SizedBox(height: 18),
+      if (r.bestMonth > 0)
+        _line(
+          Icons.local_fire_department,
+          'Seu mês mais forte foi ${DateFormat('MMMM', 'pt_BR').format(DateTime(prev, r.bestMonth))}, com ${r.bestMonthBooks} ${r.bestMonthBooks == 1 ? 'livro' : 'livros'}.',
+        ),
+      if (r.topLanguage != null) _line(Icons.translate, 'Idioma mais lido: ${languageLabel(r.topLanguage)}.'),
+      if (fav != null) ...[
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Container(
+              decoration: const BoxDecoration(
+                boxShadow: [BoxShadow(color: Colors.black38, blurRadius: 10, offset: Offset(0, 4))],
+              ),
+              child: CoverImage(fav, width: 64, radius: 6),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    (fav.rating ?? 0) > 0 ? 'O favorito do ano' : 'O último que você terminou',
+                    style: const TextStyle(color: Colors.white60, fontSize: 13),
+                  ),
+                  Text(
+                    fav.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                  if ((fav.rating ?? 0) > 0)
+                    Row(
+                      children: [
+                        for (var i = 1; i <= 5; i++)
+                          Icon(
+                            fav.rating! >= i ? Icons.star : (fav.rating! >= i - .5 ? Icons.star_half : Icons.star_border),
+                            size: 18,
+                            color: GoalColors.gold,
+                          ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+      if (unfinished) ...[
+        const SizedBox(height: 18),
+        Text(
+          'Contando até ${fmt.date(_now)} — $prev ainda não acabou.',
+          style: const TextStyle(color: Colors.white54, fontSize: 12),
+        ),
+      ],
+    ], bottom: _primary('Planejar ${widget.year}', () => _go(1)));
+  }
+
+  Widget _fact(String v, String l) => Expanded(
+    child: Column(
+      children: [
+        Text(
+          v,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          l,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white60, fontSize: 12),
+        ),
+      ],
+    ),
+  );
+
+  Widget _line(IconData i, String t) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(i, color: GoalColors.gold, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.35)),
+        ),
+      ],
+    ),
+  );
+
+  Widget _number() {
+    final store = context.watch<LibraryStore>();
+    final plan = planFor(store.snap, _books, widget.year, store.pagesPerHour);
+    final max = (_books * 1.5).clamp(60, 500).toDouble();
+    void set(int v) => setState(() => _books = v.clamp(1, 999));
+    return _scroll(
+      [
+        Text('Quantos livros você quer ler em ${widget.year}?', style: _h1),
+        const SizedBox(height: 26),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            RepeatButton(icon: Icons.remove, tooltip: 'Menos um', onStep: _books > 1 ? () => set(_books - 1) : null),
+            Expanded(
+              child: Column(
+                children: [
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 160),
+                    transitionBuilder: (c, a) => ScaleTransition(
+                      scale: Tween(begin: .85, end: 1.0).animate(a),
+                      child: FadeTransition(opacity: a, child: c),
+                    ),
+                    child: Text(
+                      '$_books',
+                      key: ValueKey(_books),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 104,
+                        fontWeight: FontWeight.w900,
+                        height: 1,
+                        letterSpacing: -3,
+                      ),
+                    ),
+                  ),
+                  Text(_books == 1 ? 'livro' : 'livros', style: const TextStyle(color: Colors.white70, fontSize: 18)),
+                ],
+              ),
+            ),
+            RepeatButton(icon: Icons.add, tooltip: 'Mais um', onStep: () => set(_books + 1)),
+          ],
+        ),
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            activeTrackColor: GoalColors.gold,
+            inactiveTrackColor: Colors.white24,
+            thumbColor: GoalColors.gold,
+            overlayColor: GoalColors.gold.withValues(alpha: .2),
+          ),
+          child: Slider(value: _books.toDouble().clamp(1, max), min: 1, max: max, onChanged: (v) => set(v.round())),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [for (final g in _suggestions) _SuggestionChip(g: g, selected: g.value == _books, onTap: () => set(g.value))],
+        ),
+        const SizedBox(height: 22),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(color: Colors.white.withValues(alpha: .09), borderRadius: BorderRadius.circular(18)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Na prática, isso é', style: TextStyle(color: Colors.white60, fontSize: 13)),
+              const SizedBox(height: 10),
+              _line(Icons.event_repeat, plan.everyText),
+              _line(Icons.calendar_month_outlined, plan.perMonthText),
+              _line(Icons.menu_book_outlined, '≈ ${plan.pagesPerDay} páginas por dia'),
+              _line(Icons.timer_outlined, '≈ ${plan.minutesPerDay} minutos de leitura por dia'),
+              Text(
+                'Calculado com a média de ${plan.avgPages} páginas por livro e ${plan.pagesPerHour} páginas por hora.',
+                style: const TextStyle(color: Colors.white38, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ],
+      bottom: _primary('Continuar', () {
+        // As metas extras acompanham o número escolhido enquanto estão desligadas.
+        final plan = planFor(context.read<LibraryStore>().snap, _books, widget.year, context.read<LibraryStore>().pagesPerHour);
+        setState(() {
+          if (!_pagesOn) _pages = _round(plan.totalPages, 500);
+          if (!_hoursOn) _hours = _round(plan.totalHours, 10);
+          if (!_langOn) _langBooks = (_books ~/ 4).clamp(1, _books);
+        });
+        _go(2);
+      }),
+    );
+  }
+
+  Widget _extras() {
+    final store = context.watch<LibraryStore>();
+    final plan = planFor(store.snap, _books, widget.year, store.pagesPerHour);
+    final langs = {
+      for (final b in store.snap.books)
+        if (b.languageCode != null) b.languageCode!,
+      ...kLanguageNames.keys,
+    }.toList();
+    return _scroll([
+      const Text('Quer ir além dos livros?', style: _h1),
+      const SizedBox(height: 8),
+      const Text('Tudo aqui é opcional. Cada meta ligada ganha sua própria barra de progresso ao longo do ano.', style: _body),
+      const SizedBox(height: 20),
+      _ExtraTile(
+        icon: Icons.menu_book_outlined,
+        title: 'Páginas no ano',
+        on: _pagesOn,
+        onToggle: (v) => setState(() => _pagesOn = v),
+        value: '${_fmtN.format(_pages)} páginas',
+        onMinus: _pages > 500 ? () => setState(() => _pages -= 500) : null,
+        onPlus: () => setState(() => _pages += 500),
+      ),
+      _ExtraTile(
+        icon: Icons.timer_outlined,
+        title: 'Horas de leitura',
+        on: _hoursOn,
+        onToggle: (v) => setState(() => _hoursOn = v),
+        value: '$_hours horas',
+        onMinus: _hours > 10 ? () => setState(() => _hours -= 10) : null,
+        onPlus: () => setState(() => _hours += 10),
+      ),
+      _ExtraTile(
+        icon: Icons.translate,
+        title: 'Livros em outro idioma',
+        on: _langOn,
+        onToggle: (v) => setState(() => _langOn = v),
+        value: '$_langBooks em ${languageLabel(_lang).toLowerCase()}',
+        onMinus: _langBooks > 1 ? () => setState(() => _langBooks--) : null,
+        onPlus: _langBooks < _books ? () => setState(() => _langBooks++) : null,
+        extra: DropdownButton<String>(
+          value: _lang,
+          dropdownColor: context.pal.primaryDark,
+          iconEnabledColor: Colors.white,
+          underline: const SizedBox.shrink(),
+          style: const TextStyle(color: Colors.white, fontSize: 15),
+          items: [for (final l in langs) DropdownMenuItem(value: l, child: Text(languageLabel(l)))],
+          onChanged: (v) => setState(() => _lang = v ?? _lang),
+        ),
+      ),
+      _ExtraTile(
+        icon: Icons.wb_sunny_outlined,
+        title: 'Meta diária',
+        subtitle: 'Vale para todos os dias. O ritmo da meta pede ≈ ${plan.minutesPerDay} min.',
+        on: true,
+        value: _daily == 0 ? 'sem meta diária' : '$_daily minutos por dia',
+        onMinus: _daily > 0 ? () => setState(() => _daily = (_daily - 5).clamp(0, 600)) : null,
+        onPlus: () => setState(() => _daily = (_daily + 5).clamp(0, 600)),
+      ),
+    ], bottom: _primary('Continuar', () => _go(3)));
+  }
+
+  Widget _ticket({bool stamped = false}) {
+    final store = context.read<LibraryStore>();
+    final plan = planFor(store.snap, _books, widget.year, store.pagesPerHour);
+    final extras = _extraLines();
+    return GoalTicket(
+      year: widget.year,
+      books: _books,
+      reader: _name.text,
+      lines: ['Ritmo: ${plan.everyText}', if (extras.isNotEmpty) 'E mais: ${extras.join(' · ')}'],
+      motto: _motto.text,
+      stamped: stamped,
+      sealedOn: DateFormat('dd/MM/yy').format(_now),
+    );
+  }
+
+  Widget _commit() {
+    InputDecoration deco(String label, String hint) => InputDecoration(
+      labelText: label,
+      hintText: hint,
+      labelStyle: const TextStyle(color: Colors.white70),
+      hintStyle: const TextStyle(color: Colors.white38),
+      counterStyle: const TextStyle(color: Colors.white38),
+      filled: true,
+      fillColor: Colors.white.withValues(alpha: .08),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+    );
+    return _scroll([
+      const Text('Seu compromisso', style: _h1),
+      const SizedBox(height: 6),
+      Text('Confira a ficha. Quando estiver pronta, segure o botão para selar a meta de ${widget.year}.', style: _body),
+      const SizedBox(height: 20),
+      _ticket(),
+      const SizedBox(height: 22),
+      TextField(
+        controller: _name,
+        style: const TextStyle(color: Colors.white),
+        textCapitalization: TextCapitalization.words,
+        decoration: deco('Seu nome (opcional)', 'Como deve aparecer na ficha'),
+        onChanged: (_) => setState(() {}),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _motto,
+        style: const TextStyle(color: Colors.white),
+        maxLength: 70,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: deco('Por que essa meta importa? (opcional)', 'Ex.: ler mais clássicos'),
+        onChanged: (_) => setState(() {}),
+      ),
+    ], bottom: HoldToConfirm(label: 'Segure para selar a meta', onConfirmed: _seal));
+  }
+
+  Widget _celebration() {
+    if (!_sealed) return const SizedBox.shrink();
+    final store = context.read<LibraryStore>();
+    final plan = planFor(store.snap, _books, widget.year, store.pagesPerHour);
+    return _scroll(
+      [
+        const SizedBox(height: 4),
+        Text('Meta de ${widget.year} selada!', style: _h1, textAlign: TextAlign.center),
+        const SizedBox(height: 8),
+        Text(
+          '$_books livros, ${plan.everyText.toLowerCase()}. A gente acompanha o ritmo com você.',
+          style: _body,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 22),
+        RepaintBoundary(
+          key: _ticketKey,
+          child: Padding(padding: const EdgeInsets.all(12), child: _ticket(stamped: true)),
+        ),
+      ],
+      bottom: Column(
+        children: [
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white54),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+              ),
+              onPressed: _share,
+              icon: const Icon(Icons.ios_share),
+              label: const Text('Compartilhar a ficha'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          _primary('Concluir', () => Navigator.of(context).pop(true)),
+        ],
+      ),
+    );
+  }
+}
+
+class _SuggestionChip extends StatelessWidget {
+  final GoalSuggestion g;
+  final bool selected;
+  final VoidCallback onTap;
+  const _SuggestionChip({required this.g, required this.selected, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Material(
+    color: selected ? GoalColors.gold : Colors.white.withValues(alpha: .1),
+    borderRadius: BorderRadius.circular(16),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 16, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  '${g.value}',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: selected ? GoalColors.ink : Colors.white),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  g.title,
+                  style: TextStyle(fontWeight: FontWeight.w700, color: selected ? GoalColors.ink : Colors.white),
+                ),
+              ],
+            ),
+            Text(
+              g.detail,
+              style: TextStyle(fontSize: 12, color: selected ? GoalColors.ink.withValues(alpha: .75) : Colors.white60),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _ExtraTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final bool on;
+  final ValueChanged<bool>? onToggle;
+  final String value;
+  final VoidCallback? onMinus, onPlus;
+  final Widget? extra;
+  const _ExtraTile({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    required this.on,
+    this.onToggle,
+    required this.value,
+    this.onMinus,
+    this.onPlus,
+    this.extra,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: on ? .13 : .06),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: on ? GoalColors.gold.withValues(alpha: .7) : Colors.transparent),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: on ? GoalColors.gold : Colors.white54),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                    if (subtitle != null) Text(subtitle!, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                  ],
+                ),
+              ),
+              if (onToggle != null)
+                Switch(value: on, onChanged: onToggle, activeTrackColor: GoalColors.gold, activeThumbColor: GoalColors.ink),
+            ],
+          ),
+          if (on) ...[
+            if (extra != null) Padding(padding: const EdgeInsets.only(left: 36), child: extra!),
+            Row(
+              children: [
+                const SizedBox(width: 26),
+                IconButton(
+                  onPressed: onMinus,
+                  icon: const Icon(Icons.remove_circle_outline),
+                  color: Colors.white,
+                  disabledColor: Colors.white24,
+                  tooltip: 'Diminuir',
+                ),
+                Expanded(
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                IconButton(
+                  onPressed: onPlus,
+                  icon: const Icon(Icons.add_circle_outline),
+                  color: Colors.white,
+                  disabledColor: Colors.white24,
+                  tooltip: 'Aumentar',
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

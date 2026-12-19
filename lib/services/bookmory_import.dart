@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sql;
 
 import '../data/app_database.dart';
+import '../domain/goals.dart';
 import '../data/cover_store.dart';
 
 /// Conteúdo de um backup do Bookmory (zip "Database_bookmory_…"): banco Sembast
@@ -416,11 +417,12 @@ class BookmoryImporter {
         rep.notes++;
       }
 
-      // Meta anual do ano corrente.
-      final yg = a.store('yearly_goal')['${now.year}'];
-      final goal = (yg?['goal'] as num?)?.toInt();
-      if (goal != null && goal > 0) {
-        await db.into(db.appSettings).insert(AppSettingsCompanion.insert(key: 'goal_yearly_books', value: '$goal'),
+      // Metas anuais (uma por ano; a chave do Bookmory é o ano).
+      for (final e in a.store('yearly_goal').entries) {
+        final year = int.tryParse(e.key);
+        final goal = (e.value['goal'] as num?)?.toInt();
+        if (year == null || goal == null || goal <= 0) continue;
+        await db.into(db.appSettings).insert(AppSettingsCompanion.insert(key: goalKey('books', year), value: '$goal'),
             mode: InsertMode.insertOrReplace);
       }
       final daily = a.store('goal')['daily_0'];

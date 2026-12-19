@@ -10,6 +10,7 @@ import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
 import '../../domain/snapshot.dart';
+import '../../domain/goals.dart';
 import '../../domain/stats.dart';
 import '../add_book/add_book_flow.dart';
 import '../add_book/add_book_launcher.dart';
@@ -19,6 +20,8 @@ import '../books/calendar_page.dart';
 import '../books/random_draw_page.dart';
 import '../books/rewind_page.dart';
 import '../diagnostics/diagnostics_page.dart';
+import '../goals/goal_widgets.dart';
+import '../goals/goals_page.dart';
 import '../notes/note_edit_page.dart';
 import '../organize/organize_pages.dart';
 import '../settings/settings_page.dart';
@@ -47,7 +50,9 @@ const kHomeCards = <String, String>{
 };
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  /// Relógio injetável (testes do convite de meta).
+  final DateTime? now;
+  const HomePage({super.key, this.now});
   @override
   State<HomePage> createState() => _HomePageState();
 }
@@ -106,6 +111,7 @@ class _HomePageState extends State<HomePage> {
         stream: context.read<BookRepository>().watchPendingCount(),
         builder: (_, snap) => (snap.data ?? 0) == 0 ? const SizedBox.shrink() : _PendingBanner(count: snap.data!),
       ),
+      if (goalPromptYear(s.settings, widget.now ?? now) case final y?) _GoalPromptCard(year: y, now: widget.now ?? now),
       if (!hidden.contains('reading') && reading.isNotEmpty)
         SoftCard(
           onTap: () => _go(const BookListPage(filter: BookFilter(status: BookStatus.reading), title: 'Lendo')),
@@ -646,8 +652,9 @@ class _YearlyCard extends StatelessWidget {
     final s = store.snap;
     final p = context.pal;
     final done = booksDoneInYear(s, year);
-    final goal = store.yearlyGoalBooks;
+    final goal = store.yearGoal(year)?.books ?? 0;
     final v = goal == 0 ? 0.0 : done / goal;
+    final pace = goal == 0 ? null : goalPace(s, year, goal, DateTime.now());
     final months = [for (var m = 1; m <= 12; m++) totals(s, DateRange.month(year, m)).books];
     final max = months.fold<int>(1, (a, b) => b > a ? b : a);
     final cur = DateTime.now().month;
@@ -658,14 +665,25 @@ class _YearlyCard extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Estatísticas anuais', style: TextStyle(fontSize: 21, color: p.text)),
-              Text('$done ${done == 1 ? 'livro lido' : 'livros lidos'}.', style: TextStyle(color: p.muted)),
+              Text('$done ${done == 1 ? 'livro lido' : 'livros lidos'}${goal == 0 ? '.' : ' de $goal.'}', style: TextStyle(color: p.muted)),
+              if (pace != null)
+                Text(pace.label, style: TextStyle(color: p.primary, fontSize: 13, fontWeight: FontWeight.w600)),
             ]),
           ),
-          RingProgress(
-            value: v,
-            size: 52,
-            color: v >= 1 ? BibliotecaColors.ok : null,
-            child: Text('${(v * 100).round()}%', style: TextStyle(fontWeight: FontWeight.w700, color: p.primary, fontSize: 13)),
+          GestureDetector(
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GoalsPage())),
+            child: goal == 0
+                ? Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(border: Border.all(color: p.primary), borderRadius: BorderRadius.circular(20)),
+                    child: Text('Definir meta', style: TextStyle(color: p.primary, fontWeight: FontWeight.w700)),
+                  )
+                : RingProgress(
+                    value: v,
+                    size: 52,
+                    color: v >= 1 ? BibliotecaColors.ok : null,
+                    child: Text('${(v * 100).round()}%', style: TextStyle(fontWeight: FontWeight.w700, color: p.primary, fontSize: 13)),
+                  ),
           ),
         ]),
         const SizedBox(height: 14),
@@ -814,4 +832,63 @@ class _PendingBannerState extends State<_PendingBanner> {
                 ),
         ),
       );
+}
+
+
+/// Convite sazonal: em dezembro para o ano seguinte, em janeiro para o ano corrente.
+class _GoalPromptCard extends StatelessWidget {
+  final int year;
+  final DateTime now;
+  const _GoalPromptCard({required this.year, required this.now});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final days = DateTime(year).difference(DateTime(now.year, now.month, now.day)).inDays;
+    final text = days > 1
+        ? 'Faltam $days dias para $year. Olhe para o seu ano, escolha o número e sele sua ficha de compromisso.'
+        : days == 1
+            ? 'Amanhã começa $year. Que tal selar sua meta hoje?'
+            : '$year começou! Defina quantos livros você quer ler este ano.';
+    return Material(
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      elevation: 3,
+      shadowColor: Colors.black38,
+      child: InkWell(
+        onTap: () => openGoalCeremony(context, year),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [p.primaryDark, p.primary], begin: Alignment.bottomLeft, end: Alignment.topRight),
+          ),
+          child: Stack(children: [
+            Positioned(
+              right: -18,
+              top: -10,
+              child: Text('$year',
+                  style: TextStyle(fontSize: 92, fontWeight: FontWeight.w900, color: Colors.white.withValues(alpha: .08), letterSpacing: -4)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Icon(Icons.approval, color: GoalColors.gold),
+                  const SizedBox(width: 8),
+                  Text('Sua meta de $year', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                ]),
+                const SizedBox(height: 8),
+                Text(text, style: const TextStyle(color: Colors.white70, height: 1.35)),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                  decoration: BoxDecoration(color: GoalColors.gold, borderRadius: BorderRadius.circular(22)),
+                  child: Text(days >= 1 ? 'Planejar $year' : 'Definir meta de $year',
+                      style: const TextStyle(color: GoalColors.ink, fontWeight: FontWeight.w800)),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 }

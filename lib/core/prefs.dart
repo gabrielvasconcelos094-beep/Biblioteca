@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../data/library_store.dart';
+import '../domain/goals.dart';
 
 /// Preferências do usuário, guardadas na tabela `app_settings` (entram no
 /// backup). Cada getter tem padrão; cada setter grava e notifica pela store.
@@ -29,11 +30,61 @@ extension Prefs on LibraryStore {
   bool get scannerHaptic => (setting('scanner_haptic') ?? '1') == '1';
   Future<void> setScannerHaptic(bool v) => putSetting('scanner_haptic', v ? '1' : '0');
 
-  /// Meta diária em minutos (0 = sem meta) e anual em livros.
+  /// Meta diária em minutos (0 = sem meta).
   int get dailyGoalMinutes => int.tryParse(setting('goal_daily_min') ?? '') ?? 30;
   Future<void> setDailyGoalMinutes(int v) => putSetting('goal_daily_min', '$v');
-  int get yearlyGoalBooks => int.tryParse(setting('goal_yearly_books') ?? '') ?? 12;
-  Future<void> setYearlyGoalBooks(int v) => putSetting('goal_yearly_books', '$v');
+
+  /// Meta anual de um ano (ver `domain/goals.dart`); `null` = sem meta.
+  YearGoal? yearGoal(int year, {DateTime? now}) => readGoal(snap.settings, year, now: now);
+
+  /// Grava a meta do ano (campos ausentes são removidos), numa transação.
+  Future<void> saveYearGoal(YearGoal g) => db.transaction(() async {
+        for (final e in g.toSettings().entries) {
+          e.value == null ? await removeSetting(e.key) : await putSetting(e.key, e.value!);
+        }
+        if (g.year == DateTime.now().year) await removeSetting(kLegacyGoalKey);
+      });
+
+  /// Muda só o número de livros (mantém os outros campos da meta).
+  Future<void> setYearGoalBooks(int year, int books) async {
+    if (books <= 0) return removeYearGoal(year);
+    final g = yearGoal(year);
+    await saveYearGoal(YearGoal(
+        year: year,
+        books: books,
+        pages: g?.pages,
+        hours: g?.hours,
+        langCode: g?.langCode,
+        langBooks: g?.langBooks,
+        motto: g?.motto,
+        setAt: g?.setAt ?? DateTime.now()));
+  }
+
+  Future<void> removeYearGoal(int year) => db.transaction(() async {
+        for (final k in YearGoal.keysOf(year)) {
+          await removeSetting(k);
+        }
+        if (year == DateTime.now().year) await removeSetting(kLegacyGoalKey);
+      });
+
+  Future<void> markYearGoalCelebrated(int year) => putSetting(goalKey('congrats', year), '1');
+
+  /// A meta antiga (sem ano) passa a ser a do ano corrente.
+  Future<void> migrateLegacyGoal(DateTime now) async {
+    final legacy = setting(kLegacyGoalKey);
+    if (legacy == null) return;
+    await db.transaction(() async {
+      if (setting(goalKey('books', now.year)) == null && (int.tryParse(legacy) ?? 0) > 0) {
+        await putSetting(goalKey('books', now.year), legacy);
+      }
+      await removeSetting(kLegacyGoalKey);
+    });
+  }
+
+  /// Nome de quem lê (aparece na ficha da meta anual).
+  String get readerName => setting('reader_name') ?? '';
+  Future<void> setReaderName(String v) =>
+      v.trim().isEmpty ? removeSetting('reader_name') : putSetting('reader_name', v.trim());
 
   /// natural: "Nome Sobrenome" · lastFirst: "Sobrenome, Nome"
   bool get authorLastFirst => (setting('author_last_first') ?? '0') == '1';

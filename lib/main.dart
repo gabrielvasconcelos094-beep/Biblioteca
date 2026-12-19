@@ -36,6 +36,7 @@ Future<void> main() async {
   final covers = CoverStore(docs, client);
   final store = LibraryStore(db, covers: covers);
   await store.start();
+  await store.migrateLegacyGoal(DateTime.now());
   final notifications = NotificationService();
   final orchestrator = LookupOrchestrator(
     [

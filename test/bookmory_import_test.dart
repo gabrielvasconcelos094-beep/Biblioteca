@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:biblioteca/domain/goals.dart';
 import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/data/cover_store.dart';
 import 'package:biblioteca/services/backup.dart';
@@ -92,7 +93,7 @@ void main() {
     final note = (await db.select(db.notes).get()).single;
     expect(note.body, 'Uma frase bonita.');
     expect(note.liked, isTrue);
-    expect((await (db.select(db.appSettings)..where((s) => s.key.equals('goal_yearly_books'))).getSingle()).value, '24');
+    expect((await (db.select(db.appSettings)..where((s) => s.key.equals(goalKey('books', DateTime.now().year)))).getSingle()).value, '24');
 
     // Segunda importação: nada duplica.
     final again = await BookmoryImporter(db, covers).run(arc);

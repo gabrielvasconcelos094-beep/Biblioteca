@@ -8,7 +8,9 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/snapshot.dart';
+import '../../domain/goals.dart';
 import '../../domain/stats.dart';
+import '../goals/goals_page.dart';
 
 /// Retrospectiva do ano.
 class RewindPage extends StatelessWidget {
@@ -52,6 +54,14 @@ class RewindPage extends StatelessWidget {
                   ]),
                 ),
               ),
+              if (yearRecap(s, s.settings, year, DateTime.now()).goalVerdict case final verdict?)
+                Card(
+                  child: ListTile(
+                    leading: Icon(t.books >= store.yearGoal(year)!.books ? Icons.emoji_events : Icons.flag_outlined, color: p.primary),
+                    title: Text('Meta de $year: ${store.yearGoal(year)!.books} livros'),
+                    subtitle: Text(verdict),
+                  ),
+                ),
               const SizedBox(height: 10),
               Row(children: [
                 statCell(context, '${t.pages}', 'páginas'),
@@ -68,6 +78,14 @@ class RewindPage extends StatelessWidget {
               if (top.isNotEmpty && top.first.rating != null)
                 Card(child: ListTile(leading: CoverImage(top.first, width: 34), title: const Text('Mais bem avaliado'), subtitle: Text('${top.first.title} — ★ ${top.first.rating}'))),
               if (s.withStatus(BookStatus.done).isEmpty) const SizedBox.shrink(),
+              if (year >= DateTime.now().year && store.yearGoal(year + 1) == null) ...[
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  onPressed: () => openGoalCeremony(context, year + 1),
+                  icon: const Icon(Icons.approval),
+                  label: Text('Definir minha meta de ${year + 1}'),
+                ),
+              ],
             ]),
     );
   }

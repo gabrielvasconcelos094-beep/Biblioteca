@@ -8,6 +8,7 @@ import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../services/lock.dart';
 import '../../services/notifications.dart';
+import '../goals/goals_page.dart';
 import '../home/home_page.dart';
 import '../books/book_detail_page.dart' show askNumber;
 
@@ -189,15 +190,16 @@ class GoalsSettings extends StatelessWidget {
           if (v != null) await store.setDailyGoalMinutes(v);
         },
       ),
-      ListTile(
-        title: const Text('Meta anual'),
-        subtitle: Text(store.yearlyGoalBooks == 0 ? 'Sem meta' : '${store.yearlyGoalBooks} livros por ano'),
-        trailing: const Icon(Icons.edit),
-        onTap: () async {
-          final v = await askNumber(context, 'Livros por ano (0 = sem meta)', initial: store.yearlyGoalBooks, suffix: 'livros');
-          if (v != null) await store.setYearlyGoalBooks(v);
-        },
-      ),
+      Builder(builder: (_) {
+        final y = DateTime.now().year;
+        final g = store.yearGoal(y);
+        return ListTile(
+          title: const Text('Metas anuais'),
+          subtitle: Text(g == null ? 'Sem meta para $y' : 'Meta de $y: ${g.books} livros'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GoalsPage())),
+        );
+      }),
     ]);
   }
 }

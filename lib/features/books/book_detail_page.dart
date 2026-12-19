@@ -10,6 +10,7 @@ import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
 import '../../domain/snapshot.dart';
+import '../goals/goals_page.dart';
 import '../notes/note_edit_page.dart';
 import '../organize/organize_pages.dart';
 import '../shelves/shelves_page.dart';
@@ -267,6 +268,7 @@ class _StatusActions extends StatelessWidget {
       if (s == BookStatus.done && store.congrats && context.mounted) {
         toast(context, 'Parabéns por terminar “${book.title}”! 🎉');
       }
+      if (s == BookStatus.done && context.mounted) await maybeCelebrateYearGoal(context);
     }
 
     Widget btn(String label, IconData icon, BookStatus s, {bool primary = false}) => primary

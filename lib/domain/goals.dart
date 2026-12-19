@@ -1,0 +1,333 @@
+import 'dart:math' as math;
+
+import 'snapshot.dart';
+import 'stats.dart';
+
+/// Metas anuais, uma por ano, guardadas em `app_settings` (entram no backup).
+///
+/// Chaves: `goal_yearly_<tipo>_<ano>` — tipos `books`, `pages`, `hours`,
+/// `lang` ("pt:5"), `motto`, `set_at` (ISO) e `congrats` (comemoração já feita).
+/// A chave antiga `goal_yearly_books` (sem ano) vale só para o ano corrente e é
+/// migrada para `goal_yearly_books_<ano>` na abertura do app.
+const kLegacyGoalKey = 'goal_yearly_books';
+
+String goalKey(String kind, int year) => 'goal_yearly_${kind}_$year';
+
+class YearGoal {
+  final int year;
+  final int books;
+  final int? pages;
+  final int? hours;
+  final String? langCode;
+  final int? langBooks;
+  final String? motto;
+  final DateTime? setAt;
+
+  const YearGoal({
+    required this.year,
+    required this.books,
+    this.pages,
+    this.hours,
+    this.langCode,
+    this.langBooks,
+    this.motto,
+    this.setAt,
+  });
+
+  /// Valores para gravar; `null` = remover a chave.
+  Map<String, String?> toSettings() => {
+    goalKey('books', year): '$books',
+    goalKey('pages', year): (pages ?? 0) > 0 ? '$pages' : null,
+    goalKey('hours', year): (hours ?? 0) > 0 ? '$hours' : null,
+    goalKey('lang', year): langCode != null && (langBooks ?? 0) > 0 ? '$langCode:$langBooks' : null,
+    goalKey('motto', year): (motto ?? '').trim().isEmpty ? null : motto!.trim(),
+    goalKey('set_at', year): setAt?.toIso8601String(),
+  };
+
+  /// Todas as chaves de um ano (para remover a meta).
+  static List<String> keysOf(int year) => [
+    for (final k in ['books', 'pages', 'hours', 'lang', 'motto', 'set_at', 'congrats']) goalKey(k, year),
+  ];
+}
+
+/// Meta do [year], ou `null` se não houver (ou se for 0).
+/// [now] decide a qual ano a chave antiga, sem ano, pertence.
+YearGoal? readGoal(Map<String, String> st, int year, {DateTime? now}) {
+  var books = int.tryParse(st[goalKey('books', year)] ?? '');
+  if (books == null && year == (now ?? DateTime.now()).year) {
+    books = int.tryParse(st[kLegacyGoalKey] ?? '');
+  }
+  if (books == null || books <= 0) return null;
+  int? n(String k) {
+    final v = int.tryParse(st[goalKey(k, year)] ?? '');
+    return v == null || v <= 0 ? null : v;
+  }
+
+  final lang = st[goalKey('lang', year)]?.split(':');
+  return YearGoal(
+    year: year,
+    books: books,
+    pages: n('pages'),
+    hours: n('hours'),
+    langCode: lang != null && lang.length == 2 && lang[0].isNotEmpty ? lang[0] : null,
+    langBooks: lang != null && lang.length == 2 ? int.tryParse(lang[1]) : null,
+    motto: st[goalKey('motto', year)],
+    setAt: DateTime.tryParse(st[goalKey('set_at', year)] ?? ''),
+  );
+}
+
+/// Anos que têm meta, do mais recente ao mais antigo.
+List<int> goalYears(Map<String, String> st, {DateTime? now}) {
+  final re = RegExp(r'^goal_yearly_books_(\d{4})$');
+  final ys = <int>{
+    for (final k in st.keys)
+      if (re.firstMatch(k) case final m?) int.parse(m.group(1)!),
+  };
+  final y = (now ?? DateTime.now()).year;
+  if (st.containsKey(kLegacyGoalKey)) ys.add(y);
+  return ys.where((e) => readGoal(st, e, now: now) != null).toList()..sort((a, b) => b.compareTo(a));
+}
+
+/// Fração do [year] já decorrida em [now] (0 antes, 1 depois).
+double yearFraction(int year, DateTime now) {
+  if (now.year > year) return 1;
+  if (now.year < year) return 0;
+  final start = DateTime(year), end = DateTime(year + 1);
+  return now.difference(start).inMinutes / end.difference(start).inMinutes;
+}
+
+/// Andamento de uma meta de livros.
+class GoalPace {
+  final int goal;
+  final int done;
+
+  /// Livros que "deveriam" estar lidos até agora num ritmo constante.
+  final double expected;
+
+  /// Projeção para o fim do ano no ritmo atual.
+  final int projected;
+  const GoalPace(this.goal, this.done, this.expected, this.projected);
+
+  double get percent => goal == 0 ? 0 : done / goal;
+  bool get reached => done >= goal;
+
+  /// Livros à frente (+) ou atrás (−) do ritmo.
+  int get ahead => done - expected.round();
+
+  String get label {
+    if (reached) return done == goal ? 'Meta batida!' : 'Meta batida, ${done - goal} além!';
+    if (ahead >= 1) return '${ahead == 1 ? '1 livro' : '$ahead livros'} à frente do ritmo';
+    if (ahead <= -1) return '${-ahead == 1 ? '1 livro' : '${-ahead} livros'} atrás do ritmo';
+    return 'No ritmo certo';
+  }
+}
+
+GoalPace goalPace(Snapshot s, int year, int goal, DateTime now) {
+  final done = booksDoneInYear(s, year);
+  final f = yearFraction(year, now);
+  final projected = f >= 1 || f < .03 ? done : (done / f).round();
+  return GoalPace(goal, done, goal * f, projected);
+}
+
+/// Livros concluídos no [year] num idioma.
+int booksInLanguage(Snapshot s, int year, String code) {
+  final r = DateRange.year(year);
+  var n = 0;
+  for (final b in s.books) {
+    if (b.languageCode != code) continue;
+    n += s.readsOf(b.id).where((x) => x.status == 'done' && x.finishedAt != null && r.contains(x.finishedAt!)).length;
+  }
+  return n;
+}
+
+class GoalSuggestion {
+  final String title;
+  final String detail;
+  final int value;
+  const GoalSuggestion(this.title, this.detail, this.value);
+}
+
+/// Sugestões de meta para [target], tiradas do histórico de quem lê.
+/// Ordem: do mais tranquilo ao mais ousado. Nunca vazia.
+List<GoalSuggestion> suggestGoals(Snapshot s, Map<String, String> st, int target, DateTime now) {
+  final prev = target - 1;
+  final prevGoal = readGoal(st, prev, now: now)?.books;
+  final prevDone = booksDoneInYear(s, prev);
+  final f = yearFraction(prev, now);
+  final pace = prevDone > 0 && f >= .05 ? (f >= 1 ? prevDone : (prevDone / f).round()) : null;
+  final past = [
+    for (var y = prev; y > prev - 4; y--)
+      if (y == prev ? pace != null : booksDoneInYear(s, y) > 0) y == prev ? pace! : booksDoneInYear(s, y),
+  ];
+  final avg = past.length >= 2 ? (past.reduce((a, b) => a + b) / past.length).round() : null;
+
+  final out = <GoalSuggestion>[];
+  void add(String t, String d, int? v) {
+    if (v == null || v < 1 || out.any((e) => e.value == v)) return;
+    out.add(GoalSuggestion(t, d, v));
+  }
+
+  if (prevGoal != null) add('Repetir a meta', 'a mesma de $prev', prevGoal);
+  if (pace != null) {
+    add(f >= 1 ? 'O que você leu' : 'No seu ritmo', f >= 1 ? '$prevDone livros em $prev' : '≈ $pace até o fim de $prev', pace);
+  }
+  if (avg != null) add('Sua média', 'dos últimos ${past.length} anos', avg);
+  final base = [prevGoal ?? 0, pace ?? 0, avg ?? 0].reduce(math.max);
+  if (base == 0) {
+    add('Um por mês', 'um bom começo', 12);
+    add('Dois por mês', 'para quem já lê bastante', 24);
+  } else {
+    add('Desafio', '20% acima de $base', math.max(base + 1, (base * 1.2).ceil()));
+  }
+  out.sort((a, b) => a.value.compareTo(b.value));
+  return out;
+}
+
+/// Valor inicial do seletor: o ritmo, senão a meta anterior, senão 12.
+int defaultGoal(List<GoalSuggestion> list) {
+  for (final t in ['No seu ritmo', 'O que você leu', 'Repetir a meta', 'Um por mês']) {
+    for (final e in list) {
+      if (e.title == t) return e.value;
+    }
+  }
+  return list.isEmpty ? 12 : list.first.value;
+}
+
+/// O que a meta significa no dia a dia.
+class PacePlan {
+  final int goal;
+  final int avgPages;
+  final int days;
+  final int pagesPerHour;
+  const PacePlan(this.goal, this.avgPages, this.days, this.pagesPerHour);
+
+  double get booksPerMonth => goal / 12;
+  double get daysPerBook => days / goal;
+  int get totalPages => goal * avgPages;
+  int get pagesPerDay => (totalPages / days).ceil();
+  int get minutesPerDay => (pagesPerDay / pagesPerHour * 60).ceil();
+  int get totalHours => (totalPages / pagesPerHour).ceil();
+
+  /// "1 livro a cada 15 dias", "1 livro a cada 3 semanas"…
+  String get everyText {
+    final d = daysPerBook;
+    if (d <= 1.2) return '${(1 / d).toStringAsFixed(1).replaceAll('.', ',').replaceAll(',0', '')} livro por dia';
+    if (d < 14) return '1 livro a cada ${d.round()} dias';
+    if (d < 60) return '1 livro a cada ${(d / 7).round()} semanas';
+    return '1 livro a cada ${(d / 30.4).round()} meses';
+  }
+
+  String get perMonthText {
+    final v = booksPerMonth;
+    final t = v >= 10 || v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1).replaceAll('.', ',');
+    return '$t ${v > 1 && t != '1' ? 'livros' : 'livro'} por mês';
+  }
+}
+
+/// Média de páginas dos livros concluídos (padrão 250).
+int averagePages(Snapshot s) {
+  final ps = [
+    for (final b in s.books)
+      if (b.pageCount != null && b.pageCount! > 0 && s.readsOf(b.id).any((r) => r.status == 'done')) b.pageCount!,
+  ];
+  if (ps.isEmpty) return 250;
+  return (ps.reduce((a, b) => a + b) / ps.length).round();
+}
+
+PacePlan planFor(Snapshot s, int goal, int year, int pagesPerHour) => PacePlan(
+  math.max(goal, 1),
+  averagePages(s),
+  DateTime(year + 1).difference(DateTime(year)).inDays,
+  pagesPerHour <= 0 ? 40 : pagesPerHour,
+);
+
+/// Ano cuja meta o app deve convidar a definir agora: em dezembro, o ano
+/// seguinte; em janeiro, o ano corrente — só se ainda não houver meta.
+int? goalPromptYear(Map<String, String> st, DateTime now) {
+  if (now.month == 12 && readGoal(st, now.year + 1, now: now) == null) return now.year + 1;
+  if (now.month == 1 && readGoal(st, now.year, now: now) == null) return now.year;
+  return null;
+}
+
+/// Resumo de um ano para a abertura da cerimônia.
+class YearRecap {
+  final int year;
+  final Metrics totals;
+  final int? goal;
+  final int bestMonth; // 1–12, 0 = nenhum
+  final int bestMonthBooks;
+  final int activeDays;
+  final BookRowLike? favorite;
+  final String? topLanguage;
+  const YearRecap(
+    this.year,
+    this.totals,
+    this.goal,
+    this.bestMonth,
+    this.bestMonthBooks,
+    this.activeDays,
+    this.favorite,
+    this.topLanguage,
+  );
+
+  bool get empty => totals.books == 0 && totals.seconds == 0 && totals.pages == 0;
+
+  /// Frases do original ("Você leu {} a mais do que a meta anual!").
+  String? get goalVerdict {
+    if (goal == null) return null;
+    final d = totals.books - goal!;
+    if (d > 0) return 'Você leu $d a mais do que a meta!';
+    if (d < 0) return 'Faltaram ${-d} para a meta de $goal.';
+    return 'Você leu exatamente a meta!';
+  }
+}
+
+/// Livro de destaque (o mais bem avaliado; empate → o mais recente).
+typedef BookRowLike = ({int id, String title, double? rating});
+
+YearRecap yearRecap(Snapshot s, Map<String, String> st, int year, DateTime now) {
+  final r = DateRange.year(year);
+  final t = totals(s, r);
+  var best = 0, bestN = 0;
+  for (var m = 1; m <= 12; m++) {
+    final n = totals(s, DateRange.month(year, m)).books;
+    if (n > bestN) {
+      bestN = n;
+      best = m;
+    }
+  }
+  BookRowLike? fav;
+  DateTime? favAt;
+  for (final b in s.books) {
+    for (final rd in s.readsOf(b.id)) {
+      if (rd.status != 'done' || rd.finishedAt == null || !r.contains(rd.finishedAt!)) continue;
+      final better =
+          fav == null ||
+          (b.rating ?? 0) > (fav.rating ?? 0) ||
+          ((b.rating ?? 0) == (fav.rating ?? 0) && rd.finishedAt!.isAfter(favAt!));
+      if (better) {
+        fav = (id: b.id, title: b.title, rating: b.rating);
+        favAt = rd.finishedAt;
+      }
+    }
+  }
+  final days = activeDays(s).where((d) => d.year == year).length;
+  final langs = languageStats(s, r);
+  return YearRecap(
+    year,
+    t,
+    readGoal(st, year, now: now)?.books,
+    best,
+    bestN,
+    days,
+    fav,
+    langs.isEmpty || langs.first.m.books == 0 ? null : langs.first.code,
+  );
+}
+
+/// Deve comemorar a meta do ano de [now]? (meta existe, foi atingida e ainda não comemorada)
+bool shouldCelebrateYearGoal(Snapshot s, Map<String, String> st, DateTime now) {
+  final g = readGoal(st, now.year, now: now);
+  if (g == null || st[goalKey('congrats', now.year)] == '1') return false;
+  return booksDoneInYear(s, now.year) >= g.books;
+}

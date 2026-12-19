@@ -11,6 +11,7 @@ import '../books/calendar_page.dart';
 import '../books/rewind_page.dart';
 import '../achievements/medals_page.dart';
 import '../diagnostics/diagnostics_page.dart';
+import '../goals/goals_page.dart';
 import '../organize/organize_pages.dart';
 import '../settings/data_pages.dart';
 import '../settings/settings_page.dart';
@@ -52,6 +53,7 @@ class ProfilePage extends StatelessWidget {
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 100), children: [
           Card(child: Column(children: [
             tile(Icons.bar_chart, 'Estatísticas', const StatsPage(), sub: 'Geral e por idioma'),
+            tile(Icons.flag_outlined, 'Metas anuais', const GoalsPage(), sub: 'Ritmo do ano e ficha de ${DateTime.now().year + 1}'),
             tile(Icons.calendar_month_outlined, 'Calendário de leitura', const CalendarPage()),
             tile(Icons.auto_awesome_outlined, 'Retrospectiva', RewindPage(year: DateTime.now().year)),
             tile(Icons.military_tech_outlined, 'Medalhas', const MedalsPage()),
