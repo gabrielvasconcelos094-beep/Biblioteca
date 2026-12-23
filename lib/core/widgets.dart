@@ -4,9 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/app_database.dart';
 import '../data/book_repository.dart';
 import '../data/cover_store.dart';
-import '../data/library_store.dart';
 import '../domain/snapshot.dart';
-import 'prefs.dart';
 import 'theme.dart';
 
 /// Capa do livro (arquivo local) ou uma encadernação gerada com o título.
@@ -35,7 +33,12 @@ class CoverImage extends StatelessWidget {
         child: book.coverFile == null
             ? fallback()
             : Image.file(covers.resolve(book.coverFile!),
-                fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback()),
+                // Decodifica no tamanho em que aparece: uma grade com centenas de
+                // capas inteiras não caberia na memória.
+                cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).ceil(),
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => fallback()),
       ),
     );
   }
@@ -297,90 +300,6 @@ class StatusChip extends StatelessWidget {
   }
 }
 
-/// Linha de livro reutilizada em listas.
-class BookTile extends StatelessWidget {
-  final BookRow book;
-  final VoidCallback onTap;
-  final Widget? trailing;
-  const BookTile({super.key, required this.book, required this.onTap, this.trailing});
-  @override
-  Widget build(BuildContext context) {
-    final store = context.watch<LibraryStore>();
-    final s = store.snap;
-    final authors = BookRepository.decodeList(book.authors);
-    final code = s.locationCode(book.id);
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            CoverImage(book),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: context.display(TextStyle(fontWeight: FontWeight.w600, fontSize: 16.5, height: 1.2, color: context.pal.text))),
-                if (authors.isNotEmpty)
-                  Text(authors.map((a) => Fmt.author(a, store.authorLastFirst)).join(', '),
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: context.pal.muted)),
-                const SizedBox(height: 6),
-                if (s.statusOf(book) == BookStatus.reading && (book.pageCount ?? 0) > 0) ...[
-                  Builder(builder: (_) {
-                    final cur = s.currentPage(book);
-                    final v = (cur / book.pageCount!).clamp(0.0, 1.0);
-                    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(value: v, minHeight: 6, backgroundColor: context.pal.muted.withValues(alpha: .2), color: context.pal.primary),
-                      ),
-                      const SizedBox(height: 3),
-                      Text('p. $cur de ${book.pageCount} • ${(v * 100).round()}%', style: TextStyle(fontSize: 12, color: context.pal.muted)),
-                      const SizedBox(height: 6),
-                    ]);
-                  }),
-                ],
-                if ((book.rating ?? 0) > 0 && s.statusOf(book) == BookStatus.done) ...[
-                  Row(children: [
-                    for (var i = 1; i <= 5; i++)
-                      Icon(book.rating! >= i ? Icons.star : (book.rating! >= i - .5 ? Icons.star_half : Icons.star_border),
-                          size: 16, color: BibliotecaColors.secondary),
-                  ]),
-                  const SizedBox(height: 4),
-                ],
-                Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  StatusChip(s.statusOf(book)),
-                  if (code != null) _Tag(code, Icons.place_outlined),
-                  if (book.metadataStatus == 'pending') const _Tag('dados pendentes', Icons.cloud_off),
-                ]),
-              ]),
-            ),
-            if (trailing != null) trailing!,
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _Tag extends StatelessWidget {
-  final String text;
-  final IconData icon;
-  const _Tag(this.text, this.icon);
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(
-            color: context.pal.background, borderRadius: BorderRadius.circular(10)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 12, color: context.pal.muted),
-          const SizedBox(width: 3),
-          Text(text, style: TextStyle(fontSize: 11, color: context.pal.muted)),
-        ]),
-      );
-}
-
 Future<bool> confirmDialog(BuildContext context, String title, String body, {String ok = 'Confirmar'}) async {
   final r = await showDialog<bool>(
     context: context,
@@ -394,6 +313,63 @@ Future<bool> confirmDialog(BuildContext context, String title, String body, {Str
     ),
   );
   return r ?? false;
+}
+
+/// Pede um número (metas e preferências).
+Future<int?> askNumber(BuildContext context, String title, {int? initial, int? max, String? suffix}) {
+  final c = TextEditingController(text: initial?.toString() ?? '');
+  return showDialog<int>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        controller: c,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(suffixText: suffix, helperText: max == null ? null : 'Máximo: $max'),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+        FilledButton(
+          onPressed: () {
+            final v = int.tryParse(c.text.trim());
+            if (v == null || v < 0 || (max != null && v > max)) return;
+            Navigator.pop(ctx, v);
+          },
+          child: const Text('Salvar'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Pede um texto curto (nome de coleção, tag…). Vazio não vale.
+Future<String?> askText(BuildContext context, String title, {String initial = '', String? label, String ok = 'Salvar'}) {
+  final c = TextEditingController(text: initial);
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) {
+      void done() {
+        final v = c.text.trim();
+        if (v.isNotEmpty) Navigator.pop(ctx, v);
+      }
+
+      return AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          onSubmitted: (_) => done(),
+          decoration: InputDecoration(labelText: label),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(onPressed: done, child: Text(ok)),
+        ],
+      );
+    },
+  );
 }
 
 void toast(BuildContext context, String msg) =>

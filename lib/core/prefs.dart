@@ -42,6 +42,10 @@ extension Prefs on LibraryStore {
   bool get scannerHaptic => (setting('scanner_haptic') ?? '1') == '1';
   Future<void> setScannerHaptic(bool v) => putSetting('scanner_haptic', v ? '1' : '0');
 
+  /// Bipe ao confirmar um código (o modo silencioso do aparelho vale mais).
+  bool get scannerSound => (setting('scanner_sound') ?? '1') == '1';
+  Future<void> setScannerSound(bool v) => putSetting('scanner_sound', v ? '1' : '0');
+
   /// Meta diária em minutos (0 = sem meta).
   int get dailyGoalMinutes => int.tryParse(setting('goal_daily_min') ?? '') ?? 30;
   Future<void> setDailyGoalMinutes(int v) => putSetting('goal_daily_min', '$v');
@@ -188,4 +192,15 @@ extension NotificationPrefs on LibraryStore {
     await putSetting('reminder_on', on ? '1' : '0');
     await putSetting('reminder_min', '$minutes');
   }
+}
+
+/// Como a pessoa deixou a lista da biblioteca.
+extension LibraryViewPrefs on LibraryStore {
+  /// covers | list | spines
+  String get libraryView => setting('library_view') ?? 'covers';
+  Future<void> setLibraryView(String v) => putSetting('library_view', v);
+
+  /// "nome:desc" ou "nome:asc".
+  String get librarySort => setting('library_sort') ?? 'added:desc';
+  Future<void> setLibrarySort(String v) => putSetting('library_sort', v);
 }

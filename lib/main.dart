@@ -13,6 +13,7 @@ import 'core/prefs.dart';
 import 'core/theme.dart';
 import 'data/app_database.dart';
 import 'data/book_repository.dart';
+import 'data/cover_color.dart';
 import 'data/cover_store.dart';
 import 'data/library_store.dart';
 import 'features/add_book/add_book_flow.dart';
@@ -20,6 +21,8 @@ import 'features/shell/main_shell.dart';
 import 'services/app_http.dart';
 import 'services/backup.dart';
 import 'services/book_sources.dart';
+import 'services/home_widget.dart';
+import 'services/launch_actions.dart';
 import 'services/lock.dart';
 import 'services/notifications.dart';
 
@@ -59,11 +62,17 @@ Future<void> main() async {
   // Preenchimento tardio: ao abrir o app e quando a conectividade voltar.
   unawaited(flow.completePending());
   unawaited(store.sweepCovers().catchError((Object _) => 0));
+  CoverColorWorker(store, covers).start();
   Connectivity().onConnectivityChanged.listen((r) {
     if (r.any((e) => e != ConnectivityResult.none)) unawaited(flow.completePending());
   });
-  // Reagenda lembretes/devoluções ao abrir (não bloqueia a inicialização).
-  unawaited(notifications.sync(store).catchError((Object _) {}));
+  // Lembretes, devoluções e o cronômetro na barra acompanham os dados.
+  NotificationSync(store, notifications).start();
+  HomeWidgetSync(store, covers).start();
+  // Notificação, atalho do ícone ou widget que abriu o app.
+  final launch = LaunchActions();
+  notifications.onOpen = launch.open;
+  unawaited(launch.attach());
 
   runApp(MultiProvider(
     providers: [
@@ -73,10 +82,11 @@ Future<void> main() async {
       Provider<BackupService>.value(value: BackupService(db, covers)),
       Provider<NotificationService>.value(value: notifications),
       ChangeNotifierProvider<LibraryStore>.value(value: store),
+      ChangeNotifierProvider<LaunchActions>.value(value: launch),
       ChangeNotifierProvider<AddBookFlow>.value(value: flow),
       Provider<BookSearch>.value(value: BookSearch(client, google: google)),
     ],
-    child: const BibliotecaApp(),
+    child: const LockBackGuard(child: BibliotecaApp()),
   ));
 }
 
@@ -100,7 +110,9 @@ class BibliotecaApp extends StatelessWidget {
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: const LockGate(child: MainShell()),
+      // Por cima de todas as telas: um aviso ou atalho nunca abre algo sem a senha.
+      builder: (_, child) => LockGate(child: child!),
+      home: const MainShell(),
     );
   }
 }

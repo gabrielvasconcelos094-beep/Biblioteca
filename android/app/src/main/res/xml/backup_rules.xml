@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 e anteriores: o limite na nuvem é de 25 MB, então as capas ficam
+     de fora (o app as baixa de novo) para o banco sempre caber. -->
+<full-backup-content>
+    <exclude domain="root" path="app_flutter/covers"/>
+    <exclude domain="root" path="app_flutter/backups"/>
+</full-backup-content>

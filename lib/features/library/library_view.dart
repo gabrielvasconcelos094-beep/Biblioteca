@@ -1,0 +1,542 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/languages.dart';
+import '../../core/prefs.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../../data/app_database.dart';
+import '../../data/library_store.dart';
+import '../../domain/library_query.dart';
+import '../../domain/snapshot.dart';
+import '../books/book_detail_page.dart';
+import '../shelves/spines.dart';
+import 'bulk_actions.dart';
+import 'filter_sheet.dart';
+
+/// Lista de livros com busca, filtros, três modos (capas, lista e lombadas) e
+/// seleção de vários. Usada na aba Biblioteca e nas telas abertas a partir de um
+/// autor, série, tag, coleção…
+class LibraryView extends StatefulWidget {
+  /// Recorte fixo desta tela.
+  final BookFilter filter;
+
+  /// Conteúdo que rola junto, acima da busca.
+  final Widget? header;
+  final bool autofocusSearch;
+  final Widget? empty;
+  const LibraryView({super.key, this.filter = const BookFilter(), this.header, this.autofocusSearch = false, this.empty});
+  @override
+  State<LibraryView> createState() => _LibraryViewState();
+}
+
+class _LibraryViewState extends State<LibraryView> {
+  final _q = TextEditingController();
+  final _scroll = ScrollController();
+  final Map<Facet, Set<String>> _picked = {};
+  final Set<int> _sel = {};
+
+  /// Série abre na ordem dela; mudar a ordem ali não muda a da biblioteca.
+  late (LibrarySort, bool)? _local = widget.filter.series == null ? null : (LibrarySort.series, false);
+
+  @override
+  void dispose() {
+    _q.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  (LibrarySort, bool) _sort(LibraryStore store) {
+    if (_local case final l?) return l;
+    final parts = store.librarySort.split(':');
+    final sort = LibrarySort.values.where((x) => x.name == parts.first).firstOrNull ?? LibrarySort.added;
+    return (sort, parts.length < 2 ? sort.descFirst : parts[1] == 'desc');
+  }
+
+  void _setSort(LibrarySort s, bool desc) {
+    if (_local != null) {
+      setState(() => _local = (s, desc));
+    } else {
+      context.read<LibraryStore>().setLibrarySort('${s.name}:${desc ? 'desc' : 'asc'}');
+    }
+    if (_scroll.hasClients && widget.header == null) _scroll.jumpTo(0);
+  }
+
+  void _toggle(Facet f, String key) => setState(() {
+        final set = _picked[f] ??= {};
+        if (!set.remove(key)) set.add(key);
+        if (set.isEmpty) _picked.remove(f);
+      });
+
+  void _tap(BookRow b) {
+    if (_sel.isEmpty) {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: b.id)));
+    } else {
+      _select(b);
+    }
+  }
+
+  void _select(BookRow b) => setState(() => _sel.contains(b.id) ? _sel.remove(b.id) : _sel.add(b.id));
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    final s = store.snap;
+    final base = widget.filter.apply(s);
+    final (sort, desc) = _sort(store);
+    final query = LibraryQuery(
+        text: _q.text, picked: _picked, sort: sort, desc: desc, authorLastFirst: store.authorLastFirst, ownedFirst: widget.filter.isWhole);
+    final sections = query.sections(s, base);
+    final shown = [for (final x in sections) for (final b in x.books) b.id];
+    _sel.removeWhere((id) => s.book(id) == null);
+    final view = store.libraryView;
+
+    return PopScope(
+      canPop: _sel.isEmpty,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) setState(_sel.clear);
+      },
+      child: Scrollbar(
+        controller: _scroll,
+        interactive: true,
+        child: CustomScrollView(
+          controller: _scroll,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            if (widget.header != null) SliverToBoxAdapter(child: widget.header),
+            PinnedHeaderSliver(
+              child: ColoredBox(
+                color: context.pal.background,
+                child: _sel.isEmpty
+                    ? _controls(s, base, query, view, shown.length)
+                    : BulkBar(
+                        ids: [for (final id in shown) if (_sel.contains(id)) id, for (final id in _sel) if (!shown.contains(id)) id],
+                        total: shown.length,
+                        onAll: () => setState(() => _sel.addAll(shown)),
+                        onClear: () => setState(_sel.clear),
+                      ),
+              ),
+            ),
+            if (shown.isEmpty)
+              SliverFillRemaining(hasScrollBody: false, child: _nothing(base.isEmpty, query))
+            else
+              for (final x in sections)
+                SliverMainAxisGroup(slivers: [
+                  if (x.title.isNotEmpty) SliverToBoxAdapter(child: _SectionHead(x.title, x.books.length)),
+                  switch (view) {
+                    'list' => _list(x.books),
+                    'spines' => _spines(x.books),
+                    _ => _covers(x.books),
+                  },
+                ]),
+            SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 88)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _controls(Snapshot s, List<BookRow> base, LibraryQuery query, String view, int count) {
+    final p = context.pal;
+    final chips = widget.filter.status == null ? query.options(Facet.status, s, base) : const <FacetOption>[];
+    final active = [
+      for (final e in _picked.entries)
+        if (e.key != Facet.status)
+          for (final o in query.options(e.key, s, base))
+            if (e.value.contains(o.key)) (e.key, o),
+    ];
+    final extra = query.activeCount - (_picked[Facet.status]?.length ?? 0);
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 6, 4),
+        child: Row(children: [
+          Expanded(
+            child: SizedBox(
+              height: 48,
+              child: TextField(
+                controller: _q,
+                autofocus: widget.autofocusSearch,
+                textInputAction: TextInputAction.search,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  hintText: 'Título, autor, ISBN, tag…',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _q.text.isEmpty
+                      ? null
+                      : IconButton(tooltip: 'Limpar a busca', icon: const Icon(Icons.clear), onPressed: () => setState(_q.clear)),
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Filtrar',
+            onPressed: () => showFilterSheet(context, base: base, query: query, onToggle: _toggle, onClear: () => setState(_picked.clear), picked: _picked, text: () => _q.text),
+            icon: Badge(isLabelVisible: extra > 0, label: Text('$extra'), backgroundColor: p.primary, child: const Icon(Icons.tune)),
+          ),
+          IconButton(
+            tooltip: 'Ordem e aparência',
+            onPressed: () => showArrangeSheet(context,
+                sort: () => _sort(context.read<LibraryStore>()), onSort: _setSort, inSeries: widget.filter.series != null),
+            icon: Icon(switch (view) { 'list' => Icons.view_agenda_outlined, 'spines' => Icons.shelves, _ => Icons.grid_view }),
+          ),
+        ]),
+      ),
+      if (chips.length > 1 || active.isNotEmpty)
+        SizedBox(
+          height: 46,
+          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+            for (final (f, o) in active)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: InputChip(
+                  label: Text('${f == Facet.missing ? 'Falta: ' : ''}${o.label}'),
+                  selected: true,
+                  showCheckmark: false,
+                  onDeleted: () => _toggle(f, o.key),
+                  onPressed: () => _toggle(f, o.key),
+                ),
+              ),
+            for (final o in chips)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: FilterChip(
+                  label: Text('${o.label} ${o.count}'),
+                  selected: _picked[Facet.status]?.contains(o.key) ?? false,
+                  showCheckmark: false,
+                  onSelected: (_) => _toggle(Facet.status, o.key),
+                ),
+              ),
+          ]),
+        ),
+      if (_q.text.trim().isNotEmpty || query.activeCount > 0)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+          child: Text(plural(count, 'livro', 'livros'), style: TextStyle(color: p.muted, fontSize: 13)),
+        )
+      else
+        const SizedBox(height: 4),
+    ]);
+  }
+
+  Widget _nothing(bool nothingAtAll, LibraryQuery query) {
+    if (nothingAtAll) return widget.empty ?? const EmptyState(icon: Icons.menu_book_outlined, text: 'Nenhum livro aqui ainda.');
+    return EmptyState(
+      icon: Icons.search_off,
+      text: _q.text.trim().isEmpty ? 'Nenhum livro com esses filtros.' : 'Nada encontrado para “${_q.text.trim()}”.',
+      action: query.activeCount == 0
+          ? null
+          : OutlinedButton(onPressed: () => setState(_picked.clear), child: const Text('Tirar os filtros')),
+    );
+  }
+
+  Widget _covers(List<BookRow> books) {
+    final w = MediaQuery.sizeOf(context).width - 32;
+    const gap = 14.0;
+    final cols = (w + gap) ~/ (104 + gap) < 3 ? 3 : (w + gap) ~/ (104 + gap);
+    final cell = (w - gap * (cols - 1)) / cols;
+    final text = MediaQuery.textScalerOf(context).scale(13);
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+      sliver: SliverGrid.builder(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols, crossAxisSpacing: gap, mainAxisSpacing: 16, mainAxisExtent: cell * 1.46 + 10 + text * 3.7),
+        itemCount: books.length,
+        itemBuilder: (_, i) => BookCell(
+          books[i],
+          width: cell,
+          selected: _sel.contains(books[i].id),
+          onTap: () => _tap(books[i]),
+          onLongPress: () => _select(books[i]),
+        ),
+      ),
+    );
+  }
+
+  Widget _list(List<BookRow> books) => SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+        sliver: SliverList.builder(
+          itemCount: books.length,
+          itemBuilder: (_, i) => BookLine(
+            books[i],
+            first: i == 0,
+            last: i == books.length - 1,
+            selected: _sel.contains(books[i].id),
+            onTap: () => _tap(books[i]),
+            onLongPress: () => _select(books[i]),
+          ),
+        ),
+      );
+
+  Widget _spines(List<BookRow> books) {
+    final room = MediaQuery.sizeOf(context).width - 32 - 24;
+    final rows = <List<BookRow>>[];
+    var used = double.infinity;
+    for (final b in books) {
+      final w = BookSpine.widthOf(b, 128) + 1.5;
+      if (used + w > room) {
+        rows.add([]);
+        used = 0;
+      }
+      rows.last.add(b);
+      used += w;
+    }
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+      sliver: SliverList.builder(
+        itemCount: rows.length,
+        itemBuilder: (_, i) => Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: SpineRow(books: rows[i], selected: _sel, onTap: _tap, onLongPress: _select),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionHead extends StatelessWidget {
+  final String title;
+  final int count;
+  const _SectionHead(this.title, this.count);
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          Flexible(
+            child: Text(title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: context.pal.text))),
+          ),
+          const SizedBox(width: 8),
+          Text('$count', style: TextStyle(color: context.pal.muted)),
+        ]),
+      );
+}
+
+/// Marca de seleção sobre a capa.
+class _Tick extends StatelessWidget {
+  const _Tick();
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 26,
+        height: 26,
+        decoration: BoxDecoration(
+            color: context.pal.primary, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+        child: const Icon(Icons.check, size: 16, color: Colors.white),
+      );
+}
+
+/// O que dizer do livro em poucas palavras, conforme a situação.
+String bookBrief(Snapshot s, BookRow b) {
+  final st = s.statusOf(b);
+  switch (st) {
+    case BookStatus.reading:
+    case BookStatus.paused:
+      final pct = b.pageCount == null ? 'página ${s.currentPage(b)}' : '${(s.progress(b) * 100).round()}%';
+      return st == BookStatus.paused ? 'Pausado, $pct' : 'Lendo, $pct';
+    case BookStatus.done:
+      final d = lastReadDate(s, b);
+      return d == null ? 'Lido' : 'Lido em ${d.year}';
+    case BookStatus.notStarted:
+      return b.pageCount == null ? 'Para ler' : '${b.pageCount} páginas';
+    case BookStatus.wishlist:
+      return 'Quero ler';
+    case BookStatus.gaveUp:
+      return 'Abandonado';
+  }
+}
+
+/// Livro na grade de capas.
+class BookCell extends StatelessWidget {
+  final BookRow book;
+  final double width;
+  final bool selected;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  const BookCell(this.book, {super.key, required this.width, required this.onTap, this.onLongPress, this.selected = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<LibraryStore>().snap;
+    final p = context.pal;
+    final b = book;
+    final st = s.statusOf(b);
+    final reading = (st == BookStatus.reading || st == BookStatus.paused) && b.pageCount != null;
+    final loan = s.openLoan(b.id);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${b.title}, ${s.authorsOf(b).join(', ')}. ${bookBrief(s, b)}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        borderRadius: BorderRadius.circular(8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Stack(children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(6),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: p.dark ? .5 : .28), blurRadius: 7, offset: const Offset(0, 3))],
+              ),
+              child: CoverImage(b, width: width, radius: 6),
+            ),
+            if (selected)
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(6),
+                      color: p.primary.withValues(alpha: .35),
+                      border: Border.all(color: p.primary, width: 3)),
+                ),
+              ),
+            if (selected) const Positioned(right: 6, top: 6, child: _Tick()),
+            if (!selected && loan != null)
+              const Positioned(right: 5, top: 5, child: _Mark(Icons.north_east, 'Emprestado'))
+            else if (!selected && b.metadataStatus == 'pending')
+              const Positioned(right: 5, top: 5, child: _Mark(Icons.cloud_off, 'Sem dados ainda')),
+            if (reading)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(6)),
+                  child: LinearProgressIndicator(
+                      value: s.progress(b), minHeight: 5, color: BibliotecaColors.secondary, backgroundColor: Colors.black54),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 6),
+          Text(b.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, height: 1.2, fontWeight: FontWeight.w600, color: p.text)),
+          if (st == BookStatus.done && b.rating != null)
+            MiniStars(b.rating!)
+          else
+            Text(bookBrief(s, b), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.3, color: p.muted)),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Mark extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  const _Mark(this.icon, this.label);
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 22,
+        height: 22,
+        decoration: BoxDecoration(color: Colors.black.withValues(alpha: .6), shape: BoxShape.circle),
+        child: Icon(icon, size: 13, color: Colors.white, semanticLabel: label),
+      );
+}
+
+/// Nota em estrelas pequenas, só leitura.
+class MiniStars extends StatelessWidget {
+  final double value;
+  final double size;
+  const MiniStars(this.value, {super.key, this.size = 13});
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 1; i <= 5; i++)
+          Icon(value >= i ? Icons.star : (value >= i - .5 ? Icons.star_half : Icons.star_border),
+              size: size, color: context.pal.dark ? BibliotecaColors.secondary : const Color(0xFFC79400)),
+      ]);
+}
+
+/// Livro em uma linha; linhas vizinhas formam um cartão só.
+class BookLine extends StatelessWidget {
+  final BookRow book;
+  final bool first, last, selected;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final Widget? trailing;
+  const BookLine(this.book,
+      {super.key, required this.onTap, this.onLongPress, this.first = true, this.last = true, this.selected = false, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    final s = store.snap;
+    final p = context.pal;
+    final b = book;
+    final authors = [for (final a in s.authorsOf(b)) Fmt.author(a, store.authorLastFirst)];
+    final code = s.locationCode(b.id);
+    final loan = s.openLoan(b.id);
+    final st = s.statusOf(b);
+    final brief = [
+      bookBrief(s, b),
+      if (b.languageCode != null) languageLabel(b.languageCode).toLowerCase(),
+      if (loan != null) 'com ${loan.person}' else ?code,
+      if (b.metadataStatus == 'pending') 'sem dados ainda',
+    ].join(', ');
+    return Material(
+      color: selected ? Color.alphaBlend(p.primary.withValues(alpha: .22), p.card) : p.card,
+      borderRadius: BorderRadius.vertical(top: Radius.circular(first ? 18 : 0), bottom: Radius.circular(last ? 18 : 0)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: DecoratedBox(
+          decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: p.hairline))),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Row(children: [
+              Stack(children: [
+                CoverImage(b, width: 46, radius: 5),
+                if (selected) const Positioned(right: 2, top: 2, child: _Tick()),
+              ]),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(b.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.display(TextStyle(fontSize: 16, height: 1.2, fontWeight: FontWeight.w600, color: p.text))),
+                  if (authors.isNotEmpty)
+                    Text(authors.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text.withValues(alpha: .8))),
+                  const SizedBox(height: 2),
+                  Text(brief, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: p.muted)),
+                  if ((st == BookStatus.reading || st == BookStatus.paused) && b.pageCount != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(
+                            value: s.progress(b), minHeight: 4, color: p.dark ? p.primaryLight : p.primary, backgroundColor: p.muted.withValues(alpha: .2)),
+                      ),
+                    ),
+                ]),
+              ),
+              if (trailing != null)
+                trailing!
+              else if (b.rating != null)
+                Padding(padding: const EdgeInsets.only(left: 8), child: _Grade(b.rating!)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Grade extends StatelessWidget {
+  final double v;
+  const _Grade(this.v);
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(Icons.star, size: 16, color: p.dark ? BibliotecaColors.secondary : const Color(0xFFC79400)),
+      const SizedBox(width: 2),
+      Text(v % 1 == 0 ? '${v.toInt()}' : v.toStringAsFixed(1).replaceAll('.', ','),
+          style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
+    ]);
+  }
+}

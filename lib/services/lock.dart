@@ -1,14 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../core/prefs.dart';
 import '../core/theme.dart';
 import '../data/library_store.dart';
+import 'device.dart';
 
 /// Bloqueio por senha numérica (hash com sal; a senha nunca é guardada) e,
 /// opcionalmente, biometria do aparelho.
@@ -30,6 +33,7 @@ class LockService {
     await store.putSetting('lock_salt', salt);
     await store.putSetting('lock_hash', _hash(salt, pin));
     await store.putSetting('lock_enabled', '1');
+    await Device.hideInRecents(true);
   }
 
   bool verify(String pin) {
@@ -42,6 +46,7 @@ class LockService {
     for (final k in ['lock_enabled', 'lock_salt', 'lock_hash', 'lock_biometric']) {
       await store.removeSetting(k);
     }
+    await Device.hideInRecents(false);
   }
 
   Future<bool> biometricAvailable() async {
@@ -68,11 +73,16 @@ class LockService {
 }
 
 /// Envolve o app: bloqueia na abertura e ao voltar do segundo plano (>15 s).
+/// Fica por cima do navegador (`MaterialApp.builder`): cobre qualquer tela
+/// aberta, que continua como estava ao desbloquear.
 class LockGate extends StatefulWidget {
   final Widget child;
   const LockGate({super.key, required this.child});
 
   static int _external = 0;
+
+  /// A senha está na tela (o botão voltar não pode mexer no que está atrás).
+  static bool _covering = false;
 
   /// Roda [action] que abre outro app (câmera, galeria): o app vai para o
   /// segundo plano, mas isso não deve bloquear — senão a tela de senha cobre
@@ -122,14 +132,55 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<LibraryStore>();
-    if (!store.loaded) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    if (!_decided) {
+    if (store.loaded && !_decided) {
       _decided = true;
       _locked = store.lockEnabled;
+      unawaited(Device.hideInRecents(store.lockEnabled));
     }
-    if (!store.lockEnabled || !_locked) return widget.child;
-    return LockScreen(onUnlocked: () => setState(() => _locked = false));
+    // Sem os dados ainda não se sabe se há senha: a casca mostra a espera.
+    final cover = store.loaded && store.lockEnabled && _locked;
+    LockGate._covering = cover;
+    return Stack(children: [
+      ExcludeSemantics(
+        excluding: cover,
+        child: ExcludeFocus(excluding: cover, child: Offstage(offstage: cover, child: TickerMode(enabled: !cover, child: widget.child))),
+      ),
+      if (cover) Positioned.fill(child: LockScreen(onUnlocked: () => setState(() => _locked = false))),
+    ]);
   }
+}
+
+/// Acima do `MaterialApp`, para receber o botão voltar antes do navegador: com
+/// a senha na tela, voltar sai do app em vez de fechar o que está atrás.
+class LockBackGuard extends StatefulWidget {
+  final Widget child;
+  const LockBackGuard({super.key, required this.child});
+  @override
+  State<LockBackGuard> createState() => _LockBackGuardState();
+}
+
+class _LockBackGuardState extends State<LockBackGuard> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Future<bool> didPopRoute() async {
+    if (!LockGate._covering) return false;
+    await SystemNavigator.pop();
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class LockScreen extends StatefulWidget {
@@ -142,6 +193,11 @@ class LockScreen extends StatefulWidget {
 class _LockScreenState extends State<LockScreen> {
   String _pin = '';
   String? _error;
+
+  /// Erros seguidos e até quando esperar: a senha é curta, tentar todas não pode
+  /// ser rápido.
+  int _misses = 0;
+  DateTime? _waitUntil;
 
   @override
   void initState() {
@@ -166,15 +222,25 @@ class _LockScreenState extends State<LockScreen> {
   }
 
   void _submit() {
-    final ok = LockService(context.read<LibraryStore>()).verify(_pin);
-    if (ok) {
-      widget.onUnlocked();
-    } else {
+    final now = DateTime.now();
+    final wait = _waitUntil?.difference(now).inSeconds ?? 0;
+    if (wait > 0) {
       setState(() {
         _pin = '';
-        _error = 'Senha incorreta';
+        _error = 'Espere $wait segundos para tentar de novo';
       });
+      return;
     }
+    if (LockService(context.read<LibraryStore>()).verify(_pin)) {
+      widget.onUnlocked();
+      return;
+    }
+    _misses++;
+    if (_misses >= 5) _waitUntil = now.add(const Duration(seconds: 30));
+    setState(() {
+      _pin = '';
+      _error = _misses >= 5 ? 'Senha incorreta. Espere 30 segundos' : 'Senha incorreta';
+    });
   }
 
   @override

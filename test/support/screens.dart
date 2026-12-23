@@ -1,0 +1,120 @@
+// Capturas de telas com a biblioteca de exemplo. Uso (só com VISUAL=1):
+//   final s = await Screens.open(t);  await s.show(t, Pagina());  await s.shot(t, 'nome');
+// Vão para $VISUAL_DIR (padrão: test/goldens).
+import 'dart:io';
+
+import 'package:biblioteca/core/theme.dart';
+import 'package:biblioteca/data/app_database.dart';
+import 'package:biblioteca/data/book_repository.dart';
+import 'package:biblioteca/data/cover_color.dart';
+import 'package:biblioteca/data/cover_store.dart';
+import 'package:biblioteca/data/library_store.dart';
+import 'package:biblioteca/services/backup.dart';
+import 'package:biblioteca/services/notifications.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:provider/provider.dart';
+
+import 'sample_library.dart';
+import 'visual.dart';
+
+bool get visual => Platform.environment['VISUAL'] == '1';
+
+class Screens {
+  final AppDatabase db;
+  final LibraryStore store;
+  final CoverStore covers;
+  final Directory dir;
+  final Map<String, int> ids;
+  Screens._(this.db, this.store, this.covers, this.dir, this.ids);
+
+  static Future<Screens> open(WidgetTester t, {bool sample = true, Size size = const Size(1080, 2400), double ratio = 2.75}) async {
+    t.view.physicalSize = size;
+    t.view.devicePixelRatio = ratio;
+    addTearDown(t.view.reset);
+    final s = (await t.runAsync(() async {
+      await initializeDateFormatting('pt_BR');
+      if (visual) await loadVisualFonts();
+      final dir = Directory.systemTemp.createTempSync('bib_screens');
+      final db = AppDatabase(NativeDatabase.memory());
+      final covers = CoverStore(dir, MockClient((_) async => http.Response('', 404)));
+      final store = LibraryStore(db, covers: covers);
+      final ids = sample ? await fillSampleLibrary(db, store, covers: visual ? dir : null) : <String, int>{};
+      await store.start();
+      if (visual) await CoverColorWorker(store, covers).run();
+      return Screens._(db, store, covers, dir, ids);
+    }))!;
+    addTearDown(() async {
+      s.store.dispose();
+      await s.db.close();
+      s.dir.deleteSync(recursive: true);
+    });
+    return s;
+  }
+
+  Widget app(Widget home, {AppPalette? palette}) => MultiProvider(
+        providers: [
+          Provider<AppDatabase>.value(value: db),
+          Provider<BookRepository>.value(value: BookRepository(db)),
+          Provider<CoverStore>.value(value: covers),
+          ChangeNotifierProvider<LibraryStore>.value(value: store),
+          Provider<BackupService>.value(value: BackupService(db, covers)),
+          Provider<NotificationService>.value(value: NotificationService()),
+        ],
+        child: MaterialApp(
+          key: ValueKey(palette?.id),
+          theme: buildTheme(palette ?? kPalettes.first),
+          locale: const Locale('pt', 'BR'),
+          supportedLocales: const [Locale('pt', 'BR')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          debugShowCheckedModeBanner: false,
+          home: home,
+        ),
+      );
+
+  Future<void> show(WidgetTester t, Widget home, {AppPalette? palette}) async {
+    if (visual) debugDisableShadows = false;
+    await t.pumpWidget(app(home, palette: palette));
+    await settle(t);
+  }
+
+  /// Alterna tempo falso e E/S real (banco, arquivos de capa).
+  Future<void> settle(WidgetTester t, [int n = 5]) async {
+    for (var i = 0; i < n; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 12)));
+      await t.pump(const Duration(milliseconds: 150));
+    }
+  }
+
+  Future<void> shot(WidgetTester t, String name) async {
+    if (!visual) return;
+    final ctx = t.element(find.byType(Scaffold).first);
+    // Uma imagem pedida durante o pump só avança com outro pump: esperar por
+    // ela sem limite travaria o teste.
+    for (var i = 0, waiting = true; waiting && i < 30; i++) {
+      final images = {for (final w in t.widgetList<Image>(find.byType(Image, skipOffstage: false))) w.image};
+      waiting = false;
+      await t.runAsync(() => Future.wait([
+            for (final p in images)
+              precacheImage(p, ctx, onError: (_, _) {}).timeout(const Duration(milliseconds: 60), onTimeout: () => waiting = true),
+          ]));
+      await t.pump(const Duration(milliseconds: 20));
+    }
+    await t.pump(const Duration(milliseconds: 60));
+    final out = Platform.environment['VISUAL_DIR'];
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile(out == null ? '../goldens/$name.png' : Uri.file('$out/$name.png')));
+  }
+
+  /// Desmonta tudo (encerra temporizadores) antes do fim do teste.
+  Future<void> close(WidgetTester t) async {
+    debugDisableShadows = true;
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  }
+}

@@ -351,7 +351,7 @@ void main() {
       await t.pumpWidget(app(ReadingPlanPage(year: 2027, now: mar1)));
       await t.pump(const Duration(milliseconds: 500));
       // 730 págs, 120 lidas, linha reta 118 → 2 págs à frente (1 dia)
-      expect(find.text('1 dia adiantado'), findsOneWidget);
+      expect(find.text('1 dia de vantagem'), findsOneWidget);
       expect(find.text('+2 páginas em relação à linha do plano'), findsOneWidget);
       expect(find.text('Em Alfa, chegue à página 122.'), findsOneWidget);
       expect(find.text('120 / 730'), findsOneWidget);
@@ -377,7 +377,7 @@ void main() {
       });
       await t.pumpWidget(app(ReadingPlanPage(year: 2027, now: mar1)));
       await t.pump(const Duration(milliseconds: 500));
-      expect(find.text('59 dias atrasado'), findsOneWidget);
+      expect(find.text('59 dias de atraso'), findsOneWidget);
       expect(find.text('páginas para fechar o ano em 31/12'), findsOneWidget);
       expect(find.textContaining('ficar no ritmo'), findsNothing);
       expect(find.text('Para sair do atraso: 11 págs/dia por 2 semanas.'), findsOneWidget);
@@ -387,7 +387,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 500));
       expect(find.textContaining('Hoje: 3 págs para fechar o ano em 31/12'), findsOneWidget);
       expect(find.textContaining('ficar no ritmo'), findsNothing);
-      expect(find.text('59 dias atrasado'), findsOneWidget, reason: 'cartão da meta usa o plano');
+      expect(find.text('59 dias de atraso'), findsOneWidget, reason: 'cartão da meta usa o plano');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 1));
     });

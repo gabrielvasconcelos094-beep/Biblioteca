@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Biblioteca</string>
+    <string name="shortcut_scan">Ler código</string>
+    <string name="shortcut_scan_long">Ler o código de um livro</string>
+    <string name="shortcut_locate">Onde está…?</string>
+    <string name="shortcut_locate_long">Achar um livro na estante</string>
+    <string name="shortcut_read">Ler agora</string>
+    <string name="shortcut_read_long">Ler agora com o cronômetro</string>
+    <string name="widget_description">O livro que você está lendo, com a página e um toque para começar.</string>
+    <string name="widget_empty">Nenhuma leitura em curso</string>
+    <string name="widget_empty_hint">Toque para escolher o próximo livro</string>
+    <string name="widget_read">Ler agora</string>
+</resources>

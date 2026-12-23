@@ -1,0 +1,277 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/prefs.dart';
+import '../../core/text.dart';
+import '../../core/theme.dart';
+import '../../core/undo.dart';
+import '../../core/widgets.dart';
+import '../../data/library_store.dart';
+import '../../domain/snapshot.dart';
+import '../books/finish_sheet.dart';
+import '../goals/goals_page.dart' show maybeCelebrateYearGoal;
+import '../shelves/shelf_picker.dart';
+
+/// Barra que substitui a busca enquanto há livros selecionados.
+class BulkBar extends StatelessWidget {
+  /// Selecionados, na ordem em que aparecem na lista.
+  final List<int> ids;
+  final int total;
+  final VoidCallback onAll, onClear;
+  const BulkBar({super.key, required this.ids, required this.total, required this.onAll, required this.onClear});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    final p = context.pal;
+    final now = DateTime.now();
+    final goalYear = [now.year, now.year + 1].where((y) => store.yearGoal(y, now: now) != null).firstOrNull;
+
+    /// Faz a mudança em todos, avisa com "Desfazer" e sai da seleção.
+    Future<void> apply(String said, Future<void> Function() action) async {
+      final messenger = ScaffoldMessenger.of(context);
+      final undo = await store.undoableAll(ids, action);
+      onClear();
+      undoSnack(messenger, said, undo);
+    }
+
+    final n = plural(ids.length, 'livro', 'livros');
+    final many = ids.length > 1;
+
+    Future<void> status() async {
+      final st = await showModalBottomSheet<BookStatus>(
+        context: context,
+        useSafeArea: true,
+        builder: (ctx) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+              child: Text('Mudar a situação de $n',
+                  style: ctx.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: ctx.pal.text))),
+            ),
+            for (final (st, icon, sub) in const [
+              (BookStatus.reading, Icons.play_arrow, null),
+              (BookStatus.done, Icons.check, null),
+              (BookStatus.notStarted, Icons.inventory_2_outlined, 'Apaga a leitura mais recente, se houver'),
+              (BookStatus.paused, Icons.pause, 'Só os que estão em leitura'),
+              (BookStatus.gaveUp, Icons.flag_outlined, null),
+              (BookStatus.wishlist, Icons.favorite_border, 'Apaga as leituras, se houver'),
+            ])
+              ListTile(
+                leading: Icon(icon),
+                title: Text(statusLabel(st)),
+                subtitle: sub == null ? null : Text(sub),
+                onTap: () => Navigator.pop(ctx, st),
+              ),
+            const SizedBox(height: 8),
+          ]),
+        ),
+      );
+      if (st == null || !context.mounted) return;
+      if (st == BookStatus.done) {
+        final d = await askFinishDate(context, many: many);
+        if (d == null || !context.mounted) return;
+        final s = store.snap;
+        await apply(many ? '${ids.length} livros marcados como lidos.' : 'Marcado como lido.', () async {
+          for (final id in ids) {
+            final current = s.statusOf(s.book(id)!);
+            // Em leitura: conclui essa leitura. Já lido: fica como está.
+            if (current == BookStatus.done) continue;
+            if ((current == BookStatus.reading || current == BookStatus.paused) && d.date != null) {
+              await store.setStatus(id, BookStatus.done, now: d.date);
+            } else {
+              await store.addPastRead(id, finishedAt: d.date);
+            }
+          }
+        });
+        if (context.mounted) await maybeCelebrateYearGoal(context);
+        return;
+      }
+      await apply('$n: ${statusLabel(st).toLowerCase()}.', () async {
+        for (final id in ids) {
+          await store.setStatus(id, st);
+        }
+      });
+    }
+
+    Future<void> place() async {
+      final pick = await showShelfPicker(context, title: 'Onde ${many ? 'estes livros ficam' : 'este livro fica'}?', allowNone: true);
+      if (pick == null || !context.mounted) return;
+      final sh = pick.shelfId == null ? null : store.snap.shelf(pick.shelfId!);
+      await apply(sh == null ? '$n sem lugar definido.' : '$n em ${shelfName(store.snap, sh)}.', () async {
+        for (final id in ids) {
+          pick.shelfId == null ? await store.removeLocation(id) : await store.assignLocation(id, pick.shelfId!);
+        }
+      });
+      if (pick.shelfId != null) await store.setLastShelfId(pick.shelfId!);
+    }
+
+    Future<void> tags() async {
+      final names = await showModalBottomSheet<Set<String>>(
+          context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => _TagSheet(title: 'Tags para $n'));
+      if (names == null || names.isEmpty) return;
+      await apply('${names.map((t) => '#$t').join(', ')} em $n.', () => store.addTags(ids, names));
+    }
+
+    Future<void> collection() async {
+      final s = store.snap;
+      final id = await showModalBottomSheet<int>(
+        context: context,
+        useSafeArea: true,
+        isScrollControlled: true,
+        builder: (ctx) => SafeArea(
+          child: ListView(shrinkWrap: true, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+              child: Text('Pôr em qual coleção?',
+                  style: ctx.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: ctx.pal.text))),
+            ),
+            for (final c in s.collections)
+              ListTile(
+                leading: const Icon(Icons.collections_bookmark_outlined),
+                title: Text(c.name),
+                subtitle: Text(plural(s.booksInCollection(c.id).length, 'livro', 'livros')),
+                onTap: () => Navigator.pop(ctx, c.id),
+              ),
+            ListTile(
+              leading: const Icon(Icons.add),
+              title: const Text('Nova coleção'),
+              onTap: () async {
+                final name = await askText(ctx, 'Nova coleção', label: 'Nome', ok: 'Criar');
+                if (name == null) return;
+                final id = await store.createCollection(name);
+                if (ctx.mounted) Navigator.pop(ctx, id);
+              },
+            ),
+            const SizedBox(height: 8),
+          ]),
+        ),
+      );
+      if (id == null) return;
+      await store.reload();
+      final name = store.snap.collections.where((c) => c.id == id).firstOrNull?.name ?? 'coleção';
+      await apply('$n em $name.', () => store.addBooksToCollection(id, ids));
+    }
+
+    Future<void> goal() async {
+      final messenger = ScaffoldMessenger.of(context);
+      final before = store.yearGoal(goalYear!)!;
+      for (final id in ids) {
+        await store.addToYearGoalList(goalYear, id);
+      }
+      onClear();
+      undoSnack(messenger, '$n na meta de $goalYear.', () => store.saveYearGoal(before));
+    }
+
+    Future<void> delete() async {
+      if (!await confirmDialog(context, 'Excluir $n?', 'As leituras, sessões e notas vão junto. Logo depois ainda dá para desfazer.',
+          ok: 'Excluir')) {
+        return;
+      }
+      if (!context.mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      final undo = await store.deleteBooks(ids);
+      onClear();
+      undoSnack(messenger, many ? '${ids.length} livros excluídos.' : 'Livro excluído.', undo);
+    }
+
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(6, 8, 10, 0),
+        child: Row(children: [
+          IconButton(tooltip: 'Sair da seleção', onPressed: onClear, icon: const Icon(Icons.close)),
+          Expanded(
+            child: Text(many ? '${ids.length} selecionados' : '1 selecionado',
+                style: context.display(TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: p.text))),
+          ),
+          if (ids.length < total) TextButton(onPressed: onAll, child: Text('Selecionar os $total')),
+        ]),
+      ),
+      SizedBox(
+        height: 52,
+        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 2, 16, 4), children: [
+          for (final (icon, label, go) in [
+            (Icons.swap_horiz, 'Situação', status),
+            (Icons.place_outlined, 'Lugar', place),
+            (Icons.sell_outlined, 'Tags', tags),
+            (Icons.collections_bookmark_outlined, 'Coleção', collection),
+            if (goalYear != null) (Icons.flag_outlined, 'Meta de $goalYear', goal),
+            (Icons.delete_outline, 'Excluir', delete),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ActionChip(avatar: Icon(icon, size: 18), label: Text(label), onPressed: ids.isEmpty ? null : go),
+            ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+class _TagSheet extends StatefulWidget {
+  final String title;
+  const _TagSheet({required this.title});
+  @override
+  State<_TagSheet> createState() => _TagSheetState();
+}
+
+class _TagSheetState extends State<_TagSheet> {
+  final _c = TextEditingController();
+  final _picked = <String>{};
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _add() {
+    final t = _c.text.trim().replaceFirst(RegExp('^#'), '');
+    if (t.isEmpty) return;
+    setState(() {
+      _picked.add(t);
+      _c.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<LibraryStore>().snap;
+    final names = {for (final t in s.tags) t.name, ..._picked};
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 18, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(widget.title, style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: context.pal.text))),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _c,
+            onSubmitted: (_) => _add(),
+            decoration: InputDecoration(
+              labelText: 'Nova tag',
+              suffixIcon: IconButton(tooltip: 'Criar tag', icon: const Icon(Icons.add), onPressed: _add),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 2, children: [
+            for (final t in names)
+              FilterChip(
+                label: Text('#$t'),
+                selected: _picked.contains(t),
+                showCheckmark: false,
+                onSelected: (v) => setState(() => v ? _picked.add(t) : _picked.remove(t)),
+              ),
+          ]),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: () {
+              _add();
+              Navigator.pop(context, _picked);
+            },
+            child: const Text('Pôr nas tags'),
+          ),
+        ]),
+      ),
+    );
+  }
+}

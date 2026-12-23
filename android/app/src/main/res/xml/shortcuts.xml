@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="read" android:enabled="true" android:icon="@drawable/ic_shortcut_read"
+        android:shortcutShortLabel="@string/shortcut_read" android:shortcutLongLabel="@string/shortcut_read_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="br.app.biblioteca" android:targetClass="br.app.biblioteca.MainActivity">
+            <extra android:name="target" android:value="read"/>
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="locate" android:enabled="true" android:icon="@drawable/ic_shortcut_locate"
+        android:shortcutShortLabel="@string/shortcut_locate" android:shortcutLongLabel="@string/shortcut_locate_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="br.app.biblioteca" android:targetClass="br.app.biblioteca.MainActivity">
+            <extra android:name="target" android:value="locate"/>
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="scan" android:enabled="true" android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutShortLabel="@string/shortcut_scan" android:shortcutLongLabel="@string/shortcut_scan_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="br.app.biblioteca" android:targetClass="br.app.biblioteca.MainActivity">
+            <extra android:name="target" android:value="scan"/>
+        </intent>
+    </shortcut>
+</shortcuts>

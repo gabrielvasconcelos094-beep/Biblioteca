@@ -14,7 +14,9 @@ enum Period { year, month, all }
 
 /// Estatísticas tradicionais + por idioma, com filtro de período.
 class StatsPage extends StatefulWidget {
-  const StatsPage({super.key});
+  /// Aberta como aba do app (sem botão de voltar).
+  final bool inShell;
+  const StatsPage({super.key, this.inShell = false});
   @override
   State<StatsPage> createState() => _StatsPageState();
 }

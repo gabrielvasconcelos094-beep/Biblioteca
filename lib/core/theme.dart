@@ -306,8 +306,27 @@ ThemeData buildTheme([AppPalette? palette, bool serifTitles = true]) {
       fillColor: p.card,
       labelStyle: TextStyle(color: p.muted),
       floatingLabelStyle: TextStyle(color: p.dark ? p.primaryLight : p.primary),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+      // Preenchido com o rótulo por dentro (com contorno, ele ficaria em cima da borda).
+      border: UnderlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
     ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: p.secondary,
+      foregroundColor: ThemeData.estimateBrightnessForColor(p.secondary) == Brightness.light ? const Color(0xFF1E1E1E) : Colors.white,
+      elevation: 4,
+      highlightElevation: 6,
+      shape: const StadiumBorder(),
+      extendedTextStyle: textTheme.labelLarge!.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: p.card,
+      selectedColor: Color.lerp(p.card, p.primary, p.dark ? .55 : .24),
+      side: BorderSide(color: p.hairline),
+      shape: const StadiumBorder(),
+      labelStyle: textTheme.labelLarge!.copyWith(color: p.text, fontSize: 13.5, fontWeight: FontWeight.w500),
+      iconTheme: IconThemeData(color: p.dark ? p.primaryLight : p.primary, size: 18),
+      deleteIconColor: p.text,
+    ),
+    badgeTheme: BadgeThemeData(backgroundColor: p.dark ? p.primaryLight : p.primary, textColor: Colors.white),
     listTileTheme: ListTileThemeData(iconColor: p.dark ? p.primaryLight : p.primary, textColor: p.text),
     dividerTheme: DividerThemeData(color: p.hairline),
   );

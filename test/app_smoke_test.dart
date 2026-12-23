@@ -68,11 +68,11 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
-  testWidgets('casca: 4 abas renderizam sem erro', (t) async {
+  testWidgets('casca: as cinco abas renderizam sem erro e voltar leva ao Início', (t) async {
     await t.pumpWidget(app(const MainShell()));
     await t.pump(const Duration(milliseconds: 400));
-    expect(find.text('Adicionar um livro'), findsWidgets);
-    for (final tab in ['Memorizar', 'Conquista', 'Perfil', 'Início']) {
+    expect(find.byTooltip('Adicionar um livro'), findsOneWidget);
+    for (final tab in ['Biblioteca', 'Memorizar', 'Números', 'Perfil', 'Início']) {
       await t.tap(find.bySemanticsLabel(tab).last);
       await t.pump(const Duration(milliseconds: 400));
       expect(t.takeException(), isNull, reason: 'aba $tab');

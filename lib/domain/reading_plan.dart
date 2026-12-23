@@ -218,8 +218,8 @@ class YearPlan {
     if (!started) return 'Começa em 1º de janeiro';
     if (finished) return 'Plano concluído!';
     final d = aheadDays;
-    if (d >= 1) return d == 1 ? '1 dia adiantado' : '$d dias adiantado';
-    if (d <= -1) return d == -1 ? '1 dia atrasado' : '${-d} dias atrasado';
+    if (d >= 1) return d == 1 ? '1 dia de vantagem' : '$d dias de vantagem';
+    if (d <= -1) return d == -1 ? '1 dia de atraso' : '${-d} dias de atraso';
     return 'No ritmo certo';
   }
 }

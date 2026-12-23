@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: na nuvem, só o banco (limite de 25 MB); de aparelho para
+     aparelho, tudo. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="app_flutter/covers"/>
+        <exclude domain="root" path="app_flutter/backups"/>
+    </cloud-backup>
+    <device-transfer/>
+</data-extraction-rules>

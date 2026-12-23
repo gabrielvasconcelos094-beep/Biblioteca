@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:isbn_core/isbn_core.dart';
 
 import '../../core/theme.dart';
 import '../books/book_edit_page.dart';
@@ -72,7 +73,11 @@ Future<void> searchAndAdd(BuildContext context, {bool wishlist = false}) async {
 
 Future<void> typeIsbnAndAdd(BuildContext context, {bool wishlist = false}) async {
   final isbn = await showManualIsbnDialog(context);
-  if (isbn == null || !context.mounted) return;
+  if (isbn != null && context.mounted) await addIsbn(context, isbn, wishlist: wishlist);
+}
+
+/// Cadastra um ISBN já conhecido (lido ou digitado).
+Future<void> addIsbn(BuildContext context, Isbn13 isbn, {bool wishlist = false}) async {
   final r = await showAddBookSheet(context, isbn, addAs: wishlist ? AddAs.wishlist : AddAs.shelf);
   if (r != null && context.mounted) await followOutcome(context, r);
 }

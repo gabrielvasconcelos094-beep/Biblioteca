@@ -1,0 +1,45 @@
+/// Normaliza para busca e ordenação: minúsculas e sem acentos.
+String fold(String s) {
+  const from = 'áàâãäåāéèêëēěíìîïīóòôõöøōúùûüūůñńňçćčśšžźżýÿřłđðţť';
+  const to = 'aaaaaaaeeeeeeiiiiiooooooouuuuuunnncccsszzzyyrlddtt';
+  final b = StringBuffer();
+  for (final r in s.toLowerCase().runes) {
+    final c = String.fromCharCode(r);
+    final i = from.indexOf(c);
+    if (i >= 0) {
+      b.write(to[i]);
+    } else {
+      b.write(switch (c) {
+        'ß' => 'ss',
+        'œ' => 'oe',
+        'æ' => 'ae',
+        '’' || '‘' || 'ʼ' => "'",
+        _ => c,
+      });
+    }
+  }
+  return b.toString();
+}
+
+/// Título sem o artigo do começo, como nas fichas de biblioteca: "O Cortiço"
+/// fica em C, "Der Prozess" em P. Artigos conforme o idioma da edição.
+String sortTitle(String title, String? language) {
+  final t = fold(title).replaceFirst(RegExp(r'^[^a-z0-9\u0370-\u{10ffff}]+', unicode: true), '');
+  final articles = switch (language) {
+    'pt' => const ['o ', 'a ', 'os ', 'as ', 'um ', 'uma '],
+    'es' => const ['el ', 'la ', 'los ', 'las ', 'un ', 'una '],
+    'fr' => const ['le ', 'la ', 'les ', "l'", 'un ', 'une '],
+    'de' => const ['der ', 'die ', 'das ', 'ein ', 'eine '],
+    'en' => const ['the ', 'a ', 'an '],
+    'it' => const ['il ', 'lo ', 'la ', 'i ', 'gli ', 'le ', "l'", 'un ', 'una '],
+    'nl' => const ['de ', 'het ', 'een '],
+    _ => const <String>[],
+  };
+  for (final a in articles) {
+    if (t.length > a.length && t.startsWith(a)) return t.substring(a.length);
+  }
+  return t;
+}
+
+/// "1 livro", "3 livros".
+String plural(int n, String one, String many) => '$n ${n == 1 ? one : many}';

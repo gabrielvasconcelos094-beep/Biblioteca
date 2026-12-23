@@ -5,7 +5,8 @@ import 'dart:io';
 import 'package:biblioteca/core/theme.dart';
 import 'package:flutter/services.dart';
 
-const _material = '/home/user/sdk/flutter/bin/cache/artifacts/material_fonts';
+/// O executável dos testes mora em `<cache>/artifacts/engine/<plataforma>/`.
+final _material = '${File(Platform.resolvedExecutable).parent.parent.parent.path}/material_fonts';
 
 Future<void> _font(String family, List<String> files) async {
   final l = FontLoader(family);

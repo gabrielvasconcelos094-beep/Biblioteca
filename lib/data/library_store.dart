@@ -129,8 +129,11 @@ class LibraryStore extends ChangeNotifier {
   Future<void> setRating(int id, double? rating) => updateBook(id, BooksCompanion(rating: Value(rating)));
 
   /// Cor dominante da capa, calculada em segundo plano (não é edição do usuário).
-  Future<void> setCoverColor(int bookId, int argb) => (db.update(db.books)..where((b) => b.id.equals(bookId)))
-      .write(BooksCompanion(coverColor: Value(argb)));
+  Future<void> setCoverColors(Map<int, int> argbByBook) => db.batch((b) {
+        for (final e in argbByBook.entries) {
+          b.update(db.books, BooksCompanion(coverColor: Value(e.value)), where: (t) => t.id.equals(e.key));
+        }
+      });
 
   // ── desfazer ────────────────────────────────────────────────────────────
   /// Cópia de um livro com tudo o que depende dele (leituras, sessões, notas,
@@ -200,6 +203,22 @@ class LibraryStore extends ChangeNotifier {
     return () async {
       if (before != null) await restoreMemento(before);
     };
+  }
+
+  /// Como [undoable], para vários livros: ou tudo volta, ou nada.
+  Future<Undo> undoableAll(Iterable<int> bookIds, Future<void> Function() action) async {
+    final before = [for (final id in bookIds) ?await capture(id)];
+    await action();
+    return () => db.transaction(() async {
+          // Tira todos do lugar antes: cada um volta à posição que tinha.
+          for (final m in before) {
+            await removeLocation(m.book.id);
+          }
+          before.sort((a, b) => (a.location?.position ?? 0).compareTo(b.location?.position ?? 0));
+          for (final m in before) {
+            await restoreMemento(m);
+          }
+        });
   }
 
   /// O arquivo da capa fica no disco até a próxima limpeza ([sweepCovers]),
@@ -345,6 +364,10 @@ class LibraryStore extends ChangeNotifier {
         ..orderBy([(r) => OrderingTerm.desc(r.startedAt), (r) => OrderingTerm.desc(r.id)])
         ..limit(1))
       .getSingle();
+
+  /// Volta a uma leitura abandonada, de onde parou.
+  Future<void> resumeRead(int readId) => (db.update(db.reads)..where((r) => r.id.equals(readId)))
+      .write(const ReadsCompanion(status: Value('reading'), finishedAt: Value(null)));
 
   Future<void> updateReadDates(int readId, DateTime startedAt, DateTime? finishedAt) =>
       (db.update(db.reads)..where((r) => r.id.equals(readId))).write(

@@ -18,14 +18,14 @@ class FinishDate {
 }
 
 /// Pergunta a data de término de um livro lido fora do app.
-Future<FinishDate?> askFinishDate(BuildContext context) => showModalBottomSheet<FinishDate>(
+Future<FinishDate?> askFinishDate(BuildContext context, {bool many = false}) => showModalBottomSheet<FinishDate>(
       context: context,
       useSafeArea: true,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
-            child: Text('Quando você terminou este livro?',
+            child: Text(many ? 'Quando você terminou estes livros?' : 'Quando você terminou este livro?',
                 style: ctx.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: ctx.pal.text))),
           ),
           ListTile(

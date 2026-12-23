@@ -1,0 +1,376 @@
+import '../core/languages.dart';
+import '../core/text.dart';
+import '../data/app_database.dart';
+import 'days.dart';
+import 'snapshot.dart';
+
+/// Recorte fixo de uma lista (tela aberta a partir de um autor, série, tag…).
+class BookFilter {
+  final BookStatus? status;
+  final String? acquisition; // purchased | rented (inclui borrowed)
+  final int? tagId;
+  final int? collectionId;
+  final String? series;
+  final String? languageCode;
+  final String? author;
+  final String? publisher;
+
+  /// Emprestados a alguém agora.
+  final bool lent;
+
+  /// Tenho, mas sem lugar na estante.
+  final bool unplaced;
+
+  /// Ainda sem dados (salvos só com o ISBN).
+  final bool pending;
+  const BookFilter({
+    this.status,
+    this.acquisition,
+    this.tagId,
+    this.collectionId,
+    this.series,
+    this.languageCode,
+    this.author,
+    this.publisher,
+    this.lent = false,
+    this.unplaced = false,
+    this.pending = false,
+  });
+
+  /// A biblioteca inteira, sem recorte.
+  bool get isWhole =>
+      status == null && acquisition == null && tagId == null && collectionId == null && series == null && languageCode == null &&
+      author == null && publisher == null && !lent && !unplaced && !pending;
+
+  List<BookRow> apply(Snapshot s) {
+    Iterable<BookRow> l = s.books;
+    if (tagId != null) l = s.booksWithTag(tagId!);
+    if (collectionId != null) {
+      final ids = {for (final b in s.booksInCollection(collectionId!)) b.id};
+      l = l.where((b) => ids.contains(b.id));
+    }
+    if (status != null) l = l.where((b) => s.statusOf(b) == status);
+    if (acquisition == 'purchased') l = l.where((b) => b.acquisition == 'purchased');
+    if (acquisition == 'rented') l = l.where((b) => b.acquisition == 'rented' || b.acquisition == 'borrowed');
+    if (series != null) l = l.where((b) => b.seriesName?.trim() == series);
+    if (languageCode != null) l = l.where((b) => b.languageCode == languageCode);
+    if (author != null) l = l.where((b) => s.authorsOf(b).contains(author));
+    if (publisher != null) l = l.where((b) => b.publisher?.trim() == publisher);
+    if (lent) l = l.where((b) => s.openLoan(b.id) != null);
+    if (unplaced) l = l.where((b) => s.statusOf(b) != BookStatus.wishlist && s.locationOf(b.id) == null);
+    if (pending) l = l.where((b) => b.metadataStatus == 'pending');
+    return l.toList();
+  }
+}
+
+/// Critérios de filtro da biblioteca. Dentro de um critério as opções somam
+/// (português ou francês); entre critérios, restringem.
+enum Facet {
+  status('Situação'),
+  language('Idioma'),
+  readYear('Lido em'),
+  rating('Nota'),
+  translation('Edição'),
+  place('Lugar'),
+  tag('Tags'),
+  collection('Coleções'),
+  format('Formato'),
+  acquisition('Aquisição'),
+  missing('Falta');
+
+  final String label;
+  const Facet(this.label);
+}
+
+class FacetOption {
+  final String key, label;
+  final int count;
+  const FacetOption(this.key, this.label, this.count);
+}
+
+/// Opções em que o livro se encaixa num critério: chave e rótulo.
+Iterable<(String, String)> facetValues(Facet f, Snapshot s, BookRow b) sync* {
+  switch (f) {
+    case Facet.status:
+      final st = s.statusOf(b);
+      yield (st.name, statusLabel(st));
+    case Facet.language:
+      yield (b.languageCode ?? '', b.languageCode == null ? 'Sem idioma' : languageLabel(b.languageCode));
+    case Facet.readYear:
+      final done = s.readsOf(b.id).where((r) => r.status == 'done');
+      for (final y in {for (final r in done) r.finishedAt?.year}) {
+        yield ('${y ?? ''}', y == null ? 'Sem data' : '$y');
+      }
+    case Facet.rating:
+      final r = b.rating;
+      yield r == null ? ('', 'Sem nota') : ('${r.floor()}', r.floor() == 1 ? '1 estrela' : '${r.floor()} estrelas');
+    case Facet.translation:
+      final o = b.originalLanguage;
+      final translated = s.translatorsOf(b).isNotEmpty || (o != null && o != b.languageCode);
+      if (translated) {
+        yield ('t', 'Tradução');
+      } else if (o != null) {
+        yield ('o', 'No idioma original');
+      }
+    case Facet.place:
+      final l = s.locationOf(b.id);
+      final c = l == null ? null : s.bookcase(s.shelf(l.shelfId)!.bookcaseId);
+      if (s.openLoan(b.id) != null) yield ('lent', 'Emprestado');
+      if (c != null) {
+        yield ('${c.id}', c.name);
+      } else if (s.statusOf(b) != BookStatus.wishlist) {
+        yield ('', 'Sem lugar');
+      }
+    case Facet.tag:
+      for (final t in s.tagNamesOf(b.id)) {
+        yield (t, '#$t');
+      }
+    case Facet.collection:
+      for (final id in s.collectionIdsOf(b.id)) {
+        final c = s.collections.where((c) => c.id == id).firstOrNull;
+        if (c != null) yield ('$id', c.name);
+      }
+    case Facet.format:
+      if (b.format case final x? when x.trim().isNotEmpty) yield (x.trim(), x.trim());
+    case Facet.acquisition:
+      yield switch (b.acquisition) {
+        'purchased' => ('purchased', 'Comprado'),
+        'rented' || 'borrowed' => ('borrowed', 'Emprestado ou alugado'),
+        _ => ('owned', 'Tenho'),
+      };
+    case Facet.missing:
+      if (b.metadataStatus == 'pending') yield ('data', 'Dados do livro');
+      if (b.coverFile == null) yield ('cover', 'Capa');
+      if (b.languageCode == null) yield ('language', 'Idioma');
+      if (b.pageCount == null) yield ('pages', 'Páginas');
+      if (s.statusOf(b) == BookStatus.done && b.rating == null) yield ('rating', 'Nota');
+  }
+}
+
+enum LibrarySort {
+  added('Data de cadastro', true),
+  read('Data de leitura', true),
+  title('Título', false),
+  author('Autor', false),
+  rating('Nota', true),
+  pages('Páginas', false),
+  published('Ano da edição', true),
+  place('Lugar na estante', false),
+  series('Ordem da série', false);
+
+  final String label;
+
+  /// Sentido natural ao escolher (o mais recente ou a maior nota primeiro).
+  final bool descFirst;
+  const LibrarySort(this.label, this.descFirst);
+}
+
+/// Um trecho da lista com título ("2026", "C", "Sala, prateleira A1").
+class LibrarySection {
+  final String title;
+  final List<BookRow> books;
+  const LibrarySection(this.title, this.books);
+}
+
+class LibraryQuery {
+  final String text;
+  final Map<Facet, Set<String>> picked;
+  final LibrarySort sort;
+  final bool desc;
+
+  /// Ordenar e agrupar autor pelo sobrenome.
+  final bool authorLastFirst;
+
+  /// Biblioteca inteira: o que é só desejo não se mistura ao que se tem.
+  final bool ownedFirst;
+  const LibraryQuery({
+    this.text = '',
+    this.picked = const {},
+    this.sort = LibrarySort.added,
+    this.desc = true,
+    this.authorLastFirst = false,
+    this.ownedFirst = false,
+  });
+
+  int get activeCount => picked.values.fold(0, (a, x) => a + x.length);
+
+  static bool _fits(Facet f, Set<String> keys, Snapshot s, BookRow b) =>
+      facetValues(f, s, b).any((v) => keys.contains(v.$1));
+
+  static bool matchesText(Snapshot s, BookRow b, String text) {
+    final q = fold(text.trim());
+    if (q.isEmpty) return true;
+    final digits = q.replaceAll(RegExp(r'[^0-9x]'), '');
+    if (digits.length >= 5 && (b.isbn13?.contains(digits) ?? false)) return true;
+    final hay = fold([
+      b.title,
+      b.subtitle ?? '',
+      ...s.authorsOf(b),
+      ...s.translatorsOf(b),
+      b.publisher ?? '',
+      b.seriesName ?? '',
+      ...s.tagNamesOf(b.id),
+      s.locationCode(b.id) ?? '',
+    ].join(' '));
+    // todas as palavras, em qualquer ordem: "assis casmurro"
+    return q.split(RegExp(r'\s+')).every(hay.contains);
+  }
+
+  /// Livro desejado ainda não está na biblioteca: só aparece ao ser buscado ou
+  /// quando se filtra por ele.
+  bool get hidesWished => ownedFirst && text.trim().isEmpty && !(picked[Facet.status]?.contains(BookStatus.wishlist.name) ?? false);
+
+  List<BookRow> _filtered(Snapshot s, List<BookRow> base, {Facet? except}) => [
+        for (final b in base)
+          if (matchesText(s, b, text) &&
+              !(hidesWished && except != Facet.status && s.statusOf(b) == BookStatus.wishlist) &&
+              picked.entries.every((e) => e.key == except || e.value.isEmpty || _fits(e.key, e.value, s, b)))
+            b,
+      ];
+
+  /// Opções de um critério com a contagem que cada uma teria agora.
+  List<FacetOption> options(Facet f, Snapshot s, List<BookRow> base) {
+    final n = <String, int>{}, label = <String, String>{};
+    for (final b in _filtered(s, base, except: f)) {
+      for (final (k, l) in facetValues(f, s, b)) {
+        n[k] = (n[k] ?? 0) + 1;
+        label[k] = l;
+      }
+    }
+    // o que já está marcado continua à vista, mesmo que zere
+    for (final k in picked[f] ?? const <String>{}) {
+      if (n.containsKey(k)) continue;
+      n[k] = 0;
+      for (final b in base) {
+        for (final (key, l) in facetValues(f, s, b)) {
+          if (key == k) label[k] = l;
+        }
+      }
+      label[k] ??= k;
+    }
+    final keys = n.keys.toList();
+    switch (f) {
+      case Facet.status:
+        const order = ['reading', 'notStarted', 'done', 'paused', 'gaveUp', 'wishlist'];
+        keys.sort((a, b) => order.indexOf(a).compareTo(order.indexOf(b)));
+      case Facet.readYear || Facet.rating:
+        keys.sort((a, b) => a.isEmpty ? 1 : (b.isEmpty ? -1 : b.compareTo(a)));
+      default:
+        keys.sort((a, b) => n[b] != n[a] ? n[b]!.compareTo(n[a]!) : label[a]!.compareTo(label[b]!));
+    }
+    return [for (final k in keys) FacetOption(k, label[k]!, n[k]!)];
+  }
+
+  List<BookRow> run(Snapshot s, List<BookRow> base) => [for (final x in sections(s, base)) ...x.books];
+
+  /// Livros filtrados, em ordem e agrupados conforme o critério de ordenação.
+  List<LibrarySection> sections(Snapshot s, List<BookRow> base) {
+    final books = _filtered(s, base);
+    final titles = {for (final b in books) b.id: sortTitle(b.title, b.languageCode)};
+    int byTitle(BookRow a, BookRow b) {
+      final c = titles[a.id]!.compareTo(titles[b.id]!);
+      return c != 0 ? c : a.id.compareTo(b.id);
+    }
+
+    /// Ordena por uma chave que pode faltar: sem chave vai sempre para o fim.
+    List<BookRow> by<K extends Comparable<Object?>>(K? Function(BookRow) key) {
+      final keys = {for (final b in books) b.id: key(b)};
+      return books
+        ..sort((a, b) {
+          final x = keys[a.id], y = keys[b.id];
+          if (x == null || y == null) return x == null && y == null ? byTitle(a, b) : (x == null ? 1 : -1);
+          final c = desc ? y.compareTo(x) : x.compareTo(y);
+          return c != 0 ? c : byTitle(a, b);
+        });
+    }
+
+    List<LibrarySection> group(List<BookRow> sorted, String Function(BookRow) title) {
+      final out = <LibrarySection>[];
+      for (final b in sorted) {
+        final t = title(b);
+        if (out.isEmpty || out.last.title != t) out.add(LibrarySection(t, []));
+        out.last.books.add(b);
+      }
+      return out;
+    }
+
+    String initial(String x) {
+      final c = x.isEmpty ? '#' : x[0].toUpperCase();
+      return RegExp('[A-Z]').hasMatch(c) ? c : '#';
+    }
+
+    switch (sort) {
+      case LibrarySort.added:
+        return books.isEmpty ? [] : [LibrarySection('', by((b) => b.createdAt.millisecondsSinceEpoch))];
+      case LibrarySort.read:
+        DateTime? at(BookRow b) => lastReadDate(s, b);
+        return group(by((b) => at(b)?.millisecondsSinceEpoch), (b) {
+          final d = at(b);
+          if (d != null) return '${d.year}';
+          return s.statusOf(b) == BookStatus.done ? 'Lidos sem data' : 'Ainda não lidos';
+        });
+      case LibrarySort.title:
+        return group(by((b) => titles[b.id]), (b) => initial(titles[b.id]!));
+      case LibrarySort.author:
+        String? key(BookRow b) {
+          final a = s.authorsOf(b).firstOrNull;
+          return a == null ? null : fold(authorLastFirst ? _lastFirst(a) : a);
+        }
+        return group(by(key), (b) {
+          final k = key(b);
+          return k == null ? 'Sem autor' : initial(k);
+        });
+      case LibrarySort.rating:
+        return group(by((b) => b.rating), (b) {
+          final r = b.rating;
+          if (r == null) return 'Sem nota';
+          final n = r % 1 == 0 ? '${r.toInt()}' : r.toStringAsFixed(1).replaceAll('.', ',');
+          return r <= 1 ? '$n estrela' : '$n estrelas';
+        });
+      case LibrarySort.pages:
+        return books.isEmpty ? [] : [LibrarySection('', by((b) => b.pageCount))];
+      case LibrarySort.series:
+        return books.isEmpty ? [] : [LibrarySection('', by((b) => b.seriesIndex))];
+      case LibrarySort.published:
+        return group(by((b) => b.publishedYear), (b) => b.publishedYear == null ? 'Sem ano' : 'Anos ${b.publishedYear! ~/ 10 * 10}');
+      case LibrarySort.place:
+        (int, int, int)? at(BookRow b) {
+          final l = s.locationOf(b.id);
+          final sh = l == null ? null : s.shelf(l.shelfId);
+          return sh == null ? null : (s.bookcase(sh.bookcaseId)?.sortOrder ?? 0, sh.sortOrder, l!.position);
+        }
+        return group(by((b) => at(b) == null ? null : _Triple(at(b)!)), (b) {
+          final l = s.locationOf(b.id);
+          final sh = l == null ? null : s.shelf(l.shelfId);
+          return sh == null ? 'Sem lugar' : '${s.bookcase(sh.bookcaseId)?.name}, prateleira ${sh.label}';
+        });
+    }
+  }
+
+  static String _lastFirst(String name) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    return parts.length < 2 ? name : '${parts.last}, ${parts.sublist(0, parts.length - 1).join(' ')}';
+  }
+}
+
+class _Triple implements Comparable<Object?> {
+  final (int, int, int) v;
+  const _Triple(this.v);
+  @override
+  int compareTo(Object? o) {
+    final x = (o as _Triple).v;
+    if (v.$1 != x.$1) return v.$1.compareTo(x.$1);
+    if (v.$2 != x.$2) return v.$2.compareTo(x.$2);
+    return v.$3.compareTo(x.$3);
+  }
+}
+
+/// Quando o livro foi lido: o término mais recente ou, se em curso, o início.
+DateTime? lastReadDate(Snapshot s, BookRow b) {
+  DateTime? best;
+  for (final r in s.readsOf(b.id)) {
+    final d = r.finishedAt ?? (r.status == 'reading' || r.status == 'paused' ? r.startedAt : null);
+    if (d != null && isKnownDate(d) && (best == null || d.isAfter(best))) best = d;
+  }
+  return best;
+}

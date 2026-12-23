@@ -9,7 +9,10 @@ import '../books/book_list_page.dart';
 class NoteEditPage extends StatefulWidget {
   final int? bookId;
   final NoteRow? note;
-  const NoteEditPage({super.key, this.bookId, this.note});
+
+  /// Página sugerida numa nota nova (onde a leitura está).
+  final int? page;
+  const NoteEditPage({super.key, this.bookId, this.note, this.page});
   @override
   State<NoteEditPage> createState() => _NoteEditPageState();
 }
@@ -24,7 +27,7 @@ class _NoteEditPageState extends State<NoteEditPage> {
   void initState() {
     super.initState();
     _body = TextEditingController(text: widget.note?.body ?? '');
-    _page = TextEditingController(text: widget.note?.page?.toString() ?? '');
+    _page = TextEditingController(text: widget.note?.page?.toString() ?? ((widget.page ?? 0) > 0 ? '${widget.page}' : ''));
     _kind = widget.note?.kind ?? 'quote';
     _bookId = widget.note?.bookId ?? widget.bookId;
   }

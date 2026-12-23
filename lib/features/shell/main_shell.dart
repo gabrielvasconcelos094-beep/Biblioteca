@@ -3,14 +3,21 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
 import '../../data/library_store.dart';
-import '../achievements/achievements_page.dart';
+import '../../domain/snapshot.dart';
+import '../../services/launch_actions.dart';
+import '../add_book/add_book_launcher.dart';
+import '../books/book_detail_page.dart';
 import '../home/home_page.dart';
+import '../library/library_page.dart';
 import '../notes/memorize_page.dart';
 import '../profile/profile_page.dart';
+import '../shelves/locator_page.dart';
+import '../stats/stats_page.dart';
+import '../timer/mini_timer.dart';
+import '../timer/reading_timer_page.dart';
+import '../timer/timer_state.dart';
 
-/// Casca com as 4 abas do app, como no original: livro (Início), lâmpada
-/// (Memorizar), medalha (Conquista) e pessoa (Perfil). Barra só com ícones; a
-/// aba ativa vira um círculo colorido.
+/// Casca do app: cinco abas, o botão de adicionar e a barra da sessão em curso.
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
   @override
@@ -20,62 +27,165 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _tab = 0;
 
-  static const _icons = [
+  /// Abas já visitadas: as outras só são montadas quando abertas.
+  final _seen = {0};
+  LaunchActions? _actions;
+
+  static const _items = [
     (Icons.local_library_outlined, Icons.local_library, 'Início'),
+    (Icons.menu_book_outlined, Icons.menu_book, 'Biblioteca'),
     (Icons.lightbulb_outline, Icons.lightbulb, 'Memorizar'),
-    (Icons.military_tech_outlined, Icons.military_tech, 'Conquista'),
+    (Icons.insights_outlined, Icons.insights, 'Números'),
     (Icons.person_outline, Icons.person, 'Perfil'),
   ];
+  static const _pages = [HomePage(), LibraryPage(), MemorizePage(), StatsPage(inShell: true), ProfilePage()];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final a = context.read<LaunchActions?>();
+    if (a == _actions) return;
+    _actions?.removeListener(_launch);
+    _actions = a?..addListener(_launch);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _launch());
+  }
+
+  @override
+  void dispose() {
+    _actions?.removeListener(_launch);
+    super.dispose();
+  }
+
+  void _go(int i) => setState(() {
+        _tab = i;
+        _seen.add(i);
+      });
+
+  /// Atende notificação, atalho do ícone ou widget.
+  void _launch() {
+    if (!mounted || _actions?.value == null) return;
+    final store = context.read<LibraryStore>();
+    if (!store.loaded) return;
+    final target = _actions!.take()!;
+    final nav = Navigator.of(context)..popUntil((r) => r.isFirst);
+    void open(Widget page) => nav.push(MaterialPageRoute<void>(builder: (_) => page));
+    switch (target) {
+      case 'scan':
+        scanAndAdd(context);
+      case 'search':
+        searchAndAdd(context);
+      case 'locate':
+        open(const LocatorPage(autofocus: true));
+      case 'timer' || 'read':
+        // "Ler agora" sem dizer o livro: o que já está contando ou o último lido.
+        final reading = store.snap.withStatus(BookStatus.reading);
+        final id = store.timer?.bookId ?? (target == 'read' && reading.isNotEmpty ? lastRead(store.snap, reading).id : null);
+        id == null ? _go(0) : open(ReadingTimerPage(bookId: id, autostart: target == 'read'));
+      case final t when t.startsWith('read:'):
+        final id = int.tryParse(t.substring(5));
+        id != null && store.snap.book(id) != null ? open(ReadingTimerPage(bookId: id, autostart: true)) : _go(0);
+      default:
+        final id = target.startsWith('book:') ? int.tryParse(target.substring(5)) : null;
+        id != null && store.snap.book(id) != null ? open(BookDetailPage(bookId: id)) : _go(0);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final store = context.watch<LibraryStore>();
+    final loaded = context.select<LibraryStore, bool>((s) => s.loaded);
+    if (!loaded) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    return PopScope(
+      // Voltar, em outra aba, leva ao Início antes de sair do app.
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) _go(0);
+      },
+      child: Scaffold(
+        extendBody: true,
+        body: IndexedStack(index: _tab, children: [
+          for (var i = 0; i < _pages.length; i++)
+            _seen.contains(i) ? TickerMode(enabled: i == _tab, child: _pages[i]) : const SizedBox.shrink(),
+        ]),
+        floatingActionButton: _tab <= 1
+            ? FloatingActionButton(
+                tooltip: 'Adicionar um livro',
+                onPressed: () => showAddBookMenu(context),
+                child: const Icon(Icons.add, size: 30),
+              )
+            : null,
+        bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
+          const MiniTimer(),
+          _NavBar(tab: _tab, items: _items, onTap: _go),
+        ]),
+      ),
+    );
+  }
+}
+
+class _NavBar extends StatelessWidget {
+  final int tab;
+  final List<(IconData, IconData, String)> items;
+  final ValueChanged<int> onTap;
+  const _NavBar({required this.tab, required this.items, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
     final p = context.pal;
-    if (!store.loaded) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    const pages = [HomePage(), MemorizePage(), AchievementsPage(), ProfilePage()];
-    return Scaffold(
-      extendBody: true,
-      body: IndexedStack(index: _tab, children: pages),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: p.dark ? p.card : const Color(0xFFF0EFED),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10)],
-        ),
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: 66,
-            child: Row(children: [
-              for (var i = 0; i < _icons.length; i++)
-                Expanded(
-                  child: Semantics(
-                    label: _icons[i].$3,
-                    button: true,
-                    selected: i == _tab,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() => _tab = i),
-                      child: Center(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          width: i == _tab ? 54 : 40,
-                          height: i == _tab ? 54 : 40,
-                          transform: Matrix4.translationValues(0, i == _tab ? -10 : 0, 0),
-                          decoration: BoxDecoration(
-                            color: i == _tab ? p.primary : Colors.transparent,
-                            shape: BoxShape.circle,
-                            boxShadow: i == _tab ? const [BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 3))] : null,
-                          ),
-                          child: Icon(i == _tab ? _icons[i].$2 : _icons[i].$1,
-                              size: 28, color: i == _tab ? Colors.white : p.muted),
+    final accent = p.dark ? p.primaryLight : p.primary;
+    return Container(
+      decoration: BoxDecoration(
+        color: p.dark ? p.card : Color.lerp(p.card, Colors.white, .3),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10)],
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 66,
+          child: Row(children: [
+            for (final (i, (off, on, label)) in items.indexed)
+              Expanded(
+                child: Semantics(
+                  label: label,
+                  button: true,
+                  selected: i == tab,
+                  excludeSemantics: true,
+                  child: InkResponse(
+                    onTap: () => onTap(i),
+                    radius: 44,
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      // A aba ativa sobe num círculo da cor do tema.
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        width: i == tab ? 44 : 32,
+                        height: i == tab ? 44 : 30,
+                        transform: Matrix4.translationValues(0, i == tab ? -9 : 0, 0),
+                        decoration: BoxDecoration(
+                          color: i == tab ? p.primary : p.primary.withValues(alpha: 0),
+                          shape: BoxShape.circle,
+                          boxShadow: i == tab ? const [BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 3))] : null,
+                        ),
+                        child: Icon(i == tab ? on : off, size: 24, color: i == tab ? Colors.white : p.muted),
+                      ),
+                      Transform.translate(
+                        offset: Offset(0, i == tab ? -5 : 0),
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          textScaler: TextScaler.noScaling,
+                          style: TextStyle(
+                              fontSize: 11,
+                              height: 1.1,
+                              color: i == tab ? accent : p.muted,
+                              fontWeight: i == tab ? FontWeight.w700 : FontWeight.w500),
                         ),
                       ),
-                    ),
+                    ]),
                   ),
                 ),
-            ]),
-          ),
+              ),
+          ]),
         ),
       ),
     );

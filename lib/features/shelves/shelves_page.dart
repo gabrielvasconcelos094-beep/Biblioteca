@@ -1,24 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/text.dart';
 import '../../core/theme.dart';
+import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
-import '../books/book_detail_page.dart';
+import '../../domain/library_query.dart';
+import '../../domain/snapshot.dart';
 import '../books/book_list_page.dart';
 import 'locator_page.dart';
+import 'shelf_page.dart';
 import 'shelf_picker.dart';
+import 'spines.dart';
 
 export 'shelf_picker.dart' show editBookLocation;
 
+void _open(BuildContext c, Widget page) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => page));
+
+/// As estantes da casa, cada uma desenhada com os livros que tem.
 class ShelvesPage extends StatelessWidget {
   const ShelvesPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final store = context.watch<LibraryStore>();
-    final s = store.snap;
+    final s = context.watch<LibraryStore>().snap;
+    final p = context.pal;
+    final loose = const BookFilter(unplaced: true).apply(s);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Estantes'),
@@ -26,95 +35,201 @@ class ShelvesPage extends StatelessWidget {
           IconButton(
             tooltip: 'Localizador',
             icon: const Icon(Icons.search),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LocatorPage())),
+            onPressed: () => _open(context, const LocatorPage(autofocus: true)),
           ),
+          if (s.bookcases.length > 1)
+            IconButton(
+              tooltip: 'Mudar a ordem das estantes',
+              icon: const Icon(Icons.swap_vert),
+              onPressed: () => _reorder(
+                context,
+                title: 'Ordem das estantes',
+                items: [for (final b in s.bookcases) (b.id, b.name, b.code)],
+                onDone: context.read<LibraryStore>().reorderBookcases,
+              ),
+            ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _editBookcase(context),
-        icon: const Icon(Icons.add),
-        label: const Text('Nova estante'),
-      ),
+      floatingActionButton: s.bookcases.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => showNewShelf(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Nova estante'),
+            ),
       body: s.bookcases.isEmpty
-          ? const EmptyState(
-              icon: Icons.shelves,
-              text: 'Cadastre suas estantes (ex.: “Sala”, código LF) e as prateleiras de cada uma (A1, B2…).\nCada livro ganha um código como LF-B2-07.')
-          : ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 96), children: [
-              for (final bc in s.bookcases)
+          ? _FirstBookcase(books: s.books.length)
+          : ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 100), children: [
+              if (loose.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Card(
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: context.pal.primary,
-                        child: Text(bc.code, style: TextStyle(fontSize: 11, color: context.pal.onPrimary, fontWeight: FontWeight.w800)),
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: SoftCard(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                    child: Row(children: [
+                      Expanded(
+                        child: Text('${plural(loose.length, 'livro ainda sem lugar', 'livros ainda sem lugar')}',
+                            style: TextStyle(color: p.text)),
                       ),
-                      title: Text(bc.name, style: const TextStyle(fontWeight: FontWeight.w800)),
-                      subtitle: Text(
-                          '${s.shelves.where((x) => x.bookcaseId == bc.id).length} prateleira(s) • '
-                          '${s.locations.where((l) => s.shelf(l.shelfId)?.bookcaseId == bc.id).length} livro(s)'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.of(context)
-                          .push(MaterialPageRoute<void>(builder: (_) => BookcasePage(bookcaseId: bc.id))),
-                    ),
+                      TextButton(
+                        onPressed: () => _open(context, const BookListPage(filter: BookFilter(unplaced: true), title: 'Sem lugar')),
+                        child: const Text('Ver'),
+                      ),
+                    ]),
                   ),
                 ),
+              for (final bc in s.bookcases)
+                Padding(padding: const EdgeInsets.only(bottom: 18), child: _CaseCard(bookcase: bc)),
             ]),
     );
   }
 }
 
-Future<void> _editBookcase(BuildContext context, {BookcaseRow? existing}) async {
-  final store = context.read<LibraryStore>();
-  final name = TextEditingController(text: existing?.name ?? '');
-  final code = TextEditingController(text: existing?.code ?? '');
-  String? error;
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, set) => AlertDialog(
-        title: Text(existing == null ? 'Nova estante' : 'Editar estante'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, autofocus: true, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Nome (ex.: Sala)')),
-          const SizedBox(height: 10),
-          TextField(
-            controller: code,
-            textCapitalization: TextCapitalization.characters,
-            maxLength: 4,
-            decoration: InputDecoration(labelText: 'Código curto (ex.: LF)', errorText: error, helperText: 'Aparece no identificador: LF-B2-07'),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(
-            onPressed: () async {
-              final n = name.text.trim();
-              final c = LibraryStore.normalizeCode(code.text);
-              if (n.isEmpty || c.isEmpty) {
-                set(() => error = 'Informe nome e código');
-                return;
-              }
-              final clash = store.snap.bookcases.any((b) => b.code == c && b.id != existing?.id);
-              if (clash) {
-                set(() => error = 'Código já usado por outra estante');
-                return;
-              }
-              if (existing == null) {
-                await store.createBookcase(n, c);
-              } else {
-                await store.updateBookcase(existing.id, n, c);
-              }
-              if (ctx.mounted) Navigator.pop(ctx, true);
-            },
-            child: const Text('Salvar'),
-          ),
-        ],
+/// Nenhuma estante ainda: explica o código e começa pela primeira.
+class _FirstBookcase extends StatelessWidget {
+  final int books;
+  const _FirstBookcase({required this.books});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return ListView(padding: const EdgeInsets.all(24), children: [
+      const SizedBox(height: 16),
+      Text('Cada livro com endereço', style: context.display(TextStyle(fontSize: 26, height: 1.15, fontWeight: FontWeight.w600, color: p.text))),
+      const SizedBox(height: 10),
+      Text(
+        'Crie uma estante e as prateleiras dela. Cada livro ganha um código com a estante, a prateleira e a posição, '
+        'e o Localizador mostra exatamente onde ele está.',
+        style: TextStyle(color: p.text, height: 1.45),
       ),
-    ),
-  );
-  if (ok == true && context.mounted) toast(context, 'Estante salva.');
+      const SizedBox(height: 24),
+      SoftCard(
+        padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 12),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(children: [
+            for (final (i, (code, what)) in const [('LF', 'estante'), ('B2', 'prateleira'), ('07', 'sétimo livro')].indexed) ...[
+              if (i > 0)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8, right: 8, bottom: 22),
+                  child: Text('-', style: TextStyle(fontSize: 34, color: p.muted)),
+                ),
+              Column(children: [
+                Text(code, style: context.display(TextStyle(fontSize: 38, fontWeight: FontWeight.w600, color: p.text, height: 1.2))),
+                Text(what, style: TextStyle(color: p.muted)),
+              ]),
+            ],
+          ]),
+        ),
+      ),
+      const SizedBox(height: 24),
+      FilledButton.icon(
+        onPressed: () => showNewShelf(context),
+        icon: const Icon(Icons.add),
+        label: const Text('Criar minha primeira estante'),
+      ),
+    ]);
+  }
 }
 
+class _CaseCard extends StatelessWidget {
+  final BookcaseRow bookcase;
+  const _CaseCard({required this.bookcase});
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<LibraryStore>().snap;
+    final p = context.pal;
+    final shelves = s.shelvesOf(bookcase.id);
+    final n = shelves.fold<int>(0, (a, x) => a + s.locationsOn(x.id).length);
+    return Semantics(
+      button: true,
+      label: '${bookcase.name}, ${plural(n, 'livro', 'livros')}',
+      child: InkWell(
+        onTap: () => _open(context, BookcasePage(bookcaseId: bookcase.id)),
+        borderRadius: BorderRadius.circular(8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(bookcase.name,
+                      style: context.display(TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: p.text, height: 1.2))),
+                  Text('${plural(n, 'livro', 'livros')} em ${plural(shelves.length, 'prateleira', 'prateleiras')}',
+                      style: TextStyle(color: p.muted)),
+                ]),
+              ),
+              CodePlate(bookcase.code, size: 14),
+            ]),
+          ),
+          BookcaseFrame(children: [
+            for (final sh in shelves.take(5)) IgnorePointer(child: ShelfStrip(shelfId: sh.id, height: 56, plate: false)),
+            if (shelves.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Text('Nenhuma prateleira ainda', textAlign: TextAlign.center, style: TextStyle(color: p.muted)),
+              ),
+            if (shelves.length > 5)
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text('e mais ${plural(shelves.length - 5, 'prateleira', 'prateleiras')}',
+                    textAlign: TextAlign.center, style: TextStyle(color: p.muted, fontSize: 13)),
+              ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// O móvel: laterais e topo de madeira, fundo na sombra.
+class BookcaseFrame extends StatelessWidget {
+  final List<Widget> children;
+  const BookcaseFrame({super.key, required this.children});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final wood = woodOf(p);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(9, 9, 9, 0),
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(6), bottom: Radius.circular(3)),
+        gradient: LinearGradient(colors: [
+          Color.lerp(wood, Colors.white, .12)!,
+          wood,
+          wood,
+          Color.lerp(wood, Colors.black, .18)!,
+        ], stops: const [0, .03, .97, 1]),
+        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 5))],
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Color.lerp(p.card, wood, p.dark ? .16 : .3),
+          boxShadow: const [],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      ),
+    );
+  }
+}
+
+/// Plaquinha de latão com um código.
+class CodePlate extends StatelessWidget {
+  final String code;
+  final double size;
+  const CodePlate(this.code, {super.key, this.size = 13});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.symmetric(horizontal: size * .7, vertical: size * .28),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(3),
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFEFD596), Color(0xFFD3AE5E)]),
+          border: Border.all(color: const Color(0xFFB08A3C), width: .8),
+        ),
+        child: Text(code,
+            style: TextStyle(fontSize: size, height: 1.15, letterSpacing: .4, fontWeight: FontWeight.w800, color: const Color(0xFF3B2A17))),
+      );
+}
+
+/// Uma estante: as prateleiras de cima a baixo, com as lombadas legíveis.
 class BookcasePage extends StatelessWidget {
   final int bookcaseId;
   const BookcasePage({super.key, required this.bookcaseId});
@@ -125,205 +240,218 @@ class BookcasePage extends StatelessWidget {
     final s = store.snap;
     final bc = s.bookcase(bookcaseId);
     if (bc == null) return const Scaffold(body: SizedBox());
-    final shelves = s.shelves.where((x) => x.bookcaseId == bookcaseId).toList();
+    final shelves = s.shelvesOf(bookcaseId);
+    final n = shelves.fold<int>(0, (a, x) => a + s.locationsOn(x.id).length);
     return Scaffold(
       appBar: AppBar(
-        title: Text('${bc.name} (${bc.code})'),
+        title: Text(bc.name),
         actions: [
+          Center(child: CodePlate(bc.code)),
           PopupMenuButton<String>(
-            onSelected: (v) async {
-              if (v == 'edit') await _editBookcase(context, existing: bc);
-              if (v == 'delete') {
-                final n = s.locations.where((l) => s.shelf(l.shelfId)?.bookcaseId == bc.id).length;
-                final ok = await confirmDialog(context, 'Excluir estante?',
-                    'As prateleiras serão removidas e $n livro(s) ficarão sem localização (os livros não são apagados).', ok: 'Excluir');
-                if (ok && context.mounted) {
-                  await store.deleteBookcase(bc.id);
-                  if (context.mounted) Navigator.pop(context);
-                }
-              }
+            tooltip: 'Mais opções da estante',
+            onSelected: (v) => switch (v) {
+              'edit' => editBookcase(context, bc),
+              'order' => _reorder(
+                  context,
+                  title: 'Ordem das prateleiras',
+                  hint: 'De cima para baixo, como na estante.',
+                  items: [
+                    for (final x in shelves) (x.id, 'Prateleira ${x.label}', plural(s.locationsOn(x.id).length, 'livro', 'livros')),
+                  ],
+                  onDone: store.reorderShelves,
+                ),
+              _ => _delete(context, bc, n),
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Editar estante')),
-              PopupMenuItem(value: 'delete', child: Text('Excluir estante')),
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'edit', child: Text('Nome e sigla')),
+              if (shelves.length > 1) const PopupMenuItem(value: 'order', child: Text('Ordem das prateleiras')),
+              const PopupMenuItem(value: 'delete', child: Text('Excluir estante')),
             ],
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _addShelf(context, bc),
+        onPressed: () => showNewShelf(context, bookcaseId: bc.id),
         icon: const Icon(Icons.add),
         label: const Text('Prateleira'),
       ),
-      body: shelves.isEmpty
-          ? const EmptyState(icon: Icons.table_rows_outlined, text: 'Nenhuma prateleira ainda.\nToque em “Prateleira” para criar A1, B2…')
-          : ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 96), children: [
-              for (final sh in shelves) _ShelfCard(shelf: sh, bookcase: bc),
-            ]),
+      body: ListView(padding: const EdgeInsets.fromLTRB(12, 14, 12, 100), children: [
+        BookcaseFrame(children: [
+          if (shelves.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(28),
+              child: Text('Nenhuma prateleira ainda. Crie a primeira no botão abaixo.',
+                  textAlign: TextAlign.center, style: TextStyle(color: context.pal.text)),
+            ),
+          for (final sh in shelves) ...[
+            ShelfStrip(
+              shelfId: sh.id,
+              height: 122,
+              plate: false,
+              onTap: (b) => showShelfBook(context, b.id),
+              onAdd: () => putBooksOn(context, sh.id),
+            ),
+            _ShelfEdge(shelf: sh, count: s.locationsOn(sh.id).length),
+          ],
+        ]),
+      ]),
     );
   }
 
-  Future<void> _addShelf(BuildContext context, BookcaseRow bc) async {
+  Future<void> _delete(BuildContext context, BookcaseRow bc, int n) async {
     final store = context.read<LibraryStore>();
-    final c = TextEditingController();
-    String? error;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => AlertDialog(
-          title: const Text('Nova prateleira'),
-          content: TextField(
-            controller: c,
-            autofocus: true,
-            textCapitalization: TextCapitalization.characters,
-            maxLength: 6,
-            decoration: InputDecoration(labelText: 'Rótulo (ex.: A1, B2)', errorText: error),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-            FilledButton(
-              onPressed: () async {
-                final l = LibraryStore.normalizeCode(c.text);
-                if (l.isEmpty) {
-                  set(() => error = 'Informe o rótulo');
-                  return;
-                }
-                if (store.snap.shelves.any((x) => x.bookcaseId == bc.id && x.label == l)) {
-                  set(() => error = 'Já existe nesta estante');
-                  return;
-                }
-                await store.addShelf(bc.id, l);
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              child: const Text('Criar'),
-            ),
-          ],
-        ),
-      ),
-    );
+    final messenger = ScaffoldMessenger.of(context);
+    if (n > 0 &&
+        !await confirmDialog(context, 'Excluir ${bc.name}?',
+            '${plural(n, 'livro ficará', 'livros ficarão')} sem lugar definido. Os livros continuam na biblioteca.',
+            ok: 'Excluir')) {
+      return;
+    }
+    if (!context.mounted) return;
+    Navigator.pop(context);
+    final undo = await store.deleteBookcase(bc.id);
+    undoSnack(messenger, '${bc.name} excluída.', undo);
   }
 }
 
-class _ShelfCard extends StatelessWidget {
+/// A frente da tábua: diz qual é a prateleira e leva a ela.
+class _ShelfEdge extends StatelessWidget {
   final ShelfRow shelf;
-  final BookcaseRow bookcase;
-  const _ShelfCard({required this.shelf, required this.bookcase});
-
+  final int count;
+  const _ShelfEdge({required this.shelf, required this.count});
   @override
   Widget build(BuildContext context) {
-    final store = context.watch<LibraryStore>();
-    final s = store.snap;
-    final locs = s.locations.where((l) => l.shelfId == shelf.id).toList()..sort((a, b) => a.position.compareTo(b.position));
-    final p = context.pal;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Card(
-        child: Theme(
-          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-          child: ExpansionTile(
-            initiallyExpanded: locs.isNotEmpty,
-            title: Text('Prateleira ${shelf.label}', style: const TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text('${locs.length} livro(s)'),
-            trailing: PopupMenuButton<String>(
-              onSelected: (v) => _action(context, v, locs),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'add', child: Text('Adicionar livro aqui')),
-                PopupMenuItem(value: 'rename', child: Text('Renomear')),
-                PopupMenuItem(value: 'transfer', child: Text('Transferir livros para outra prateleira')),
-                PopupMenuItem(value: 'delete', child: Text('Excluir prateleira')),
-              ],
-            ),
-            children: [
-              if (locs.isEmpty)
-                Padding(padding: const EdgeInsets.all(14), child: Text('Vazia.', style: TextStyle(color: p.muted)))
-              else
-                ReorderableListView(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  onReorder: (from, to) {
-                    if (to > from) to--;
-                    store.moveWithinShelf(locs[from].bookId, to + 1);
-                  },
-                  children: [
-                    for (final l in locs)
-                      ListTile(
-                        key: ValueKey('loc-${l.bookId}'),
-                        leading: CoverImage(s.book(l.bookId)!, width: 34),
-                        title: Text(s.book(l.bookId)!.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text(s.locationCode(l.bookId) ?? '', style: TextStyle(color: p.primary, fontWeight: FontWeight.w800)),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: l.bookId))),
-                        trailing: IconButton(
-                          tooltip: 'Tirar da prateleira',
-                          icon: const Icon(Icons.remove_circle_outline),
-                          onPressed: () => store.removeLocation(l.bookId),
-                        ),
-                      ),
-                  ],
-                ),
-              if (locs.length > 1)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text('Arraste para reordenar (as posições são renumeradas).', style: TextStyle(fontSize: 11, color: p.muted)),
-                ),
-            ],
+    final wood = Color.lerp(woodOf(context.pal), Colors.black, .22)!;
+    return Material(
+      color: wood,
+      child: InkWell(
+        onTap: () => _open(context, ShelfPage(shelfId: shelf.id)),
+        child: Semantics(
+          button: true,
+          label: 'Prateleira ${shelf.label}, ${plural(count, 'livro', 'livros')}',
+          excludeSemantics: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: Row(children: [
+              CodePlate(shelf.label),
+              const SizedBox(width: 12),
+              Expanded(child: Text(count == 0 ? 'Vazia' : plural(count, 'livro', 'livros'), style: const TextStyle(color: Colors.white))),
+              const Text('Arrumar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              const Icon(Icons.chevron_right, color: Colors.white, size: 20),
+            ]),
           ),
         ),
       ),
     );
   }
-
-  Future<void> _action(BuildContext context, String v, List<LocationRow> locs) async {
-    final store = context.read<LibraryStore>();
-    switch (v) {
-      case 'add':
-        final b = await pickBook(context, title: 'Adicionar à prateleira ${shelf.label}');
-        if (b != null) await store.assignLocation(b.id, shelf.id);
-      case 'rename':
-        final c = TextEditingController(text: shelf.label);
-        final r = await showDialog<String>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Renomear prateleira'),
-            content: TextField(controller: c, autofocus: true, textCapitalization: TextCapitalization.characters, maxLength: 6),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, LibraryStore.normalizeCode(c.text)), child: const Text('Salvar')),
-            ],
-          ),
-        );
-        if (r != null && r.isNotEmpty && r != shelf.label) {
-          final clash = store.snap.shelves.any((x) => x.bookcaseId == shelf.bookcaseId && x.label == r);
-          if (clash) {
-            if (context.mounted) toast(context, 'Já existe uma prateleira “$r” nesta estante.');
-          } else {
-            await store.renameShelf(shelf.id, r);
-          }
-        }
-      case 'transfer':
-        final others = store.snap.shelves.where((x) => x.id != shelf.id).toList();
-        if (others.isEmpty || locs.isEmpty) {
-          toast(context, locs.isEmpty ? 'Esta prateleira está vazia.' : 'Crie outra prateleira para transferir.');
-          return;
-        }
-        final to = await showDialog<int>(
-          context: context,
-          builder: (ctx) => SimpleDialog(
-            title: Text('Transferir ${locs.length} livro(s) para…'),
-            children: [
-              for (final o in others)
-                SimpleDialogOption(onPressed: () => Navigator.pop(ctx, o.id), child: Text(shelfName(store.snap, o))),
-            ],
-          ),
-        );
-        if (to != null) {
-          await store.transferShelf(shelf.id, to);
-          if (context.mounted) toast(context, 'Livros transferidos.');
-        }
-      case 'delete':
-        final ok = await confirmDialog(context, 'Excluir prateleira?',
-            '${locs.length} livro(s) ficarão sem localização (não serão apagados).', ok: 'Excluir');
-        if (ok) await store.deleteShelf(shelf.id);
-    }
-  }
 }
 
+/// Nome e sigla de uma estante existente.
+Future<void> editBookcase(BuildContext context, BookcaseRow bc) async {
+  final store = context.read<LibraryStore>();
+  final name = TextEditingController(text: bc.name);
+  final code = TextEditingController(text: bc.code);
+  String? nameError, codeError;
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => AlertDialog(
+        title: const Text('Nome e sigla'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+              controller: name,
+              autofocus: true,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(labelText: 'Nome', errorText: nameError)),
+          const SizedBox(height: 10),
+          TextField(
+            controller: code,
+            textCapitalization: TextCapitalization.characters,
+            decoration: InputDecoration(
+                labelText: 'Sigla', errorText: codeError, helperText: 'O código de todos os livros dela muda junto', helperMaxLines: 2),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () async {
+              final n = name.text.trim();
+              final c = LibraryStore.normalizeCode(code.text);
+              set(() {
+                nameError = n.isEmpty ? 'Dê um nome à estante' : null;
+                codeError = c.isEmpty
+                    ? 'Informe a sigla'
+                    : (store.snap.bookcases.any((b) => b.code == c && b.id != bc.id) ? 'Sigla já usada' : null);
+              });
+              if (nameError != null || codeError != null) return;
+              await store.updateBookcase(bc.id, n, c);
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Salvar'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Reordena uma lista curta arrastando; grava ao confirmar.
+Future<void> _reorder(
+  BuildContext context, {
+  required String title,
+  String? hint,
+  required List<(int, String, String)> items,
+  required Future<void> Function(List<int>) onDone,
+}) async {
+  final order = [...items];
+  final ok = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+            child: Text(title, style: ctx.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: ctx.pal.text))),
+          ),
+          if (hint != null)
+            Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 4), child: Text(hint, style: TextStyle(color: ctx.pal.muted))),
+          Flexible(
+            child: ReorderableListView(
+              shrinkWrap: true,
+              buildDefaultDragHandles: false,
+              onReorder: (a, b) => set(() {
+                final x = order.removeAt(a);
+                order.insert(b > a ? b - 1 : b, x);
+              }),
+              children: [
+                for (final (i, (id, name, sub)) in order.indexed)
+                  ListTile(
+                    key: ValueKey(id),
+                    title: Text(name),
+                    subtitle: Text(sub),
+                    trailing: ReorderableDragStartListener(
+                        index: i, child: const Padding(padding: EdgeInsets.all(12), child: Icon(Icons.drag_handle))),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Salvar esta ordem')),
+          ),
+        ]),
+      ),
+    ),
+  );
+  if (ok == true) await onDone([for (final x in order) x.$1]);
+}
+
+/// Situação do livro na prateleira ("emprestado", "lendo"), se importar para
+/// quem o procura com os olhos.
+String? shelfNote(Snapshot s, BookRow b) {
+  final loan = s.openLoan(b.id);
+  if (loan != null) return 'com ${loan.person}';
+  return s.statusOf(b) == BookStatus.reading ? 'em leitura' : null;
+}

@@ -1,0 +1,157 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/theme.dart';
+import '../../domain/days.dart';
+import '../add_book/add_book_flow.dart';
+import '../add_book/add_book_launcher.dart';
+import '../goals/goal_widgets.dart';
+import '../goals/goals_page.dart';
+import '../settings/data_pages.dart';
+
+/// Biblioteca vazia: três caminhos para começar, do mais rápido ao mais completo.
+class FirstSteps extends StatelessWidget {
+  const FirstSteps({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    Widget way(IconData i, String title, String sub, VoidCallback go) => InkWell(
+          onTap: go,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            child: Row(children: [
+              Icon(i, size: 28, color: p.dark ? p.primaryLight : p.primary),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: TextStyle(color: p.text, fontSize: 16, fontWeight: FontWeight.w600)),
+                  Text(sub, style: TextStyle(color: p.muted, height: 1.3)),
+                ]),
+              ),
+            ]),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Material(
+        color: p.card,
+        elevation: 5,
+        shadowColor: Colors.black45,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
+            child: Text('Qual é o primeiro livro?',
+                style: context.display(TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: p.text))),
+          ),
+          way(Icons.qr_code_scanner, 'Ler o código de barras', 'Aponte a câmera para o ISBN, na contracapa', () => scanAndAdd(context)),
+          way(Icons.search, 'Procurar pelo título', 'Sem código: escreva o nome ou o autor', () => searchAndAdd(context)),
+          way(Icons.move_to_inbox, 'Trazer uma biblioteca pronta', 'Do Bookmory, Goodreads, StoryGraph ou de uma planilha',
+              () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ImportPage()))),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+  }
+}
+
+class PendingBanner extends StatefulWidget {
+  final int count;
+  const PendingBanner({super.key, required this.count});
+  @override
+  State<PendingBanner> createState() => _PendingBannerState();
+}
+
+class _PendingBannerState extends State<PendingBanner> {
+  bool _busy = false;
+  @override
+  Widget build(BuildContext context) => Card(
+        color: BibliotecaColors.secondary.withValues(alpha: .35),
+        child: ListTile(
+          leading: Icon(Icons.cloud_sync, color: Colors.brown.shade700),
+          title: Text(widget.count == 1 ? '1 livro com dados pendentes' : '${widget.count} livros com dados pendentes',
+              style: TextStyle(color: context.pal.text)),
+          subtitle: Text('Foram salvos só com o ISBN.', style: TextStyle(color: context.pal.muted)),
+          trailing: _busy
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+              : TextButton(
+                  onPressed: () async {
+                    final flow = context.read<AddBookFlow>();
+                    final messenger = ScaffoldMessenger.of(context);
+                    setState(() => _busy = true);
+                    final n = await flow.completePending(force: true);
+                    if (!mounted) return;
+                    setState(() => _busy = false);
+                    messenger.showSnackBar(SnackBar(
+                        content: Text(n > 0
+                            ? '$n livro(s) completado(s).'
+                            : 'Ainda sem resposta dos serviços — tente de novo mais tarde.')));
+                  },
+                  child: const Text('Completar'),
+                ),
+        ),
+      );
+}
+
+
+/// Convite sazonal: em dezembro para o ano seguinte, em janeiro para o ano corrente.
+class GoalPromptCard extends StatelessWidget {
+  final int year;
+  final DateTime now;
+  const GoalPromptCard({super.key, required this.year, required this.now});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final days = daysBetween(now, DateTime(year));
+    final text = days > 1
+        ? 'Faltam $days dias para $year. Olhe para o seu ano, escolha o número e sele sua ficha de compromisso.'
+        : days == 1
+            ? 'Amanhã começa $year. Que tal selar sua meta hoje?'
+            : '$year começou! Defina quantos livros você quer ler este ano.';
+    return Material(
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      elevation: 3,
+      shadowColor: Colors.black38,
+      child: InkWell(
+        onTap: () => openGoalCeremony(context, year),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [p.primaryDark, p.primary], begin: Alignment.bottomLeft, end: Alignment.topRight),
+          ),
+          child: Stack(children: [
+            Positioned(
+              right: -18,
+              top: -10,
+              child: Text('$year',
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(fontSize: 92, fontWeight: FontWeight.w900, color: Colors.white.withValues(alpha: .08), letterSpacing: -4)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Icon(Icons.approval, color: GoalColors.gold),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('Sua meta de $year', style: context.display(const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700))),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                Text(text, style: const TextStyle(color: Colors.white70, height: 1.35)),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                  decoration: BoxDecoration(color: GoalColors.gold, borderRadius: BorderRadius.circular(22)),
+                  child: Text(days >= 1 ? 'Planejar $year' : 'Definir meta de $year',
+                      style: const TextStyle(color: GoalColors.ink, fontWeight: FontWeight.w800)),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}

@@ -77,7 +77,7 @@ void main() {
       expect(p.expectedPages, closeTo(118, .01)); // 730 × 59/365
       expect(p.aheadPages, 12);
       expect(p.aheadDays, 6);
-      expect(p.statusLabel, '6 dias adiantado');
+      expect(p.statusLabel, '6 dias de vantagem');
       expect(p.daysLeft, 306);
       expect(p.neededPerDay, 2);
       expect(p.todayLeft, 0, reason: 'já leu 10 hoje');
@@ -97,7 +97,7 @@ void main() {
       final p = await plan(YearGoal(year: 2027, books: 1, bookIds: [x]), mar1);
       expect(p.aheadPages, -118);
       expect(p.aheadDays, -59);
-      expect(p.statusLabel, '59 dias atrasado');
+      expect(p.statusLabel, '59 dias de atraso');
       expect(p.catchUpPerDay(), 11); // 2 + 118/14
       expect(p.neededPerDay, 3); // 730 / 306
       expect(p.todayLeft, 3);

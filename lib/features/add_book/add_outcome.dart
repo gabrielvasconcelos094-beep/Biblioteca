@@ -38,7 +38,7 @@ Future<void> followOutcome(BuildContext context, AddOutcome o) async {
       }
       await nav.push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: o.bookId)));
     case AfterAdd.readNow:
-      await nav.push(MaterialPageRoute<void>(builder: (_) => ReadingTimerPage(bookId: o.bookId)));
+      await nav.push(MaterialPageRoute<void>(builder: (_) => ReadingTimerPage(bookId: o.bookId, autostart: true)));
     case AfterAdd.updatePage:
       await showPageSheet(context, o.bookId);
     case AfterAdd.changePlace:

@@ -1,436 +1,569 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/book_tint.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
+import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
-import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
-import '../../domain/snapshot.dart';
+import '../../domain/days.dart';
+import '../../domain/reading_pace.dart';
 import '../../domain/reading_plan.dart';
-import '../goals/goals_page.dart';
+import '../../domain/snapshot.dart';
 import '../goals/plan_widgets.dart';
-import '../notes/note_edit_page.dart';
-import '../organize/organize_pages.dart';
-import '../shelves/shelves_page.dart';
 import '../timer/reading_timer_page.dart';
 import 'book_edit_page.dart';
+import 'book_list_page.dart';
+import 'book_sections.dart';
 import 'cover_picker.dart';
+import 'finish_sheet.dart';
+import 'loan_sheet.dart';
+import 'page_sheet.dart';
 
-class BookDetailPage extends StatelessWidget {
+/// Ficha do livro. O topo tem a cor da capa; logo abaixo, o que se faz com ele
+/// agora (conforme a situação), e depois lugar, notas, história e dados.
+class BookDetailPage extends StatefulWidget {
   final int bookId;
   const BookDetailPage({super.key, required this.bookId});
+  @override
+  State<BookDetailPage> createState() => _BookDetailPageState();
+}
+
+class _BookDetailPageState extends State<BookDetailPage> {
+  final _scroll = ScrollController();
+  final _titleKey = GlobalKey();
+
+  /// O título já rolou para fora: a barra de cima passa a mostrá-lo.
+  final _solid = ValueNotifier(false);
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      final box = _titleKey.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) return;
+      final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
+      _solid.value = bottom < MediaQuery.paddingOf(context).top + kToolbarHeight;
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _solid.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete(BookRow b) async {
+    final store = context.read<LibraryStore>();
+    final s = store.snap;
+    final kept = s.readsOf(b.id).length + s.sessionsOf(b.id).length + s.notesOf(b.id).length;
+    if (kept > 0) {
+      final ok = await confirmDialog(
+        context,
+        'Excluir ${b.title}?',
+        'As leituras, sessões e notas do livro vão junto. Logo depois ainda dá para desfazer.',
+        ok: 'Excluir livro',
+      );
+      if (!ok || !mounted) return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final nav = Navigator.of(context);
+    final undo = await store.deleteBook(b.id);
+    nav.pop();
+    undoSnack(messenger, 'Livro excluído.', undo);
+  }
+
+  Future<void> _menu(String v, BookRow b) async {
+    switch (v) {
+      case 'edit':
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookEditPage(bookId: b.id)));
+      case 'cover':
+        await changeBookCover(context, b);
+      case 'lend':
+        await lendBook(context, b.id);
+      case 'delete':
+        await _delete(b);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final store = context.watch<LibraryStore>();
     final s = store.snap;
-    final b = s.book(bookId);
+    final b = s.book(widget.bookId);
     if (b == null) {
-      return Scaffold(appBar: AppBar(), body: const EmptyState(icon: Icons.book_outlined, text: 'Livro não encontrado.'));
+      return Scaffold(
+        appBar: AppBar(),
+        body: const EmptyState(icon: Icons.book_outlined, text: 'Este livro não está mais na biblioteca.'),
+      );
     }
-    final fmt = Fmt.of(store);
-    final status = s.statusOf(b);
-    final authors = BookRepository.decodeList(b.authors);
     final p = context.pal;
-    final reads = s.readsOf(bookId).reversed.toList();
-    final sessions = [...s.sessionsOf(bookId)]..sort((a, c) => c.startedAt.compareTo(a.startedAt));
-    final notes = s.notes.where((n) => n.bookId == bookId).toList();
-    final tags = s.tagNamesOf(bookId);
-    final cols = s.collectionBooks.where((c) => c.bookId == bookId).map((c) => s.collections.where((x) => x.id == c.collectionId)).expand((e) => e).toList();
-    final code = s.locationCode(bookId);
-    final total = sessions.fold<int>(0, (a, e) => a + e.seconds);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Livro'),
-        actions: [
-          IconButton(
-            tooltip: 'Compartilhar',
-            icon: const Icon(Icons.share),
-            onPressed: () => SharePlus.instance.share(ShareParams(
-                text: '${b.title}${authors.isEmpty ? '' : ' — ${authors.join(', ')}'}${b.rating == null ? '' : '  ★ ${b.rating}'}')),
-          ),
-          PopupMenuButton<String>(
-            onSelected: (v) async {
-              if (v == 'edit') {
-                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookEditPage(bookId: bookId)));
-              } else if (v == 'cover') {
-                await changeBookCover(context, b);
-              } else if (v == 'delete') {
-                final ok = await confirmDialog(context, 'Excluir livro?',
-                    'Leituras, sessões e notas de “${b.title}” também serão apagadas. Isso não pode ser desfeito.',
-                    ok: 'Excluir');
-                if (ok && context.mounted) {
-                  await context.read<LibraryStore>().deleteBook(bookId);
-                  if (context.mounted) Navigator.pop(context);
-                }
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Editar dados')),
-              PopupMenuItem(value: 'cover', child: Text('Trocar capa')),
-              PopupMenuItem(value: 'delete', child: Text('Excluir livro')),
-            ],
-          ),
-        ],
-      ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 40), children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Semantics(
-            button: true,
-            excludeSemantics: true,
-            label: b.coverFile == null ? 'Adicionar capa' : 'Trocar capa',
-            child: GestureDetector(
-              onTap: () => changeBookCover(context, b),
-              child: Stack(children: [
-                CoverImage(b, width: 110, radius: 12),
-                Positioned(
-                  right: 6,
-                  bottom: 6,
-                  child: Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: .55),
-                      shape: BoxShape.circle,
+    final ink = bookInk(b, p);
+    final top = MediaQuery.paddingOf(context).top;
+    final status = s.statusOf(b);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: Stack(
+          children: [
+            SingleChildScrollView(
+              controller: _scroll,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Header(book: b, ink: ink, titleKey: _titleKey),
+                  Transform.translate(
+                    offset: const Offset(0, -40),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _NowPanel(book: b, status: status),
+                          if (status != BookStatus.wishlist) ...[const SizedBox(height: 14), PlaceSection(book: b)],
+                          _PlanMembership(book: b, status: status),
+                          NotesSection(book: b),
+                          HistorySection(book: b),
+                          AboutSection(book: b),
+                        ],
+                      ),
                     ),
-                    child: Icon(b.coverFile == null ? Icons.add_a_photo_outlined : Icons.photo_camera_outlined,
-                        size: 15, color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _solid,
+                builder: (_, solid, _) => AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: EdgeInsets.only(top: top),
+                  color: solid ? ink : ink.withValues(alpha: 0),
+                  child: SizedBox(
+                    height: kToolbarHeight,
+                    child: Row(
+                      children: [
+                        const BackButton(color: Colors.white),
+                        Expanded(
+                          child: AnimatedOpacity(
+                            duration: const Duration(milliseconds: 160),
+                            opacity: solid ? 1 : 0,
+                            child: ExcludeSemantics(
+                              child: Text(
+                                b.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.display(const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Compartilhar',
+                          icon: const Icon(Icons.share_outlined, color: Colors.white),
+                          onPressed: () => SharePlus.instance.share(ShareParams(text: _shareText(s, b))),
+                        ),
+                        PopupMenuButton<String>(
+                          iconColor: Colors.white,
+                          tooltip: 'Mais opções',
+                          onSelected: (v) => _menu(v, b),
+                          itemBuilder: (_) => [
+                            const PopupMenuItem(value: 'edit', child: Text('Editar dados')),
+                            PopupMenuItem(value: 'cover', child: Text(b.coverFile == null ? 'Adicionar capa' : 'Trocar capa')),
+                            if (status != BookStatus.wishlist && s.openLoan(b.id) == null)
+                              const PopupMenuItem(value: 'lend', child: Text('Emprestar para alguém')),
+                            const PopupMenuItem(value: 'delete', child: Text('Excluir livro')),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ]),
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(b.title, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
-              if (b.subtitle != null) Text(b.subtitle!, style: TextStyle(color: p.muted)),
-              const SizedBox(height: 4),
-              if (authors.isNotEmpty)
-                Text(authors.map((a) => Fmt.author(a, store.authorLastFirst)).join(', '), style: TextStyle(color: p.muted)),
-              const SizedBox(height: 8),
-              StatusChip(status),
-              const SizedBox(height: 8),
-              StarRating(value: b.rating, onChanged: (v) => store.setRating(bookId, v)),
-            ]),
-          ),
-        ]),
-        const SizedBox(height: 16),
-        _StatusActions(book: b, status: status),
-        if (status == BookStatus.reading || status == BookStatus.paused) ...[
-          const SizedBox(height: 10),
-          _ProgressCard(book: b),
-        ],
-        _PlanMembership(book: b, status: status),
-        const SizedBox(height: 10),
-        Card(
-          child: Column(children: [
-            _row(Icons.place_outlined, 'Localização', code ?? 'Sem lugar definido', context,
-                trailing: TextButton(onPressed: () => editBookLocation(context, bookId), child: Text(code == null ? 'Definir' : 'Alterar')),
-                strong: code != null),
-            _row(Icons.translate, 'Idioma', languageLabel(b.languageCode), context),
-            if (b.isbn13 != null) _row(Icons.qr_code, 'ISBN', b.isbn13!, context),
-            if (b.publisher != null) _row(Icons.business, 'Editora', '${b.publisher}${b.publishedYear == null ? '' : ' (${b.publishedYear})'}', context),
-            if (b.pageCount != null) _row(Icons.menu_book, 'Páginas', '${b.pageCount}', context),
-            if (b.seriesName != null)
-              _row(Icons.format_list_numbered, 'Série', '${b.seriesName}${b.seriesIndex == null ? '' : ' #${b.seriesIndex!.toStringAsFixed(b.seriesIndex! % 1 == 0 ? 0 : 1)}'}', context),
-            _row(Icons.shopping_bag_outlined, 'Aquisição', _acq(b), context),
-          ]),
-        ),
-        if (b.description != null && b.description!.trim().isNotEmpty) ...[
-          const SectionTitle('Sinopse'),
-          Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(b.description!))),
-        ],
-        const SectionTitle('Tags e coleções'),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Wrap(spacing: 8, runSpacing: 6, children: [
-              for (final t in tags) Chip(avatar: const Icon(Icons.sell_outlined, size: 16), label: Text(t)),
-              for (final c in cols) Chip(avatar: const Icon(Icons.collections_bookmark_outlined, size: 16), label: Text(c.name)),
-              ActionChip(
-                avatar: const Icon(Icons.edit, size: 16),
-                label: const Text('Editar'),
-                onPressed: () => showOrganizeBookDialog(context, bookId),
               ),
-            ]),
-          ),
-        ),
-        SectionTitle('Leituras (${reads.length})'),
-        if (reads.isEmpty)
-          Card(child: Padding(padding: const EdgeInsets.all(14), child: Text('Nenhuma leitura registrada.', style: TextStyle(color: p.muted))))
-        else
-          Card(
-            child: Column(children: [
-              for (final r in reads)
-                ListTile(
-                  leading: Icon(r.status == 'done' ? Icons.check_circle : Icons.auto_stories, color: r.status == 'done' ? BibliotecaColors.ok : p.primary),
-                  title: Text('${fmt.date(r.startedAt)}${r.finishedAt == null ? '' : '  →  ${fmt.date(r.finishedAt!)}'}'),
-                  subtitle: Text(statusLabel(_st(r.status))),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.edit_calendar),
-                    tooltip: 'Editar datas',
-                    onPressed: () => _editDates(context, r),
-                  ),
-                ),
-            ]),
-          ),
-        SectionTitle('Sessões de leitura (${sessions.length})',
-            trailing: Text(Fmt.duration(total), style: TextStyle(color: p.muted))),
-        Card(
-          child: Column(children: [
-            if (sessions.isEmpty)
-              Padding(padding: const EdgeInsets.all(14), child: Align(alignment: Alignment.centerLeft, child: Text('Nenhuma sessão ainda.', style: TextStyle(color: p.muted)))),
-            for (final x in sessions.take(8))
-              ListTile(
-                dense: true,
-                leading: const Icon(Icons.timer_outlined),
-                title: Text('${fmt.dateTime(x.startedAt)} • ${Fmt.duration(x.seconds)}'),
-                subtitle: Text('págs. ${x.startPage} → ${x.endPage}'),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => store.deleteSession(x),
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Wrap(spacing: 8, children: [
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ReadingTimerPage(bookId: bookId))),
-                  icon: const Icon(Icons.timer_outlined),
-                  label: const Text('Cronômetro'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => addManualSession(context, bookId),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Registrar manualmente'),
-                ),
-              ]),
             ),
-          ]),
+          ],
         ),
-        SectionTitle('Notas (${notes.length})'),
-        Card(
-          child: Column(children: [
-            for (final n in notes)
-              ListTile(
-                leading: Icon(n.kind == 'quote' ? Icons.format_quote : Icons.lightbulb_outline, color: p.primary),
-                title: Text(n.body, maxLines: 3, overflow: TextOverflow.ellipsis),
-                subtitle: Text('${n.page == null ? '' : 'pág. ${n.page} • '}${fmt.date(n.createdAt)}'),
-                trailing: Icon(n.liked ? Icons.favorite : Icons.favorite_border, color: n.liked ? Colors.redAccent : null),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NoteEditPage(bookId: bookId, note: n))),
-              ),
-            ListTile(
-              leading: const Icon(Icons.add),
-              title: const Text('Nova nota'),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NoteEditPage(bookId: bookId))),
-            ),
-          ]),
-        ),
-      ]),
+      ),
     );
   }
 
-  static BookStatus _st(String s) => switch (s) {
-        'reading' => BookStatus.reading,
-        'paused' => BookStatus.paused,
-        'done' => BookStatus.done,
-        'gaveUp' => BookStatus.gaveUp,
-        _ => BookStatus.notStarted,
-      };
-
-  static String _acq(BookRow b) {
-    final base = switch (b.acquisition) {
-      'purchased' => 'Comprado',
-      'rented' => 'Alugado',
-      'borrowed' => 'Emprestado',
-      _ => 'Tenho',
-    };
-    final price = b.price == null ? '' : ' • R\$ ${b.price!.toStringAsFixed(2).replaceAll('.', ',')}';
-    return '$base$price';
-  }
-
-  Widget _row(IconData i, String k, String v, BuildContext context, {Widget? trailing, bool strong = false}) => ListTile(
-        dense: true,
-        leading: Icon(i, size: 20, color: context.pal.muted),
-        title: Text(k, style: TextStyle(fontSize: 12, color: context.pal.muted)),
-        subtitle: Text(v, style: TextStyle(fontSize: 15, fontWeight: strong ? FontWeight.w800 : FontWeight.w500, color: context.pal.text)),
-        trailing: trailing,
-      );
-
-  Future<void> _editDates(BuildContext context, ReadRow r) async {
-    final store = context.read<LibraryStore>();
-    final start = await showDatePicker(
-      context: context,
-      initialDate: r.startedAt,
-      firstDate: DateTime(1970),
-      lastDate: DateTime.now().add(const Duration(days: 1)),
-      helpText: 'Data de início',
-    );
-    if (start == null || !context.mounted) return;
-    DateTime? end = r.finishedAt;
-    if (r.finishedAt != null) {
-      end = await showDatePicker(
-        context: context,
-        initialDate: r.finishedAt!.isBefore(start) ? start : r.finishedAt!,
-        firstDate: start,
-        lastDate: DateTime.now().add(const Duration(days: 1)),
-        helpText: 'Data de término',
-      );
-    }
-    await store.updateReadDates(r.id, start, end);
+  static String _shareText(Snapshot s, BookRow b) {
+    final a = s.authorsOf(b);
+    final stars = b.rating == null
+        ? ''
+        : '\nMinha nota: ${b.rating!.toStringAsFixed(b.rating! % 1 == 0 ? 0 : 1).replaceAll('.', ',')} de 5';
+    return '${b.title}${a.isEmpty ? '' : ', de ${a.join(' e ')}'}$stars';
   }
 }
 
-class _StatusActions extends StatelessWidget {
+class _Header extends StatelessWidget {
+  final BookRow book;
+  final Color ink;
+  final Key titleKey;
+  const _Header({required this.book, required this.ink, required this.titleKey});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    final s = store.snap;
+    final b = book;
+    final authors = s.authorsOf(b);
+    final status = s.statusOf(b);
+    final rated = b.rating != null || status == BookStatus.done || status == BookStatus.reading || status == BookStatus.gaveUp;
+    final facts = [
+      if (b.pageCount != null) '${b.pageCount} páginas',
+      if (b.languageCode != null) languageLabel(b.languageCode).toLowerCase(),
+    ].join(', em ');
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(ink, Colors.white, .12)!, ink, Color.lerp(ink, Colors.black, .18)!],
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + kToolbarHeight + 2, 20, 74),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              button: true,
+              excludeSemantics: true,
+              label: b.coverFile == null ? 'Adicionar capa' : 'Trocar capa',
+              child: GestureDetector(
+                onTap: () => changeBookCover(context, b),
+                child: Stack(
+                  children: [
+                    DecoratedBox(
+                      decoration: const BoxDecoration(
+                        boxShadow: [BoxShadow(color: Colors.black45, blurRadius: 18, offset: Offset(0, 8))],
+                      ),
+                      child: CoverImage(b, width: 118, radius: 8),
+                    ),
+                    if (b.coverFile == null)
+                      Positioned(
+                        right: 6,
+                        bottom: 6,
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(color: Colors.black.withValues(alpha: .55), shape: BoxShape.circle),
+                          child: const Icon(Icons.add_a_photo_outlined, size: 15, color: Colors.white),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 18),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    b.title,
+                    key: titleKey,
+                    maxLines: 5,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.display(const TextStyle(color: Colors.white, fontSize: 24, height: 1.16, fontWeight: FontWeight.w600)),
+                  ),
+                  if (b.subtitle != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(
+                        b.subtitle!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ),
+                  for (final a in authors)
+                    _Link(
+                      Fmt.author(a, store.authorLastFirst),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => BookListPage(
+                            filter: BookFilter(author: a),
+                            title: a,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (b.seriesName != null)
+                    _Link(
+                      '${b.seriesName}${b.seriesIndex == null ? '' : ', volume ${_num(b.seriesIndex!)}'}',
+                      faint: true,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => BookListPage(
+                            filter: BookFilter(series: b.seriesName),
+                            title: b.seriesName!,
+                          ),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  if (rated)
+                    Semantics(
+                      label: b.rating == null ? 'Sem nota' : 'Nota ${_num(b.rating!)} de 5',
+                      child: StarRating(value: b.rating, size: 30, onChanged: (v) => store.setRating(b.id, v)),
+                    ),
+                  if (facts.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(facts, style: const TextStyle(color: Colors.white70, fontSize: 13.5)),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _num(double v) => v % 1 == 0 ? '${v.toInt()}' : v.toStringAsFixed(1).replaceAll('.', ',');
+
+/// Autor ou série no cabeçalho: leva à lista correspondente.
+class _Link extends StatelessWidget {
+  final String text;
+  final bool faint;
+  final VoidCallback onTap;
+  const _Link(this.text, {required this.onTap, this.faint = false});
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: faint ? Colors.white70 : Colors.white,
+          fontSize: faint ? 13.5 : 15.5,
+          decoration: TextDecoration.underline,
+          decorationColor: Colors.white30,
+        ),
+      ),
+    ),
+  );
+}
+
+/// O que fazer com o livro agora, conforme a situação dele.
+class _NowPanel extends StatelessWidget {
   final BookRow book;
   final BookStatus status;
-  const _StatusActions({required this.book, required this.status});
-  @override
-  Widget build(BuildContext context) {
-    final store = context.read<LibraryStore>();
-    Future<void> set(BookStatus s) async {
-      await store.setStatus(book.id, s);
-      if (s == BookStatus.done && store.congrats && context.mounted) {
-        toast(context, 'Parabéns por terminar “${book.title}”! 🎉');
-      }
-      if (s == BookStatus.done && context.mounted) await maybeCelebrateYearGoal(context);
-    }
+  const _NowPanel({required this.book, required this.status});
 
-    Widget btn(String label, IconData icon, BookStatus s, {bool primary = false}) => primary
-        ? FilledButton.icon(onPressed: () => set(s), icon: Icon(icon, size: 18), label: Text(label))
-        : OutlinedButton.icon(onPressed: () => set(s), icon: Icon(icon, size: 18), label: Text(label));
-
-    final List<Widget> actions = switch (status) {
-      BookStatus.notStarted || BookStatus.wishlist => [
-          btn('Começar a ler', Icons.play_arrow, BookStatus.reading, primary: true),
-          btn('Já li', Icons.check, BookStatus.done),
-          if (status == BookStatus.notStarted) btn('Quero ler', Icons.favorite_border, BookStatus.wishlist),
-          if (status == BookStatus.wishlist) btn('Já tenho', Icons.inventory_2_outlined, BookStatus.notStarted),
-        ],
-      BookStatus.reading => [
-          FilledButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ReadingTimerPage(bookId: book.id))),
-            icon: const Icon(Icons.timer_outlined, size: 18),
-            label: const Text('Ler agora'),
-          ),
-          btn('Pausar', Icons.pause, BookStatus.paused),
-          btn('Concluir', Icons.check, BookStatus.done),
-          btn('Abandonar', Icons.cancel_outlined, BookStatus.gaveUp),
-        ],
-      BookStatus.paused => [
-          btn('Retomar', Icons.play_arrow, BookStatus.reading, primary: true),
-          btn('Concluir', Icons.check, BookStatus.done),
-          btn('Abandonar', Icons.cancel_outlined, BookStatus.gaveUp),
-        ],
-      BookStatus.done || BookStatus.gaveUp => [
-          btn('Ler de novo', Icons.replay, BookStatus.reading, primary: true),
-          btn('Marcar como não iniciado', Icons.undo, BookStatus.notStarted),
-        ],
-    };
-    return Wrap(spacing: 8, runSpacing: 8, children: actions);
-  }
-}
-
-class _ProgressCard extends StatelessWidget {
-  final BookRow book;
-  const _ProgressCard({required this.book});
   @override
   Widget build(BuildContext context) {
     final store = context.watch<LibraryStore>();
     final s = store.snap;
+    final p = context.pal;
+    final fmt = Fmt.of(store);
+    final now = DateTime.now();
+    final id = book.id;
+
+    Future<void> set(BookStatus target, String said) async {
+      final messenger = ScaffoldMessenger.of(context);
+      final undo = await store.undoable(id, () => store.setStatus(id, target));
+      undoSnack(messenger, said, undo);
+    }
+
+    void readNow() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ReadingTimerPage(bookId: id, autostart: true)));
+
+    Widget title(String t) => Text(
+      t,
+      style: context.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: p.text, height: 1.2)),
+    );
+    Widget line(String t) => Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(t, style: TextStyle(color: p.muted, height: 1.35)),
+    );
+    Widget main(IconData icon, String label, VoidCallback go) =>
+        FilledButton.icon(onPressed: go, icon: Icon(icon, size: 19), label: Text(label));
+    Widget second(String label, VoidCallback go) => OutlinedButton(onPressed: go, child: Text(label));
+    Widget small(String label, VoidCallback go) => TextButton(onPressed: go, child: Text(label));
+    Widget actions(List<Widget> big, [List<Widget> little = const []]) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 14),
+        Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: big),
+        if (little.isNotEmpty) Wrap(spacing: 2, children: little),
+      ],
+    );
+
+    final speed = speedFor(s, book, fallback: store.pagesPerHour);
+    String about(int pages) => _roughly(speed.secondsFor(pages));
+    final r = s.latestRead(id);
     final page = s.currentPage(book);
-    return Card(
-      child: ListTile(
-        leading: RingProgress(value: s.progress(book), size: 44, child: Text('${(s.progress(book) * 100).round()}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
-        title: Text(book.pageCount == null ? 'Página $page' : 'Página $page de ${book.pageCount}'),
-        subtitle: const Text('Toque para atualizar'),
-        trailing: const Icon(Icons.edit),
-        onTap: () async {
-          final v = await askNumber(context, 'Página atual', initial: page, max: book.pageCount);
-          if (v != null) await store.setCurrentPage(book.id, v);
-        },
-      ),
+    final total = book.pageCount;
+
+    final List<Widget> body;
+    switch (status) {
+      case BookStatus.reading:
+      case BookStatus.paused:
+        final paused = status == BookStatus.paused;
+        final left = total == null ? null : total - page;
+        final end = paused ? null : finishForecast(s, book, now);
+        final since = r != null && isKnownDate(r.startedAt) ? daysBetween(r.startedAt, now) + 1 : null;
+        body = [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(child: title(total == null ? 'Página $page' : 'Página $page de $total')),
+              if (total != null)
+                Text(
+                  '${(s.progress(book) * 100).round()}%',
+                  style: TextStyle(color: p.muted, fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+            ],
+          ),
+          if (total != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 4),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(5),
+                child: LinearProgressIndicator(
+                  value: s.progress(book),
+                  minHeight: 9,
+                  backgroundColor: p.muted.withValues(alpha: .2),
+                  color: p.primary,
+                ),
+              ),
+            ),
+          if (left != null && left > 0 && store.showRemainingTime)
+            line(
+              'Faltam $left páginas, ${about(left)}${switch (speed.basis) {
+                SpeedBasis.book => ' no seu ritmo neste livro',
+                SpeedBasis.language => ' no seu ritmo em ${languageLabel(book.languageCode).toLowerCase()}',
+                SpeedBasis.overall => ' no seu ritmo',
+                SpeedBasis.setting => ' a ${speed.pagesPerHour.round()} páginas por hora',
+              }}.',
+            ),
+          if (paused)
+            line('Leitura em pausa${since == null ? '' : ', começada há ${since - 1} dias'}.')
+          else if (end != null)
+            line('Lendo como nos últimos dias, termina por volta de ${_day(end, now)}.')
+          else if (since != null)
+            line(since == 1 ? 'Você começou hoje.' : 'Dia $since de leitura.'),
+          actions(
+            [
+              if (paused)
+                main(Icons.play_arrow, 'Retomar', () => set(BookStatus.reading, 'Leitura retomada.'))
+              else
+                main(Icons.timer_outlined, 'Ler agora', readNow),
+              second('Atualizar página', () => showPageSheet(context, id)),
+            ],
+            [
+              if (!paused) small('Pausar', () => set(BookStatus.paused, 'Leitura em pausa.')),
+              small('Terminei', () => finishBook(context, id)),
+              small('Desistir', () => set(BookStatus.gaveUp, 'Leitura abandonada na página $page.')),
+            ],
+          ),
+        ];
+      case BookStatus.notStarted:
+        body = [
+          title('Ainda não começou'),
+          if (total != null)
+            line(
+              '$total páginas, ${about(total)} de leitura${speed.basis == SpeedBasis.language ? ' no seu ritmo em ${languageLabel(book.languageCode).toLowerCase()}' : ''}.',
+            ),
+          actions(
+            [
+              main(Icons.play_arrow, 'Começar a ler', () => set(BookStatus.reading, 'Boa leitura!')),
+              second('Já li', () => markAsRead(context, id)),
+            ],
+            [small('Passar para a lista de desejos', () => set(BookStatus.wishlist, 'Agora está na lista de desejos.'))],
+          ),
+        ];
+      case BookStatus.wishlist:
+        body = [
+          title('Na lista de desejos'),
+          line('Desde ${fmt.date(book.createdAt)}.'),
+          actions(
+            [
+              main(Icons.inventory_2_outlined, 'Já tenho o livro', () => set(BookStatus.notStarted, 'Agora está na sua estante.')),
+              second('Começar a ler', () => set(BookStatus.reading, 'Boa leitura!')),
+            ],
+            [small('Já li', () => markAsRead(context, id))],
+          ),
+        ];
+      case BookStatus.done:
+        final days = r == null || r.finishedAt == null || !isKnownDate(r.startedAt) ? 0 : daysBetween(r.startedAt, r.finishedAt!) + 1;
+        final secs = s.sessionsOf(id).where((x) => x.readId == r?.id).fold<int>(0, (a, x) => a + x.seconds);
+        final n = s.readsOf(id).where((x) => x.status == 'done').length;
+        final summary = s.notesOf(id).where((x) => x.kind == 'summary').firstOrNull;
+        body = [
+          title(r?.finishedAt == null ? 'Você já leu este livro' : 'Terminado em ${fmt.date(r!.finishedAt!)}'),
+          line(
+            [
+              if (n > 1) 'Lido $n vezes.',
+              if (days == 1)
+                'Em um dia só.'
+              else if (days > 1)
+                'Em $days dias${secs >= 60 ? ', com ${Fmt.duration(secs)} no cronômetro' : ''}.',
+              if (r?.finishedAt == null) 'Sem data de término registrada.',
+            ].join(' '),
+          ),
+          if (summary != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(summary.body, style: context.display(TextStyle(fontSize: 16, height: 1.45, color: p.text))),
+            ),
+          actions(
+            [main(Icons.replay, 'Ler de novo', () => set(BookStatus.reading, 'Nova leitura começada.'))],
+            [
+              small(r?.finishedAt == null ? 'Informar as datas' : 'Mudar as datas', () => editReadDates(context, r!)),
+              small('Não li', () => set(BookStatus.notStarted, 'Leitura apagada.')),
+            ],
+          ),
+        ];
+      case BookStatus.gaveUp:
+        body = [
+          title(page > 0 ? 'Abandonado na página $page' : 'Leitura abandonada'),
+          if (r?.finishedAt != null) line('Em ${fmt.date(r!.finishedAt!)}.'),
+          actions([
+            main(Icons.play_arrow, 'Dar outra chance', () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final undo = await store.undoable(id, () => store.resumeRead(r!.id));
+              undoSnack(messenger, 'De volta à leitura${page > 0 ? ', da página $page' : ''}.', undo);
+            }),
+            second('Recomeçar do início', () => set(BookStatus.reading, 'Nova leitura começada.')),
+          ]),
+        ];
+    }
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+      radius: 22,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body),
     );
   }
-}
 
-Future<int?> askNumber(BuildContext context, String title, {int? initial, int? max, String? suffix}) {
-  final c = TextEditingController(text: initial?.toString() ?? '');
-  return showDialog<int>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: TextField(
-        controller: c,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        decoration: InputDecoration(suffixText: suffix, helperText: max == null ? null : 'Máximo: $max'),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-        FilledButton(
-          onPressed: () {
-            final v = int.tryParse(c.text.trim());
-            if (v == null || v < 0 || (max != null && v > max)) return;
-            Navigator.pop(ctx, v);
-          },
-          child: const Text('Salvar'),
-        ),
-      ],
-    ),
-  );
-}
+  /// "cerca de 7 h", "cerca de 40 min".
+  static String _roughly(int seconds) {
+    final m = (seconds / 60).round();
+    if (m < 55) return 'cerca de ${m < 10 ? m : (m / 5).round() * 5} min';
+    final h = m / 60;
+    return h < 9.75 ? 'cerca de ${_num((h * 2).round() / 2)} h' : 'cerca de ${h.round()} h';
+  }
 
-/// Registro manual de uma sessão (data, duração, páginas).
-Future<void> addManualSession(BuildContext context, int bookId) async {
-  final store = context.read<LibraryStore>();
-  final book = store.snap.book(bookId)!;
-  final minutes = TextEditingController(text: '30');
-  final start = TextEditingController(text: store.snap.currentPage(book).toString());
-  final end = TextEditingController();
-  var when = DateTime.now();
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, set) => AlertDialog(
-        title: const Text('Registrar sessão'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(Fmt.of(store).date(when)),
-            trailing: const Icon(Icons.calendar_today),
-            onTap: () async {
-              final d = await showDatePicker(context: ctx, initialDate: when, firstDate: DateTime(1970), lastDate: DateTime.now());
-              if (d != null) set(() => when = DateTime(d.year, d.month, d.day, 20));
-            },
-          ),
-          TextField(controller: minutes, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Duração (minutos)')),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: TextField(controller: start, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Página inicial'))),
-            const SizedBox(width: 8),
-            Expanded(child: TextField(controller: end, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Página final'))),
-          ]),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Salvar')),
-        ],
-      ),
-    ),
-  );
-  if (ok != true) return;
-  final m = int.tryParse(minutes.text.trim()) ?? 0;
-  final sp = int.tryParse(start.text.trim()) ?? 0;
-  final ep = int.tryParse(end.text.trim()) ?? sp;
-  if (m <= 0) return;
-  await store.addSession(bookId, startedAt: when, seconds: m * 60, startPage: sp, endPage: ep < sp ? sp : ep);
+  static String _day(DateTime d, DateTime now) {
+    const m = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    final gap = daysBetween(now, d);
+    if (gap <= 1) return 'amanhã';
+    return '${d.day} de ${m[d.month - 1]}${d.year == now.year || gap < 90 ? '' : ' de ${d.year}'}';
+  }
 }
 
 /// "Na meta de AAAA": entra ou sai da lista do plano (ano corrente e próximo).
@@ -457,15 +590,15 @@ class _PlanMembership extends StatelessWidget {
         sub = e == null
             ? '$posº da lista'
             : e.state == EntryState.done
-            ? '$posº da lista · lido'
-            : '$posº da lista · prazo ${fmtDay(e.dueBy)}';
+            ? '$posº da lista, já lido'
+            : '$posº da lista, para terminar até ${fmtDay(e.dueBy)}';
       } else {
-        sub = 'Adicionar ao roteiro de $y';
+        sub = 'Pôr no roteiro de $y';
       }
       rows.add(
         SwitchListTile(
           dense: true,
-          secondary: Icon(Icons.route, color: p.primary),
+          secondary: Icon(Icons.route, color: p.dark ? p.primaryLight : p.primary),
           title: Text('Na meta de $y', style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(sub),
           value: inList,
@@ -475,8 +608,15 @@ class _PlanMembership extends StatelessWidget {
     }
     if (rows.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Card(child: Column(children: rows)),
+      padding: const EdgeInsets.only(top: 14),
+      child: Material(
+        color: p.card,
+        elevation: 1.5,
+        shadowColor: Colors.black26,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: rows),
+      ),
     );
   }
 }

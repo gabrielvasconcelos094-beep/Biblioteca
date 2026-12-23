@@ -15,7 +15,6 @@ import '../../services/notifications.dart';
 import '../goals/goals_page.dart';
 import 'themes_page.dart';
 import '../home/home_page.dart';
-import '../books/book_detail_page.dart' show askNumber;
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -181,6 +180,12 @@ class BooksSettings extends StatelessWidget {
         subtitle: const Text('Confirmação tátil quando o ISBN é reconhecido'),
         value: store.scannerHaptic,
         onChanged: store.setScannerHaptic,
+      ),
+      SwitchListTile(
+        title: const Text('Bipe ao ler um código'),
+        subtitle: const Text('No modo silencioso do aparelho ele não toca'),
+        value: store.scannerSound,
+        onChanged: store.setScannerSound,
       ),
     ]);
   }

@@ -145,6 +145,8 @@ class Snapshot {
   List<String> authorsOf(BookRow b) =>
       _authors[b.id] ??= List.unmodifiable((jsonDecode(b.authors) as List).cast<String>());
 
+  List<String> translatorsOf(BookRow b) => (jsonDecode(b.translators) as List).cast<String>();
+
   /// Avanços de páginas de uma leitura (calculados uma vez por cópia).
   List<PageEvent> eventsOf(ReadRow r) => _eventsByRead[r.id] ??= switch (book(r.bookId)) {
         null => const [],
@@ -223,3 +225,31 @@ class Snapshot {
 
 String formatLocationCode(String bookcaseCode, String shelfLabel, int position) =>
     '$bookcaseCode-$shelfLabel-${position.toString().padLeft(2, '0')}';
+
+/// Entre [books] em leitura, o que teve o registro mais recente (sessão, página
+/// marcada ou começo).
+BookRow lastRead(Snapshot s, List<BookRow> books) {
+  DateTime at(BookRow b) {
+    var d = s.latestRead(b.id)?.startedAt ?? DateTime(1900);
+    for (final x in s.sessionsOf(b.id)) {
+      if (x.startedAt.isAfter(d)) d = x.startedAt;
+    }
+    for (final m in s.marksOf(b.id)) {
+      if (m.at.isAfter(d)) d = m.at;
+    }
+    return d;
+  }
+
+  return books.reduce((a, b) => at(b).isAfter(at(a)) ? b : a);
+}
+
+/// [books] do lido mais recentemente ao que está parado há mais tempo.
+List<BookRow> byLastRead(Snapshot s, List<BookRow> books) {
+  final rest = [...books], out = <BookRow>[];
+  while (rest.isNotEmpty) {
+    final b = lastRead(s, rest);
+    out.add(b);
+    rest.remove(b);
+  }
+  return out;
+}

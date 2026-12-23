@@ -637,7 +637,7 @@ class _EntryRow extends StatelessWidget {
       ),
       EntryState.reading => (
         'Pág. ${e.currentPage} de ${e.pages} · prazo ${fmtDay(e.dueBy)}',
-        !plan.started ? null : (slack >= 0 ? 'no prazo' : '${-slack} d atrasado'),
+        !plan.started ? null : (slack >= 0 ? 'no prazo' : '${-slack} d de atraso'),
         slack >= 0 ? _green : _red,
       ),
       EntryState.upcoming => ('${e.estimated ? '≈ ' : ''}${e.pages} págs · começar até ${fmtDay(e.startBy)}', null, null),
