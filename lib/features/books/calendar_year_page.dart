@@ -30,7 +30,7 @@ class _CalendarYearPageState extends State<CalendarYearPage> {
     final full = fullDay(days);
     final books = days.values.fold<int>(0, (a, d) => a + d.finished.length);
     final pages = days.values.fold<int>(0, (a, d) => a + d.pages);
-    final accent = p.dark ? p.primaryLight : p.primary;
+    final accent = p.mark;
     return Scaffold(
       appBar: AppBar(
         title: Text('$_year'),
@@ -75,7 +75,7 @@ class _CalendarYearPageState extends State<CalendarYearPage> {
                                 style: context.display(TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
-                                    color: _year == now.year && m == now.month ? accent : p.text))),
+                                    color: _year == now.year && m == now.month ? p.accent : p.text))),
                           ),
                           if (done > 0) Text('$done', style: TextStyle(fontSize: 13, color: p.muted, fontWeight: FontWeight.w600)),
                         ]),

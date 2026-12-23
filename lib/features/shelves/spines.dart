@@ -312,7 +312,7 @@ class _Gap extends StatelessWidget {
   const _Gap({required this.height, required this.empty, required this.onTap});
   @override
   Widget build(BuildContext context) {
-    final ink = context.pal.text.withValues(alpha: .55);
+    final ink = context.pal.text.withValues(alpha: .78);
     return Align(
       alignment: Alignment.bottomCenter,
       child: Semantics(

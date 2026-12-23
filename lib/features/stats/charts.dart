@@ -42,7 +42,7 @@ String decimal(double v, [int places = 1]) {
 }
 
 /// Cor dos dados sem categoria: a do tema, clara o bastante no escuro.
-Color dataColor(AppPalette p) => p.dark ? p.primaryLight : p.primary;
+Color dataColor(AppPalette p) => p.mark;
 
 /// Barras verticais finas. Só o maior valor traz o número; os outros aparecem ao
 /// tocar.
@@ -90,6 +90,7 @@ class _BarsState extends State<Bars> {
           final gap = v.length > 20 ? 2.0 : math.min(10.0, slot * .28);
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true, // cada barra já diz o seu número
             onTapDown: (d) => setState(() => _at = (d.localPosition.dx / slot).floor().clamp(0, v.length - 1)),
             child: Stack(clipBehavior: Clip.none, children: [
               Positioned(left: 0, right: 0, bottom: 20, child: Container(height: 1, color: p.muted.withValues(alpha: .35))),
@@ -358,6 +359,7 @@ class _YearMapState extends State<YearMap> {
         controller: _scroll,
         scrollDirection: Axis.horizontal,
         child: GestureDetector(
+          excludeFromSemantics: true,
           onTapUp: (d) {
             if (_dayAt(d.localPosition) case final day?) widget.onSelect(day);
           },

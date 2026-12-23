@@ -112,7 +112,7 @@ class _MemorizePageState extends State<MemorizePage> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('Memorizar',
                         style: context.display(const TextStyle(color: Colors.white, fontSize: 29, fontWeight: FontWeight.w600, height: 1.15))),
-                    Text(any ? noteCount(s.notes.length) : 'O que vale a pena lembrar', style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                    Text(any ? noteCount(s.notes.length) : 'O que vale a pena lembrar', style: TextStyle(color: p.soft, fontSize: 14)),
                   ]),
                 ),
                 if (any) ...[

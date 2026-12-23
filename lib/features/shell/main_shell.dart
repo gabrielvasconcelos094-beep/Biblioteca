@@ -155,7 +155,7 @@ class _NavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final accent = p.dark ? p.primaryLight : p.primary;
+    final accent = p.accent;
     return Container(
       decoration: BoxDecoration(
         color: p.dark ? p.card : Color.lerp(p.card, Colors.white, .3),

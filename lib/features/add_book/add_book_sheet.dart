@@ -162,14 +162,13 @@ class SourceStatusRow extends StatelessWidget {
     final p = context.pal;
     if (sources.isEmpty) return const SizedBox.shrink();
     Widget chip(String id, SourceState st) {
-      final (icon, color, said) = switch (st) {
+      final (icon, c, said) = switch (st) {
         SourceState.asking => (null, p.muted, 'consultando'),
-        SourceState.found => (Icons.check_circle, BibliotecaColors.ok, 'encontrou'),
+        SourceState.found => (Icons.check_circle, p.ok, 'encontrou'),
         SourceState.nothing => (Icons.remove_circle_outline, p.muted, 'não tem'),
-        SourceState.limited => (Icons.hourglass_bottom, const Color(0xFFA06F12), 'limite de consultas'),
-        SourceState.offline => (Icons.cloud_off, BibliotecaColors.danger, 'não respondeu'),
+        SourceState.limited => (Icons.hourglass_bottom, p.warn, 'limite de consultas'),
+        SourceState.offline => (Icons.cloud_off, p.danger, 'não respondeu'),
       };
-      final c = p.dark && st != SourceState.nothing && st != SourceState.asking ? Color.lerp(color, Colors.white, .35)! : color;
       return Semantics(
         label: '${sourceLabel(id)}: $said',
         excludeSemantics: true,
@@ -229,7 +228,7 @@ class _Duplicate extends StatelessWidget {
     final active = st == BookStatus.reading || st == BookStatus.paused;
     Widget action(IconData icon, String text, AfterAdd next) => ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-          leading: Icon(icon, color: p.dark ? p.primaryLight : p.primary),
+          leading: Icon(icon, color: p.accent),
           title: Text(text),
           onTap: () => go(next),
         );
@@ -289,7 +288,7 @@ class _Failed extends StatelessWidget {
     };
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: p.dark ? p.primaryLight : p.primary, size: 28),
+        Icon(icon, color: p.accent, size: 28),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

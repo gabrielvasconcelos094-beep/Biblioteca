@@ -104,7 +104,7 @@ class _Day extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final accent = p.dark ? p.primaryLight : p.primary;
+    final accent = p.accent;
     final done = record?.finished ?? const <BookRow>[];
     final read = record == null
         ? null
@@ -136,7 +136,7 @@ class _Day extends StatelessWidget {
             Positioned(left: 5, right: -3, top: 4, bottom: -1, child: _Cover(done[1], radius: shape)),
           DecoratedBox(
             decoration: BoxDecoration(
-              color: heat > 0 ? accent.withValues(alpha: .1 + .3 * heat) : null,
+              color: heat > 0 ? p.mark.withValues(alpha: .1 + .3 * heat) : null,
               borderRadius: shape,
               border: today ? Border.all(color: accent, width: 1.6) : null,
             ),

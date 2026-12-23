@@ -405,14 +405,14 @@ class _ResultTile extends StatelessWidget {
             ],
             const SizedBox(height: 6),
             if (owned)
-              _Badge(icon: Icons.check_circle, text: 'Na sua biblioteca', color: BibliotecaColors.ok)
+              _Badge(icon: Icons.check_circle, text: 'Na sua biblioteca', color: p.ok)
             else if (r.isbn == null)
               _Badge(icon: Icons.info_outline, text: 'Sem ISBN nesta fonte', color: p.muted),
           ]),
         ),
         Padding(
           padding: const EdgeInsets.only(left: 4, top: 2),
-          child: Icon(owned ? Icons.chevron_right : Icons.add_circle_outline, color: p.dark ? p.primaryLight : p.primary),
+          child: Icon(owned ? Icons.chevron_right : Icons.add_circle_outline, color: p.accent),
         ),
       ]),
     );
@@ -426,15 +426,14 @@ class _Badge extends StatelessWidget {
   const _Badge({required this.icon, required this.text, required this.color});
   @override
   Widget build(BuildContext context) {
-    final c = context.pal.dark ? Color.lerp(color, Colors.white, .35)! : color;
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, size: 14, color: c),
+      Icon(icon, size: 14, color: color),
       const SizedBox(width: 4),
       Flexible(
         child: Text(text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: c, fontWeight: FontWeight.w600)),
+            style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600)),
       ),
     ]);
   }

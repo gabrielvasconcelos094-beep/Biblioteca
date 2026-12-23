@@ -105,7 +105,7 @@ class _Today extends StatelessWidget {
   const _Today(this.plan);
 
   static const _white = TextStyle(color: Colors.white, height: 1.35);
-  static const _soft = TextStyle(color: Colors.white70, height: 1.35);
+  static TextStyle _soft(BuildContext c) => TextStyle(color: c.pal.soft, height: 1.35);
 
   @override
   Widget build(BuildContext context) {
@@ -137,14 +137,14 @@ class _Today extends StatelessWidget {
         child: Text(title, style: context.display(const TextStyle(fontSize: 25, fontWeight: FontWeight.w600, color: Colors.white, height: 1.15))),
       ),
     ]);
-    Widget line(String t, {bool strong = false}) => Padding(padding: const EdgeInsets.only(top: 4), child: Text(t, style: strong ? _white : _soft));
+    Widget line(String t, {bool strong = false}) => Padding(padding: const EdgeInsets.only(top: 4), child: Text(t, style: strong ? _white : _soft(context)));
 
     final List<Widget> body;
     var act = false; // mostra os botões de ler
     if (!plan.started) {
       final wait = daysBetween(plan.now, plan.start);
       body = [
-        Text('Começa em 1º de janeiro, ${wait == 1 ? 'amanhã' : 'daqui a $wait dias'}', style: _soft),
+        Text('Começa em 1º de janeiro, ${wait == 1 ? 'amanhã' : 'daqui a $wait dias'}', style: _soft(context)),
         big('${plan.neededPerDay}', plan.neededPerDay == 1 ? 'página por dia' : 'páginas por dia'),
         line('${toSentence(time(plan.neededPerDay))} de leitura${plan.days.everyDay ? '' : ', ${plural(plan.days.perWeek, 'dia', 'dias')} por semana'}.', strong: true),
         if (plan.queue.firstOrNull case final e?) ...[const SizedBox(height: 14), _StepRow(e, 'O primeiro da lista')],
@@ -157,7 +157,7 @@ class _Today extends StatelessWidget {
       ];
     } else if (plan.over) {
       body = [
-        Text('${plan.year} terminou', style: _soft),
+        Text('${plan.year} terminou', style: _soft(context)),
         big('${plan.booksDone}', 'de ${plural(plan.goal.books, 'livro', 'livros')}'),
         line('${fmtN(plan.readPages)} de ${fmtN(plan.totalPages)} páginas lidas.', strong: true),
       ];
@@ -171,7 +171,7 @@ class _Today extends StatelessWidget {
     } else if (plan.todayLeft > 0) {
       act = true;
       body = [
-        const Text('Hoje', style: _soft),
+        Text('Hoje', style: _soft(context)),
         big('${plan.todayLeft}', plan.todayLeft == 1 ? 'página' : 'páginas'),
         line(
           '${plan.behind ? 'Para fechar o ano em 31 de dezembro' : 'Para ficar no ritmo'}, ${time(plan.todayLeft, steps.length == 1 ? steps.first.entry.book : null)}.',
@@ -274,7 +274,7 @@ class _StepRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(e.book.title,
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, height: 1.25)),
-              Text(text, style: _Today._soft),
+              Text(text, style: _Today._soft(context)),
             ]),
           ),
           if (code != null) ...[const SizedBox(width: 10), CodePlate(code, size: 12)],
@@ -479,7 +479,7 @@ class _QueueRow extends StatelessWidget {
                     value: e.progress,
                     minHeight: 4,
                     backgroundColor: p.muted.withValues(alpha: .2),
-                    color: p.dark ? p.primaryLight : p.primary,
+                    color: p.mark,
                   ),
                 ),
               ],
@@ -529,7 +529,7 @@ class _Months extends StatelessWidget {
     final months = plan.months;
     final top = months.fold<int>(1, (a, m) => math.max(a, m.ahead + m.done));
     final cur = plan.now.year == plan.year ? plan.now.month : 0;
-    final accent = p.dark ? p.primaryLight : p.primary;
+    final accent = p.mark;
     final ghost = Border.all(color: p.muted, width: 1.2);
     const cap = BorderRadius.vertical(top: Radius.circular(4));
     double h(int n) => 72 * n / top;

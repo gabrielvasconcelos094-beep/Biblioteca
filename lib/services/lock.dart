@@ -43,7 +43,7 @@ class LockService {
   }
 
   Future<void> disable() async {
-    for (final k in ['lock_enabled', 'lock_salt', 'lock_hash', 'lock_biometric']) {
+    for (final k in ['lock_enabled', 'lock_salt', 'lock_hash', 'lock_biometric', 'lock_grace']) {
       await store.removeSetting(k);
     }
     await Device.hideInRecents(false);
@@ -72,7 +72,8 @@ class LockService {
   Future<void> setBiometric(bool on) => store.putSetting('lock_biometric', on ? '1' : '0');
 }
 
-/// Envolve o app: bloqueia na abertura e ao voltar do segundo plano (>15 s).
+/// Envolve o app: bloqueia na abertura e ao voltar do segundo plano, passado o
+/// tempo que a pessoa escolheu.
 /// Fica por cima do navegador (`MaterialApp.builder`): cobre qualquer tela
 /// aberta, que continua como estava ao desbloquear.
 class LockGate extends StatefulWidget {
@@ -118,15 +119,19 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final store = context.read<LibraryStore>();
     if (state == AppLifecycleState.paused) {
       _pausedAt = LockGate._external > 0 ? null : DateTime.now();
-    } else if (state == AppLifecycleState.resumed && store.lockEnabled) {
-      final p = _pausedAt;
-      if (p != null && DateTime.now().difference(p) > const Duration(seconds: 15)) {
-        setState(() => _locked = true);
-      }
+      return;
     }
+    final left = _pausedAt;
+    if (left == null) return;
+    // Antes de "resumed" vêm "hidden" e "inactive": travar já no primeiro não
+    // deixa o que estava aberto aparecer por um instante.
+    final store = context.read<LibraryStore>();
+    if (store.lockEnabled && !_locked && DateTime.now().difference(left).inSeconds >= store.lockGrace) {
+      setState(() => _locked = true);
+    }
+    if (state == AppLifecycleState.resumed) _pausedAt = null;
   }
 
   @override
@@ -247,6 +252,7 @@ class _LockScreenState extends State<LockScreen> {
   Widget build(BuildContext context) {
     final p = context.pal;
     final store = context.read<LibraryStore>();
+    // Com ícone, [label] é o nome dito pelo leitor de tela.
     Widget key(String label, {VoidCallback? onTap, IconData? icon}) => Expanded(
           child: Padding(
             padding: const EdgeInsets.all(6),
@@ -254,7 +260,7 @@ class _LockScreenState extends State<LockScreen> {
               height: 62,
               child: TextButton(
                 onPressed: onTap,
-                child: icon != null ? Icon(icon, size: 26) : Text(label, style: const TextStyle(fontSize: 26)),
+                child: icon != null ? Icon(icon, size: 26, semanticLabel: label) : Text(label, style: const TextStyle(fontSize: 26)),
               ),
             ),
           ),
@@ -265,7 +271,7 @@ class _LockScreenState extends State<LockScreen> {
           padding: const EdgeInsets.all(24),
           child: Column(children: [
             const Spacer(),
-            Icon(Icons.lock_outline, size: 48, color: p.primary),
+            Icon(Icons.lock_outline, size: 48, color: p.accent),
             const SizedBox(height: 12),
             const Text('Digite a senha', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             const SizedBox(height: 16),
@@ -273,14 +279,14 @@ class _LockScreenState extends State<LockScreen> {
               for (var i = 0; i < _pin.length; i++) const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.circle, size: 14)),
               if (_pin.isEmpty) const SizedBox(height: 22),
             ]),
-            SizedBox(height: 22, child: _error == null ? null : Text(_error!, style: const TextStyle(color: BibliotecaColors.danger))),
+            SizedBox(height: 22, child: _error == null ? null : Semantics(liveRegion: true, child: Text(_error!, style: TextStyle(color: p.danger)))),
             const Spacer(),
             for (final row in [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']])
               Row(children: [for (final d in row) key(d, onTap: () => _digit(d))]),
             Row(children: [
-              key('', icon: store.lockBiometric ? Icons.fingerprint : null, onTap: store.lockBiometric ? _bio : null),
+              key(store.lockBiometric ? 'Usar biometria' : '', icon: store.lockBiometric ? Icons.fingerprint : null, onTap: store.lockBiometric ? _bio : null),
               key('0', onTap: () => _digit('0')),
-              key('', icon: Icons.backspace_outlined, onTap: () => setState(() => _pin = _pin.isEmpty ? '' : _pin.substring(0, _pin.length - 1))),
+              key('Apagar o último número', icon: Icons.backspace_outlined, onTap: () => setState(() => _pin = _pin.isEmpty ? '' : _pin.substring(0, _pin.length - 1))),
             ]),
             const SizedBox(height: 8),
             SizedBox(width: double.infinity, child: FilledButton(onPressed: _pin.length >= 4 ? _submit : null, child: const Text('Desbloquear'))),

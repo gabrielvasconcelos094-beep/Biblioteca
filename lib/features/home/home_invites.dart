@@ -25,7 +25,7 @@ class FirstSteps extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             child: Row(children: [
-              Icon(i, size: 28, color: p.dark ? p.primaryLight : p.primary),
+              Icon(i, size: 28, color: p.accent),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -171,7 +171,7 @@ class GoalPromptCard extends StatelessWidget {
                   ),
                 ]),
                 const SizedBox(height: 8),
-                Text(text, style: const TextStyle(color: Colors.white70, height: 1.35)),
+                Text(text, style: TextStyle(color: context.pal.soft, height: 1.35)),
                 const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),

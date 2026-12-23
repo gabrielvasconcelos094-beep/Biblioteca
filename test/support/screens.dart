@@ -155,7 +155,11 @@ class Screens {
     }
   }
 
+  /// Conferência extra em cada tela do passeio.
+  Future<void> Function(WidgetTester t, String name)? onShot;
+
   Future<void> shot(WidgetTester t, String name) async {
+    await onShot?.call(t, name);
     if (!visual) return;
     final ctx = t.element(find.byType(Scaffold).first);
     // Uma imagem pedida durante o pump só avança com outro pump: esperar por

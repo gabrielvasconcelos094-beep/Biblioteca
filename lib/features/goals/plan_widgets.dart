@@ -106,7 +106,7 @@ class _PlanListEditorState extends State<PlanListEditor> {
         if (!live.contains(b.id)) b.id,
     ];
     final shown = ideas.take(_more ? ideas.length : 4).toList();
-    const small = TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.35);
+    final small = TextStyle(color: context.pal.soft, fontSize: 13.5, height: 1.35);
     final head = context.display(const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w600));
 
     return Column(
@@ -186,14 +186,14 @@ class _PlanListEditorState extends State<PlanListEditor> {
                       children: [
                         Icon(Icons.swap_vert, color: GoalColors.gold, size: 20),
                         SizedBox(width: 6),
-                        Text('Ordenar', style: TextStyle(color: GoalColors.gold, fontWeight: FontWeight.w600)),
+                        Text('Ordenar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                       ],
                     ),
                   ),
                 ),
             ],
           ),
-          if (live.length > 1) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Arraste para mudar a ordem. As datas acompanham.', style: small)),
+          if (live.length > 1) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Arraste para mudar a ordem. As datas acompanham.', style: small)),
           ReorderableListView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -223,8 +223,8 @@ class _PlanListEditorState extends State<PlanListEditor> {
           const SizedBox(height: 20),
           Text('Sugestões da sua biblioteca', style: head),
           if (live.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 2),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
               child: Text('Sem lista também funciona: o plano conta qualquer livro que você terminar.', style: small),
             ),
           const SizedBox(height: 8),
@@ -243,13 +243,13 @@ class _PlanListEditorState extends State<PlanListEditor> {
             children: [
               if (!_more && ideas.length > shown.length)
                 TextButton(
-                  style: TextButton.styleFrom(foregroundColor: GoalColors.gold),
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
                   onPressed: () => setState(() => _more = true),
                   child: const Text('Mais sugestões'),
                 ),
               if (free > 1 && ideas.length > 1)
                 TextButton(
-                  style: TextButton.styleFrom(foregroundColor: GoalColors.gold),
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
                   onPressed: () {
                     final add = [for (final x in ideas.take(free)) x.book.id];
                     _replace([...live, ...add], '${plural(add.length, 'livro entrou', 'livros entraram')} na lista.');
@@ -289,7 +289,7 @@ class _IdeaRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, height: 1.25),
                 ),
-                Text(idea.why, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.3)),
+                Text(idea.why, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: context.pal.soft, fontSize: 13.5, height: 1.3)),
               ],
             ),
           ),
@@ -394,7 +394,7 @@ class _RouteRow extends StatelessWidget {
             width: 22,
             child: Text(
               '${index + 1}',
-              style: const TextStyle(color: GoalColors.gold, fontWeight: FontWeight.w800),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
             ),
           ),
           CoverImage(e.book, width: 34, radius: 4),
@@ -409,7 +409,7 @@ class _RouteRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                 ),
-                Text(sub, style: const TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.3)),
+                Text(sub, style: TextStyle(color: context.pal.soft, fontSize: 13.5, height: 1.3)),
               ],
             ),
           ),
@@ -516,7 +516,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
                 hintText: 'Buscar por título ou autor',
-                hintStyle: const TextStyle(color: Colors.white54),
+                hintStyle: TextStyle(color: p.soft),
                 prefixIcon: const Icon(Icons.search, color: Colors.white70),
                 filled: true,
                 fillColor: Colors.white.withValues(alpha: .08),
@@ -574,7 +574,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
                                 ? 'Nenhum livro aqui.'
                                 : 'Nenhum livro com “${_q.text.trim()}” na sua biblioteca.',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.white70, height: 1.4),
+                            style: TextStyle(color: context.pal.soft, height: 1.4),
                           ),
                           const SizedBox(height: 16),
                           _DarkButton(
@@ -599,9 +599,9 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
                             'Buscar “${_q.text.trim()}” na internet',
                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                           ),
-                          subtitle: const Text(
+                          subtitle: Text(
                             'Para livros que ainda não estão na biblioteca',
-                            style: TextStyle(color: Colors.white60, fontSize: 12.5),
+                            style: TextStyle(color: p.soft, fontSize: 12.5),
                           ),
                         );
                       }
@@ -622,7 +622,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
                             if ((b.pageCount ?? 0) > 0) plural(b.pageCount!, 'página', 'páginas') else 'Sem número de páginas',
                             if (st == BookStatus.reading || st == BookStatus.paused) 'na página ${s.currentPage(b)}' else statusLabel(st).toLowerCase(),
                           ].join(', '),
-                          style: const TextStyle(color: Colors.white70, fontSize: 13.5),
+                          style: TextStyle(color: context.pal.soft, fontSize: 13.5),
                         ),
                         trailing: AnimatedContainer(
                           duration: const Duration(milliseconds: 160),
@@ -664,7 +664,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
                         ),
                         Text(
                           _sel.isEmpty ? 'Toque nos que quer ler' : '${fmtN(sum.pages)} páginas, ${sum.perDay} por dia',
-                          style: const TextStyle(color: Colors.white70, fontSize: 13),
+                          style: TextStyle(color: context.pal.soft, fontSize: 13),
                         ),
                       ],
                     ),

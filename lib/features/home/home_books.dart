@@ -153,7 +153,7 @@ class _ReadingCard extends StatelessWidget {
     final total = b.pageCount;
     final speed = speedFor(s, b, fallback: store.pagesPerHour);
     final running = store.timer?.bookId == b.id;
-    final accent = p.dark ? p.primaryLight : p.primary;
+    final accent = p.accent;
     final r = s.latestRead(b.id);
     final day = r == null || !isKnownDate(r.startedAt) ? null : daysBetween(r.startedAt, now) + 1;
     final left = total == null ? null : total - page;
@@ -215,7 +215,7 @@ class _ReadingCard extends StatelessWidget {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(4),
                         child: LinearProgressIndicator(
-                            value: s.progress(b), minHeight: 7, backgroundColor: p.muted.withValues(alpha: .2), color: accent),
+                            value: s.progress(b), minHeight: 7, backgroundColor: p.muted.withValues(alpha: .2), color: p.mark),
                       ),
                       const SizedBox(height: 7),
                     ],
@@ -457,7 +457,7 @@ class ShortLists extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 14, 8),
               child: Row(children: [
-                Icon(icon, size: 21, color: p.dark ? p.primaryLight : p.primary),
+                Icon(icon, size: 21, color: p.accent),
                 const SizedBox(width: 14),
                 Expanded(child: Text(label, style: TextStyle(color: p.text, fontSize: 15.5))),
                 FannedCovers(l.take(3).toList(), width: 24),

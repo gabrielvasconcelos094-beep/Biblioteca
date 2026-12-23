@@ -40,7 +40,7 @@ class TodayCard extends StatelessWidget {
     final need = plan == null || !plan.started || plan.finished || plan.restToday ? 0 : plan.neededPerDay;
     const names = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
     const full = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
-    final accent = p.dark ? p.primaryLight : p.primary;
+    final accent = p.accent;
     final readToday = days.contains(dayOf(now));
 
     return SoftCard(
@@ -123,7 +123,7 @@ class _Meter extends StatelessWidget {
             value: (value / target).clamp(0.0, 1.0),
             minHeight: 6,
             backgroundColor: p.muted.withValues(alpha: .2),
-            color: done ? BibliotecaColors.ok : (p.dark ? p.primaryLight : p.primary),
+            color: done ? BibliotecaColors.ok : p.mark,
           ),
         ),
       ],
@@ -148,7 +148,7 @@ class YearCard extends StatelessWidget {
     final pace = g == null ? null : goalPace(s, year, g.books, now);
     final months = [for (var m = 1; m <= 12; m++) totals(s, DateRange.month(year, m)).books];
     final top = months.reduce(math.max);
-    final accent = p.dark ? p.primaryLight : p.primary;
+    final accent = p.mark;
     final yearDays = daysBetween(DateTime(year), DateTime(year + 1));
     final passed = daysBetween(DateTime(year), now) + 1;
 
@@ -259,7 +259,7 @@ class MonthCard extends StatelessWidget {
     final total = v.fold<int>(0, (a, b) => a + b);
     final active = v.where((x) => x > 0).length;
     final top = v.reduce(math.max);
-    final accent = p.dark ? p.primaryLight : p.primary;
+    final accent = p.mark;
     final name = toBeginningOfSentenceCase(DateFormat.MMMM('pt_BR').format(now));
     return SoftCard(
       onTap: () => _open(context, const CalendarPage()),

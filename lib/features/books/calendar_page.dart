@@ -105,8 +105,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                   style: context.display(const TextStyle(color: Colors.white, fontSize: 26, height: 1.1, fontWeight: FontWeight.w600))),
                             ),
                             Row(mainAxisSize: MainAxisSize.min, children: [
-                              Text('${month.year}', style: const TextStyle(color: Colors.white70, fontSize: 14)),
-                              const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 20),
+                              Text('${month.year}', style: TextStyle(color: p.soft, fontSize: 14)),
+                              Icon(Icons.arrow_drop_down, color: p.soft, size: 20),
                             ]),
                           ]),
                         ),

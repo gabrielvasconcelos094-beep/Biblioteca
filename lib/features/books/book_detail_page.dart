@@ -236,7 +236,7 @@ class _Header extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color.lerp(ink, Colors.white, .12)!, ink, Color.lerp(ink, Colors.black, .18)!],
+          colors: [Color.lerp(ink, Colors.white, .07)!, ink, Color.lerp(ink, Colors.black, .18)!],
         ),
       ),
       child: Padding(
@@ -471,7 +471,7 @@ class _NowPanel extends StatelessWidget {
                   value: s.progress(book),
                   minHeight: 9,
                   backgroundColor: p.muted.withValues(alpha: .2),
-                  color: p.primary,
+                  color: p.mark,
                 ),
               ),
             ),
@@ -636,7 +636,7 @@ class _PlanMembership extends StatelessWidget {
       rows.add(
         SwitchListTile(
           dense: true,
-          secondary: Icon(Icons.route, color: p.dark ? p.primaryLight : p.primary),
+          secondary: Icon(Icons.route, color: p.accent),
           title: Text('Na meta de $y', style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(sub),
           value: inList,

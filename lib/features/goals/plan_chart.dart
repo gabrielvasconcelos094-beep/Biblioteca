@@ -25,7 +25,7 @@ class _PlanChartState extends State<PlanChart> {
   Widget build(BuildContext context) {
     final p = context.pal;
     final plan = widget.plan;
-    final line = p.dark ? p.primaryLight : p.primary;
+    final line = p.mark;
     final span = daysBetween(plan.start, plan.end);
     final today = plan.cumulative.length - 1;
     final d = (_day ?? today).clamp(0, span - 1);

@@ -207,7 +207,7 @@ class _PageSheetState extends State<PageSheet> {
                     if (diff > 0) '$diff ${diff == 1 ? 'nova' : 'novas'}' else if (diff < 0) 'volta ${-diff}',
                   ].join(', '),
             textAlign: TextAlign.center,
-            style: TextStyle(color: overshoot ? BibliotecaColors.danger : p.muted),
+            style: TextStyle(color: overshoot ? p.danger : p.muted),
           ),
           if (total != null && total > 0)
             Slider(

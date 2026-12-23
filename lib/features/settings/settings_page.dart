@@ -30,7 +30,7 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     Widget tile(IconData i, String t, String sub, Widget page) => ListTile(
-          leading: Icon(i, color: p.primary),
+          leading: Icon(i, color: p.accent),
           title: Text(t),
           subtitle: Text(sub),
           trailing: const Icon(Icons.chevron_right),
@@ -348,6 +348,7 @@ class LockSettings extends StatefulWidget {
 }
 
 class _LockSettingsState extends State<LockSettings> {
+  static const _graces = {0: 'Na hora', 15: 'Depois de 15 segundos', 60: 'Depois de 1 minuto', 300: 'Depois de 5 minutos'};
   bool? _bioAvailable;
 
   @override
@@ -367,7 +368,7 @@ class _LockSettingsState extends State<LockSettings> {
     return _page('Bloqueio', [
       SwitchListTile(
         title: const Text('Proteger com senha'),
-        subtitle: const Text('Pede a senha ao abrir o app e ao voltar de outro app'),
+        subtitle: const Text('Pede a senha ao abrir o app e ao voltar para ele'),
         value: store.lockEnabled,
         onChanged: (on) async {
           if (!on) {
@@ -378,6 +379,26 @@ class _LockSettingsState extends State<LockSettings> {
         },
       ),
       if (store.lockEnabled) ...[
+        ListTile(
+          title: const Text('Ao voltar, pedir a senha'),
+          subtitle: Text(_graces[store.lockGrace] ?? 'Depois de ${store.lockGrace} segundos'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            final pick = await showDialog<int>(
+              context: context,
+              builder: (ctx) => SimpleDialog(title: const Text('Ao voltar, pedir a senha'), children: [
+                RadioGroup<int>(
+                  groupValue: store.lockGrace,
+                  onChanged: (v) => Navigator.of(ctx).pop(v),
+                  child: Column(children: [
+                    for (final e in _graces.entries) RadioListTile<int>(value: e.key, title: Text(e.value)),
+                  ]),
+                ),
+              ]),
+            );
+            if (pick != null) await store.putSetting('lock_grace', '$pick');
+          },
+        ),
         ListTile(
           title: const Text('Alterar senha'),
           trailing: const Icon(Icons.chevron_right),

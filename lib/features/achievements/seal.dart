@@ -70,7 +70,7 @@ class MedalSeal extends StatelessWidget {
           progress: progress,
           blank: p.sunken,
           line: p.muted.withValues(alpha: .45),
-          arc: p.dark ? p.primaryLight : p.primary,
+          arc: p.mark,
         ),
         child: Padding(
           padding: EdgeInsets.all(size * .23),

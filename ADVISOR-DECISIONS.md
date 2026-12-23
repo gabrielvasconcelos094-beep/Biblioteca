@@ -230,6 +230,7 @@ Somente consultas **realmente feitas** constam aqui.
 | Sem chave, a API do Google Books é **pulada** (a cota anônima é zero, visto na resposta de erro em 2026-12-23) e o catálogo antigo do Google entra no lugar; com chave, ela é conferida antes de salvar e, se for recusada, sai de uso sozinha | Insistir numa cota zero só atrasa a leitura |
 | Página "Fontes de dados" testa cada catálogo ao abrir, com um livro conhecido de cada um | "Não achei o livro" e "a fonte caiu" são problemas diferentes, e a pessoa precisa distinguir |
 | Completar uma ficha que já existe: o vazio vem marcado, o diferente **nunca** é trocado sem a pessoa marcar, e dá para desfazer | A ficha pode ter sido corrigida à mão |
+| Os nomes que já estão na biblioteca só mudam de autor para tradução **depois de a pessoa conferir**, livro a livro, com desfazer | A regra acerta quase sempre, e "quase" não basta para mexer sozinha no que já está guardado |
 | Editar um livro sem idioma não preenche o idioma padrão | Quem não viu o campo não o escolheu, e o erro iria para as estatísticas por idioma |
 
 ### Dados dos livros, conferidos com a internet de verdade
@@ -284,9 +285,21 @@ Somente consultas **realmente feitas** constam aqui.
 | Edições repetidas dentro do arquivo importado entram como um livro só, com as leituras das duas | A mesma obra marcada duas vezes no Bookmory dobrava os números |
 | Um pedido antigo de abertura (atalho, widget) não reabre a tela quando o Android recria o app | Voltar ao app abria o leitor sem ninguém pedir |
 | Importação reconhece o arquivo **pelo conteúdo** (Bookmory, Goodreads, CSV, cópia da Biblioteca), mostra o que vai entrar e dá para desfazer | O nome do arquivo não diz nada |
+| A planilha exportada fala português, usa ponto e vírgula e vírgula decimal, e o ISBN entra como texto | É assim que o Excel em português abre sem estragar: com vírgulas vinha tudo numa coluna, e o ISBN virava 9,78E+12 |
+| Exportar também guarda direto em Downloads | No emulador, nenhum app aceitava o arquivo, e a folha de compartilhar era um beco sem saída |
+| A pessoa escolhe quando a senha é pedida de novo: na hora, ou depois de 15 segundos, 1 ou 5 minutos; a tela trava antes de voltar a aparecer | Havia uma folga fixa de 15 segundos que a configuração não contava |
 | Depois de 5 senhas erradas, 30 segundos de espera, só na memória | Atrasa tentativas sem poder trancar a pessoa para sempre fora dos próprios dados |
+
+### Leitura da tela
+| Decisão | Por quê |
+|---|---|
+| Cada paleta tem uma versão de texto da sua cor, calculada para dar 4,5:1 na superfície mais difícil; barras e traços continuam na cor original | Medido: no tema padrão, o cinza direto no fundo bege dava 3,3:1 e o petróleo, 2,9:1. O matiz fica, e só muda o tom onde precisa |
+| A cor tirada da capa escurece até o texto branco se ler | Uma capa amarela dava um cabeçalho em que o nome do autor sumia |
+| No "Preto total", o cabeçalho é quase preto | Uma faixa azul acesa desmentia o nome |
+| As estrelas aceitam arrastar o dedo, só gravam ao soltar e são um controle de ajustar para o leitor de tela | Antes, tocar nelas para rolar a página mudava a nota, e quem usa o TalkBack não conseguia avaliar |
 
 ### Conferência
 | Decisão | Por quê |
 |---|---|
 | As imagens de referência antigas (`test/goldens/`) saíram; entrou um passeio que abre **todas** as telas (`tour_test`) e outro com letra grande (`large_text_test`) | As 49 imagens envelheciam a cada mudança e só cobriam parte das telas; o passeio falha quando uma tela quebra ou transborda |
+| O mesmo passeio confere se tudo o que se toca tem nome, e as paletas têm teste de contraste (`theme_test`) | Um botão mudo ou um texto apagado não quebra nada, então ninguém percebe |

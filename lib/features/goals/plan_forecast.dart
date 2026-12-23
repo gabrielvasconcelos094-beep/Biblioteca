@@ -193,7 +193,7 @@ class ReadingDaysPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final accent = onDark ? BibliotecaColors.secondary : (p.dark ? p.primaryLight : p.primary);
+    final accent = onDark ? BibliotecaColors.secondary : p.mark;
     return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
       for (var d = 1; d <= 7; d++)
         Builder(builder: (_) {
@@ -226,7 +226,7 @@ class ReadingDaysPicker extends StatelessWidget {
                       textScaler: TextScaler.noScaling,
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: on ? inkOn(accent) : (onDark ? Colors.white70 : p.muted),
+                        color: on ? inkOn(accent) : (onDark ? p.soft : p.muted),
                       ),
                     ),
                   ),
@@ -257,7 +257,7 @@ class _Preset extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final accent = p.dark ? p.primaryLight : p.primary;
+    final accent = p.mark;
     return Semantics(
       button: true,
       selected: on,

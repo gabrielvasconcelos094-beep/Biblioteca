@@ -503,7 +503,7 @@ class _ShelfScanReviewState extends State<ShelfScanReview> {
                         padding: EdgeInsets.zero,
                         child: Column(children: [
                           ListTile(
-                            leading: Icon(Icons.shelves, color: p.primary),
+                            leading: Icon(Icons.shelves, color: p.accent),
                             title: Text(sh == null ? 'Sem lugar definido' : shelfName(s, sh)),
                             subtitle: Text(sh == null ? 'Escolha a prateleira para o Localizador achar cada um' : 'Entram na ordem abaixo'),
                             trailing: const Icon(Icons.expand_more),
@@ -511,7 +511,7 @@ class _ShelfScanReviewState extends State<ShelfScanReview> {
                           ),
                           if (fresh.isNotEmpty)
                             SwitchListTile(
-                              secondary: Icon(Icons.done_all, color: p.primary),
+                              secondary: Icon(Icons.done_all, color: p.accent),
                               title: Text(fresh.length == 1 ? 'Já li o livro novo' : 'Já li os ${fresh.length} livros novos'),
                               subtitle: const Text('Ou marque um a um, no sinal ao lado de cada livro'),
                               value: allRead,
@@ -631,14 +631,14 @@ class _ShelfScanReviewState extends State<ShelfScanReview> {
                 Text(scannedTitle(scan.store, b),
                     maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w600, height: 1.2)),
                 if (facts.isNotEmpty) Text(facts, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: 13)),
-                if (note != null) Text(note, style: TextStyle(color: p.primary, fontSize: 13, height: 1.3)),
+                if (note != null) Text(note, style: TextStyle(color: p.accent, fontSize: 13, height: 1.3)),
               ]),
             ),
             if (b.bookId == null)
               IconButton(
                 tooltip: b.read ? 'Entra como lido' : 'Marcar como lido',
                 onPressed: () => scan.setRead([b], !b.read),
-                icon: Icon(b.read ? Icons.check_circle : Icons.check_circle_outline, color: b.read ? p.primary : p.muted),
+                icon: Icon(b.read ? Icons.check_circle : Icons.check_circle_outline, color: b.read ? p.accent : p.muted),
               ),
             ReorderableDragStartListener(
               index: i,

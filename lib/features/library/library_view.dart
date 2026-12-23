@@ -511,7 +511,7 @@ class BookLine extends StatelessWidget {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(3),
                         child: LinearProgressIndicator(
-                            value: s.progress(b), minHeight: 4, color: p.dark ? p.primaryLight : p.primary, backgroundColor: p.muted.withValues(alpha: .2)),
+                            value: s.progress(b), minHeight: 4, color: p.mark, backgroundColor: p.muted.withValues(alpha: .2)),
                       ),
                     ),
                 ]),

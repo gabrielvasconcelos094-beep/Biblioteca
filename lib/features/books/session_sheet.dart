@@ -127,7 +127,7 @@ class _SessionSheetState extends State<_SessionSheet> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Text(_error!, style: TextStyle(color: p.dark ? const Color(0xFFFF9E94) : BibliotecaColors.danger)),
+              child: Text(_error!, style: TextStyle(color: p.danger)),
             ),
           const SizedBox(height: 16),
           FilledButton(onPressed: _save, child: const Text('Registrar sessão')),

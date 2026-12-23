@@ -139,7 +139,7 @@ class _PlanCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(text, style: const TextStyle(color: Colors.white70, height: 1.35)),
+          Text(text, style: TextStyle(color: context.pal.soft, height: 1.35)),
           const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -299,7 +299,7 @@ class _CurrentGoal extends StatelessWidget {
               value: v,
               minHeight: 8,
               backgroundColor: p.muted.withValues(alpha: .18),
-              color: v >= 1 ? BibliotecaColors.ok : (p.dark ? p.primaryLight : p.primary),
+              color: v >= 1 ? BibliotecaColors.ok : p.mark,
             ),
           ),
         ],
@@ -397,7 +397,7 @@ class _HistoryRow extends StatelessWidget {
       onTap: onTap,
       leading: CircleAvatar(
         backgroundColor: ok ? BibliotecaColors.ok.withValues(alpha: .15) : p.muted.withValues(alpha: .12),
-        child: Icon(ok ? Icons.emoji_events : Icons.flag_outlined, color: ok ? BibliotecaColors.ok : p.muted),
+        child: Icon(ok ? Icons.emoji_events : Icons.flag_outlined, color: ok ? p.ok : p.muted),
       ),
       title: Text('${goal.year}', style: const TextStyle(fontWeight: FontWeight.w800)),
       subtitle: Column(
@@ -466,7 +466,7 @@ Future<void> maybeCelebrateYearGoal(BuildContext context) async {
                     Text(
                       '${goal.books} livros em ${goal.year}. Divirta-se lendo o restante do ano.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white70, height: 1.35),
+                      style: TextStyle(color: context.pal.soft, height: 1.35),
                     ),
                     const SizedBox(height: 20),
                     FilledButton(

@@ -14,13 +14,31 @@ abstract final class BibliotecaColors {
   static const danger = Color(0xFFC0463B);
 }
 
+/// Contraste WCAG entre duas cores opacas, de 1 a 21.
+double contrastOf(Color a, Color b) {
+  final x = a.computeLuminance(), y = b.computeLuminance();
+  return x > y ? (x + .05) / (y + .05) : (y + .05) / (x + .05);
+}
+
+/// [c] no mesmo matiz, escurecida ou clareada só até se ler bem sobre [on].
+Color legible(Color c, Color on, [double min = 4.5]) {
+  final h = HSLColor.fromColor(c);
+  final step = on.computeLuminance() > .18 ? -.01 : .01;
+  var out = c;
+  for (var l = h.lightness + step; contrastOf(out, on) < min && l > 0 && l < 1; l += step) {
+    out = h.withLightness(l).toColor();
+  }
+  return out;
+}
+
 /// Paleta completa de um tema; os widgets leem `context.pal`.
 ///
-/// Regra das paletas (conferida por contraste WCAG): texto branco sobre
-/// [primary] ≥ 4,5:1; [primary] sobre [card] ≥ 3:1 (ícones e rótulos em
-/// negrito); [text] sobre [background] ≥ 7:1; [muted] sobre [card] ≥ 4,5:1.
-/// Nos temas escuros a cor principal é de tom médio (não pastel) para o texto
-/// branco continuar legível sobre ela.
+/// Regra das paletas (contraste WCAG, conferida em `test/theme_test.dart`):
+/// texto branco sobre [primary] ≥ 4,5:1; [primary] sobre [card] ≥ 3:1 (barras e
+/// traços); [text] ≥ 7:1 e [muted] ≥ 4,5:1 tanto no cartão quanto direto no
+/// fundo. Cor do tema em texto e ícone é sempre [accent], nunca [primary]. Nos
+/// temas escuros a cor principal é de tom médio (não pastel) para o texto branco
+/// continuar legível sobre ela.
 class AppPalette extends ThemeExtension<AppPalette> {
   final String id;
   final String name;
@@ -52,6 +70,27 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   /// Texto e ícones sobre [primary] (cabeçalhos, botões, aba ativa).
   Color get onPrimary => Colors.white;
+
+  static final _known = Expando<_Inks>();
+  _Inks get _inks => _known[this] ??= _Inks(this);
+
+  /// A cor do tema em barras, traços e preenchimentos sobre o papel.
+  Color get mark => dark ? primaryLight : primary;
+
+  /// A cor do tema em texto e ícones sobre o papel.
+  Color get accent => _inks.accent;
+
+  /// Texto de apoio sobre a cor do tema: o branco mais suave que ainda se lê.
+  Color get soft => _inks.soft;
+
+  /// Erros e o que não dá para desfazer.
+  Color get danger => _inks.danger;
+
+  /// Deu certo, concluído.
+  Color get ok => _inks.ok;
+
+  /// Pede atenção, sem ser erro.
+  Color get warn => _inks.warn;
 
   /// Fundo de campos e trilhos (um degrau entre o fundo e o cartão).
   Color get sunken => Color.lerp(card, background, dark ? .55 : .45)!;
@@ -86,6 +125,29 @@ class AppPalette extends ThemeExtension<AppPalette> {
   }
 }
 
+/// As cores de texto de uma paleta, calculadas uma vez: a superfície mais difícil
+/// (o fundo nos claros, o cartão nos escuros) decide o tom.
+class _Inks {
+  final Color accent, soft, danger, ok, warn;
+  factory _Inks(AppPalette p) {
+    final paper = p.dark ? p.card : p.background;
+    var soft = Colors.white;
+    for (var a = .95; a >= .69; a -= .05) {
+      final c = Color.lerp(p.primary, Colors.white, a)!;
+      if (contrastOf(c, p.primary) < 4.5) break;
+      soft = c;
+    }
+    return _Inks._(
+      accent: legible(p.mark, paper),
+      soft: soft,
+      danger: legible(p.dark ? const Color(0xFFFF9E94) : BibliotecaColors.danger, paper),
+      ok: legible(p.dark ? const Color(0xFF7FD1A6) : BibliotecaColors.ok, paper),
+      warn: legible(p.dark ? const Color(0xFFE3B45C) : const Color(0xFFA06F12), paper),
+    );
+  }
+  const _Inks._({required this.accent, required this.soft, required this.danger, required this.ok, required this.warn});
+}
+
 const kPalettes = <AppPalette>[
   // ── claros ──
   // Padrão: azul-petróleo sobre bege (cores amostradas das capturas de tela do usuário).
@@ -93,7 +155,7 @@ const kPalettes = <AppPalette>[
     id: 'teal', name: 'Verde-azulado', note: 'O padrão: tecido petróleo sobre papel kraft', dark: false,
     primary: Color(0xFF008081), primaryDark: Color(0xFF006566), primaryLight: Color(0xFF33999A),
     secondary: Color(0xFFF3C11D), background: Color(0xFFD6C7B0), card: Color(0xFFF9F8F6),
-    text: Color(0xFF2F2F2F), muted: Color(0xFF6A6A6A),
+    text: Color(0xFF2F2F2F), muted: Color(0xFF56534E),
   ),
   AppPalette(
     id: 'classic', name: 'Azul clássico', note: 'Capa de caderno escolar', dark: false,
@@ -105,7 +167,7 @@ const kPalettes = <AppPalette>[
     id: 'sepia', name: 'Sépia', note: 'Couro marrom e papel envelhecido', dark: false,
     primary: Color(0xFF7B4B2A), primaryDark: Color(0xFF5C361D), primaryLight: Color(0xFF95653F),
     secondary: Color(0xFFD9A441), background: Color(0xFFEADFCB), card: Color(0xFFFBF7EE),
-    text: Color(0xFF2E241C), muted: Color(0xFF75675A),
+    text: Color(0xFF2E241C), muted: Color(0xFF6D6054),
   ),
   AppPalette(
     id: 'forest', name: 'Floresta', note: 'Encadernação verde-musgo', dark: false,
@@ -117,7 +179,7 @@ const kPalettes = <AppPalette>[
     id: 'ocean', name: 'Oceano', note: 'Azul-marinho de atlas antigo', dark: false,
     primary: Color(0xFF1F5F8B), primaryDark: Color(0xFF154666), primaryLight: Color(0xFF3B7AA6),
     secondary: Color(0xFFF2B134), background: Color(0xFFDCE7EF), card: Color(0xFFF7FAFC),
-    text: Color(0xFF1B2731), muted: Color(0xFF59697A),
+    text: Color(0xFF1B2731), muted: Color(0xFF576778),
   ),
   AppPalette(
     id: 'bordeaux', name: 'Bordô', note: 'Clássicos de lombada vinho', dark: false,
@@ -147,7 +209,7 @@ const kPalettes = <AppPalette>[
     id: 'graphite', name: 'Grafite', note: 'Lápis, régua e caderno quadriculado', dark: false,
     primary: Color(0xFF46525E), primaryDark: Color(0xFF333C45), primaryLight: Color(0xFF5E6B78),
     secondary: Color(0xFFE3A33B), background: Color(0xFFE4E6E9), card: Color(0xFFFAFAFB),
-    text: Color(0xFF1E2226), muted: Color(0xFF646C74),
+    text: Color(0xFF1E2226), muted: Color(0xFF5F676F),
   ),
   // ── escuros ──
   AppPalette(
@@ -158,7 +220,7 @@ const kPalettes = <AppPalette>[
   ),
   AppPalette(
     id: 'lamp', name: 'Abajur', note: 'Luz âmbar sobre a página', dark: true,
-    primary: Color(0xFFA8692A), primaryDark: Color(0xFF85511E), primaryLight: Color(0xFFE0A458),
+    primary: Color(0xFFA66729), primaryDark: Color(0xFF85511E), primaryLight: Color(0xFFE0A458),
     secondary: Color(0xFF8FB8A8), background: Color(0xFF1B1712), card: Color(0xFF27211A),
     text: Color(0xFFF1E8DC), muted: Color(0xFFA89C8C),
   ),
@@ -242,6 +304,8 @@ ThemeData buildTheme([AppPalette? palette, bool serifTitles = true]) {
     onSurfaceVariant: p.muted,
     outline: p.muted,
     outlineVariant: p.hairline,
+    error: p.danger,
+    onError: p.dark ? const Color(0xFF1E1A16) : Colors.white,
   );
   final base = ThemeData(useMaterial3: true, brightness: p.dark ? Brightness.dark : Brightness.light);
   TextStyle? d(TextStyle? s) => display == null ? s : s?.copyWith(fontFamily: display);
@@ -303,13 +367,13 @@ ThemeData buildTheme([AppPalette? palette, bool serifTitles = true]) {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: p.dark ? p.primaryLight : p.primary,
-        side: BorderSide(color: (p.dark ? p.primaryLight : p.primary).withValues(alpha: .6)),
+        foregroundColor: p.accent,
+        side: BorderSide(color: p.accent.withValues(alpha: .6)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: p.dark ? p.primaryLight : p.primary),
+      style: TextButton.styleFrom(foregroundColor: p.accent),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
@@ -319,14 +383,14 @@ ThemeData buildTheme([AppPalette? palette, bool serifTitles = true]) {
     ),
     radioTheme: RadioThemeData(
       fillColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? (p.dark ? p.primaryLight : p.primary) : p.muted),
+          (s) => s.contains(WidgetState.selected) ? p.accent : p.muted),
     ),
-    progressIndicatorTheme: ProgressIndicatorThemeData(color: p.dark ? p.primaryLight : p.primary),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: p.mark),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: p.card,
       labelStyle: TextStyle(color: p.muted),
-      floatingLabelStyle: TextStyle(color: p.dark ? p.primaryLight : p.primary),
+      floatingLabelStyle: TextStyle(color: p.accent),
       // Preenchido com o rótulo por dentro (com contorno, ele ficaria em cima da borda).
       border: UnderlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
     ),
@@ -344,11 +408,11 @@ ThemeData buildTheme([AppPalette? palette, bool serifTitles = true]) {
       side: BorderSide(color: p.hairline),
       shape: const StadiumBorder(),
       labelStyle: textTheme.labelLarge!.copyWith(color: p.text, fontSize: 13.5, fontWeight: FontWeight.w500),
-      iconTheme: IconThemeData(color: p.dark ? p.primaryLight : p.primary, size: 18),
+      iconTheme: IconThemeData(color: p.accent, size: 18),
       deleteIconColor: p.text,
     ),
-    badgeTheme: BadgeThemeData(backgroundColor: p.dark ? p.primaryLight : p.primary, textColor: Colors.white),
-    listTileTheme: ListTileThemeData(iconColor: p.dark ? p.primaryLight : p.primary, textColor: p.text),
+    badgeTheme: BadgeThemeData(backgroundColor: p.primary, textColor: Colors.white),
+    listTileTheme: ListTileThemeData(iconColor: p.accent, textColor: p.text, selectedColor: p.accent),
     dividerTheme: DividerThemeData(color: p.hairline),
   );
 }

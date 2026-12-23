@@ -97,7 +97,7 @@ class _ThemeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final ring = p.dark ? p.primaryLight : p.primary;
+    final ring = p.mark;
     return Semantics(
       button: true,
       selected: selected,

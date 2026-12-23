@@ -107,7 +107,7 @@ class _Export extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 12, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: make == null ? p.muted : p.primary),
+          Icon(icon, color: make == null ? p.muted : p.accent),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

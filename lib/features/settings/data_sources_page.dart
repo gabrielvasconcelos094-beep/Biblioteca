@@ -203,7 +203,7 @@ class _SourceRow extends StatelessWidget {
     final p = context.pal;
     final t = test;
     final base = t?.answer.color ?? p.muted;
-    final color = p.dark && t?.answer.color != null ? Color.lerp(base, Colors.white, .35)! : base;
+    final color = legible(base, p.dark ? p.card : p.background);
     return MergeSemantics(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 11),
@@ -248,7 +248,7 @@ class _KeyCard extends StatelessWidget {
     final p = context.pal;
     final has = (google.currentKey ?? '').isNotEmpty;
     final trouble = google.refusal;
-    final accent = p.dark ? p.primaryLight : p.primary;
+    final accent = p.accent;
     final (icon, title, body) = switch ((has, trouble)) {
       (false, _) => (
           Icons.key_outlined,
@@ -264,7 +264,7 @@ class _KeyCard extends StatelessWidget {
     };
     return SoftCard(
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: trouble == null ? accent : BibliotecaColors.danger, size: 26),
+        Icon(icon, color: trouble == null ? accent : p.danger, size: 26),
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -306,7 +306,7 @@ class GoogleKeyHint extends StatelessWidget {
     final refused = google.refusal != null;
     if (!refused && store.setting(_off) == '1') return const SizedBox.shrink();
     final p = context.pal;
-    final accent = p.dark ? p.primaryLight : p.primary;
+    final accent = p.accent;
     return Container(
       margin: margin,
       padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
@@ -424,7 +424,7 @@ class _GoogleKeyPageState extends State<GoogleKeyPage> {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(
               width: 34,
-              child: Text('$n', style: context.display(TextStyle(fontSize: 26, height: 1.05, fontWeight: FontWeight.w600, color: p.dark ? p.primaryLight : p.primary))),
+              child: Text('$n', style: context.display(TextStyle(fontSize: 26, height: 1.05, fontWeight: FontWeight.w600, color: p.accent))),
             ),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

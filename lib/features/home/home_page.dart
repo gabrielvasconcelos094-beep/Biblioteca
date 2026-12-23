@@ -133,7 +133,7 @@ class _HomePageState extends State<HomePage> {
                           style: context.display(const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w600, height: 1.15))),
                       Text(
                         toBeginningOfSentenceCase(DateFormat("EEEE, d 'de' MMMM", 'pt_BR').format(now)),
-                        style: const TextStyle(color: Colors.white70, fontSize: 14),
+                        style: TextStyle(color: context.pal.soft, fontSize: 14),
                       ),
                     ]),
                   ),

@@ -102,4 +102,68 @@ void main() {
     expect(find.text('segredo'), findsOneWidget);
     await s.close(t);
   });
+
+  testWidgets('ao voltar: 15 segundos de folga, ou na hora se a pessoa escolher', (t) async {
+    final s = await Screens.open(t, sample: false);
+    await t.runAsync(() => LockService(s.store).setPin('4321'));
+    await t.runAsync(s.store.reload);
+    await s.show(t, const LockSettings());
+    expect(find.text('Depois de 15 segundos'), findsOneWidget);
+    await t.tap(find.text('Ao voltar, pedir a senha'));
+    await s.settle(t, 3);
+    await t.tap(find.text('Na hora'));
+    await s.settle(t, 4);
+    await t.runAsync(s.store.reload);
+    expect(s.store.lockGrace, 0);
+    await s.close(t);
+
+    Future<void> go(List<AppLifecycleState> way) async {
+      for (final x in way) {
+        t.binding.handleAppLifecycleStateChanged(x);
+      }
+      await t.pump();
+    }
+
+    const out = [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused];
+    Future<void> unlock() async {
+      for (final d in '4321'.split('')) {
+        await t.tap(find.text(d));
+        await t.pump();
+      }
+      await t.tap(find.text('Desbloquear'));
+      await t.pump();
+    }
+
+    await s.show(t, const LockGate(child: Scaffold(body: Text('segredo'))));
+    await unlock();
+    expect(find.text('segredo'), findsOneWidget);
+    await go(out);
+    await go([AppLifecycleState.hidden, AppLifecycleState.inactive]);
+    expect(find.text('Digite a senha'), findsOneWidget, reason: 'já coberto antes de o app voltar à frente');
+    await go([AppLifecycleState.resumed]);
+    await unlock();
+    expect(find.text('segredo'), findsOneWidget);
+
+    // Com a folga, uma ida rápida a outro app não pede nada.
+    await t.runAsync(() async {
+      await s.store.putSetting('lock_grace', '15');
+      await s.store.reload();
+    });
+    await t.pump();
+    await go(out);
+    await go([AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    expect(find.text('segredo'), findsOneWidget);
+
+    // Escolher uma foto abre outro app, mas faz parte do uso: não trava.
+    await t.runAsync(() async {
+      await s.store.putSetting('lock_grace', '0');
+      await s.store.reload();
+    });
+    await LockGate.whileExternal(() async {
+      await go(out);
+      await go([AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    });
+    expect(find.text('segredo'), findsOneWidget);
+    await s.close(t);
+  });
 }

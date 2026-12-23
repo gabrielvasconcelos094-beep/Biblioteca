@@ -147,7 +147,7 @@ class _Stat extends StatelessWidget {
                 maxLines: 1,
                 style: context.display(const TextStyle(color: Colors.white, fontSize: 25, height: 1.2, fontWeight: FontWeight.w600))),
           ),
-          Text(label, style: TextStyle(color: Colors.white.withValues(alpha: .88), fontSize: 13.5)),
+          Text(label, style: TextStyle(color: context.pal.soft, fontSize: 13.5)),
         ]),
       );
 }
@@ -187,7 +187,7 @@ class _Line extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 7, 12, 7),
           child: Row(children: [
-            Icon(icon, size: 23, color: p.dark ? p.primaryLight : p.primary),
+            Icon(icon, size: 23, color: p.accent),
             const SizedBox(width: 16),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

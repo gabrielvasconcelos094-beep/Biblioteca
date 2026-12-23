@@ -250,9 +250,9 @@ class _HoldToConfirmState extends State<HoldToConfirm> with SingleTickerProvider
         AnimatedOpacity(
           opacity: _hint ? 1 : 0,
           duration: const Duration(milliseconds: 200),
-          child: const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Text('Segure o botão por um segundo para selar.', style: TextStyle(color: Colors.white70, fontSize: 13)),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text('Segure o botão por um segundo para selar.', style: TextStyle(color: context.pal.soft, fontSize: 13)),
           ),
         ),
       ],

@@ -251,7 +251,7 @@ class _Wished extends StatelessWidget {
       width: 21,
       height: 21,
       decoration: BoxDecoration(shape: BoxShape.circle, color: p.card, border: Border.all(color: p.muted.withValues(alpha: .5))),
-      child: Icon(Icons.favorite, size: 12, color: p.dark ? p.primaryLight : p.primary),
+      child: Icon(Icons.favorite, size: 12, color: p.accent),
     );
   }
 }

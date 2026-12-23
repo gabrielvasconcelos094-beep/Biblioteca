@@ -7,19 +7,36 @@ import 'widgets.dart';
 /// Cor do livro: a predominante da capa ou a do tecido da encadernação gerada.
 Color bookColor(BookRow b) => b.coverColor != null ? Color(b.coverColor!) : BookCoverArt.clothFor(b.title);
 
-/// Tom profundo da cor do livro, escuro o bastante para texto branco por cima.
-/// Capa branca ou cinza não vira um cabeçalho cinza: puxa para a cor do tema.
+/// Tom profundo da cor do livro, escuro o bastante para texto branco por cima,
+/// inclusive o de apoio (`white70`). Capa branca ou cinza não vira um cabeçalho
+/// cinza: puxa para a cor do tema.
 Color bookInk(BookRow b, AppPalette p) {
   final h = HSLColor.fromColor(bookColor(b));
-  final deep = h
+  var deep = h
       .withSaturation((h.saturation * .85).clamp(0.0, .58))
       .withLightness((h.lightness * .5).clamp(.17, .27))
       .toColor();
-  return h.saturation < .14 ? Color.lerp(deep, p.primaryDark, .65)! : deep;
+  if (h.saturation < .14) deep = Color.lerp(deep, p.primaryDark, .65)!;
+  // Amarelo e verde continuam claros mesmo com pouca luz. O degradê das telas
+  // clareia até 7% no alto, e é lá que fica o texto.
+  bool reads(Color c) {
+    final top = Color.lerp(c, Colors.white, .07)!;
+    return contrastOf(Color.lerp(top, Colors.white, .7)!, top) >= 4.5;
+  }
+
+  while (!reads(deep)) {
+    deep = Color.lerp(deep, Colors.black, .05)!;
+  }
+  return deep;
 }
 
-/// Preto ou branco, o que se lê melhor sobre [c].
-Color inkOn(Color c) => c.computeLuminance() > .36 ? const Color(0xFF1E1A16) : const Color(0xFFFFFBF3);
+/// Claro ou escuro, o que se lê melhor sobre [c]. Empate técnico fica com o
+/// claro, que é como as lombadas costumam ser.
+Color inkOn(Color c) {
+  const light = Color(0xFFFFFBF3), dark = Color(0xFF1E1A16);
+  final l = contrastOf(light, c);
+  return l >= 4.5 || l >= contrastOf(dark, c) ? light : dark;
+}
 
 /// As cores de vários livros lado a lado: capas parecidas ganham tons que se
 /// distinguem.
@@ -46,15 +63,10 @@ List<Color> bookMarks(List<BookRow> books, Color bg) {
 /// Cor do livro para um traço fino sobre [bg]: a mesma, clareada ou escurecida
 /// só até se destacar do fundo.
 Color bookMark(BookRow b, Color bg) {
-  double contrast(Color c) {
-    final x = c.computeLuminance(), y = bg.computeLuminance();
-    return x > y ? (x + .05) / (y + .05) : (y + .05) / (x + .05);
-  }
-
   final h = HSLColor.fromColor(bookColor(b));
   final step = bg.computeLuminance() > .3 ? -.04 : .04;
   var c = h.toColor();
-  for (var l = h.lightness; contrast(c) < 2.6 && l > .04 && l < .96; l += step) {
+  for (var l = h.lightness; contrastOf(c, bg) < 2.6 && l > .04 && l < .96; l += step) {
     c = h.withLightness((l + step).clamp(0.0, 1.0)).toColor();
   }
   return c;

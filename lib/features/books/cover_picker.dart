@@ -226,7 +226,7 @@ class _Action extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final color = danger ? const Color(0xFFB3261E) : p.primary;
+    final color = danger ? p.danger : p.accent;
     return ListTile(
       leading: Icon(icon, color: color),
       title: Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: danger ? color : p.text)),

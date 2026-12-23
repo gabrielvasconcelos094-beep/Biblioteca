@@ -39,6 +39,7 @@ class BackupService {
     'lock_hash',
     'lock_enabled',
     'lock_biometric',
+    'lock_grace',
     'timer',
     'note_draft',
     'auto_backup',

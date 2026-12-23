@@ -57,7 +57,7 @@ class _LanguageSheetState extends State<_LanguageSheet> {
           contentPadding: const EdgeInsets.symmetric(horizontal: 20),
           visualDensity: VisualDensity.compact,
           title: Text(c == null ? widget.none! : languageLabel(c)),
-          trailing: c == widget.current ? Icon(Icons.check, color: p.dark ? p.primaryLight : p.primary) : null,
+          trailing: c == widget.current ? Icon(Icons.check, color: p.accent) : null,
           selected: c == widget.current,
           onTap: () => Navigator.pop(context, (c,)),
         );

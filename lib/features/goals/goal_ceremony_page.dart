@@ -262,7 +262,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
   );
 
   TextStyle get _h1 => context.display(const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w600, height: 1.15));
-  static const _body = TextStyle(color: Colors.white70, fontSize: 15, height: 1.4);
+  TextStyle get _body => TextStyle(color: context.pal.soft, fontSize: 15, height: 1.4);
 
   Widget _retro() {
     final store = context.read<LibraryStore>();
@@ -336,7 +336,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
                         '${(r.totals.books / r.goal! * 100).round()}%',
                         style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
                       ),
-                      Text('de ${r.goal}', style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                      Text('de ${r.goal}', style: TextStyle(color: context.pal.soft, fontSize: 12)),
                     ],
                   ),
                 ],
@@ -400,7 +400,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
                 children: [
                   Text(
                     (fav.rating ?? 0) > 0 ? 'O favorito do ano' : 'O último que você terminou',
-                    style: const TextStyle(color: Colors.white60, fontSize: 13),
+                    style: TextStyle(color: context.pal.soft, fontSize: 13),
                   ),
                   Text(
                     fav.title,
@@ -429,7 +429,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
         const SizedBox(height: 18),
         Text(
           'Contado até ${fmt.date(_now)}: $prev ainda não acabou.',
-          style: const TextStyle(color: Colors.white70, fontSize: 13),
+          style: TextStyle(color: context.pal.soft, fontSize: 13),
         ),
       ],
     ], bottom: _primary('Planejar ${widget.year}', () => _go(1)));
@@ -448,7 +448,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
         Text(
           l,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white70, fontSize: 13),
+          style: TextStyle(color: context.pal.soft, fontSize: 13),
         ),
       ],
     ),
@@ -496,7 +496,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
                     style: context.display(const TextStyle(color: Colors.white, fontSize: 100, fontWeight: FontWeight.w600, height: 1)),
                   ),
                 ),
-                Text(_books == 1 ? 'livro' : 'livros', style: const TextStyle(color: Colors.white70, fontSize: 18)),
+                Text(_books == 1 ? 'livro' : 'livros', style: TextStyle(color: context.pal.soft, fontSize: 18)),
               ],
             ),
           ),
@@ -539,7 +539,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
             const SizedBox(height: 8),
             Text(
               '${_days.everyDay ? '' : 'Nos outros dias o plano não cobra nada. '}A conta usa ${plan.avgPages} páginas por livro e ${plan.pagesPerHour} páginas por hora.',
-              style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.35),
+              style: TextStyle(color: context.pal.soft, fontSize: 13, height: 1.35),
             ),
           ],
         ),
@@ -559,7 +559,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
       [
         Text('Quais livros vão fazer parte de ${widget.year}?', style: _h1),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Cada livro ganha as suas datas, e todo dia o plano diz até que página ir.',
           style: _body,
         ),
@@ -600,7 +600,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
     return _scroll([
       Text('Quer ir além dos livros?', style: _h1),
       const SizedBox(height: 8),
-      const Text('Tudo aqui é opcional. Cada meta ligada ganha sua própria barra de progresso ao longo do ano.', style: _body),
+      Text('Tudo aqui é opcional. Cada meta ligada ganha sua própria barra de progresso ao longo do ano.', style: _body),
       const SizedBox(height: 20),
       _ExtraTile(
         icon: Icons.menu_book_outlined,
@@ -675,7 +675,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
     InputDecoration deco(String label, String hint) => InputDecoration(
       labelText: label,
       hintText: hint,
-      labelStyle: const TextStyle(color: Colors.white70),
+      labelStyle: TextStyle(color: context.pal.soft),
       hintStyle: const TextStyle(color: Colors.white38),
       counterStyle: const TextStyle(color: Colors.white38),
       filled: true,
@@ -798,7 +798,7 @@ class _SuggestionChip extends StatelessWidget {
             ),
             Text(
               g.detail,
-              style: TextStyle(fontSize: 13, color: selected ? GoalColors.ink.withValues(alpha: .8) : Colors.white70),
+              style: TextStyle(fontSize: 13, color: selected ? GoalColors.ink.withValues(alpha: .8) : context.pal.soft),
             ),
           ],
         ),
@@ -854,7 +854,7 @@ class _ExtraTile extends StatelessWidget {
                       title,
                       style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
                     ),
-                    if (subtitle != null) Text(subtitle!, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                    if (subtitle != null) Text(subtitle!, style: TextStyle(color: context.pal.soft, fontSize: 13)),
                   ],
                 ),
               ),

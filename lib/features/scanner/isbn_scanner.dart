@@ -410,21 +410,25 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
       body: LayoutBuilder(builder: (context, c) {
         final window = _windowFor(Size(c.maxWidth, c.maxHeight));
         return Stack(fit: StackFit.expand, children: [
-          MobileScanner(
-            controller: _controller,
-            fit: BoxFit.cover,
-            tapToFocus: true,
-            onDetect: _onDetect,
-            placeholderBuilder: (_) => const _Loading(),
-            errorBuilder: (_, error) => _waiting
-                ? const _Loading()
-                : _CameraError(
-                    error: error,
-                    onRetry: () {
-                      _turn = 0;
-                      return _start();
-                    },
-                  ),
+          // Tocar para focar não diz nada a quem ouve a tela; o aviso de erro, sim.
+          ExcludeSemantics(
+            excluding: !_broken,
+            child: MobileScanner(
+              controller: _controller,
+              fit: BoxFit.cover,
+              tapToFocus: true,
+              onDetect: _onDetect,
+              placeholderBuilder: (_) => const _Loading(),
+              errorBuilder: (_, error) => _waiting
+                  ? const _Loading()
+                  : _CameraError(
+                      error: error,
+                      onRetry: () {
+                        _turn = 0;
+                        return _start();
+                      },
+                    ),
+            ),
           ),
           if (!_broken) ...[
             ScanScrim(hole: window),
@@ -612,12 +616,17 @@ class _StatusText extends StatelessWidget {
           color: emphasize ? BibliotecaColors.secondary : Colors.black45,
           borderRadius: BorderRadius.circular(16),
         ),
-        child: Text(
-          text,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: emphasize ? Colors.black : Colors.white,
-            fontWeight: emphasize ? FontWeight.w600 : FontWeight.w400,
+        // Os avisos são ditos na hora pelo leitor de tela; "Segure firme" vai e
+        // volta demais para isso.
+        child: Semantics(
+          liveRegion: emphasize,
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: emphasize ? Colors.black : Colors.white,
+              fontWeight: emphasize ? FontWeight.w600 : FontWeight.w400,
+            ),
           ),
         ),
       ),

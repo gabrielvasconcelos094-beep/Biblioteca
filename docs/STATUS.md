@@ -26,7 +26,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Busca por título ou autor, no idioma de quem lê, com filtro por idioma | T, R |
 | Sete fontes de dados, na ordem do país do ISBN; o livro entra só com o ISBN se nenhuma responder e se completa depois | T, R |
 | Capas de várias fontes, conferidas antes de gravar; capa de outra edição, foto com recorte, galeria ou link | T, R (15 de 15 livros da amostra tinham capa) |
-| Quem traduziu separado de quem escreveu | T, R (25 duplas de nomes) |
+| Quem traduziu separado de quem escreveu, no cadastro e numa conferência dos livros que já estavam na biblioteca | T, R (25 duplas de nomes) |
 
 ### Estantes
 
@@ -62,10 +62,12 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 |---|---|
 | Cópia automática diária, também em Downloads; restaurar com cópia de segurança antes | T, E |
 | Importar do Bookmory, Goodreads, StoryGraph, planilha ou outra cópia da Biblioteca, com conferência e desfazer | T, E |
-| Exportar livros e notas | T, E |
+| Exportar os livros em planilha (em português) e as notas em texto, para enviar ou guardar em Downloads | T, E |
 | Lembrete diário na hora marcada, aviso de devolução, aviso de revisão | T, E (o de devolução só em T) |
-| Widget, atalhos do ícone, bloqueio por senha e biometria | T, E (biometria só em T) |
-| 15 temas, claros e escuros; letra grande do Android | T, E |
+| Widget, atalhos do ícone | T, E |
+| Bloqueio por senha ou biometria, com escolha de quando pedir de novo | T, E (biometria só em T) |
+| 15 temas, claros e escuros, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |
+| Leitor de tela: tudo o que se toca tem nome, e as estrelas se ajustam sem arrastar | T |
 | Banco v4, com migração a partir das versões 1, 2 e 3 | T |
 
 ## Fontes de dados, vistas ao vivo

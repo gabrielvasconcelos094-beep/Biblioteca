@@ -170,6 +170,9 @@ extension Prefs on LibraryStore {
   bool get lockEnabled => (setting('lock_enabled') ?? '0') == '1';
   bool get lockBiometric => (setting('lock_biometric') ?? '0') == '1';
 
+  /// Segundos fora do app até a senha ser pedida de novo.
+  int get lockGrace => int.tryParse(setting('lock_grace') ?? '') ?? 15;
+
   bool get reminderEnabled => (setting('reminder_on') ?? '0') == '1';
   int get reminderMinutes => int.tryParse(setting('reminder_min') ?? '') ?? 20 * 60;
 

@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_database.dart';
@@ -242,7 +244,7 @@ class CurvedHeader extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(title, style: context.display(const TextStyle(color: fg, fontSize: 29, fontWeight: FontWeight.w600, height: 1.15))),
                   if (subtitle != null)
-                    Text(subtitle!, style: TextStyle(color: fg.withValues(alpha: .8), fontSize: 14)),
+                    Text(subtitle!, style: TextStyle(color: p.soft, fontSize: 14)),
                 ]),
               ),
             ),
@@ -255,32 +257,71 @@ class CurvedHeader extends StatelessWidget {
   }
 }
 
-class StarRating extends StatelessWidget {
+/// A nota de meia em meia estrela. Toque numa estrela (metade esquerda = meia) ou
+/// arraste o dedo sobre elas; tocar de novo na mesma nota tira a nota. No leitor
+/// de tela é um controle de ajustar.
+class StarRating extends StatefulWidget {
   final double? value;
   final ValueChanged<double?>? onChanged;
   final double size;
   const StarRating({super.key, required this.value, this.onChanged, this.size = 28});
   @override
+  State<StarRating> createState() => _StarRatingState();
+}
+
+class _StarRatingState extends State<StarRating> {
+  /// A nota sob o dedo, enquanto ele arrasta (0 = sem nota).
+  double? _drag;
+
+  /// A nota no ponto [dx]; antes da primeira estrela, nenhuma.
+  double _at(double dx) => dx <= 0 ? 0 : ((dx / widget.size * 2).floor() + 1).clamp(1, 10) / 2;
+
+  static String _say(double v) => v == 0 ? 'sem nota' : '${v == v.roundToDouble() ? '${v.round()}' : '$v'.replaceAll('.', ',')} de 5';
+
+  @override
   Widget build(BuildContext context) {
-    final v = value ?? 0;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
+    final set = widget.onChanged;
+    final v = _drag ?? widget.value ?? 0;
+    void put(double x) => set!(x == 0 ? null : x);
+    final stars = Row(mainAxisSize: MainAxisSize.min, children: [
       for (var i = 1; i <= 5; i++)
-        GestureDetector(
-          onTapDown: onChanged == null
-              ? null
-              : (d) {
-                  // meia estrela: toque na metade esquerda
-                  final half = d.localPosition.dx < size / 2;
-                  final nv = half ? i - .5 : i.toDouble();
-                  onChanged!(nv == value ? null : nv);
-                },
-          child: Icon(
-            v >= i ? Icons.star : (v >= i - .5 ? Icons.star_half : Icons.star_border),
-            size: size,
-            color: BibliotecaColors.secondary,
-          ),
+        Icon(
+          v >= i ? Icons.star : (v >= i - .5 ? Icons.star_half : Icons.star_border),
+          size: widget.size,
+          color: BibliotecaColors.secondary,
         ),
     ]);
+    return Semantics(
+      container: true,
+      label: 'Nota',
+      value: _say(v),
+      increasedValue: set == null || v >= 5 ? null : _say(v + .5),
+      decreasedValue: set == null || v <= 0 ? null : _say(v - .5),
+      onIncrease: set == null || v >= 5 ? null : () => put(v + .5),
+      onDecrease: set == null || v <= 0 ? null : () => put(v - .5),
+      excludeSemantics: true,
+      child: set == null
+          ? stars
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (d) {
+                final x = _at(d.localPosition.dx);
+                put(x == widget.value ? 0 : x);
+              },
+              onHorizontalDragUpdate: (d) {
+                final x = _at(d.localPosition.dx);
+                if (x == _drag) return;
+                unawaited(HapticFeedback.selectionClick());
+                setState(() => _drag = x);
+              },
+              onHorizontalDragEnd: (_) {
+                if (_drag case final x?) put(x);
+                setState(() => _drag = null);
+              },
+              onHorizontalDragCancel: () => setState(() => _drag = null),
+              child: stars,
+            ),
+    );
   }
 }
 
@@ -298,11 +339,12 @@ class StatusChip extends StatelessWidget {
       BookStatus.wishlist => const Color(0xFF7E55B5),
       BookStatus.notStarted => p.muted,
     };
-    // No escuro, o mesmo matiz mais claro para o texto continuar legível.
-    final c = p.dark && status != BookStatus.notStarted ? Color.lerp(base, Colors.white, .45)! : base;
+    // O mesmo matiz, no tom que se lê sobre o próprio fundo tingido.
+    final back = Color.lerp(p.dark ? p.card : p.background, base, .15)!;
+    final c = legible(base, back);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      decoration: BoxDecoration(color: c.withValues(alpha: .15), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: base.withValues(alpha: .15), borderRadius: BorderRadius.circular(10)),
       child: Text(statusLabel(status), style: TextStyle(fontSize: 11, color: c, fontWeight: FontWeight.w700)),
     );
   }
@@ -439,7 +481,7 @@ class HighlightTitle extends StatelessWidget {
         if (onMore != null)
           GestureDetector(
             onTap: onMore,
-            child: Text('Mais', style: TextStyle(color: p.primary, fontWeight: FontWeight.w600)),
+            child: Text('Mais', style: TextStyle(color: p.accent, fontWeight: FontWeight.w600)),
           ),
       ]),
     );

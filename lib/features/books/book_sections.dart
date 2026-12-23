@@ -88,7 +88,7 @@ class PlaceSection extends StatelessWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(16, 8, 6, shelf == null ? 8 : 2),
           child: Row(children: [
-            Icon(Icons.place_outlined, color: p.dark ? p.primaryLight : p.primary),
+            Icon(Icons.place_outlined, color: p.accent),
             const SizedBox(width: 12),
             Expanded(
               child: shelf == null
@@ -217,7 +217,6 @@ class _HistorySectionState extends State<HistorySection> {
           said = 'Marcação apagada.';
         case LentOut() || LoanBack():
       }
-      final accent = p.dark ? p.primaryLight : p.primary;
       final strong = e is ReadEnded || e is ReadStarted;
       return IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -229,7 +228,7 @@ class _HistorySectionState extends State<HistorySection> {
                 width: 26,
                 height: 26,
                 margin: const EdgeInsets.only(top: 2),
-                decoration: BoxDecoration(color: strong ? accent : p.sunken, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: strong ? p.mark : p.sunken, shape: BoxShape.circle),
                 child: Icon(icon, size: 15, color: strong ? (p.dark ? p.card : Colors.white) : p.muted),
               ),
             ]),

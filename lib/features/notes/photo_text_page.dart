@@ -170,6 +170,7 @@ class _Marked extends StatelessWidget {
           child: Center(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
               onTapUp: (d) {
                 if (at(d.localPosition) case final i?) onTap(i);
               },
@@ -179,7 +180,7 @@ class _Marked extends StatelessWidget {
               child: SizedBox.fromSize(
                 size: fit,
                 child: Stack(fit: StackFit.expand, children: [
-                  Image.file(File(path), fit: BoxFit.fill, cacheWidth: 2200, errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFFF4F0E8))),
+                  Image.file(File(path), semanticLabel: 'Foto da página', fit: BoxFit.fill, cacheWidth: 2200, errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFFF4F0E8))),
                   CustomPaint(painter: _MarkPainter(text, from, to, k)),
                 ]),
               ),

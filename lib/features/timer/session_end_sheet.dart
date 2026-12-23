@@ -174,7 +174,7 @@ class _EndSheetState extends State<_EndSheet> {
                         if (perHour != null) '$perHour por hora',
                       ].join(', '),
             textAlign: TextAlign.center,
-            style: TextStyle(color: over || n < 0 ? (p.dark ? const Color(0xFFFF9E94) : BibliotecaColors.danger) : p.muted),
+            style: TextStyle(color: over || n < 0 ? p.danger : p.muted),
           ),
           const SizedBox(height: 8),
           Wrap(alignment: WrapAlignment.center, spacing: 8, children: [

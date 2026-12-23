@@ -81,7 +81,7 @@ class _YearShelfState extends State<YearShelf> {
     final p = context.pal;
     final plan = widget.plan;
     final text = widget.onDark ? Colors.white : p.text;
-    final muted = widget.onDark ? Colors.white70 : p.muted;
+    final muted = widget.onDark ? p.soft : p.muted;
     final pieces = _pieces();
     final total = pieces.fold<double>(0, (a, x) => a + x.pages);
     if (total <= 0) return const SizedBox.shrink();

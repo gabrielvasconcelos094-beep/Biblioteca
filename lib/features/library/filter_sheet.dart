@@ -162,7 +162,7 @@ Future<void> showArrangeSheet(
                   dense: true,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                   selected: x == now,
-                  selectedColor: p.dark ? p.primaryLight : p.primary,
+                  selectedColor: p.accent,
                   title: Text(x.label, style: TextStyle(fontSize: 15, fontWeight: x == now ? FontWeight.w700 : FontWeight.w400)),
                   subtitle: x == now ? Text(way(x, desc)) : null,
                   trailing: x == now ? Icon(desc ? Icons.south : Icons.north, size: 20) : null,
