@@ -21,6 +21,7 @@ import '../shelves/spines.dart';
 import 'book_detail_page.dart';
 import 'book_edit_page.dart';
 import 'finish_sheet.dart' show FinishDate;
+import 'history_text.dart';
 import 'loan_sheet.dart';
 import 'session_sheet.dart';
 
@@ -195,52 +196,22 @@ class _HistorySectionState extends State<HistorySection> {
     final messenger = ScaffoldMessenger.of(context);
 
     Widget row(HistoryEntry e, bool last) {
-      IconData icon;
-      String text;
-      String? detail;
+      final (:icon, :text, :detail) = historyText(e);
       Future<Undo> Function()? remove;
       var said = 'Registro apagado.';
       VoidCallback? edit;
       switch (e) {
-        case ReadStarted(:final number, :final read):
-          icon = Icons.play_arrow;
-          text = number == 1 ? 'Começou a ler' : 'Começou a ${number}ª leitura';
-          edit = () => editReadDates(context, read);
-          remove = () => store.deleteRead(read);
-          said = 'Leitura apagada.';
-        case ReadEnded(:final read, :final days):
-          final done = read.status == 'done';
-          icon = done ? Icons.check : Icons.flag_outlined;
-          text = done ? 'Terminou o livro' : 'Desistiu na página ${read.currentPage}';
-          if (days == 1) detail = 'Em um dia';
-          if (days > 1) detail = '${done ? 'Em' : 'Depois de'} $days dias';
+        case ReadStarted(:final read) || ReadEnded(:final read):
           edit = () => editReadDates(context, read);
           remove = () => store.deleteRead(read);
           said = 'Leitura apagada.';
         case SessionDone(:final session):
-          icon = Icons.timer_outlined;
-          final n = session.endPage - session.startPage;
-          text = n > 0 ? 'Leu da página ${session.startPage} à ${session.endPage}' : 'Leu por ${Fmt.duration(session.seconds)}';
-          if (n > 0) {
-            final v = session.seconds >= 60 ? (n * 3600 / session.seconds).round() : null;
-            detail = '${Fmt.duration(session.seconds)}${v == null ? '' : ', $v pág/h'}';
-          }
           remove = () => store.deleteSession(session);
           said = 'Sessão apagada.';
         case PageMarked(:final mark):
-          icon = Icons.bookmark_outline;
-          final n = mark.toPage - mark.fromPage;
-          text = 'Marcou a página ${mark.toPage}';
-          detail = n < 0 ? 'Voltou ${-n} páginas' : '$n ${n == 1 ? 'página' : 'páginas'}${mark.undated ? ' lidas aos poucos' : ''}';
           remove = () => store.deleteMark(mark);
           said = 'Marcação apagada.';
-        case LentOut(:final loan):
-          icon = Icons.north_east;
-          text = 'Emprestado para ${loan.person}';
-        case LoanBack(:final loan):
-          icon = Icons.south_west;
-          text = '${loan.person} devolveu';
-          detail = 'Ficou ${loanDays(loan, loan.returnedAt!)}';
+        case LentOut() || LoanBack():
       }
       final accent = p.dark ? p.primaryLight : p.primary;
       final strong = e is ReadEnded || e is ReadStarted;

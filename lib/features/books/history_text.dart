@@ -1,0 +1,40 @@
+import 'package:flutter/material.dart';
+
+import '../../core/prefs.dart';
+import '../../domain/book_history.dart';
+import 'loan_sheet.dart' show loanDays;
+
+/// Um acontecimento do livro em palavras.
+({IconData icon, String text, String? detail}) historyText(HistoryEntry e) => switch (e) {
+      ReadStarted(:final number) => (icon: Icons.play_arrow, text: number == 1 ? 'Começou a ler' : 'Começou a ${number}ª leitura', detail: null),
+      ReadEnded(:final read, :final days) => (
+          icon: read.status == 'done' ? Icons.check : Icons.flag_outlined,
+          text: read.status == 'done' ? 'Terminou o livro' : 'Desistiu na página ${read.currentPage}',
+          detail: switch (days) {
+            0 => null,
+            1 => 'Em um dia',
+            _ => '${read.status == 'done' ? 'Em' : 'Depois de'} $days dias',
+          },
+        ),
+      SessionDone(:final session) => () {
+          final n = session.endPage - session.startPage;
+          final time = Fmt.duration(session.seconds);
+          if (n <= 0) return (icon: Icons.timer_outlined, text: 'Leu por $time', detail: null);
+          final v = session.seconds >= 60 ? (n * 3600 / session.seconds).round() : null;
+          return (
+            icon: Icons.timer_outlined,
+            text: 'Leu da página ${session.startPage} à ${session.endPage}',
+            detail: v == null ? time : '$time, $v pág/h',
+          );
+        }(),
+      PageMarked(:final mark) => () {
+          final n = mark.toPage - mark.fromPage;
+          return (
+            icon: Icons.bookmark_outline,
+            text: 'Marcou a página ${mark.toPage}',
+            detail: n < 0 ? 'Voltou ${-n} páginas' : '$n ${n == 1 ? 'página' : 'páginas'}${mark.undated ? ' lidas aos poucos' : ''}',
+          );
+        }(),
+      LentOut(:final loan) => (icon: Icons.north_east, text: 'Emprestado para ${loan.person}', detail: null),
+      LoanBack(:final loan) => (icon: Icons.south_west, text: '${loan.person} devolveu', detail: 'Ficou ${loanDays(loan, loan.returnedAt!)}'),
+    };

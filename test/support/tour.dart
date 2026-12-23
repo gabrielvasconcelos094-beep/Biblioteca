@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:biblioteca/features/achievements/medals_page.dart';
 import 'package:biblioteca/features/books/book_edit_page.dart';
 import 'package:biblioteca/features/books/calendar_page.dart';
+import 'package:biblioteca/features/books/calendar_share_page.dart';
+import 'package:biblioteca/features/books/calendar_year_page.dart';
 import 'package:biblioteca/features/books/random_draw_page.dart';
 import 'package:biblioteca/features/books/rewind_page.dart';
 import 'package:biblioteca/features/goals/goals_page.dart';
@@ -180,7 +182,18 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 3);
     await s.shot(t, 'acervo_2');
   }),
-  TourScreen('calendario', (_) => const CalendarPage(), scroll: [600]),
+  TourScreen('calendario', (_) => const CalendarPage(), then: (t, s) async {
+    await t.drag(find.byType(ListView).first, const Offset(0, -500));
+    await s.settle(t, 2);
+    await s.shot(t, 'calendario_2');
+  }),
+  TourScreen('calendario_dia', (_) => const CalendarPage(), then: (t, s) async {
+    await t.tap(find.text('${DateTime.now().day - 1}').first, warnIfMissed: false);
+    await s.settle(t, 4);
+    await s.shot(t, 'calendario_dia_2');
+  }),
+  TourScreen('calendario_ano', (_) => CalendarYearPage(year: DateTime.now().year), scroll: [500]),
+  TourScreen('calendario_imagem', (_) => CalendarSharePage(month: DateTime(DateTime.now().year, DateTime.now().month))),
   TourScreen('metas', (_) => const GoalsPage(), scroll: [700]),
   TourScreen('retrospectiva', (_) => RewindPage(year: DateTime.now().year), then: (t, s) async {
     for (var i = 2; i <= 9; i++) {

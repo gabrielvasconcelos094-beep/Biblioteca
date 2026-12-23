@@ -167,6 +167,9 @@ class Fmt {
   String monthYear(DateTime d) => DateFormat('MMMM yyyy', 'pt_BR').format(d);
   String monthShort(int m) => DateFormat('MMM', 'pt_BR').format(DateTime(2000, m));
 
+  /// 12.345
+  static String number(int n) => NumberFormat.decimalPattern('pt_BR').format(n);
+
   static String duration(int seconds) {
     final h = seconds ~/ 3600, m = (seconds % 3600) ~/ 60, s = seconds % 60;
     if (h > 0) return '${h}h ${m.toString().padLeft(2, '0')}min';

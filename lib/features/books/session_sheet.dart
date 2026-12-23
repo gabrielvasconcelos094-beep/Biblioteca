@@ -7,15 +7,15 @@ import '../../core/undo.dart';
 import '../../data/library_store.dart';
 import '../../domain/days.dart';
 
-/// Registra à mão uma sessão que não passou pelo cronômetro.
-Future<void> addManualSession(BuildContext context, int bookId) async {
+/// Registra à mão uma sessão que não passou pelo cronômetro, em [day] ou agora.
+Future<void> addManualSession(BuildContext context, int bookId, {DateTime? day}) async {
   final store = context.read<LibraryStore>();
   final messenger = ScaffoldMessenger.of(context);
   final r = await showModalBottomSheet<(DateTime, int, int, int)>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => _SessionSheet(bookId: bookId),
+    builder: (_) => _SessionSheet(bookId: bookId, day: day),
   );
   if (r == null) return;
   final (at, minutes, from, to) = r;
@@ -26,7 +26,8 @@ Future<void> addManualSession(BuildContext context, int bookId) async {
 
 class _SessionSheet extends StatefulWidget {
   final int bookId;
-  const _SessionSheet({required this.bookId});
+  final DateTime? day;
+  const _SessionSheet({required this.bookId, this.day});
   @override
   State<_SessionSheet> createState() => _SessionSheetState();
 }
@@ -35,7 +36,10 @@ class _SessionSheetState extends State<_SessionSheet> {
   final _minutes = TextEditingController(text: '30');
   late final TextEditingController _from;
   final _to = TextEditingController();
-  DateTime _when = DateTime.now().subtract(const Duration(minutes: 30));
+  late DateTime _when = switch (widget.day) {
+    final d? when daysBetween(d, DateTime.now()) > 0 => DateTime(d.year, d.month, d.day, 20),
+    _ => DateTime.now().subtract(const Duration(minutes: 30)),
+  };
   String? _error;
 
   @override

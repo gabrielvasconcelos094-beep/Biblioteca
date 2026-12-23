@@ -1,17 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 
+import '../../core/book_tint.dart';
 import '../../core/prefs.dart';
+import '../../core/text.dart';
 import '../../core/theme.dart';
+import '../../core/undo.dart';
 import '../../core/widgets.dart';
-import '../../data/app_database.dart';
 import '../../data/library_store.dart';
+import '../../domain/book_history.dart';
+import '../../domain/reading_calendar.dart';
+import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
 import 'book_detail_page.dart';
+import 'book_list_page.dart' show pickBook;
+import 'calendar_share_page.dart';
+import 'calendar_year_page.dart';
+import 'finish_sheet.dart';
+import 'history_text.dart';
+import 'month_grid.dart';
+import 'session_sheet.dart';
 
-/// Calendário de leitura. Cada dia mostra a capa (e a nota) do livro concluído;
-/// dias só de leitura ganham cor proporcional ao tempo lido e o tempo escrito.
-/// Deslize para trocar de mês, toque no mês para saltar, toque num dia para ver o que aconteceu.
+/// Calendário de leitura: o caminho de cada livro pelos dias, a capa no dia em
+/// que ele termina e, a um toque, o que aconteceu em cada dia. O dia esquecido
+/// também se registra por aqui.
 class CalendarPage extends StatefulWidget {
   /// Mês aberto inicialmente (padrão: o atual).
   final DateTime? initialMonth;
@@ -22,6 +35,8 @@ class CalendarPage extends StatefulWidget {
 
 DateTime _monthOf(int page) => DateTime(2000, 1 + page);
 int _pageOf(DateTime d) => (d.year - 2000) * 12 + d.month - 1;
+
+String monthName(DateTime d) => toSentence(DateFormat('MMMM', 'pt_BR').format(d));
 
 class _CalendarPageState extends State<CalendarPage> {
   late final PageController _pager;
@@ -41,109 +56,85 @@ class _CalendarPageState extends State<CalendarPage> {
     super.dispose();
   }
 
-  void _goto(int page) => _pager.animateToPage(page, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+  void _goto(int page) => (page - _page).abs() > 2
+      ? _pager.jumpToPage(page)
+      : _pager.animateToPage(page, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
 
-  Future<void> _pickMonth() async {
-    final cur = _monthOf(_page);
-    final picked = await showModalBottomSheet<DateTime>(
-      context: context,
-      showDragHandle: true,
-      builder: (_) => _MonthPicker(initial: cur),
-    );
+  Future<void> _year() async {
+    final picked = await Navigator.of(context)
+        .push<DateTime>(MaterialPageRoute(builder: (_) => CalendarYearPage(year: _monthOf(_page).year)));
     if (picked != null) _goto(_pageOf(picked));
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final store = context.watch<LibraryStore>();
-    final fmt = Fmt.of(store);
+    final s = context.watch<LibraryStore>().snap;
     final month = _monthOf(_page);
-    final r = DateRange(month, DateTime(month.year, month.month + 1));
-    final s = store.snap;
-    final done = finishedByDay(s, r);
-    final secs = secondsPerDay(s, r);
-    var pages = 0;
-    for (final ses in s.sessions) {
-      if (r.contains(ses.startedAt) && ses.endPage > ses.startPage) pages += ses.endPage - ses.startPage;
-    }
-    final books = done.values.fold<int>(0, (a, b) => a + b.length);
-    final total = secs.values.fold<int>(0, (a, b) => a + b);
-    final name = fmt.monthYear(month);
-
     return Scaffold(
-      backgroundColor: p.background,
+      floatingActionButton: _page == _nowPage
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _goto(_nowPage), icon: const Icon(Icons.today), label: const Text('Voltar para hoje')),
       body: Column(children: [
         Stack(clipBehavior: Clip.none, children: [
           ClipPath(
             clipper: const HeaderShape(drop: 30),
             child: Container(
               color: p.primary,
-              padding: EdgeInsets.fromLTRB(4, MediaQuery.of(context).padding.top + 4, 4, 70),
-              child: Row(children: [
-                IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: () => Navigator.of(context).maybePop()),
-                IconButton(icon: const Icon(Icons.chevron_left, color: Colors.white, size: 30), tooltip: 'Mês anterior', onPressed: () => _goto(_page - 1)),
-                Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: _pickMonth,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Flexible(
-                          child: Text(name[0].toUpperCase() + name.substring(1),
-                              maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
+              padding: EdgeInsets.fromLTRB(4, MediaQuery.paddingOf(context).top + 6, 4, 72),
+              child: IconTheme.merge(
+                data: const IconThemeData(color: Colors.white),
+                child: Row(children: [
+                  IconButton(
+                      tooltip: 'Voltar', color: Colors.white, icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.of(context).maybePop()),
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      hint: 'Ver o ano',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: _year,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(monthName(month),
+                                  maxLines: 1,
+                                  style: context.display(const TextStyle(color: Colors.white, fontSize: 26, height: 1.1, fontWeight: FontWeight.w600))),
+                            ),
+                            Row(mainAxisSize: MainAxisSize.min, children: [
+                              Text('${month.year}', style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                              const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 20),
+                            ]),
+                          ]),
                         ),
-                        const Icon(Icons.arrow_drop_down, color: Colors.white70),
-                      ]),
+                      ),
                     ),
                   ),
-                ),
-                IconButton(icon: const Icon(Icons.chevron_right, color: Colors.white, size: 30), tooltip: 'Próximo mês', onPressed: () => _goto(_page + 1)),
-                SizedBox(
-                  width: 48,
-                  child: _page == _nowPage
-                      ? null
-                      : IconButton(icon: const Icon(Icons.today, color: Colors.white), tooltip: 'Ir para hoje', onPressed: () => _goto(_nowPage)),
-                ),
-              ]),
-            ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: -34,
-            child: SoftCard(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-              child: Row(children: [
-                _Stat('$books', books == 1 ? 'livro' : 'livros'),
-                _Stat('$pages', 'páginas'),
-                _Stat(total == 0 ? '0' : Fmt.duration(total), 'lendo'),
-                _Stat('${secs.length}', secs.length == 1 ? 'dia' : 'dias'),
-              ]),
-            ),
-          ),
-        ]),
-        const SizedBox(height: 44),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(children: [
-            for (var i = 0; i < 7; i++)
-              Expanded(
-                child: Center(
-                  child: Text(const ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'][i],
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: i == 6 ? _sunday : p.muted)),
-                ),
+                  IconButton(tooltip: 'Mês anterior', color: Colors.white, icon: const Icon(Icons.chevron_left, size: 28), onPressed: () => _goto(_page - 1)),
+                  IconButton(tooltip: 'Próximo mês', color: Colors.white, icon: const Icon(Icons.chevron_right, size: 28), onPressed: () => _goto(_page + 1)),
+                  IconButton(
+                    tooltip: 'Enviar o mês em imagem',
+                    color: Colors.white,
+                    icon: const Icon(Icons.share, size: 22),
+                    onPressed: dayRecords(s, DateRange.month(month.year, month.month)).isEmpty
+                        ? null
+                        : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CalendarSharePage(month: month))),
+                  ),
+                ]),
               ),
-          ]),
-        ),
-        const SizedBox(height: 6),
+            ),
+          ),
+          Positioned(left: 16, right: 16, bottom: -34, child: SoftCard(padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8), child: MonthTotals(month))),
+        ]),
+        const SizedBox(height: 46),
         Expanded(
           child: PageView.builder(
             controller: _pager,
             onPageChanged: (i) => setState(() => _page = i),
-            itemBuilder: (_, i) => _MonthGrid(month: _monthOf(i)),
+            itemBuilder: (_, i) => _Month(_monthOf(i)),
           ),
         ),
       ]),
@@ -151,194 +142,136 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 }
 
-const _sunday = Color(0xFFD0543F);
-
-class _Stat extends StatelessWidget {
-  final String value, label;
-  const _Stat(this.value, this.label);
+/// Livros, páginas, tempo e dias do mês.
+class MonthTotals extends StatelessWidget {
+  final DateTime month;
+  const MonthTotals(this.month, {super.key});
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    return Expanded(
-      child: Column(children: [
-        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.primary)),
-        Text(label, style: TextStyle(fontSize: 12, color: p.muted)),
-      ]),
-    );
+    final s = context.watch<LibraryStore>().snap;
+    final days = dayRecords(s, DateRange.month(month.year, month.month)).values;
+    final books = days.fold<int>(0, (a, d) => a + d.finished.length);
+    final pages = days.fold<int>(0, (a, d) => a + d.pages);
+    final secs = days.fold<int>(0, (a, d) => a + d.seconds);
+    Widget stat(String value, String label) => Expanded(
+          child: Column(children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value, style: context.display(TextStyle(fontSize: 20, height: 1.2, fontWeight: FontWeight.w600, color: p.text))),
+            ),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: TextStyle(fontSize: 12.5, color: p.muted))),
+          ]),
+        );
+    return Row(children: [
+      stat('$books', books == 1 ? 'livro' : 'livros'),
+      stat(Fmt.number(pages), pages == 1 ? 'página' : 'páginas'),
+      if (secs >= 60) stat(Fmt.span(secs), 'lendo'),
+      stat('${days.length}', days.length == 1 ? 'dia' : 'dias'),
+    ]);
   }
 }
 
-class _MonthGrid extends StatelessWidget {
-  final DateTime month;
-  const _MonthGrid({required this.month});
-
+/// Iniciais dos dias da semana, alinhadas à grade.
+class WeekHeader extends StatelessWidget {
+  final Color color;
+  const WeekHeader({super.key, required this.color});
   @override
-  Widget build(BuildContext context) {
-    final store = context.watch<LibraryStore>();
-    final s = store.snap;
-    final p = context.pal;
-    final r = DateRange(month, DateTime(month.year, month.month + 1));
-    final done = finishedByDay(s, r);
-    final secs = secondsPerDay(s, r);
-    final lead = month.weekday - 1; // segunda = 0
-    final days = DateTime(month.year, month.month + 1, 0).day;
-    final rows = ((lead + days) / 7).ceil();
-    final goal = (store.dailyGoalMinutes <= 0 ? 30 : store.dailyGoalMinutes) * 60;
-    final today = dayOf(DateTime.now());
-
-    return LayoutBuilder(builder: (_, c) {
-      final cw = (c.maxWidth - 32) / 7;
-      final coverW = cw - 8;
-      final cellH = 24 + coverW * 1.45 + 16;
-      return SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 40),
-        child: Container(
-          decoration: BoxDecoration(
-            color: p.card,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 2))],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(children: [
-            for (var row = 0; row < rows; row++)
-              Container(
-                decoration: BoxDecoration(border: row == 0 ? null : Border(top: BorderSide(color: p.muted.withValues(alpha: .18)))),
-                child: Row(children: [
-                  for (var col = 0; col < 7; col++)
-                    Builder(builder: (_) {
-                      final d = row * 7 + col - lead + 1;
-                      if (d < 1 || d > days) return SizedBox(width: cw, height: cellH);
-                      final day = DateTime(month.year, month.month, d);
-                      final books = done[day] ?? const <BookRow>[];
-                      final sec = secs[day] ?? 0;
-                      return _DayCell(
-                        width: cw,
-                        height: cellH,
-                        coverW: coverW,
-                        day: day,
-                        books: books,
-                        seconds: sec,
-                        heat: goal == 0 ? 0 : (sec / goal).clamp(0, 1).toDouble(),
-                        isToday: day == today,
-                        isFuture: day.isAfter(today),
-                        sunday: col == 6,
-                        onTap: (books.isEmpty && sec == 0) ? null : () => _openDay(context, day),
-                      );
-                    }),
-                ]),
-              ),
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.25,
+          child: Row(children: [
+            for (final d in const ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'])
+              Expanded(child: Text(d, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: color))),
           ]),
         ),
       );
-    });
-  }
 }
 
-class _DayCell extends StatelessWidget {
-  final double width, height, coverW, heat;
-  final DateTime day;
-  final List<BookRow> books;
-  final int seconds;
-  final bool isToday, isFuture, sunday;
-  final VoidCallback? onTap;
-  const _DayCell({
-    required this.width,
-    required this.height,
-    required this.coverW,
-    required this.day,
-    required this.books,
-    required this.seconds,
-    required this.heat,
-    required this.isToday,
-    required this.isFuture,
-    required this.sunday,
-    required this.onTap,
-  });
+class _Month extends StatelessWidget {
+  final DateTime month;
+  const _Month(this.month);
 
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<LibraryStore>().snap;
     final p = context.pal;
-    final numColor = isToday ? Colors.white : (sunday ? _sunday : p.text).withValues(alpha: isFuture ? .4 : 1);
-    return SizedBox(
-      width: width,
-      height: height,
-      child: Material(
-        color: seconds > 0 ? p.primary.withValues(alpha: .07 + .20 * heat) : Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
+    final r = DateRange.month(month.year, month.month);
+    final trails = bookTrails(s, r), colors = bookMarks([for (final t in trails) t.book], p.card);
+    final now = DateTime.now();
+    final past = !month.isAfter(now);
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 96), children: [
+      SoftCard(
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 6),
+        child: Column(children: [
+          WeekHeader(color: p.muted),
+          const SizedBox(height: 6),
+          MonthGrid(month: month, surface: p.card, onDay: (d) => openDay(context, d)),
+        ]),
+      ),
+      const SizedBox(height: 14),
+      if (trails.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          child: Text(
+            past ? 'Nada registrado neste mês. Toque num dia para anotar uma leitura antiga.' : 'Este mês ainda está em branco.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: p.muted, height: 1.4),
+          ),
+        )
+      else
+        SoftCard(
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Column(children: [
-            const SizedBox(height: 4),
-            Container(
-              width: 22,
-              height: 22,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: isToday ? p.primary : Colors.transparent, shape: BoxShape.circle),
-              child: Text('${day.day}', style: TextStyle(fontSize: 13, fontWeight: isToday ? FontWeight.w800 : FontWeight.w500, color: numColor)),
-            ),
-            const SizedBox(height: 2),
-            if (books.isNotEmpty) ...[
-              Stack(clipBehavior: Clip.none, children: [
-                Container(
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 3, offset: Offset(0, 1))]),
-                  child: CoverImage(books.first, width: coverW, height: coverW * 1.45, radius: 3),
-                ),
-                if (books.length > 1)
-                  Positioned(
-                    right: -3,
-                    top: -3,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                      decoration: BoxDecoration(color: p.primaryDark, borderRadius: BorderRadius.circular(8)),
-                      child: Text('+${books.length - 1}', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700)),
+            for (final (i, t) in trails.indexed)
+              InkWell(
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: t.book.id))),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 7, 14, 7),
+                  child: Row(children: [
+                    Container(width: 4.5, height: 44, decoration: BoxDecoration(color: colors[i], borderRadius: BorderRadius.circular(3))),
+                    const SizedBox(width: 10),
+                    CoverImage(t.book, width: 32, radius: 3),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(t.book.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
+                        Text(_note(t, r), style: TextStyle(color: p.muted, fontSize: 13, height: 1.3)),
+                      ]),
                     ),
-                  ),
-              ]),
-              const SizedBox(height: 2),
-              _Stars(books.first.rating ?? 0, width: coverW),
-            ] else if (seconds > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(Fmt.duration(seconds), textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: p.primaryDark)),
+                  ]),
+                ),
               ),
           ]),
         ),
-      ),
-    );
+    ]);
+  }
+
+  static String _note(BookTrail t, DateRange r) {
+    final pages = t.pagesIn(r), days = t.daysIn(r);
+    final end = t.finished;
+    return [
+      if (days > 0) plural(days, 'dia', 'dias'),
+      if (pages > 0) plural(pages, 'página', 'páginas'),
+      if (end != null && r.contains(end)) 'terminado no dia ${end.day}' else if (days == 0) 'sem registro de dias',
+    ].join(', ');
   }
 }
 
-class _Stars extends StatelessWidget {
-  final double rating, width;
-  const _Stars(this.rating, {required this.width});
-  @override
-  Widget build(BuildContext context) {
-    if (rating <= 0) return SizedBox(height: 10, width: width);
-    final size = (width / 5).clamp(6.0, 11.0);
-    return SizedBox(
-      height: 10,
-      width: width,
-      child: FittedBox(
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          for (var i = 1; i <= 5; i++)
-            Icon(rating >= i ? Icons.star : (rating >= i - .5 ? Icons.star_half : Icons.star_border), size: size, color: BibliotecaColors.secondary),
-        ]),
-      ),
+/// O que aconteceu num dia, e o que faltou anotar.
+Future<void> openDay(BuildContext context, DateTime day) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _DaySheet(day: day, page: context),
     );
-  }
-}
-
-void _openDay(BuildContext context, DateTime day) {
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (_) => _DaySheet(day: day),
-  );
-}
 
 class _DaySheet extends StatelessWidget {
   final DateTime day;
-  const _DaySheet({required this.day});
+
+  /// A tela de baixo: é nela que continuam as folhas abertas a partir desta.
+  final BuildContext page;
+  const _DaySheet({required this.day, required this.page});
 
   @override
   Widget build(BuildContext context) {
@@ -346,84 +279,99 @@ class _DaySheet extends StatelessWidget {
     final s = store.snap;
     final p = context.pal;
     final fmt = Fmt.of(store);
-    final r = DateRange(day, day.add(const Duration(days: 1)));
-    final finished = finishedByDay(s, r)[day] ?? const <BookRow>[];
-    final sessions = s.sessions.where((x) => r.contains(x.startedAt)).toList()..sort((a, b) => a.startedAt.compareTo(b.startedAt));
-    final total = sessions.fold<int>(0, (a, b) => a + b.seconds);
-    void open(int id) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: id)));
+    final story = dayStory(s, day);
+    final rec = dayRecords(s, DateRange.day(day))[dayOf(day)];
+    final date = DateFormat("d 'de' MMMM", 'pt_BR').format(day);
+    final sum = [
+      if ((rec?.pages ?? 0) > 0) plural(rec!.pages, 'página', 'páginas'),
+      if ((rec?.seconds ?? 0) >= 60) Fmt.duration(rec!.seconds),
+    ].join(' em ');
     return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .75),
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 28), shrinkWrap: true, children: [
-        Text(fmt.date(day), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: p.text)),
-        Text(total == 0 ? 'Sem sessões de leitura' : 'Você leu ${Fmt.duration(total)} neste dia', style: TextStyle(color: p.muted)),
-        if (finished.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text(finished.length == 1 ? 'Livro concluído' : 'Livros concluídos', style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-          for (final b in finished)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: CoverImage(b, width: 40, radius: 4),
-              title: Text(b.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: b.rating == null ? null : _Stars(b.rating!, width: 70),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => open(b.id),
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .8),
+      child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 20, 20, 16), children: [
+        Text(date, style: context.display(TextStyle(fontSize: 24, height: 1.15, fontWeight: FontWeight.w600, color: p.text))),
+        Text(toSentence(DateFormat('EEEE', 'pt_BR').format(day)) + (sum.isEmpty ? '' : '. $sum'), style: TextStyle(color: p.muted)),
+        const SizedBox(height: 12),
+        if (story.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('Nada registrado. Leu e não anotou? Dá para registrar agora.', style: TextStyle(color: p.text, height: 1.4)),
+          ),
+        for (final x in story)
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.of(page).push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: x.book.id)));
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                CoverImage(x.book, width: 48, radius: 4),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(x.book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
+                    for (final e in x.entries)
+                      if (historyText(e) case (icon: final icon, text: final text, detail: final detail))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 5),
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 17, color: p.muted)),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                '$text${detail == null ? '' : '. $detail'}${e is SessionDone ? ', às ${fmt.time(e.at!)}' : ''}',
+                                style: TextStyle(color: p.text, height: 1.35),
+                              ),
+                            ),
+                          ]),
+                        ),
+                    if (x.notes > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 5),
+                        child: Row(children: [
+                          Icon(Icons.edit_note, size: 17, color: p.muted),
+                          const SizedBox(width: 7),
+                          Expanded(child: Text(plural(x.notes, 'nota escrita', 'notas escritas'), style: TextStyle(color: p.text))),
+                        ]),
+                      ),
+                  ]),
+                ),
+              ]),
             ),
-        ],
-        if (sessions.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text('Sessões', style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
-          for (final x in sessions)
-            Builder(builder: (_) {
-              final b = s.book(x.bookId);
-              final pg = x.endPage > x.startPage ? ' • ${x.endPage - x.startPage} págs.' : '';
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: b == null ? null : CoverImage(b, width: 40, radius: 4),
-                title: Text(b?.title ?? 'Livro removido', maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text('${fmt.time(x.startedAt)} • ${Fmt.duration(x.seconds)}$pg'),
-                trailing: b == null ? null : const Icon(Icons.chevron_right),
-                onTap: b == null ? null : () => open(b.id),
-              );
-            }),
-        ],
+          ),
+        const SizedBox(height: 10),
+        OverflowBar(alignment: MainAxisAlignment.start, spacing: 8, overflowSpacing: 4, children: [
+          FilledButton.icon(
+            onPressed: () => _log(context),
+            icon: const Icon(Icons.timer_outlined, size: 20),
+            label: const Text('Registrar leitura'),
+          ),
+          TextButton(onPressed: () => _finish(context), child: const Text('Terminei um livro')),
+        ]),
       ]),
     );
   }
-}
 
-class _MonthPicker extends StatefulWidget {
-  final DateTime initial;
-  const _MonthPicker({required this.initial});
-  @override
-  State<_MonthPicker> createState() => _MonthPickerState();
-}
+  Future<void> _log(BuildContext context) async {
+    final s = context.read<LibraryStore>().snap;
+    Navigator.pop(context);
+    final b = await pickBook(page, title: 'O que você leu neste dia?', where: (b) => s.statusOf(b) != BookStatus.wishlist);
+    if (b != null && page.mounted) await addManualSession(page, b.id, day: day);
+  }
 
-class _MonthPickerState extends State<_MonthPicker> {
-  late int _year = widget.initial.year;
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    final fmt = Fmt('dd/MM/yyyy', true);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => setState(() => _year--)),
-          SizedBox(width: 90, child: Text('$_year', textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
-          IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => setState(() => _year++)),
-        ]),
-        const SizedBox(height: 8),
-        Wrap(spacing: 10, runSpacing: 10, children: [
-          for (var m = 1; m <= 12; m++)
-            ChoiceChip(
-              label: SizedBox(width: 44, child: Text(fmt.monthShort(m), textAlign: TextAlign.center)),
-              selected: _year == widget.initial.year && m == widget.initial.month,
-              selectedColor: p.primary,
-              labelStyle: TextStyle(color: _year == widget.initial.year && m == widget.initial.month ? Colors.white : p.text),
-              onSelected: (_) => Navigator.of(context).pop(DateTime(_year, m)),
-            ),
-        ]),
-      ]),
-    );
+  Future<void> _finish(BuildContext context) async {
+    final store = context.read<LibraryStore>();
+    Navigator.pop(context);
+    final messenger = ScaffoldMessenger.of(page);
+    final b = await pickBook(page,
+        title: 'Qual livro terminou neste dia?', where: (b) => store.snap.statusOf(b) != BookStatus.wishlist);
+    if (b == null || !page.mounted) return;
+    final now = DateTime.now();
+    final at = dayOf(day) == dayOf(now) ? now : DateTime(day.year, day.month, day.day, 12);
+    if (store.snap.statusOf(b) == BookStatus.reading) return finishBook(page, b.id, when: at);
+    final undo = await store.undoable(b.id, () => store.addPastRead(b.id, finishedAt: at));
+    undoSnack(messenger, 'Marcado como lido.', undo);
   }
 }

@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../services/device.dart';
 import '../services/lock.dart';
 import 'widgets.dart';
 
@@ -14,7 +15,9 @@ import 'widgets.dart';
 /// e sai em 1080 px de largura, igual em qualquer aparelho.
 class Poster extends StatelessWidget {
   static const width = 360.0;
-  final double height;
+
+  /// Nula = a do conteúdo, com no mínimo 450.
+  final double? height;
   final Color color;
 
   /// Identifica a parte exportada.
@@ -31,7 +34,13 @@ class Poster extends StatelessWidget {
             key: boundary,
             // A imagem é a mesma com qualquer tamanho de letra do sistema.
             child: MediaQuery.withNoTextScaling(
-              child: ColoredBox(color: color, child: DefaultTextStyle.merge(style: const TextStyle(decoration: TextDecoration.none), child: child)),
+              child: ColoredBox(
+                color: color,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: height == null ? 450 : 0),
+                  child: DefaultTextStyle.merge(style: const TextStyle(decoration: TextDecoration.none), child: child),
+                ),
+              ),
             ),
           ),
         ),
@@ -62,4 +71,19 @@ Future<void> sharePoster(BuildContext context, GlobalKey boundary, String name, 
   } catch (_) {
     if (context.mounted) toast(context, 'Não foi possível criar a imagem. Tente de novo.');
   }
+}
+
+/// Guarda o quadro na galeria do aparelho e conta se deu certo.
+Future<void> savePoster(BuildContext context, GlobalKey boundary, String name) async {
+  var ok = false;
+  try {
+    final file = '$name-${DateTime.now().millisecondsSinceEpoch}.png';
+    final f = File(p.join((await getTemporaryDirectory()).path, file));
+    await f.writeAsBytes(await posterPng(boundary), flush: true);
+    ok = await Device.saveImage(f.path, file);
+    await f.delete();
+  } on Object {
+    ok = false;
+  }
+  if (context.mounted) toast(context, ok ? 'Imagem guardada na galeria, em Biblioteca.' : 'Neste aparelho, use Enviar para guardar a imagem.');
 }

@@ -1,10 +1,7 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/book_tint.dart';
@@ -14,7 +11,6 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/review.dart';
-import '../../services/device.dart';
 import '../shelves/spines.dart';
 import 'note_tile.dart';
 
@@ -57,20 +53,8 @@ class _QuoteCardPageState extends State<QuoteCardPage> {
 
   Future<void> _save() async {
     setState(() => _busy = true);
-    var ok = false;
-    try {
-      final dir = await getTemporaryDirectory();
-      final name = 'trecho-${DateTime.now().millisecondsSinceEpoch}.png';
-      final f = File(path.join(dir.path, name));
-      await f.writeAsBytes(await posterPng(_key), flush: true);
-      ok = await Device.saveImage(f.path, name);
-      await f.delete();
-    } on Object {
-      ok = false;
-    }
-    if (!mounted) return;
-    setState(() => _busy = false);
-    toast(context, ok ? 'Imagem guardada na galeria, em Biblioteca.' : 'Neste aparelho, use Compartilhar para guardar a imagem.');
+    await savePoster(context, _key, 'trecho');
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
