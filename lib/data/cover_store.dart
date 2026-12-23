@@ -233,9 +233,6 @@ class CoverStore {
       {RectFraction? crop, int maxHeight = 1200}) {
     return compute(_prepare, (raw, crop, maxHeight));
   }
-
-  /// Só as dimensões já orientadas (para a tela de recorte).
-  static Future<(int, int)?> orientedSize(Uint8List raw) => compute(_size, raw);
 }
 
 /// Retângulo em frações da imagem (0–1), independente da resolução.
@@ -243,13 +240,6 @@ class CoverStore {
 class RectFraction {
   final double left, top, width, height;
   const RectFraction(this.left, this.top, this.width, this.height);
-}
-
-(int, int)? _size(Uint8List raw) {
-  final d = img.decodeImage(raw);
-  if (d == null) return null;
-  final o = img.bakeOrientation(d);
-  return (o.width, o.height);
 }
 
 CoverImageData? _prepare((Uint8List, RectFraction?, int) a) {

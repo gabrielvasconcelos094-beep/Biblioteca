@@ -145,7 +145,7 @@ void main() {
       expect(p.entries.single.estimated, isTrue);
       expect(p.estimatedCount, 1);
       expect(p.freeSlots, 2);
-      expect(p.filledSlots, 2);
+      expect(p.filled.length, 2);
       expect(p.bonusBooks, 1);
       expect(p.totalPages, 600);
       expect(p.readPages, 400);

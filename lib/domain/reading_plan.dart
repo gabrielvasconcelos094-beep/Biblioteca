@@ -70,12 +70,6 @@ class PlanEntry {
   int get remaining => state == EntryState.done || state == EntryState.gaveUp ? 0 : math.max(0, planPages - read);
   int get currentPage => math.min(pages, baseline + read);
   double get progress => pages <= 0 ? 0 : (currentPage / pages).clamp(0.0, 1.0);
-
-  /// Dias de folga (+) ou de atraso (−) em relação ao prazo, hoje (ou na conclusão).
-  int slackDays(DateTime now) {
-    final ref = state == EntryState.done && finishedAt != null ? dayOf(finishedAt!) : dayOf(now);
-    return daysBetween(ref, dueBy);
-  }
 }
 
 class MonthPlan {
@@ -141,7 +135,6 @@ class YearPlan {
 
   DateTime get end => DateTime(year + 1);
   ReadingDays get days => goal.days;
-  int get filledSlots => filled.length;
   int get emptySlots => freeSlots - filled.length;
 
   /// Dias de leitura do plano inteiro.
@@ -153,7 +146,6 @@ class YearPlan {
   int get readPages => entries.fold<int>(0, (a, e) => a + e.read) + slotRead;
   int get remainingPages => math.max(0, totalPages - readPages);
   int get estimatedCount => entries.where((e) => e.estimated && e.state != EntryState.done).length;
-  int get listDone => entries.where((e) => e.state == EntryState.done).length;
   int get abandoned => entries.where((e) => e.state == EntryState.gaveUp).length;
   bool get finished => remainingPages == 0 && booksDone >= goal.books;
 

@@ -190,8 +190,6 @@ class Fmt {
   String date(DateTime d) => DateFormat(datePattern).format(d);
   String time(DateTime d) => DateFormat(h24 ? 'HH:mm' : 'h:mm a').format(d);
   String dateTime(DateTime d) => '${date(d)} ${time(d)}';
-  String monthYear(DateTime d) => DateFormat('MMMM yyyy', 'pt_BR').format(d);
-  String monthShort(int m) => DateFormat('MMM', 'pt_BR').format(DateTime(2000, m));
 
   /// 12.345
   static String number(int n) => NumberFormat.decimalPattern('pt_BR').format(n);

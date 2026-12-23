@@ -205,16 +205,14 @@ class _Line extends StatelessWidget {
   }
 }
 
-/// As últimas medalhas, uma sobre a outra.
+/// As últimas medalhas, lado a lado: o número de cada uma fica à vista.
 class _Seals extends StatelessWidget {
   final List<MedalState> medals;
   const _Seals(this.medals);
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 34.0 + (medals.length - 1) * 22,
-        height: 34,
-        child: Stack(children: [
-          for (final (i, m) in medals.indexed.toList().reversed) Positioned(left: i * 22, child: MedalSeal.of(m, size: 34)),
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (final m in medals) Padding(padding: const EdgeInsets.only(left: 3), child: MedalSeal.of(m, size: 30)),
         ]),
       );
 }

@@ -202,30 +202,6 @@ Map<DateTime, List<BookRow>> finishedByDay(Snapshot s, DateRange r) {
   return m;
 }
 
-/// Distribuição de livros concluídos por faixa de páginas.
-Map<String, int> booksByPageBracket(Snapshot s) {
-  const edges = [(0, 100), (100, 200), (200, 300), (300, 400), (400, 600), (600, 1 << 30)];
-  String label((int, int) e) =>
-      e.$2 >= (1 << 30) ? '${e.$1}+' : '${e.$1}–${e.$2 - 1}';
-  final out = {for (final e in edges) label(e): 0};
-  for (final b in s.books) {
-    if (s.statusOf(b) != BookStatus.done || b.pageCount == null) continue;
-    for (final e in edges) {
-      if (b.pageCount! >= e.$1 && b.pageCount! < e.$2) out[label(e)] = out[label(e)]! + 1;
-    }
-  }
-  return out;
-}
-
-/// Livros por nota (0,5 … 5); a chave 0 = sem nota.
-Map<double, int> booksByRating(Snapshot s) {
-  final out = <double, int>{};
-  for (final b in s.books) {
-    out[b.rating ?? 0] = (out[b.rating ?? 0] ?? 0) + 1;
-  }
-  return out;
-}
-
 /// Metas: segundos lidos hoje e livros concluídos no ano.
 int secondsToday(Snapshot s, DateTime now) => secondsPerDay(s, DateRange.day(now))[dayOf(now)] ?? 0;
 int pagesToday(Snapshot s, DateTime now) => pagesPerDay(s, DateRange.day(now))[dayOf(now)] ?? 0;

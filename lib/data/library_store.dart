@@ -547,9 +547,6 @@ class LibraryStore extends ChangeNotifier {
         }
       });
 
-  Future<void> removeFromCollection(int id, int bookId) =>
-      (db.delete(db.collectionBooks)..where((c) => c.collectionId.equals(id) & c.bookId.equals(bookId))).go();
-
   /// Acrescenta tags sem mexer nas que cada livro já tem.
   Future<void> addTags(Iterable<int> bookIds, Iterable<String> names) => db.transaction(() async {
         for (final n in names.map((n) => n.trim()).where((n) => n.isNotEmpty).toSet()) {

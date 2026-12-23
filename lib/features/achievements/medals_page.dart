@@ -6,7 +6,6 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/medals.dart';
-import '../../domain/snapshot.dart';
 import '../books/book_detail_page.dart';
 import 'seal.dart';
 
@@ -238,6 +237,3 @@ class NewMedals extends StatelessWidget {
     ]);
   }
 }
-
-/// Medalhas ganhas entre dois momentos.
-List<MedalState> medalsWonSince(List<MedalState> before, Snapshot now) => newMedals(before, medalStates(now));
