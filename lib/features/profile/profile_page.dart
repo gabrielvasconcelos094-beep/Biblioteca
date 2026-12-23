@@ -107,7 +107,7 @@ class ProfilePage extends StatelessWidget {
           _Group('Dados', [
             _Line(Icons.backup_outlined, 'Cópia de segurança', const BackupPage(),
                 sub: backup?.last == null ? 'Nenhuma ainda' : 'A última foi ${momentName(backup!.last!)}'),
-            const _Line(Icons.file_download_outlined, 'Trazer uma biblioteca', ImportPage(), sub: 'Bookmory, Goodreads, Skoob ou planilha'),
+            const _Line(Icons.file_download_outlined, 'Trazer uma biblioteca', ImportPage(), sub: 'Bookmory, Goodreads, StoryGraph ou planilha'),
             const _Line(Icons.file_upload_outlined, 'Exportar', ExportPage(), sub: 'Livros e notas em arquivos abertos'),
           ]),
           _Group('Aplicativo', [

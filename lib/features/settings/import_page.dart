@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -151,22 +153,28 @@ class ImportReviewPage extends StatefulWidget {
 
 class _ImportReviewPageState extends State<ImportReviewPage> {
   IncomingLibrary get lib => widget.library;
-  late final _plan = LibraryImporter.plan(context.read<LibraryStore>().snap, lib.books);
+  late var _plan = _planned();
+  ImportPlan _planned() => LibraryImporter.plan(context.read<LibraryStore>().snap, lib.books, join: _join);
   late final _shelf = [for (final (i, b) in lib.books.take(80).indexed) b.preview(i)];
 
-  bool _complete = true, _owned = false;
+  bool _complete = true, _owned = false, _join = true;
   int? _saved;
   ImportReport? _report;
+
+  /// Livros à espera de internet, depois da primeira tentativa.
+  int _waiting = 0;
 
   Future<void> _run() async {
     final importer = LibraryImporter(context.read<LibraryStore>(), context.read<CoverStore>());
     final catchUp = context.read<CatchUp>();
     setState(() => _saved = 0);
     try {
-      final r = await importer.run(lib, complete: _complete, wishedAreOwned: _owned, onProgress: (n) {
+      final r = await importer.run(lib, complete: _complete, joinEditions: _join, wishedAreOwned: _owned, onProgress: (n) {
         if (mounted) setState(() => _saved = n);
       });
-      catchUp.run(force: true).ignore();
+      unawaited(catchUp.run(force: true).then((_) => catchUp.waiting()).then((n) {
+        if (mounted) setState(() => _waiting = n);
+      }).catchError((Object _) {}));
       if (mounted) setState(() => _report = r);
     } on Object {
       if (!mounted) return;
@@ -286,6 +294,23 @@ class _ImportReviewPageState extends State<ImportReviewPage> {
                   ]),
                 ]),
               ),
+              if (_plan.editions.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                SoftCard(
+                  padding: EdgeInsets.zero,
+                  child: SwitchListTile(
+                    contentPadding: const EdgeInsets.fromLTRB(18, 8, 14, 8),
+                    title: Text(_plan.editions.length == 1 ? 'Juntar com a edição daqui' : 'Juntar com as edições daqui'),
+                    subtitle: Text('${_titles([for (final b in _plan.editions.keys) b.title])} já ${_plan.editions.length == 1 ? 'está' : 'estão'} '
+                        'na biblioteca com outro ISBN. Juntar leva para lá as leituras, a nota e as anotações, sem repetir o livro.'),
+                    value: _join,
+                    onChanged: (v) => setState(() {
+                      _join = v;
+                      _plan = _planned();
+                    }),
+                  ),
+                ),
+              ],
               if (known > 0) ...[
                 const SizedBox(height: 12),
                 SoftCard(
@@ -308,9 +333,12 @@ class _ImportReviewPageState extends State<ImportReviewPage> {
                     RadioGroup<bool>(
                       groupValue: _owned,
                       onChanged: (v) => setState(() => _owned = v!),
-                      child: const Column(children: [
-                        RadioListTile(value: false, dense: true, contentPadding: EdgeInsets.zero, title: Text('Ainda não tenho: vão para a lista de desejos', style: TextStyle(fontSize: 15))),
-                        RadioListTile(value: true, dense: true, contentPadding: EdgeInsets.zero, title: Text('Já tenho: ficam por começar', style: TextStyle(fontSize: 15))),
+                      child: Column(children: [
+                        for (final (v, label) in [
+                          (false, 'Ainda não tenho: ${w == 1 ? 'vai' : 'vão'} para a lista de desejos'),
+                          (true, 'Já tenho: ${w == 1 ? 'fica' : 'ficam'} por começar'),
+                        ])
+                          RadioListTile(value: v, dense: true, contentPadding: EdgeInsets.zero, title: Text(label, style: const TextStyle(fontSize: 15))),
                       ]),
                     ),
                   ]),
@@ -399,6 +427,13 @@ class _ImportReviewPageState extends State<ImportReviewPage> {
                 Text('Pode sair desta tela: a busca continua, e recomeça de onde parou se o app for fechado.',
                     style: TextStyle(color: p.muted, fontSize: 13.5, height: 1.4)),
               ],
+              if (progress == null && _waiting > 0) ...[
+                const SizedBox(height: 12),
+                Text(
+                    '${_waiting == 1 ? 'Um livro ainda espera' : '$_waiting livros ainda esperam'} capa ou dados. '
+                    'O app volta a procurar quando houver internet.',
+                    style: TextStyle(color: p.muted, fontSize: 14, height: 1.4)),
+              ],
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: () {
@@ -419,6 +454,9 @@ class _ImportReviewPageState extends State<ImportReviewPage> {
     );
   }
 }
+
+/// Os primeiros títulos e quantos mais: "Emma, Drácula e mais 3".
+String _titles(List<String> l) => _and(l.length <= 3 ? l : [...l.take(2), 'mais ${l.length - 2}']);
 
 /// "a, b e c".
 String _and(List<String> l) => l.length < 2 ? l.join() : '${l.sublist(0, l.length - 1).join(', ')} e ${l.last}';

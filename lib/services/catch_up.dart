@@ -60,6 +60,17 @@ class CatchUp extends ChangeNotifier {
   static Future<void> forget(AppDatabase db, Iterable<int> bookIds) async =>
       _write(db, (await _read(db))..removeWhere((id, _) => bookIds.contains(id)));
 
+  /// Quantos livros ainda esperam capa ou dados da internet.
+  Future<int> waiting() async {
+    final looked = await db.select(db.pendingLookups).get();
+    final ids = {...(await _read(db)).keys};
+    if (looked.isNotEmpty) {
+      final rows = await (db.select(db.books)..where((b) => b.isbn13.isIn([for (final l in looked) l.isbn13]))).get();
+      ids.addAll(rows.map((b) => b.id));
+    }
+    return ids.length;
+  }
+
   Future<void> run({bool force = false}) {
     if (_running != null) {
       _again |= force; // o que entrou no meio de uma rodada é visto na seguinte

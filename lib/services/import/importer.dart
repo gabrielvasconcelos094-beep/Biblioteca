@@ -27,6 +27,12 @@ class ImportReport {
   late final Undo undo;
 }
 
+/// O que a importação fará: [fresh] entram (sem as repetições do próprio
+/// arquivo); [known] já estão na biblioteca, com o id daqui; [editions] estão aqui
+/// com outro ISBN (mesmo título e autor) e entram num dos dois grupos, conforme a
+/// escolha de juntar ou não.
+typedef ImportPlan = ({List<IncomingBook> fresh, Map<IncomingBook, int> known, Map<IncomingBook, int> editions});
+
 /// Grava uma [IncomingLibrary] SOMANDO à biblioteca: o livro que já existe
 /// (mesmo ISBN, ou mesmo título e autor quando um dos dois não tem ISBN) não é
 /// repetido, só recebe o que lhe falta. Ou entra tudo, ou nada.
@@ -40,14 +46,17 @@ class LibraryImporter {
   static String _sig(String title, List<String> authors) =>
       '${fold(title).replaceAll(RegExp('[^a-z0-9]'), '')}|${authors.isEmpty ? '' : fold(authors.first).replaceAll(RegExp('[^a-z0-9]'), '')}';
 
-  /// O que a importação fará: os livros novos (sem as repetições do próprio
-  /// arquivo) e os que já estão na biblioteca → id daqui.
-  static ({List<IncomingBook> fresh, Map<IncomingBook, int> known}) plan(Snapshot s, Iterable<IncomingBook> books) {
+  static ImportPlan plan(Snapshot s, Iterable<IncomingBook> books, {bool join = false}) {
     final i = _Index.of(s);
     final fresh = <IncomingBook>[];
-    final known = <IncomingBook, int>{};
+    final known = <IncomingBook, int>{}, editions = <IncomingBook, int>{};
     for (final b in books) {
-      final id = i.find(b);
+      var id = i.find(b);
+      if (id == null) {
+        final other = i.edition(b);
+        if (other != null) editions[b] = other;
+        if (join) id = other;
+      }
       if (id == null) {
         fresh.add(b);
         i.add(b, -fresh.length);
@@ -55,7 +64,7 @@ class LibraryImporter {
         known[b] = id;
       }
     }
-    return (fresh: fresh, known: known);
+    return (fresh: fresh, known: known, editions: editions);
   }
 
   Future<ImportReport> run(
@@ -64,13 +73,16 @@ class LibraryImporter {
     /// Livros já existentes recebem leituras, nota, anotações e dados que faltam.
     bool complete = true,
 
+    /// Um livro que está aqui com outro ISBN recebe as leituras em vez de se repetir.
+    bool joinEditions = false,
+
     /// Os "quero ler" do arquivo são livros que a pessoa já tem.
     bool wishedAreOwned = false,
     void Function(int done)? onProgress,
   }) async {
     final rep = ImportReport();
     final index = _Index.of(store.snap);
-    final known = plan(store.snap, lib.books).known.values.toSet();
+    final known = plan(store.snap, lib.books, join: joinEditions).known.values.toSet();
     final hadTags = {for (final t in store.snap.tags) t.id};
     final hadCollections = {for (final c in store.snap.collections) c.id};
     final goals = {for (final y in lib.yearGoals.keys) goalKey('books', y): store.setting(goalKey('books', y))};
@@ -81,13 +93,15 @@ class LibraryImporter {
           for (final (i, b) in lib.books.indexed) {
             if (i % 5 == 0) onProgress?.call(i);
             var id = index.find(b);
+            final edition = id == null && joinEditions ? index.edition(b) : null;
+            id ??= edition;
             if (id == null) {
               id = await _insert(b, wished: b.wished && !wishedAreOwned);
               index.add(b, id);
               rep.added.add(id);
               await _extras(id, b, rep, tagIds, collectionIds);
             } else if (complete) {
-              final gained = await _complete(id, b) | await _extras(id, b, rep, tagIds, collectionIds);
+              final gained = await _complete(id, b, otherEdition: edition != null) | await _extras(id, b, rep, tagIds, collectionIds);
               if (gained && !rep.added.contains(id) && !rep.completed.contains(id)) rep.completed.add(id);
             }
           }
@@ -145,8 +159,8 @@ class LibraryImporter {
   }
 
   /// Preenche só o que está em branco (e que a pessoa não deixou em branco de
-  /// propósito).
-  Future<bool> _complete(int id, IncomingBook b) async {
+  /// propósito). De outra edição não vêm editora, ano, páginas nem ISBN.
+  Future<bool> _complete(int id, IncomingBook b, {bool otherEdition = false}) async {
     final row = await (db.select(db.books)..where((x) => x.id.equals(id))).getSingle();
     final edited = BookRepository.decodeList(row.userEditedFields).toSet();
     var gained = false;
@@ -163,17 +177,17 @@ class LibraryImporter {
     final c = BooksCompanion(
       title: placeholder ? Value(b.title) : const Value.absent(),
       metadataStatus: placeholder ? Value(MetadataStatus.partial.name) : const Value.absent(),
-      isbn13: b.isbn13 != null && row.isbn13 == null ? Value(b.isbn13) : const Value.absent(),
+      isbn13: b.isbn13 != null && row.isbn13 == null && !otherEdition ? Value(b.isbn13) : const Value.absent(),
       subtitle: fill('subtitle', row.subtitle, b.subtitle),
       authors: fill('authors', had(row.authors), list(b.authors)),
-      translators: fill('translators', had(row.translators), list(b.translators)),
-      publisher: fill('publisher', row.publisher, b.publisher),
-      publishedYear: fill('publishedYear', row.publishedYear, b.year),
-      pageCount: fill('pageCount', row.pageCount, b.pages),
+      translators: fill('translators', had(row.translators), otherEdition ? null : list(b.translators)),
+      publisher: fill('publisher', row.publisher, otherEdition ? null : b.publisher),
+      publishedYear: fill('publishedYear', row.publishedYear, otherEdition ? null : b.year),
+      pageCount: fill('pageCount', row.pageCount, otherEdition ? null : b.pages),
       languageCode: fill('languageCode', row.languageCode, b.language),
       originalLanguage: fill('originalLanguage', row.originalLanguage, b.originalLanguage),
       description: fill('description', row.description, b.description),
-      format: fill('format', row.format, b.format),
+      format: fill('format', row.format, otherEdition ? null : b.format),
       seriesName: fill('seriesName', row.seriesName, b.series),
       seriesIndex: fill('seriesName', row.seriesName, b.volume),
       rating: fill('rating', row.rating, b.rating),
@@ -309,11 +323,16 @@ class _Index {
   /// título e autor → (id, tem ISBN)
   final bySig = <String, List<(int, bool)>>{};
 
+  /// título e autor → livro que já estava aqui antes da importação
+  final own = <String, int>{};
+
   _Index();
   factory _Index.of(Snapshot s) {
     final i = _Index();
     for (final b in s.books) {
-      i._put(b.id, b.isbn13, LibraryImporter._sig(b.title, s.authorsOf(b)));
+      final sig = LibraryImporter._sig(b.title, s.authorsOf(b));
+      i._put(b.id, b.isbn13, sig);
+      i.own.putIfAbsent(sig, () => b.id);
     }
     return i;
   }
@@ -324,6 +343,10 @@ class _Index {
   }
 
   void add(IncomingBook b, int id) => _put(id, b.isbn13, LibraryImporter._sig(b.title, b.authors));
+
+  /// O mesmo livro em outra edição, entre os que já estavam aqui. Sem autor no
+  /// arquivo, o título sozinho não basta para dizer que é o mesmo.
+  int? edition(IncomingBook b) => b.isbn13 == null || b.authors.isEmpty ? null : own[LibraryImporter._sig(b.title, b.authors)];
 
   /// Mesmo título e autor só vale quando um dos dois não tem ISBN: edições
   /// diferentes têm códigos diferentes.

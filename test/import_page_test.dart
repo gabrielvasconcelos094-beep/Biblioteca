@@ -27,6 +27,19 @@ class _Found implements BookMetadataProvider {
   ProviderResult parse(Isbn13 isbn, String body) => const ProviderNotFound('fonte');
 }
 
+const _otherEdition = IncomingLibrary(IncomingSource.goodreads, [
+  IncomingBook(
+      title: 'Pride and Prejudice',
+      authors: ['Jane Austen'],
+      isbn13: '9780141439518',
+      publisher: 'Penguin',
+      pages: 435,
+      rating: 5,
+      reads: [IncomingRead('done')],
+      notes: [IncomingNote('thought', 'Relido em voz alta.')]),
+  IncomingBook(title: 'Dracula', authors: ['Bram Stoker'], isbn13: '9780141439846'),
+]);
+
 void main() {
   testWidgets('confere, traz, mostra o resultado e desfaz', (t) async {
     final s = await Screens.open(t);
@@ -59,8 +72,9 @@ void main() {
     await t.scrollUntilVisible(complete, 200, scrollable: find.byType(Scrollable).first);
     await t.tap(complete);
     await s.settle(t, 2);
-    await t.scrollUntilVisible(find.text('Já tenho: ficam por começar'), 200, scrollable: find.byType(Scrollable).first);
-    await t.tap(find.text('Já tenho: ficam por começar'));
+    final have = find.textContaining('por começar').last;
+    await t.scrollUntilVisible(have, 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.textContaining('Já tenho: '));
     await s.settle(t, 2);
     await t.tap(find.text('Trazer 9 livros'));
     await s.settle(t, 12);
@@ -69,6 +83,50 @@ void main() {
     for (final e in had.entries) {
       expect(snap.book(e.key), e.value);
     }
+    await s.close(t);
+  });
+
+  testWidgets('livro que já está aqui em outra edição: junta as leituras sem misturar as edições', (t) async {
+    final s = await Screens.open(t);
+    BookRow own() => s.store.snap.books.firstWhere((b) => b.title == 'Pride and Prejudice');
+    final id = own().id, isbn = own().isbn13, n = s.store.snap.books.length;
+    expect(isbn, isNot('9780141439518'));
+    await t.runAsync(() async {
+      await s.db.customStatement('UPDATE books SET publisher = NULL, rating = NULL WHERE id = $id');
+      await s.store.reload();
+    });
+
+    // juntando (o padrão): nada se repete, e os dados da edição não se misturam
+    await s.show(t, const ImportReviewPage(_otherEdition));
+    expect(find.text('Trazer 1 livro'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Juntar com a edição daqui'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('Pride and Prejudice já está na biblioteca com outro ISBN'), findsOneWidget);
+    await t.tap(find.text('Trazer 1 livro'));
+    await s.settle(t, 20);
+    expect(s.store.snap.books, hasLength(n + 1));
+    expect((own().id, own().isbn13, own().publisher, own().rating), (id, isbn, null, 5.0));
+    expect(s.store.snap.notesOf(id).map((n) => n.body), contains('Relido em voz alta.'));
+    expect(find.textContaining('O app volta a procurar quando houver internet'), findsOneWidget);
+
+    await t.tap(find.text('Desfazer'));
+    await s.settle(t, 3);
+    await t.tap(find.text('Desfazer').last);
+    await s.settle(t, 12);
+    expect(s.store.snap.books, hasLength(n));
+    expect(own().rating, isNull);
+
+    await s.close(t);
+  });
+
+  testWidgets('sem juntar, as duas edições ficam', (t) async {
+    final s = await Screens.open(t);
+    await s.show(t, const ImportReviewPage(_otherEdition));
+    await t.scrollUntilVisible(find.text('Juntar com a edição daqui'), 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('Juntar com a edição daqui'));
+    await s.settle(t, 2);
+    await t.tap(find.text('Trazer 2 livros'));
+    await s.settle(t, 20);
+    expect(s.store.snap.books.where((b) => b.title == 'Pride and Prejudice'), hasLength(2));
     await s.close(t);
   });
 
