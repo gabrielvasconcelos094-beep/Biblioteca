@@ -1,5 +1,5 @@
 name: book_lookup
-description: Consulta bibliográfica por ISBN (Google Books, Open Library) com fusão por campo e erros tipados.
+description: Consulta bibliográfica por ISBN em várias fontes (Google Books, Open Library, BrasilAPI, Mercado Editorial, DNB, BnF, K10plus), com fusão por campo e erros tipados.
 version: 0.1.0
 publish_to: none
 
@@ -8,6 +8,7 @@ environment:
 
 dependencies:
   http: ^1.2.0
+  xml: ^6.5.0
   isbn_core:
     path: ../isbn_core
 

@@ -12,6 +12,7 @@ import 'package:biblioteca/data/book_repository.dart';
 import 'package:biblioteca/data/cover_store.dart';
 import 'package:biblioteca/data/library_store.dart';
 import 'package:biblioteca/features/add_book/add_book_flow.dart';
+import 'package:biblioteca/features/add_book/add_outcome.dart';
 import 'package:biblioteca/features/add_book/book_search_page.dart';
 import 'package:biblioteca/features/goals/plan_widgets.dart';
 import 'package:book_lookup/book_lookup.dart';
@@ -150,7 +151,7 @@ void main() {
     addTearDown(t.view.reset);
   }
 
-  int? added;
+  AddOutcome? added;
   Widget launcher() => Scaffold(
         body: Builder(
           builder: (c) => Center(
@@ -183,10 +184,11 @@ void main() {
     await settle(t);
     await idle(t);
     await settle(t);
-    expect(find.text('Livro encontrado'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'O Cortiço'), findsWidgets);
-    await t.ensureVisible(find.text('Confirmar'));
-    await t.tap(find.text('Confirmar'));
+    expect(find.text('Como este livro entra?'), findsOneWidget);
+    expect(find.text('O Cortiço'), findsWidgets);
+    expect(find.text('304 páginas, Ática, 1997'), findsOneWidget);
+    await t.ensureVisible(find.text('Adicionar à biblioteca'));
+    await t.tap(find.text('Adicionar à biblioteca'));
     await idle(t);
     await settle(t);
     await idle(t);
@@ -194,7 +196,7 @@ void main() {
     expect(b, isNotNull);
     expect(b!.title, 'O Cortiço');
     expect(b.pageCount, 304);
-    expect(added, b.id);
+    expect(added?.bookId, b.id);
   });
 
   testWidgets('resultado sem ISBN: confirmação própria grava título, autor e páginas', (t) async {
@@ -217,7 +219,7 @@ void main() {
     expect(all!.single.title, 'Casa de Pensão');
     expect(all.single.pageCount, 220);
     expect(all.single.isbn13, isNull);
-    expect(added, all.single.id);
+    expect(added?.bookId, all.single.id);
   });
 
   testWidgets('meta: com a biblioteca vazia, busca pelo nome e o livro entra selecionado', (t) async {

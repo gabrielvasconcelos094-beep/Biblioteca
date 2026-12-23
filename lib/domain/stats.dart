@@ -102,7 +102,7 @@ List<int> activityYears(Snapshot s) {
     ys.add(ses.startedAt.year);
   }
   for (final e in s.allEvents) {
-    if (e.pages > 0) ys.add(e.at.year);
+    if (e.pages > 0 && isKnownDate(e.at)) ys.add(e.at.year);
   }
   for (final r in s.reads) {
     if (r.status == 'done' && r.finishedAt != null) ys.add(r.finishedAt!.year);

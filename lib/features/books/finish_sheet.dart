@@ -1,0 +1,243 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/prefs.dart';
+import '../../core/theme.dart';
+import '../../core/undo.dart';
+import '../../core/widgets.dart';
+import '../../data/app_database.dart';
+import '../../data/library_store.dart';
+import '../../domain/stats.dart';
+import '../../domain/snapshot.dart';
+import '../goals/goals_page.dart' show maybeCelebrateYearGoal;
+
+/// Quando o livro foi terminado. [date] nulo = "não lembro".
+class FinishDate {
+  final DateTime? date;
+  const FinishDate(this.date);
+}
+
+/// Pergunta a data de término de um livro lido fora do app.
+Future<FinishDate?> askFinishDate(BuildContext context) => showModalBottomSheet<FinishDate>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+            child: Text('Quando você terminou este livro?',
+                style: ctx.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: ctx.pal.text))),
+          ),
+          ListTile(
+            leading: const Icon(Icons.today),
+            title: const Text('Hoje'),
+            onTap: () => Navigator.pop(ctx, FinishDate(DateTime.now())),
+          ),
+          ListTile(
+            leading: const Icon(Icons.calendar_month),
+            title: const Text('Escolher a data'),
+            onTap: () async {
+              final d = await showDatePicker(
+                context: ctx,
+                initialDate: DateTime.now(),
+                firstDate: DateTime(1920),
+                lastDate: DateTime.now(),
+                helpText: 'Data de término',
+              );
+              if (d != null && ctx.mounted) Navigator.pop(ctx, FinishDate(d.add(const Duration(hours: 12))));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.help_outline),
+            title: const Text('Não lembro'),
+            subtitle: const Text('Conta como lido, sem entrar em nenhum mês ou ano'),
+            onTap: () => Navigator.pop(ctx, const FinishDate(null)),
+          ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+
+/// "Já li" num livro sem leitura em andamento: pergunta quando.
+Future<void> markAsRead(BuildContext context, int bookId) async {
+  final store = context.read<LibraryStore>();
+  final messenger = ScaffoldMessenger.of(context);
+  final d = await askFinishDate(context);
+  if (d == null) return;
+  final undo = await store.undoable(bookId, () => store.addPastRead(bookId, finishedAt: d.date));
+  await store.reload();
+  undoSnack(messenger, 'Marcado como lido.', undo);
+  if (context.mounted) await maybeCelebrateYearGoal(context);
+}
+
+/// Conclui a leitura em andamento e abre a folha de despedida do livro.
+Future<void> finishBook(BuildContext context, int bookId, {DateTime? when}) async {
+  final store = context.read<LibraryStore>();
+  final messenger = ScaffoldMessenger.of(context);
+  final undo = await store.undoable(bookId, () => store.setStatus(bookId, BookStatus.done, now: when));
+  await store.reload();
+  if (!context.mounted || !store.congrats) {
+    undoSnack(messenger, 'Livro concluído.', undo);
+    return;
+  }
+  final undone = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => FinishSheet(bookId: bookId, undo: undo),
+  );
+  if (undone != true && context.mounted) await maybeCelebrateYearGoal(context);
+}
+
+/// Resumo da leitura em frases: duração, tempo e lugar no ano.
+List<String> finishFacts(Snapshot s, BookRow b, ReadRow r, {required DateTime now, int? goal}) {
+  final end = r.finishedAt ?? now;
+  final first = [
+    r.startedAt,
+    for (final x in s.sessionsOf(b.id))
+      if (x.readId == r.id) x.startedAt,
+  ].reduce((a, c) => a.isBefore(c) ? a : c);
+  final days = isKnownDate(first) ? daysBetween(first, end) + 1 : 0;
+  final secs = s.sessionsOf(b.id).where((x) => x.readId == r.id).fold<int>(0, (a, x) => a + x.seconds);
+  final nth = s.reads
+      .where((x) => x.status == 'done' && x.finishedAt?.year == end.year && !x.finishedAt!.isAfter(end))
+      .length;
+  final span = days == 1 ? 'Lido em um dia' : (days > 1 ? 'Lido em $days dias' : 'Leitura concluída');
+  final missing = goal == null ? null : goal - booksDoneInYear(s, end.year);
+  return [
+    secs >= 60 ? '$span, com ${Fmt.duration(secs)} no cronômetro.' : '$span.',
+    nth <= 1 ? 'É o primeiro livro de ${end.year}.' : 'É o $nthº livro de ${end.year}.',
+    if (missing != null && missing > 0)
+      missing == 1 ? 'Falta um para a sua meta.' : 'Faltam $missing para a sua meta.',
+  ];
+}
+
+class FinishSheet extends StatefulWidget {
+  final int bookId;
+  final Undo undo;
+  const FinishSheet({super.key, required this.bookId, required this.undo});
+  @override
+  State<FinishSheet> createState() => _FinishSheetState();
+}
+
+class _FinishSheetState extends State<FinishSheet> {
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _changeDate(ReadRow r) async {
+    final store = context.read<LibraryStore>();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: r.finishedAt ?? DateTime.now(),
+      firstDate: DateTime(1920),
+      lastDate: DateTime.now(),
+      helpText: 'Data de término',
+    );
+    if (d == null) return;
+    final end = d.add(const Duration(hours: 12));
+    await store.updateReadDates(r.id, r.startedAt.isAfter(end) ? d : r.startedAt, end);
+  }
+
+  Future<void> _done() async {
+    final store = context.read<LibraryStore>();
+    final t = _note.text.trim();
+    if (t.isNotEmpty) await store.addNote(widget.bookId, t, kind: 'summary');
+    if (mounted) Navigator.pop(context, false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<LibraryStore>();
+    final s = store.snap;
+    final p = context.pal;
+    final b = s.book(widget.bookId);
+    final r = s.latestRead(widget.bookId);
+    if (b == null || r == null) return const SizedBox.shrink();
+    final now = DateTime.now();
+    final goal = store.yearGoal((r.finishedAt ?? now).year, now: now);
+    final facts = finishFacts(s, b, r, now: now, goal: goal?.books);
+    final next = [
+      for (final id in goal?.bookIds ?? const <int>[])
+        if (s.book(id) case final x? when s.statusOf(x) == BookStatus.notStarted || s.statusOf(x) == BookStatus.wishlist) x,
+    ].firstOrNull;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, 24, 24, MediaQuery.viewInsetsOf(context).bottom + 20),
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Center(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 18, offset: Offset(0, 8))],
+              ),
+              child: CoverImage(b, width: 104, radius: 10),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text('Você terminou ${b.title}',
+              textAlign: TextAlign.center,
+              style: context.display(TextStyle(fontSize: 23, fontWeight: FontWeight.w600, color: p.text, height: 1.2))),
+          const SizedBox(height: 8),
+          Text(facts.join(' '), textAlign: TextAlign.center, style: TextStyle(color: p.muted, height: 1.4)),
+          const SizedBox(height: 14),
+          Center(child: StarRating(value: b.rating, size: 40, onChanged: (v) => store.setRating(b.id, v))),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _note,
+            minLines: 2,
+            maxLines: 5,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+                labelText: 'O que ficou deste livro?', helperText: 'Vira o seu resumo, na ficha do livro', alignLabelWithHint: true),
+          ),
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(
+              child: Text('Terminado em ${Fmt.of(store).date(r.finishedAt ?? now)}', style: TextStyle(color: p.muted)),
+            ),
+            TextButton(onPressed: () => _changeDate(r), child: const Text('Mudar data')),
+          ]),
+          if (next != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 6),
+              child: SoftCard(
+                padding: const EdgeInsets.all(10),
+                color: p.sunken,
+                child: Row(children: [
+                  CoverImage(next, width: 36),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Próximo do roteiro', style: TextStyle(color: p.muted, fontSize: 13)),
+                      Text(next.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
+                    ]),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      await store.setStatus(next.id, BookStatus.reading);
+                      await _done();
+                    },
+                    child: const Text('Começar'),
+                  ),
+                ]),
+              ),
+            ),
+          const SizedBox(height: 8),
+          FilledButton(onPressed: _done, child: const Text('Guardar')),
+          TextButton(
+            onPressed: () async {
+              await widget.undo();
+              if (context.mounted) Navigator.pop(context, true);
+            },
+            child: const Text('Ainda não terminei'),
+          ),
+        ]),
+      ),
+    );
+  }
+}

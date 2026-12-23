@@ -6,6 +6,7 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
+import '../../domain/days.dart';
 import '../../domain/snapshot.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_list_page.dart' show fold;
@@ -53,7 +54,10 @@ class _AchievementsPageState extends State<AchievementsPage> {
     if (q.isNotEmpty) {
       books = books.where((b) => fold('${b.title} ${BookRepository.decodeList(b.authors).join(' ')}').contains(q)).toList();
     }
-    DateTime fin(BookRow b) => s.latestRead(b.id)?.finishedAt ?? s.latestRead(b.id)?.startedAt ?? b.createdAt;
+    DateTime fin(BookRow b) {
+      final r = s.latestRead(b.id);
+      return r?.finishedAt ?? (r != null && isKnownDate(r.startedAt) ? r.startedAt : b.createdAt);
+    }
     int cmp(BookRow a, BookRow b) => switch (_sort) {
           _Sort.finished => fin(a).compareTo(fin(b)),
           _Sort.title => fold(a.title).compareTo(fold(b.title)),

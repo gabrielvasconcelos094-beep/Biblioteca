@@ -1,11 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
-import '../../core/widgets.dart';
-import '../../data/library_store.dart';
-import '../../domain/snapshot.dart';
-import '../books/book_detail_page.dart';
 import '../books/book_edit_page.dart';
 import '../scanner/scanner_page.dart';
 import 'add_book_sheet.dart';
@@ -65,28 +60,19 @@ Future<void> showAddBookMenu(BuildContext context, {bool wishlist = false}) {
 }
 
 Future<void> scanAndAdd(BuildContext context, {bool wishlist = false}) async {
-  final id = await Navigator.of(context)
-      .push<int?>(MaterialPageRoute(builder: (_) => const ScannerPage()));
-  if (id != null && context.mounted) await _afterAdded(context, id, wishlist);
+  final r = await Navigator.of(context)
+      .push<AddOutcome>(MaterialPageRoute(builder: (_) => ScannerPage(addAs: wishlist ? AddAs.wishlist : AddAs.shelf)));
+  if (r != null && context.mounted) await followOutcome(context, r);
 }
 
 Future<void> searchAndAdd(BuildContext context, {bool wishlist = false}) async {
-  final id = await searchAndAddBook(context);
-  if (id != null && context.mounted) await _afterAdded(context, id, wishlist);
+  final r = await searchAndAddBook(context, addAs: wishlist ? AddAs.wishlist : AddAs.shelf);
+  if (r != null && context.mounted) await followOutcome(context, r);
 }
 
 Future<void> typeIsbnAndAdd(BuildContext context, {bool wishlist = false}) async {
   final isbn = await showManualIsbnDialog(context);
   if (isbn == null || !context.mounted) return;
-  final id = await showAddBookSheet(context, isbn);
-  if (id != null && context.mounted) await _afterAdded(context, id, wishlist);
-}
-
-Future<void> _afterAdded(BuildContext context, int id, bool wishlist) async {
-  if (wishlist) {
-    await context.read<LibraryStore>().setStatus(id, BookStatus.wishlist);
-  }
-  if (!context.mounted) return;
-  toast(context, 'Livro adicionado.');
-  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: id)));
+  final r = await showAddBookSheet(context, isbn, addAs: wishlist ? AddAs.wishlist : AddAs.shelf);
+  if (r != null && context.mounted) await followOutcome(context, r);
 }

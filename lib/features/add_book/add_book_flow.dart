@@ -31,7 +31,22 @@ enum AddPhase {
 }
 
 /// Por que a consulta falhou. São situações DIFERENTES para o usuário.
-enum LookupFailure { network, rateLimited, notFound }
+enum LookupFailure {
+  /// Nenhuma fonte respondeu.
+  network,
+
+  /// As que têm o livro pediram para esperar.
+  rateLimited,
+
+  /// TODAS responderam que não têm.
+  notFound,
+
+  /// Umas não têm, outras não responderam.
+  inconclusive,
+}
+
+/// Situação de uma fonte durante a consulta (a folha mostra uma por uma).
+enum SourceState { asking, found, nothing, limited, offline }
 
 final class AddBookState {
   final AddPhase phase;
@@ -43,6 +58,15 @@ final class AddBookState {
   final BookRow? existing;
   final int? savedBookId;
 
+  /// Fontes acionadas e o que cada uma respondeu até agora.
+  final Map<String, SourceState> sources;
+
+  /// Quando a consulta será refeita sozinha (só em falha passageira).
+  final DateTime? retryAt;
+
+  /// Uma nova tentativa automática está em andamento.
+  final bool retrying;
+
   const AddBookState({
     this.phase = AddPhase.idle,
     this.isbn,
@@ -52,8 +76,22 @@ final class AddBookState {
     this.failure,
     this.existing,
     this.savedBookId,
+    this.sources = const {},
+    this.retryAt,
+    this.retrying = false,
   });
 }
+
+Map<String, SourceState> _sourcesOf(LookupSnapshot s) => {
+      for (final id in s.asked) id: SourceState.asking,
+      for (final r in s.results)
+        r.providerId: switch (r) {
+          ProviderFound() => SourceState.found,
+          ProviderNotFound() => SourceState.nothing,
+          ProviderRateLimited() => SourceState.limited,
+          ProviderNetworkError() || ProviderParseError() => SourceState.offline,
+        },
+    };
 
 /// Orquestra o caso de uso "adicionar livro por ISBN" na ordem aprovada na
 /// Consulta 3: duplicata local → cache → rede → pendente offline.
@@ -65,17 +103,24 @@ class AddBookFlow extends ChangeNotifier {
   final CoverStore covers;
   final String? Function(Isbn13 isbn)? languageHint;
 
+  /// Esperas antes de cada nova tentativa automática (vazio = não tenta).
+  final List<Duration> autoRetry;
+
   AddBookFlow({
     required this.repo,
     required this.orchestrator,
     required this.covers,
     this.languageHint,
+    this.autoRetry = const [Duration(seconds: 8), Duration(seconds: 25)],
   }) : providersById = {for (final p in orchestrator.providers) p.id: p};
 
   AddBookState _state = const AddBookState();
   AddBookState get state => _state;
   StreamSubscription<LookupSnapshot>? _sub;
   int _generation = 0;
+  Timer? _retryTimer;
+  int _retries = 0;
+  BookMetadata? _seed;
 
   void _emit(AddBookState s) {
     _state = s;
@@ -143,6 +188,9 @@ class AddBookFlow extends ChangeNotifier {
   /// consulta não achar nada, o cadastro segue com eles.
   Future<void> start(Isbn13 isbn, {BookMetadata? seed}) async {
     final gen = ++_generation;
+    _retryTimer?.cancel();
+    _retries = 0;
+    _seed = seed;
     await _sub?.cancel();
     _clearCover();
     _emit(AddBookState(phase: AddPhase.checking, isbn: isbn));
@@ -166,7 +214,7 @@ class AddBookFlow extends ChangeNotifier {
       if (r is ProviderFound) fromCache.add(r);
     }
     final cachedMerged =
-        mergeMetadata(isbn, fromCache, priority: orchestrator.priority);
+        mergeMetadata(isbn, fromCache, priority: orchestrator.priorityFor(isbn));
     if (cachedMerged != null && cachedMerged.isComplete) {
       _emit(AddBookState(
         phase: AddPhase.result,
@@ -186,32 +234,67 @@ class AddBookFlow extends ChangeNotifier {
       metadata: known,
       fromCache: cachedMerged != null,
     ));
+    _lookup(isbn, gen, known: known, cached: cachedMerged != null);
+  }
+
+  /// Última resposta da consulta em andamento (para quem salva sem esperar).
+  Completer<LookupSnapshot>? _ending;
+
+  void _lookup(Isbn13 isbn, int gen, {BookMetadata? known, bool cached = false, bool auto = false}) {
+    _sub?.cancel();
+    final ending = _ending = Completer<LookupSnapshot>();
     _sub = orchestrator.lookup(isbn).listen((snap) async {
+      if (snap.done && !ending.isCompleted) ending.complete(snap);
       if (gen != _generation) return;
       for (final r in snap.results.whereType<ProviderFound>()) {
         await repo.putCache(isbn, r.providerId, r.rawPayload);
       }
       if (gen != _generation) return;
-      final m = snap.metadata?.filledFrom(seed) ?? known;
+      final sources = _sourcesOf(snap);
+      final m = snap.metadata?.filledFrom(_seed) ?? known;
       if (m != null) {
         _emit(AddBookState(
           phase: AddPhase.result,
           isbn: isbn,
           metadata: m,
           lookupDone: snap.done,
-          fromCache: snap.metadata == null && cachedMerged != null,
+          fromCache: snap.metadata == null && cached,
+          sources: sources,
         ));
       } else if (snap.done) {
-        // 4) falha → o usuário decide (salvar só com ISBN, tentar de novo, digitar)
+        // 4) falha → o usuário decide (tentar de novo, procurar pelo título,
+        // salvar só com ISBN, digitar); enquanto isso o app tenta sozinho.
+        final failure = switch (snap.status) {
+          LookupStatus.notFound => LookupFailure.notFound,
+          LookupStatus.failedRateLimited => LookupFailure.rateLimited,
+          LookupStatus.inconclusive => LookupFailure.inconclusive,
+          _ => LookupFailure.network,
+        };
+        final wait = failure == LookupFailure.notFound || _retries >= autoRetry.length ? null : autoRetry[_retries];
+        if (wait != null) {
+          _retries++;
+          _retryTimer = Timer(wait, () {
+            if (gen != _generation || _state.phase != AddPhase.failed) return;
+            _emit(AddBookState(
+                phase: AddPhase.failed, isbn: isbn, failure: failure, sources: _state.sources, retrying: true));
+            _lookup(isbn, gen, auto: true);
+          });
+        }
         _emit(AddBookState(
           phase: AddPhase.failed,
           isbn: isbn,
           lookupDone: true,
-          failure: switch (snap.status) {
-            LookupStatus.notFound => LookupFailure.notFound,
-            LookupStatus.failedRateLimited => LookupFailure.rateLimited,
-            _ => LookupFailure.network,
-          },
+          failure: failure,
+          sources: sources,
+          retryAt: wait == null ? null : DateTime.now().add(wait),
+        ));
+      } else if (_state.phase == AddPhase.lookingUp || auto) {
+        _emit(AddBookState(
+          phase: _state.phase,
+          isbn: isbn,
+          failure: _state.failure,
+          sources: sources,
+          retrying: auto,
         ));
       }
     });
@@ -223,8 +306,20 @@ class AddBookFlow extends ChangeNotifier {
   /// [noCover] = o usuário tirou a capa de propósito. Se a busca ainda não
   /// achou nada, ela continua em segundo plano e a capa entra assim que vier.
   Future<int> confirm(BookDraft draft, {CoverImageData? cover, bool noCover = false}) async {
+    _retryTimer?.cancel();
     final id = await repo.insert(draft);
     if (draft.isbn13 != null) await repo.removePending(draft.isbn13!);
+    if (_state.phase == AddPhase.result && !_state.lookupDone && _sub != null) {
+      // Salvou sem esperar todas as fontes: a consulta segue solta e completa o
+      // que ficou em branco (o que o usuário escreveu não é tocado).
+      final ending = _ending!.future;
+      _sub = null;
+      lateData = () async {
+        final m = (await ending).metadata;
+        final row = m == null ? null : await repo.byId(id);
+        if (row != null) await repo.applyLateMetadata(row, m!);
+      }();
+    }
     if (noCover) {
       await repo.markCoverEdited(id);
     } else if (cover != null) {
@@ -266,8 +361,13 @@ class AddBookFlow extends ChangeNotifier {
   @visibleForTesting
   Future<void>? lateCover;
 
+  /// Dados que ainda vinham quando o livro foi salvo (exposto para testes).
+  @visibleForTesting
+  Future<void>? lateData;
+
   /// Offline/sem dados: grava SÓ o ISBN como `pending` (só por ação explícita).
   Future<int> saveWithIsbnOnly(Isbn13 isbn) async {
+    _retryTimer?.cancel();
     final id = await repo.insert(BookDraft(
       isbn13: isbn.value,
       title: 'ISBN ${isbn.value}',
@@ -283,11 +383,25 @@ class AddBookFlow extends ChangeNotifier {
 
   Future<void> retry() async {
     final isbn = _state.isbn;
-    if (isbn != null) await start(isbn);
+    if (isbn != null) await start(isbn, seed: _seed);
+  }
+
+  /// O código foi lido, mas as fontes não o conhecem (ou não respondem): usa os
+  /// dados do livro que o usuário achou pelo título, com o ISBN do exemplar.
+  void useMetadata(BookMetadata m) {
+    final isbn = _state.isbn;
+    if (isbn == null) return;
+    _retryTimer?.cancel();
+    _generation++;
+    _sub?.cancel();
+    _emit(AddBookState(
+        phase: AddPhase.result, isbn: isbn, metadata: m.withIsbn(isbn), lookupDone: true, sources: _state.sources));
   }
 
   Future<void> reset() async {
     _generation++;
+    _retryTimer?.cancel();
+    _seed = null;
     await _sub?.cancel();
     _clearCover();
     _emit(const AddBookState());
@@ -338,7 +452,7 @@ class AddBookFlow extends ChangeNotifier {
       for (final e in cached.entries)
         if (providersById[e.key]?.parse(isbn, e.value) case final ProviderFound r) r,
     ];
-    var m = mergeMetadata(isbn, fromCache, priority: orchestrator.priority);
+    var m = mergeMetadata(isbn, fromCache, priority: orchestrator.priorityFor(isbn));
     if (m == null || m.allCoverUrls.isEmpty) {
       try {
         final last = await orchestrator.lookup(isbn).last;
@@ -384,6 +498,8 @@ class AddBookFlow extends ChangeNotifier {
 
   @override
   void dispose() {
+    _generation++;
+    _retryTimer?.cancel();
     _coverJob++; // descarta a busca de capa em andamento
     _sub?.cancel();
     super.dispose();

@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../add_book/add_book_sheet.dart';
 import '../add_book/manual_isbn_dialog.dart';
@@ -21,7 +22,9 @@ import 'scan_box.dart';
 /// libbarhopper_v3.so e dos modelos .tflite). Só EAN-13; consenso e validação
 /// vivem em `isbn_core`.
 class ScannerPage extends StatefulWidget {
-  const ScannerPage({super.key});
+  /// Situação sugerida na folha de cadastro (lista de desejos, por exemplo).
+  final AddAs addAs;
+  const ScannerPage({super.key, this.addAs = AddAs.shelf});
 
   @override
   State<ScannerPage> createState() => _ScannerPageState();
@@ -53,6 +56,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   Timer? _clearTimer;
   bool _starting = false;
   bool _busy = false; // sheet aberta: ignorar leituras
+  int _added = 0; // cadastrados em sequência nesta abertura do leitor
   bool _hint = false;
   ScanBoxState _boxState = ScanBoxState.searching;
   String? _message;
@@ -223,13 +227,17 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     });
     if (source == 'camera') await _controller.pause();
     if (!mounted) return;
-    final savedId = await showAddBookSheet(context, isbn);
-    final saved = savedId != null;
-    _log.add('sheet_closed', {'isbn': isbn.value, 'saved': saved});
+    var another = false;
+    final outcome = await showAddBookSheet(context, isbn, addAs: widget.addAs, onAnother: (_) => another = true);
+    _log.add('sheet_closed', {'isbn': isbn.value, 'saved': outcome != null || another});
     if (!mounted) return;
-    if (saved) {
-      Navigator.of(context).pop(savedId);
+    if (outcome != null) {
+      Navigator.of(context).pop(outcome);
       return;
+    }
+    if (another) {
+      setState(() => _added++);
+      toast(context, _added == 1 ? 'Livro adicionado. Aponte para o próximo.' : '$_added livros adicionados. Aponte para o próximo.');
     }
     _session.cancelAccepted(isbn, DateTime.now()); // cooldown de 3 s só para este ISBN
     _busy = false;

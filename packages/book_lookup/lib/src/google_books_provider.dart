@@ -24,6 +24,12 @@ final class GoogleBooksProvider implements BookMetadataProvider {
   final Duration timeout;
   final Duration retryDelay;
 
+  /// Depois de um 429 a API fica de fora por este tempo: insistir só atrasa a
+  /// consulta (a cota sem chave é diária e dividida com o mundo todo).
+  final Duration cooldown;
+  DateTime? _blockedUntil;
+  String? _blockedKey;
+
   GoogleBooksProvider(
     this._client, {
     this.apiKey,
@@ -31,6 +37,7 @@ final class GoogleBooksProvider implements BookMetadataProvider {
     String baseUrl = 'https://www.googleapis.com/books/v1/volumes',
     this.timeout = const Duration(seconds: 6),
     this.retryDelay = const Duration(milliseconds: 1200),
+    this.cooldown = const Duration(minutes: 10),
   }) : _base = Uri.parse(baseUrl);
 
   @override
@@ -42,9 +49,19 @@ final class GoogleBooksProvider implements BookMetadataProvider {
 
   String get baseUrl => _base.toString();
 
+  /// Sem cota agora (com a chave atual). Trocar a chave libera na hora.
+  bool get blocked =>
+      _blockedUntil != null && _blockedKey == (currentKey ?? '') && DateTime.now().isBefore(_blockedUntil!);
+
+  void _block() {
+    _blockedUntil = DateTime.now().add(cooldown);
+    _blockedKey = currentKey ?? '';
+  }
+
   @override
   Future<ProviderResult> lookup(Isbn13 isbn) async {
-    final key = (apiKeyProvider?.call()?.trim().isNotEmpty ?? false) ? apiKeyProvider!()!.trim() : apiKey;
+    if (blocked) return ProviderRateLimited(id, retryAfter: _blockedUntil!.difference(DateTime.now()));
+    final key = currentKey;
     final uri = _base.replace(
       queryParameters: {
         'q': 'isbn:${isbn.value}',
@@ -66,6 +83,7 @@ final class GoogleBooksProvider implements BookMetadataProvider {
       return ProviderNetworkError(id, e.toString());
     }
     if (res.statusCode == 429) {
+      _block();
       final ra = int.tryParse(res.headers['retry-after'] ?? '');
       return ProviderRateLimited(
         id,
@@ -88,7 +106,7 @@ final class GoogleBooksProvider implements BookMetadataProvider {
   Future<List<List<String>>> searchCovers(String title, {String? author, int max = 12}) async {
     final t = title.trim();
     if (t.isEmpty) return const [];
-    final key = (apiKeyProvider?.call()?.trim().isNotEmpty ?? false) ? apiKeyProvider!()!.trim() : apiKey;
+    final key = currentKey;
     final a = author?.trim() ?? '';
     final uri = _base.replace(queryParameters: {
       'q': a.isEmpty ? 'intitle:$t' : 'intitle:$t inauthor:$a',

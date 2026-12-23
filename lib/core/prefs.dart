@@ -108,6 +108,10 @@ extension Prefs on LibraryStore {
     });
   }
 
+  /// Última prateleira em que um livro foi posto (atalho no próximo cadastro).
+  int? get lastShelfId => int.tryParse(setting('last_shelf') ?? '');
+  Future<void> setLastShelfId(int v) => putSetting('last_shelf', '$v');
+
   /// Nome de quem lê (aparece na ficha da meta anual).
   String get readerName => setting('reader_name') ?? '';
   Future<void> setReaderName(String v) =>

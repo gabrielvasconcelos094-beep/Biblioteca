@@ -19,6 +19,13 @@ final class BookDraft {
   final String? description;
   final MetadataStatus status;
   final Set<String> userEditedFields;
+  final String? originalLanguage;
+  final List<String> translators;
+
+  /// print | ebook | audio
+  final String? format;
+  final String? seriesName;
+  final double? seriesIndex;
 
   const BookDraft({
     required this.isbn13,
@@ -32,6 +39,11 @@ final class BookDraft {
     this.description,
     required this.status,
     this.userEditedFields = const {},
+    this.originalLanguage,
+    this.translators = const [],
+    this.format,
+    this.seriesName,
+    this.seriesIndex,
   });
 }
 
@@ -66,6 +78,11 @@ class BookRepository {
           description: Value(d.description),
           metadataStatus: d.status.name,
           userEditedFields: Value(jsonEncode(d.userEditedFields.toList()..sort())),
+          originalLanguage: Value(d.originalLanguage),
+          translators: Value(jsonEncode(d.translators)),
+          format: Value(d.format),
+          seriesName: Value(d.seriesName),
+          seriesIndex: Value(d.seriesName == null ? null : d.seriesIndex),
           createdAt: t,
           updatedAt: t,
         ));
@@ -99,47 +116,51 @@ class BookRepository {
   static List<String> decodeList(String json) =>
       (jsonDecode(json) as List).cast<String>();
 
+  /// Campos vazios que [m] saberia preencher (sem contar os que o usuário
+  /// editou de propósito, mesmo que tenha deixado em branco).
+  static Set<String> fillable(BookRow row, BookMetadata m) {
+    final edited = decodeList(row.userEditedFields).toSet();
+    return {
+      if (row.metadataStatus == MetadataStatus.pending.name && m.hasTitle) 'title',
+      if (row.subtitle == null && m.subtitle != null) 'subtitle',
+      if (decodeList(row.authors).isEmpty && m.authors.isNotEmpty) 'authors',
+      if (row.publisher == null && m.publisher != null) 'publisher',
+      if (row.publishedYear == null && m.publishedYear != null) 'publishedYear',
+      if (row.pageCount == null && m.pageCount != null) 'pageCount',
+      if (row.languageCode == null && m.languageCode != null) 'languageCode',
+      if (row.description == null && m.description != null) 'description',
+      if (row.originalLanguage == null && m.originalLanguage != null) 'originalLanguage',
+      if (decodeList(row.translators).isEmpty && m.translators.isNotEmpty) 'translators',
+      if (row.format == null && m.format != null) 'format',
+      if (row.seriesName == null && m.seriesName != null) 'seriesName',
+    }.difference(edited);
+  }
+
   /// Preenchimento tardio: só altera campos que o usuário NUNCA editou e que
   /// estão vazios (ou ainda são o marcador de "pendente").
-  Future<void> applyLateMetadata(BookRow row, BookMetadata m) async {
-    final edited = decodeList(row.userEditedFields).toSet();
-    final isPlaceholderTitle = row.metadataStatus == MetadataStatus.pending.name;
-    bool free(String f) => !edited.contains(f);
-
-    final authorsNow = decodeList(row.authors);
+  Future<Set<String>> applyLateMetadata(BookRow row, BookMetadata m) async {
+    final f = fillable(row, m);
+    Value<T> put<T>(String field, T v) => f.contains(field) ? Value(v) : const Value.absent();
     await (db.update(db.books)..where((b) => b.id.equals(row.id))).write(
       BooksCompanion(
-        title: (free('title') && isPlaceholderTitle && m.hasTitle)
-            ? Value(m.title!)
-            : const Value.absent(),
-        subtitle: free('subtitle') && row.subtitle == null && m.subtitle != null
-            ? Value(m.subtitle)
-            : const Value.absent(),
-        authors: free('authors') && authorsNow.isEmpty && m.authors.isNotEmpty
-            ? Value(jsonEncode(m.authors))
-            : const Value.absent(),
-        publisher: free('publisher') && row.publisher == null && m.publisher != null
-            ? Value(m.publisher)
-            : const Value.absent(),
-        publishedYear:
-            free('publishedYear') && row.publishedYear == null && m.publishedYear != null
-                ? Value(m.publishedYear)
-                : const Value.absent(),
-        pageCount: free('pageCount') && row.pageCount == null && m.pageCount != null
-            ? Value(m.pageCount)
-            : const Value.absent(),
-        languageCode:
-            free('languageCode') && row.languageCode == null && m.languageCode != null
-                ? Value(m.languageCode)
-                : const Value.absent(),
-        description: free('description') && row.description == null && m.description != null
-            ? Value(m.description)
-            : const Value.absent(),
-        metadataStatus: Value(
-            (m.isComplete ? MetadataStatus.complete : MetadataStatus.partial).name),
+        title: f.contains('title') ? Value(m.title!) : const Value.absent(),
+        subtitle: put('subtitle', m.subtitle),
+        authors: put('authors', jsonEncode(m.authors)),
+        publisher: put('publisher', m.publisher),
+        publishedYear: put('publishedYear', m.publishedYear),
+        pageCount: put('pageCount', m.pageCount),
+        languageCode: put('languageCode', m.languageCode),
+        description: put('description', m.description),
+        originalLanguage: put('originalLanguage', m.originalLanguage),
+        translators: put('translators', jsonEncode(m.translators)),
+        format: put('format', m.format),
+        seriesName: put('seriesName', m.seriesName),
+        seriesIndex: f.contains('seriesName') ? Value(m.seriesIndex) : const Value.absent(),
+        metadataStatus: Value((m.isComplete ? MetadataStatus.complete : MetadataStatus.partial).name),
         updatedAt: Value(DateTime.now()),
       ),
     );
+    return f;
   }
 
   // ── cache (payload bruto por provedor) ────────────────────────────────

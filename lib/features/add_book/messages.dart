@@ -16,19 +16,18 @@ String rejectMessage(RejectReason r) => switch (r) {
     };
 
 String failureTitle(LookupFailure f) => switch (f) {
-      LookupFailure.network => 'Sem conexão com os serviços de livros',
-      LookupFailure.rateLimited => 'Limite de consultas atingido',
-      LookupFailure.notFound => 'Não encontrei dados para este ISBN',
+      LookupFailure.network => 'Sem conexão com as fontes de livros',
+      LookupFailure.rateLimited => 'As fontes pediram para esperar',
+      LookupFailure.notFound => 'Nenhuma fonte conhece este ISBN',
+      LookupFailure.inconclusive => 'Nem todas as fontes responderam',
     };
 
 String failureBody(LookupFailure f) => switch (f) {
-      LookupFailure.network =>
-        'O ISBN foi lido corretamente e está guardado. Você pode tentar de novo, '
-            'preencher à mão ou salvar só com o ISBN e completar depois.',
+      LookupFailure.network => 'O código foi lido certo. Falta só a internet para buscar título, autor e capa.',
       LookupFailure.rateLimited =>
-        'Os serviços pediram para esperar um pouco. O ISBN está guardado: '
-            'tente de novo em instantes ou salve para completar depois.',
+        'O código foi lido certo, mas o limite de consultas gratuitas de uma das fontes acabou por enquanto.',
       LookupFailure.notFound =>
-        'Os serviços consultados não têm este livro. O ISBN está guardado: '
-            'preencha os dados à mão.',
+        'O código foi lido certo, mas este livro não está nos catálogos consultados. Procure pelo título ou preencha à mão.',
+      LookupFailure.inconclusive =>
+        'O código foi lido certo. As fontes que responderam não têm este livro; as outras podem ter.',
     };

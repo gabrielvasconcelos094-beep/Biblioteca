@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:book_lookup/book_lookup.dart';
 import 'package:flutter/material.dart';
+import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
@@ -10,43 +11,45 @@ import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/cover_store.dart';
 import '../../data/library_store.dart';
+import '../../domain/snapshot.dart' show BookStatus;
 import '../books/book_edit_page.dart';
 import 'add_book_sheet.dart';
 
-/// Busca por título/autor na internet e cadastra o escolhido. Devolve o id do
-/// livro (novo, ou o que já estava na biblioteca); `null` se desistiu.
-Future<int?> searchAndAddBook(BuildContext context, {String initial = ''}) async {
+/// Busca por título/autor na internet e cadastra o escolhido (ou devolve o que
+/// já estava na biblioteca); `null` se desistiu.
+Future<AddOutcome?> searchAndAddBook(BuildContext context, {String initial = '', AddAs addAs = AddAs.shelf}) async {
   final r = await Navigator.of(context)
       .push<BookSearchResult>(MaterialPageRoute(builder: (_) => BookSearchPage(initial: initial)));
   if (r == null || !context.mounted) return null;
-  return addSearchResult(context, r);
+  return addSearchResult(context, r, addAs: addAs);
 }
 
 /// Cadastra um resultado: com ISBN, passa pela folha de confirmação normal
 /// (que completa os dados pelo ISBN); sem ISBN, uma confirmação própria.
-Future<int?> addSearchResult(BuildContext context, BookSearchResult r) async {
+Future<AddOutcome?> addSearchResult(BuildContext context, BookSearchResult r, {AddAs addAs = AddAs.shelf}) async {
   final repo = context.read<BookRepository>();
   if (r.isbn != null) {
     final existing = await repo.findByIsbn(r.isbn!);
     if (existing != null) {
       if (context.mounted) toast(context, 'Já está na sua biblioteca.');
-      return existing.id;
+      return AddOutcome(existing.id, added: false);
     }
     if (!context.mounted) return null;
-    return showAddBookSheet(context, r.isbn!, seed: r.toMetadata());
+    return showAddBookSheet(context, r.isbn!, seed: r.toMetadata(), addAs: addAs);
   }
   final same = _sameTitle(context.read<LibraryStore>(), r);
   if (same != null) {
     if (context.mounted) toast(context, 'Já está na sua biblioteca.');
-    return same;
+    return AddOutcome(same, added: false);
   }
-  return showModalBottomSheet<int>(
+  final id = await showModalBottomSheet<int>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-    builder: (_) => _NoIsbnSheet(result: r),
+    builder: (_) => _NoIsbnSheet(result: r, wishlist: addAs == AddAs.wishlist),
   );
+  return id == null ? null : AddOutcome(id);
 }
 
 int? _sameTitle(LibraryStore store, BookSearchResult r) {
@@ -61,7 +64,10 @@ int? _sameTitle(LibraryStore store, BookSearchResult r) {
 
 class BookSearchPage extends StatefulWidget {
   final String initial;
-  const BookSearchPage({super.key, this.initial = ''});
+
+  /// Código já lido no exemplar: a escolha só empresta os dados do livro.
+  final Isbn13? forIsbn;
+  const BookSearchPage({super.key, this.initial = '', this.forIsbn});
   @override
   State<BookSearchPage> createState() => _BookSearchPageState();
 }
@@ -69,7 +75,9 @@ class BookSearchPage extends StatefulWidget {
 class _BookSearchPageState extends State<BookSearchPage> {
   late final _q = TextEditingController(text: widget.initial);
   Timer? _debounce;
+  StreamSubscription<SearchSnapshot>? _sub;
   List<BookSearchResult>? _results;
+  SearchSnapshot? _last;
   bool _loading = false;
   String _searched = '';
   int _gen = 0;
@@ -83,6 +91,7 @@ class _BookSearchPageState extends State<BookSearchPage> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _sub?.cancel();
     _q.dispose();
     super.dispose();
   }
@@ -95,7 +104,9 @@ class _BookSearchPageState extends State<BookSearchPage> {
 
   Future<void> _run(String v) async {
     final q = v.trim();
+    unawaited(_sub?.cancel());
     if (q.length < 2) {
+      _gen++;
       setState(() {
         _results = null;
         _loading = false;
@@ -104,12 +115,15 @@ class _BookSearchPageState extends State<BookSearchPage> {
     }
     final gen = ++_gen;
     setState(() => _loading = true);
-    final r = await context.read<BookSearch>().search(q);
-    if (!mounted || gen != _gen) return;
-    setState(() {
-      _results = r;
-      _searched = q;
-      _loading = false;
+    // Mostra cada fonte assim que responde; a mais lenta não segura as outras.
+    _sub = context.read<BookSearch>().watch(q).listen((r) {
+      if (!mounted || gen != _gen || (r.results.isEmpty && !r.done)) return;
+      setState(() {
+        _last = r;
+        _results = r.results;
+        _searched = q;
+        _loading = !r.done;
+      });
     });
   }
 
@@ -149,12 +163,18 @@ class _BookSearchPageState extends State<BookSearchPage> {
             ),
           ),
         ),
+        if (widget.forIsbn != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text('Escolha a edição igual à sua. O código que você leu (${widget.forIsbn}) é mantido.',
+                style: TextStyle(color: p.muted, fontSize: 13)),
+          ),
         SizedBox(height: 3, child: _loading ? const LinearProgressIndicator() : null),
         Expanded(
           child: results == null
               ? _Hint(loading: _loading)
               : results.isEmpty
-                  ? _Empty(query: _searched)
+                  ? _Empty(query: _searched, last: _last, onRetry: () => _run(_searched), forIsbn: widget.forIsbn != null)
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                       itemCount: results.length + 1,
@@ -164,8 +184,8 @@ class _BookSearchPageState extends State<BookSearchPage> {
                           return Padding(
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
-                              'Fontes: Google Books e Open Library. Não achou a edição certa? '
-                              'Tente com o nome do autor ou cadastre à mão.',
+                              '${_answered(_last)}Não achou a edição certa? '
+                              'Tente com o nome do autor${widget.forIsbn == null ? ' ou cadastre à mão' : ''}.',
                               style: TextStyle(color: p.muted, fontSize: 12.5),
                             ),
                           );
@@ -183,6 +203,9 @@ class _BookSearchPageState extends State<BookSearchPage> {
     );
   }
 }
+
+String _answered(SearchSnapshot? s) =>
+    s == null || s.answered.isEmpty ? '' : 'Fontes: ${s.answered.map(sourceShortLabel).join(', ')}. ';
 
 class _Hint extends StatelessWidget {
   final bool loading;
@@ -210,26 +233,42 @@ class _Hint extends StatelessWidget {
 
 class _Empty extends StatelessWidget {
   final String query;
-  const _Empty({required this.query});
+  final SearchSnapshot? last;
+  final VoidCallback onRetry;
+  final bool forIsbn;
+  const _Empty({required this.query, required this.last, required this.onRetry, required this.forIsbn});
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
+    final failed = last?.allFailed ?? false;
+    final limited = failed && last!.failures.values.contains(SearchFailure.rateLimited);
     return ListView(padding: const EdgeInsets.fromLTRB(24, 28, 24, 24), children: [
-      Text('Nada encontrado para “$query”',
+      Icon(failed ? (limited ? Icons.hourglass_bottom : Icons.wifi_off) : Icons.search_off, size: 40, color: p.muted),
+      const SizedBox(height: 10),
+      Text(
+          failed
+              ? (limited ? 'As fontes pediram para esperar' : 'Sem conexão com as fontes de livros')
+              : 'Nada encontrado para “$query”',
           textAlign: TextAlign.center,
           style: context.display(TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: p.text))),
       const SizedBox(height: 6),
-      Text('Confira a conexão, tente menos palavras ou só o sobrenome do autor.',
-          textAlign: TextAlign.center, style: TextStyle(color: p.muted)),
+      Text(
+          failed
+              ? 'A busca não chegou a ser feita: isto não quer dizer que o livro não exista.'
+              : 'Tente menos palavras ou só o sobrenome do autor.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: p.muted)),
       const SizedBox(height: 18),
-      Center(
-        child: OutlinedButton.icon(
-          onPressed: () => Navigator.of(context)
-              .pushReplacement(MaterialPageRoute<void>(builder: (_) => const BookEditPage())),
-          icon: const Icon(Icons.edit_outlined),
-          label: const Text('Cadastrar à mão'),
-        ),
-      ),
+      Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 8, children: [
+        if (failed) FilledButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('Tentar de novo')),
+        if (!forIsbn)
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context)
+                .pushReplacement(MaterialPageRoute<void>(builder: (_) => const BookEditPage())),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Cadastrar à mão'),
+          ),
+      ]),
     ]);
   }
 }
@@ -332,7 +371,8 @@ class _NetCover extends StatelessWidget {
 /// Confirmação de um resultado sem ISBN: mostra o que será salvo e baixa a capa.
 class _NoIsbnSheet extends StatefulWidget {
   final BookSearchResult result;
-  const _NoIsbnSheet({required this.result});
+  final bool wishlist;
+  const _NoIsbnSheet({required this.result, required this.wishlist});
   @override
   State<_NoIsbnSheet> createState() => _NoIsbnSheetState();
 }
@@ -374,6 +414,7 @@ class _NoIsbnSheetState extends State<_NoIsbnSheet> {
       status: MetadataStatus.partial,
     ));
     if (_cover != null) await repo.setCover(id, await covers.save(id, _cover!));
+    if (widget.wishlist && mounted) await context.read<LibraryStore>().setStatus(id, BookStatus.wishlist);
     if (mounted) Navigator.pop(context, id);
   }
 

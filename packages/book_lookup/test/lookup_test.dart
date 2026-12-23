@@ -267,14 +267,14 @@ void main() {
     });
 
     test(
-      'NotFound + erro de rede → failedNetwork (NÃO "não encontrado")',
+      'NotFound + erro de rede → inconclusive (nem "não encontrado", nem "sem internet")',
       () async {
         final ps = [
           _Fake('a', Duration.zero, () => const ProviderNotFound('a')),
           _Fake('b', Duration.zero, () => const ProviderNetworkError('b', 'x')),
         ];
         final last = (await LookupOrchestrator(ps).lookup(isbn).toList()).last;
-        expect(last.status, LookupStatus.failedNetwork);
+        expect(last.status, LookupStatus.inconclusive);
       },
     );
 

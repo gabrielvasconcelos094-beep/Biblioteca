@@ -1,22 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/prefs.dart';
 import '../../core/theme.dart';
-import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/snapshot.dart';
+import 'shelf_picker.dart';
 
 /// Escolha de prateleira + posição (opcional). Usado no cadastro e na edição.
 class LocationChoice {
   final int? shelfId;
   final int? position; // null = ao final da prateleira
   const LocationChoice(this.shelfId, [this.position]);
-}
-
-/// Rótulo "Sala (LF) · prateleira B2".
-String shelfLabel(Snapshot s, ShelfRow sh) {
-  final bc = s.bookcase(sh.bookcaseId);
-  return '${bc?.name ?? '?'} (${bc?.code ?? '?'}) · prateleira ${sh.label}';
 }
 
 class LocationFields extends StatefulWidget {
@@ -29,59 +24,94 @@ class LocationFields extends StatefulWidget {
 }
 
 class _LocationFieldsState extends State<LocationFields> {
-  int? _shelf;
-  final _pos = TextEditingController();
+  late int? _shelf = widget.initialShelf;
+  late int? _pos = widget.initialPosition;
 
-  @override
-  void initState() {
-    super.initState();
-    _shelf = widget.initialShelf;
-    if (widget.initialPosition != null) _pos.text = '${widget.initialPosition}';
+  void _set(int? shelf, int? pos) {
+    setState(() {
+      _shelf = shelf;
+      _pos = pos;
+    });
+    widget.onChanged(LocationChoice(shelf, pos));
   }
 
-  @override
-  void dispose() {
-    _pos.dispose();
-    super.dispose();
+  Future<void> _pick() async {
+    final r = await showShelfPicker(context, current: _shelf, allowNone: _shelf != null);
+    if (r == null || r.shelfId == _shelf) return;
+    _set(r.shelfId, null);
   }
 
-  void _emit() => widget.onChanged(LocationChoice(_shelf, int.tryParse(_pos.text.trim())));
+  Future<void> _pickPosition(int max) async {
+    final c = TextEditingController(text: '${_pos ?? max}');
+    final v = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Posição na prateleira'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(helperText: 'De 1 a $max, contando da esquerda'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () {
+              final n = int.tryParse(c.text.trim());
+              if (n != null && n >= 1) Navigator.pop(ctx, n > max ? max : n);
+            },
+            child: const Text('Usar'),
+          ),
+        ],
+      ),
+    );
+    if (v != null) _set(_shelf, v == max ? null : v);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final s = context.watch<LibraryStore>().snap;
-    if (s.shelves.isEmpty) {
-      return Text('Nenhuma prateleira cadastrada. Crie uma em Início › Estantes e prateleiras.',
-          style: TextStyle(color: context.pal.muted));
-    }
-    final ids = s.shelves.map((e) => e.id).toSet();
-    final value = ids.contains(_shelf) ? _shelf : null;
-    return Column(children: [
-      DropdownButtonFormField<int?>(
-        initialValue: value,
-        isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Onde guardar'),
-        items: [
-          const DropdownMenuItem(value: null, child: Text('Não definir agora')),
-          for (final sh in s.shelves) DropdownMenuItem(value: sh.id, child: Text(shelfLabel(s, sh), overflow: TextOverflow.ellipsis)),
-        ],
-        onChanged: (v) {
-          setState(() => _shelf = v);
-          _emit();
-        },
+    final store = context.watch<LibraryStore>();
+    final s = store.snap;
+    final p = context.pal;
+    final sh = _shelf == null ? null : s.shelf(_shelf!);
+    final last = s.shelf(store.lastShelfId ?? -1);
+    // Numa prateleira em que o livro já está, ele não conta como vaga nova.
+    final here = widget.initialShelf == _shelf && widget.initialPosition != null ? 1 : 0;
+    final end = sh == null ? 1 : s.locationsOn(sh.id).length + 1 - here;
+    final code = sh == null ? null : formatLocationCode(s.bookcase(sh.bookcaseId)?.code ?? '?', sh.label, _pos ?? end);
+    return DecoratedBox(
+      decoration: BoxDecoration(color: p.sunken, borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.place_outlined, size: 20, color: p.muted),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: sh == null
+                    ? Text('Lugar na estante', style: TextStyle(color: p.text))
+                    : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(shelfName(s, sh), style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
+                        Text('Código $code${_pos == null ? ', no fim' : ''}', style: TextStyle(color: p.muted, fontSize: 13)),
+                      ]),
+              ),
+            ),
+            if (sh != null) TextButton(onPressed: () => _pickPosition(end), child: const Text('Posição')),
+            TextButton(onPressed: _pick, child: Text(sh == null ? 'Escolher' : 'Mudar')),
+          ]),
+          if (sh == null && last != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 30, bottom: 6),
+              child: ActionChip(
+                avatar: const Icon(Icons.history, size: 18),
+                label: Text('Junto do último: ${shelfName(s, last)}'),
+                onPressed: () => _set(last.id, null),
+              ),
+            ),
+        ]),
       ),
-      if (value != null) ...[
-        const SizedBox(height: 10),
-        TextField(
-          controller: _pos,
-          keyboardType: TextInputType.number,
-          onChanged: (_) => _emit(),
-          decoration: InputDecoration(
-            labelText: 'Posição na prateleira (vazio = no fim)',
-            helperText: 'Hoje há ${s.locations.where((l) => l.shelfId == value).length} livro(s) nela.',
-          ),
-        ),
-      ],
-    ]);
+    );
   }
 }

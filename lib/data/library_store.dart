@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
+import '../domain/days.dart';
 import '../domain/snapshot.dart';
 import 'app_database.dart';
 import 'book_repository.dart';
@@ -321,6 +322,22 @@ class LibraryStore extends ChangeNotifier {
         await (db.update(db.reads)..where((r) => r.id.equals(last.id))).write(ReadsCompanion(
             currentPage: Value(p), status: last.status == 'paused' ? const Value('reading') : const Value.absent()));
         if (total != null && p >= total) await setStatus(bookId, BookStatus.done, now: now);
+      });
+
+  /// Leitura feita fora do app (livro cadastrado já lido). [finishedAt] nulo =
+  /// "não lembro quando": conta nos totais, mas em nenhum mês ou ano.
+  Future<void> addPastRead(int bookId, {DateTime? finishedAt}) => db.transaction(() async {
+        final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
+        if (book == null) return;
+        await db.into(db.reads).insert(ReadsCompanion.insert(
+              bookId: bookId,
+              status: 'done',
+              startedAt: finishedAt ?? kUnknownDate,
+              finishedAt: Value(finishedAt),
+              currentPage: Value(book.pageCount ?? 0),
+            ));
+        await (db.update(db.books)..where((b) => b.id.equals(bookId)))
+            .write(const BooksCompanion(wishlist: Value(false)));
       });
 
   Future<ReadRow> _latestRead(int bookId) => (db.select(db.reads)

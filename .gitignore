@@ -52,3 +52,6 @@ android/key.properties
 # Cache do Kotlin/Gradle
 android/.kotlin/
 android/build/
+
+# caches do Dart (raiz e pacotes locais)
+**/.dart_tool/

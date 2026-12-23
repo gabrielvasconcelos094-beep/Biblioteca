@@ -7,47 +7,10 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_list_page.dart';
-import 'location_fields.dart';
 import 'locator_page.dart';
+import 'shelf_picker.dart';
 
-/// Diálogo para definir/alterar/remover a localização de um livro.
-Future<void> editBookLocation(BuildContext context, int bookId) async {
-  final store = context.read<LibraryStore>();
-  final s = store.snap;
-  if (s.shelves.isEmpty) {
-    final go = await confirmDialog(context, 'Crie uma estante primeiro',
-        'Você ainda não tem prateleiras. Quer cadastrar suas estantes agora?', ok: 'Ir para estantes');
-    if (go && context.mounted) {
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ShelvesPage()));
-    }
-    return;
-  }
-  final cur = s.locationOf(bookId);
-  var choice = LocationChoice(cur?.shelfId, cur?.position);
-  final r = await showDialog<String>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Localização do livro'),
-      content: SingleChildScrollView(
-        child: LocationFields(
-          initialShelf: cur?.shelfId,
-          initialPosition: cur?.position,
-          onChanged: (c) => choice = c,
-        ),
-      ),
-      actions: [
-        if (cur != null) TextButton(onPressed: () => Navigator.pop(ctx, 'remove'), child: const Text('Remover')),
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('Salvar')),
-      ],
-    ),
-  );
-  if (r == 'remove') {
-    await store.removeLocation(bookId);
-  } else if (r == 'save' && choice.shelfId != null) {
-    await store.assignLocation(bookId, choice.shelfId!, position: choice.position);
-  }
-}
+export 'shelf_picker.dart' show editBookLocation;
 
 class ShelvesPage extends StatelessWidget {
   const ShelvesPage({super.key});
@@ -348,7 +311,7 @@ class _ShelfCard extends StatelessWidget {
             title: Text('Transferir ${locs.length} livro(s) para…'),
             children: [
               for (final o in others)
-                SimpleDialogOption(onPressed: () => Navigator.pop(ctx, o.id), child: Text(shelfLabel(store.snap, o))),
+                SimpleDialogOption(onPressed: () => Navigator.pop(ctx, o.id), child: Text(shelfName(store.snap, o))),
             ],
           ),
         );

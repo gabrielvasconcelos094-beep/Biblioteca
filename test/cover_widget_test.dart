@@ -15,6 +15,7 @@ import 'package:biblioteca/features/add_book/add_book_sheet.dart';
 import 'package:biblioteca/features/books/book_detail_page.dart';
 import 'package:book_lookup/book_lookup.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -151,6 +152,10 @@ void main() {
     });
   }
 
+  Finder shows(Uint8List bytes) => find.byWidgetPredicate(
+      (w) => w is Image && w.image is MemoryImage && identical((w.image as MemoryImage).bytes, bytes) ||
+          w is Image && w.image is MemoryImage && listEquals((w.image as MemoryImage).bytes, bytes));
+
   void phone(WidgetTester t) {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.75;
@@ -163,8 +168,8 @@ void main() {
     await t.pumpWidget(app());
     await t.tap(find.text('Adicionar'));
     await settle(t);
-    expect(find.text('Livro encontrado'), findsOneWidget);
-    expect(find.text('Capa: Amazon · toque para trocar'), findsOneWidget);
+    expect(find.text('Como este livro entra?'), findsOneWidget);
+    expect(shows(amazon), findsOneWidget);
     expect(flow.autoCover?.bytes, amazon);
     if (visual) {
       await decodeCovers(t);
@@ -191,11 +196,12 @@ void main() {
     await t.tap(find.text('300×460'));
     await settle(t);
     expect(find.text('Capa do livro'), findsNothing);
-    expect(find.text('Capa escolhida por você · toque para trocar'), findsOneWidget);
+    expect(shows(other1), findsOneWidget);
+    expect(shows(amazon), findsNothing);
 
-    await t.ensureVisible(find.text('Confirmar'));
+    await t.ensureVisible(find.text('Adicionar à biblioteca'));
     await t.pump(const Duration(milliseconds: 300));
-    await t.tap(find.text('Confirmar'));
+    await t.tap(find.text('Adicionar à biblioteca'));
     await settle(t);
     // gravação do arquivo é E/S real (fora do relógio falso do teste)
     for (var i = 0; i < 8; i++) {
@@ -224,10 +230,10 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     await t.tap(find.text('Tirar a capa'));
     await settle(t);
-    expect(find.text('Sem capa nas fontes — toque no quadro para adicionar a sua'), findsOneWidget);
-    await t.ensureVisible(find.text('Confirmar'));
+    expect(find.text('Sem capa nas fontes. Toque no quadro para pôr a sua.'), findsOneWidget);
+    await t.ensureVisible(find.text('Adicionar à biblioteca'));
     await t.pump(const Duration(milliseconds: 300));
-    await t.tap(find.text('Confirmar'));
+    await t.tap(find.text('Adicionar à biblioteca'));
     await settle(t);
     // gravação do arquivo é E/S real (fora do relógio falso do teste)
     for (var i = 0; i < 8; i++) {

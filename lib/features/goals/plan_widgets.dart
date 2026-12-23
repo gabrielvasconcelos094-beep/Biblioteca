@@ -12,6 +12,7 @@ import '../../data/library_store.dart';
 import '../../domain/goals.dart';
 import '../../domain/reading_plan.dart';
 import '../../domain/snapshot.dart';
+import '../add_book/add_outcome.dart';
 import '../add_book/book_search_page.dart';
 import '../scanner/scanner_page.dart';
 import 'goal_widgets.dart';
@@ -46,14 +47,14 @@ class PlanListEditor extends StatelessWidget {
   }
 
   Future<void> _scan(BuildContext context) async {
-    final id = await Navigator.of(context).push<int?>(MaterialPageRoute(builder: (_) => const ScannerPage()));
+    final id = (await Navigator.of(context).push<AddOutcome>(MaterialPageRoute(builder: (_) => const ScannerPage())))?.bookId;
     if (id == null || ids.contains(id)) return;
     if (context.mounted) await context.read<LibraryStore>().reload();
     onChanged([...ids, id]);
   }
 
   Future<void> _search(BuildContext context) async {
-    final id = await searchAndAddBook(context);
+    final id = (await searchAndAddBook(context))?.bookId;
     if (id == null || ids.contains(id)) return;
     if (context.mounted) await context.read<LibraryStore>().reload();
     onChanged([...ids, id]);
@@ -351,7 +352,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
   }
 
   Future<void> _scan() async {
-    final id = await Navigator.of(context).push<int?>(MaterialPageRoute(builder: (_) => const ScannerPage()));
+    final id = (await Navigator.of(context).push<AddOutcome>(MaterialPageRoute(builder: (_) => const ScannerPage())))?.bookId;
     if (id == null || !mounted) return;
     await context.read<LibraryStore>().reload();
     setState(() {
@@ -360,7 +361,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
   }
 
   Future<void> _search([String initial = '']) async {
-    final id = await searchAndAddBook(context, initial: initial);
+    final id = (await searchAndAddBook(context, initial: initial))?.bookId;
     if (id == null || !mounted) return;
     await context.read<LibraryStore>().reload();
     setState(() {

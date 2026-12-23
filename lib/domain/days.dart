@@ -4,6 +4,12 @@
 /// leitura e a contagem do plano.
 library;
 
+/// Início de uma leitura antiga de que não se lembra a data. Vem antes de tudo,
+/// então uma releitura futura é sempre "a mais recente". Nunca é mostrado.
+final kUnknownDate = DateTime(1900);
+
+bool isKnownDate(DateTime d) => d.year > 1900;
+
 DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// Dias de calendário de [a] até [b] (negativo se [b] vier antes).
