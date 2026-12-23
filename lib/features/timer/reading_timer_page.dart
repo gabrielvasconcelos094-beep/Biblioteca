@@ -169,7 +169,7 @@ class _ReadingTimerPageState extends State<ReadingTimerPage> {
                             ),
                             Text(
                               t == null
-                                  ? 'Pronto quando você estiver'
+                                  ? 'Quando você quiser'
                                   : running
                                       ? (showGuess ? 'No seu ritmo, você está perto da página $guess' : 'Boa leitura')
                                       : 'Em pausa',

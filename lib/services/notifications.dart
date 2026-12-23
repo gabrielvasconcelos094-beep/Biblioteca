@@ -11,6 +11,7 @@ import '../domain/review.dart';
 import '../domain/snapshot.dart';
 import '../domain/stats.dart';
 import '../features/timer/timer_state.dart';
+import 'device.dart';
 
 /// Lembrete diário, avisos de devolução (um dia antes, às 9h) e o cronômetro na
 /// barra de notificações. Os avisos saem no minuto escolhido quando o Android
@@ -18,7 +19,8 @@ import '../features/timer/timer_state.dart';
 class NotificationService {
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<void>? _init;
-  static const _daily = 1, _timer = 2, _review = 10; // 10 a 16: um por dia da semana à frente
+  // O 2 é o cronômetro (TimerControl.kt). De 10 a 16: um por dia da semana à frente.
+  static const _daily = 1, _review = 10;
 
   /// Toque numa notificação: recebe o destino ("timer", "book:12"…).
   void Function(String target)? onOpen;
@@ -123,42 +125,22 @@ class NotificationService {
     }
   }
 
-  /// Cronômetro na barra: conta sozinho, sem o app aberto.
-  Future<void> showTimer(LibraryStore store) async {
+  /// Cronômetro na barra de avisos e no widget: conta, pausa e retoma sem o app
+  /// aberto. Com senha no app, o nome do livro não sai dele.
+  Future<void> showTimer(LibraryStore store) {
     final t = store.timer;
     final b = t == null ? null : store.snap.book(t.bookId);
     if (t == null || b == null) return hideTimer();
-    await init();
-    final now = DateTime.now();
-    await _plugin.show(
-      id: _timer,
-      title: b.title,
-      body: t.running ? 'Lendo' : 'Em pausa, ${Fmt.duration(t.elapsed(now))}',
-      payload: 'timer',
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          'timer',
-          'Cronômetro de leitura',
-          importance: Importance.low,
-          priority: Priority.low,
-          ongoing: t.running,
-          autoCancel: false,
-          onlyAlertOnce: true,
-          playSound: false,
-          enableVibration: false,
-          category: AndroidNotificationCategory.stopwatch,
-          showWhen: t.running,
-          usesChronometer: t.running,
-          when: t.running ? now.millisecondsSinceEpoch - t.elapsed(now) * 1000 : null,
-        ),
-      ),
-    );
+    return Device.showTimer({
+      'book': b.id,
+      'title': store.lockEnabled ? 'Leitura em curso' : b.title,
+      'running': t.running,
+      'since': t.running ? t.runFrom!.millisecondsSinceEpoch - t.accumulated * 1000 : 0,
+      'elapsed': t.accumulated,
+    });
   }
 
-  Future<void> hideTimer() async {
-    await init();
-    await _plugin.cancel(id: _timer);
-  }
+  Future<void> hideTimer() => Device.showTimer(null);
 }
 
 /// Próximo lembrete: hoje, se a hora ainda não passou; senão, amanhã. Com
@@ -244,9 +226,19 @@ class NotificationSync {
   String? _plan, _clock;
   Future<void> _queue = Future.value();
 
-  void start() {
+  /// Primeiro o que foi tocado com o app fechado; depois, os próximos toques.
+  Future<void> start() async {
+    await _taps();
+    Device.onTimerTap(_taps);
     store.addListener(_check);
     _check();
+  }
+
+  Future<void> _taps() async {
+    final taps = await Device.takeTimerTaps();
+    if (taps.isEmpty) return;
+    await store.applyTimerTaps(taps);
+    await store.reload();
   }
 
   void _run(Future<void> Function() job) => _queue = _queue.then((_) => job()).catchError((Object _) {});
@@ -265,7 +257,7 @@ class NotificationSync {
       _run(() => service.sync(store));
     }
     final t = store.timer;
-    final clock = t == null ? '' : '${t.bookId} ${t.runFrom} ${t.accumulated}';
+    final clock = t == null ? '' : '${t.bookId} ${t.runFrom} ${t.accumulated} ${store.lockEnabled} ${store.snap.book(t.bookId)?.title}';
     if (clock != (_clock ?? '')) {
       _clock = clock;
       _run(() async {

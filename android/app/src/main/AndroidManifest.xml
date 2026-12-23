@@ -43,6 +43,8 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_reading_info"/>
         </receiver>
+        <!-- Pausar e retomar na notificação e no widget, sem abrir o app. -->
+        <receiver android:name=".TimerReceiver" android:exported="false"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <receiver android:exported="false"

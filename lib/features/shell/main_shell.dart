@@ -16,6 +16,7 @@ import '../shelves/locator_page.dart';
 import '../stats/stats_page.dart';
 import '../timer/mini_timer.dart';
 import '../timer/reading_timer_page.dart';
+import '../timer/session_end_sheet.dart';
 import '../timer/timer_state.dart';
 
 /// Casca do app: cinco abas, o botão de adicionar e a barra da sessão em curso.
@@ -75,6 +76,7 @@ class _MainShellState extends State<MainShell> {
       return true;
     });
     if (target == 'scan' && top?.settings.name == kScanRoute) return; // o leitor já está na tela
+    if (target == 'finish' && top?.settings.name == kEndRoute) return; // já está perguntando a página
     nav.popUntil((r) => r.isFirst);
     void open(Widget page) => nav.push(MaterialPageRoute<void>(builder: (_) => page));
     switch (target) {
@@ -94,6 +96,9 @@ class _MainShellState extends State<MainShell> {
         final reading = store.snap.withStatus(BookStatus.reading);
         final id = store.timer?.bookId ?? (target == 'read' && reading.isNotEmpty ? lastRead(store.snap, reading).id : null);
         id == null ? _go(0) : open(ReadingTimerPage(bookId: id, autostart: target == 'read'));
+      case 'finish':
+        _go(0);
+        if (store.timer != null) endReadingSession(context);
       case final t when t.startsWith('read:'):
         final id = int.tryParse(t.substring(5));
         id != null && store.snap.book(id) != null ? open(ReadingTimerPage(bookId: id, autostart: true)) : _go(0);

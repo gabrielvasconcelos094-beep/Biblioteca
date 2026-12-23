@@ -12,6 +12,8 @@ import '../../domain/reading_pace.dart';
 import '../books/finish_sheet.dart';
 import 'timer_state.dart';
 
+const kEndRoute = 'fim-da-sessao';
+
 /// Fecha o cronômetro: pergunta a página e o tempo de verdade, grava a sessão e,
 /// se o livro acabou, abre a conclusão. Devolve `true` se a sessão foi guardada.
 Future<bool> endReadingSession(BuildContext context) async {
@@ -28,6 +30,7 @@ Future<bool> endReadingSession(BuildContext context) async {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    routeSettings: const RouteSettings(name: kEndRoute),
     builder: (_) => _EndSheet(timer: t, unbroken: wasRunning && open.accumulated == 0),
   );
   switch (r) {

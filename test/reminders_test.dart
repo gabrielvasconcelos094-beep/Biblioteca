@@ -5,7 +5,6 @@ import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/features/settings/settings_page.dart';
 import 'package:biblioteca/features/timer/timer_state.dart';
 import 'package:biblioteca/services/notifications.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 

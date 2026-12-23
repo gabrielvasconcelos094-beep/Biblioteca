@@ -11,4 +11,12 @@
     <string name="widget_empty">Nenhuma leitura em curso</string>
     <string name="widget_empty_hint">Toque para escolher o próximo livro</string>
     <string name="widget_read">Ler agora</string>
+    <string name="widget_sample_title">Dom Casmurro</string>
+    <string name="widget_sample_page">Página 142 de 256</string>
+    <string name="timer_channel">Cronômetro de leitura</string>
+    <string name="timer_running">Lendo</string>
+    <string name="timer_paused">Em pausa em %1$s</string>
+    <string name="timer_pause">Pausar</string>
+    <string name="timer_resume">Retomar</string>
+    <string name="timer_end">Terminar</string>
 </resources>

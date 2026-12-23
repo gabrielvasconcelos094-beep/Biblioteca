@@ -72,7 +72,7 @@ Future<void> main() async {
     if (r.any((e) => e != ConnectivityResult.none)) unawaited(catchUp.run());
   });
   // Lembretes, devoluções e o cronômetro na barra acompanham os dados.
-  NotificationSync(store, notifications).start();
+  await NotificationSync(store, notifications).start();
   HomeWidgetSync(store, covers).start();
   final backup = BackupService(db, covers);
   final autoBackup = AutoBackup(store, backup, docs)..start();
