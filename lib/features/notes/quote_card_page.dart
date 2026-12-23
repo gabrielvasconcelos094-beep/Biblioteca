@@ -248,7 +248,9 @@ class _PageLook extends StatelessWidget {
                 Expanded(child: _Highlighted(card, ink: ink)),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(card.page == null ? '' : '${card.page}', style: context.display(const TextStyle(fontSize: 10.5, color: soft))),
+                  child: Text(card.page == null ? '' : '${card.page}',
+                      semanticsLabel: card.page == null ? '' : 'página ${card.page}',
+                      style: context.display(const TextStyle(fontSize: 10.5, color: soft))),
                 ),
               ]),
             ),

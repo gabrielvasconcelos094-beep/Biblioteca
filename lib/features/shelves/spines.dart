@@ -248,6 +248,7 @@ class _ShelfStripState extends State<ShelfStrip> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: const Color(0xFFE2C27A), borderRadius: BorderRadius.circular(2)),
                 child: Text(label,
+                    semanticsLabel: 'Prateleira $label',
                     textScaler: TextScaler.noScaling,
                     style: const TextStyle(fontSize: 8.5, height: 1, fontWeight: FontWeight.w800, color: Color(0xFF3B2A17))),
               ),

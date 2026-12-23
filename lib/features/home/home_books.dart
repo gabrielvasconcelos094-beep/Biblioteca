@@ -208,7 +208,8 @@ class _ReadingCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: context.display(TextStyle(fontSize: 19, height: 1.18, fontWeight: FontWeight.w600, color: p.text))),
                         ),
-                        Text(s.authorsOf(b).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted)),
+                        if (s.authorsOf(b).isNotEmpty)
+                          Text(s.authorsOf(b).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted)),
                       ]),
                     ),
                     if (total != null) ...[

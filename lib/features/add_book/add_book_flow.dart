@@ -465,7 +465,7 @@ class AddBookFlow extends ChangeNotifier {
       // Três seguidos sem nenhuma resposta: não há internet, fica para depois.
       while (due.isNotEmpty && offline < 3 && !_disposed) {
         final p = due.removeAt(0);
-        final status = await _completeOne(p);
+        final status = await _completeOne(p.isbn13);
         if (_disposed) return;
         offline = status == LookupStatus.failedNetwork ? offline + 1 : 0;
         if (status == LookupStatus.complete) done++;
@@ -478,19 +478,22 @@ class AddBookFlow extends ChangeNotifier {
     return done;
   }
 
+  /// Pergunta agora por um livro que entrou só com o ISBN; `true` = completado.
+  Future<bool> completeNow(Isbn13 isbn) async => await _completeOne(isbn.value) == LookupStatus.complete;
+
   /// `complete` = respondido e tirado da fila; `null` = não havia o que fazer.
-  Future<LookupStatus?> _completeOne(PendingRow p) async {
-    final parsed = parseManual(p.isbn13);
+  Future<LookupStatus?> _completeOne(String isbn13) async {
+    final parsed = parseManual(isbn13);
     final book = parsed is IsbnAccepted ? await repo.findByIsbn(parsed.isbn) : null;
     if (parsed is! IsbnAccepted || book == null) {
-      await repo.removePending(p.isbn13);
+      await repo.removePending(isbn13);
       return null;
     }
     final isbn = parsed.isbn;
     final last = await _ask(isbn);
     final m = last.metadata;
     if (m == null) {
-      await repo.bumpPending(p.isbn13, last.status.name);
+      await repo.bumpPending(isbn13, last.status.name);
       return last.status;
     }
     await repo.applyLateMetadata(book, m);
@@ -498,7 +501,7 @@ class AddBookFlow extends ChangeNotifier {
       final c = await covers.fetchFirst(coverCandidates(isbn, m));
       if (c != null) await repo.setCover(book.id, await covers.save(book.id, c));
     }
-    await repo.removePending(p.isbn13);
+    await repo.removePending(isbn13);
     return LookupStatus.complete;
   }
 

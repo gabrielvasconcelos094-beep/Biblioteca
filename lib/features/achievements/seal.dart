@@ -59,35 +59,38 @@ class MedalSeal extends StatelessWidget {
     final ink = done ? dark : p.muted;
     final shine = done ? [Shadow(color: light, offset: Offset(0, size * .014))] : null;
     final number = _engraved(medal);
-    return SizedBox.square(
-      dimension: size,
-      child: CustomPaint(
-        painter: _SealPainter(
-          light: light,
-          base: base,
-          dark: dark,
-          done: done,
-          progress: progress,
-          blank: p.sunken,
-          line: p.muted.withValues(alpha: .45),
-          arc: p.mark,
-        ),
-        child: Padding(
-          padding: EdgeInsets.all(size * .23),
-          child: number == null
-              ? Icon(medalIcon(medal.kind), size: size * .42, color: ink, shadows: shine)
-              : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(number,
-                          textScaler: TextScaler.noScaling,
-                          style: context.display(
-                              TextStyle(fontSize: size * .34, height: 1.05, fontWeight: FontWeight.w700, color: ink, shadows: shine))),
+    // O número gravado repete o nome da medalha, que vem sempre ao lado.
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: size,
+        child: CustomPaint(
+          painter: _SealPainter(
+            light: light,
+            base: base,
+            dark: dark,
+            done: done,
+            progress: progress,
+            blank: p.sunken,
+            line: p.muted.withValues(alpha: .45),
+            arc: p.mark,
+          ),
+          child: Padding(
+            padding: EdgeInsets.all(size * .23),
+            child: number == null
+                ? Icon(medalIcon(medal.kind), size: size * .42, color: ink, shadows: shine)
+                : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(number,
+                            textScaler: TextScaler.noScaling,
+                            style: context.display(
+                                TextStyle(fontSize: size * .34, height: 1.05, fontWeight: FontWeight.w700, color: ink, shadows: shine))),
+                      ),
                     ),
-                  ),
-                  if (size >= 44) Icon(medalIcon(medal.kind), size: size * .17, color: ink, shadows: shine),
-                ]),
+                    if (size >= 44) Icon(medalIcon(medal.kind), size: size * .17, color: ink, shadows: shine),
+                  ]),
+          ),
         ),
       ),
     );

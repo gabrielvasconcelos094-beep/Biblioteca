@@ -266,7 +266,7 @@ Future<void> showShelfBook(BuildContext context, int bookId) => showModalBottomS
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                         style: ctx.display(TextStyle(fontSize: 19, height: 1.2, fontWeight: FontWeight.w600, color: p.text))),
-                    Text(s.authorsOf(b).join(', '), style: TextStyle(color: p.muted)),
+                    if (s.authorsOf(b).isNotEmpty) Text(s.authorsOf(b).join(', '), style: TextStyle(color: p.muted)),
                     const SizedBox(height: 10),
                     if (code != null) CodePlate(code, size: 16),
                     if (near != null || note != null)

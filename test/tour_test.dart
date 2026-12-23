@@ -29,10 +29,13 @@ void main() {
 }
 
 /// O que o leitor de tela ouviria de errado: o que se diz botão, está ligado e
-/// não aceita toque; e nomes com sobras de um campo vazio (", ." ou "null").
+/// não aceita toque; e nomes com sobras de um campo vazio (", ." ou "null") ou
+/// números longe do que contam.
 (List<String>, List<String>) _heard(WidgetTester t) {
   final dead = <String>[], odd = <String>[];
   final leftover = RegExp(r'[,(] ?[.,;)]|^[,.;] |, $|\bnull\b|Instance of');
+  // "19" sozinho, longe de "livros". Um ano sozinho se entende.
+  final loose = RegExp(r'^(?!(19|20)\d\d$)[\d.,]+( ?(h|min|%))?$');
   void look(SemanticsNode n) {
     final d = n.getSemanticsData();
     final f = d.flagsCollection;
@@ -40,6 +43,7 @@ void main() {
     for (final x in [d.label, d.value, d.hint]) {
       if (leftover.hasMatch(x)) odd.add(x);
     }
+    if (!f.isButton && loose.hasMatch(d.label)) odd.add(d.label);
     n.visitChildren((c) {
       look(c);
       return true;

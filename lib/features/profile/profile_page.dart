@@ -140,15 +140,18 @@ class _Stat extends StatelessWidget {
   const _Stat(this.value, this.label);
   @override
   Widget build(BuildContext context) => Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(value,
-                maxLines: 1,
-                style: context.display(const TextStyle(color: Colors.white, fontSize: 25, height: 1.2, fontWeight: FontWeight.w600))),
-          ),
-          Text(label, style: TextStyle(color: context.pal.soft, fontSize: 13.5)),
-        ]),
+        // O número e o nome dele são uma coisa só para o leitor de tela.
+        child: MergeSemantics(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value,
+                  maxLines: 1,
+                  style: context.display(const TextStyle(color: Colors.white, fontSize: 25, height: 1.2, fontWeight: FontWeight.w600))),
+            ),
+            Text(label, style: TextStyle(color: context.pal.soft, fontSize: 13.5)),
+          ]),
+        ),
       );
 }
 

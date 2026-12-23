@@ -226,6 +226,7 @@ Somente consultas **realmente feitas** constam aqui.
 | Um leitor novo espera a câmera do anterior fechar (20 tentativas de 150 ms) | A troca rápida de tela dava "controlador já iniciado" e câmera preta |
 | ISBN **impresso** lido por reconhecimento de texto (ML Kit embutido, sem internet) como saída para código rasgado ou ausente; o leitor principal continua só EAN-13 | A foto passa pela mesma validação do dígito verificador; nenhum número entra sem conferir |
 | Leitura em série de uma prateleira: lê livro atrás de livro e **confere tudo no fim**, com rascunho salvo | Confirmar um a um torna impossível cadastrar 200 livros |
+| Os livros de uma prateleira guardada de uma vez ficam com a mesma data de cadastro | Cada um com o seu segundo, a ordem "mais recentes" espalhava a prateleira em grupos meio alfabéticos |
 | Sete fontes, na ordem do **grupo do ISBN** (Brasil, Alemanha, França, inglês) | Nenhuma fonte sozinha cobre livros brasileiros, franceses e alemães. Eram oito: o Mercado Editorial saiu do ar (HTTP 410 em 23/12/2026) e foi removido |
 | Sem chave, a API do Google Books é **pulada** (a cota anônima é zero, visto na resposta de erro em 2026-12-23) e o catálogo antigo do Google entra no lugar; com chave, ela é conferida antes de salvar e, se for recusada, sai de uso sozinha | Insistir numa cota zero só atrasa a leitura |
 | Página "Fontes de dados" testa cada catálogo ao abrir, com um livro conhecido de cada um | "Não achei o livro" e "a fonte caiu" são problemas diferentes, e a pessoa precisa distinguir |
@@ -296,10 +297,11 @@ Somente consultas **realmente feitas** constam aqui.
 | Cada paleta tem uma versão de texto da sua cor, calculada para dar 4,5:1 na superfície mais difícil; barras e traços continuam na cor original | Medido: no tema padrão, o cinza direto no fundo bege dava 3,3:1 e o petróleo, 2,9:1. O matiz fica, e só muda o tom onde precisa |
 | A cor tirada da capa escurece até o texto branco se ler | Uma capa amarela dava um cabeçalho em que o nome do autor sumia |
 | No "Preto total", o cabeçalho é quase preto | Uma faixa azul acesa desmentia o nome |
+| Nos chips, a quantidade vem em tom mais leve que o nome e é dita por extenso | "Sala 23" parecia uma sala de número 23 |
 | As estrelas aceitam arrastar o dedo, só gravam ao soltar e são um controle de ajustar para o leitor de tela | Antes, tocar nelas para rolar a página mudava a nota, e quem usa o TalkBack não conseguia avaliar |
 
 ### Conferência
 | Decisão | Por quê |
 |---|---|
 | As imagens de referência antigas (`test/goldens/`) saíram; entrou um passeio que abre **todas** as telas (`tour_test`) e outro com letra grande (`large_text_test`) | As 49 imagens envelheciam a cada mudança e só cobriam parte das telas; o passeio falha quando uma tela quebra ou transborda |
-| O mesmo passeio confere se tudo o que se toca tem nome, e as paletas têm teste de contraste (`theme_test`) | Um botão mudo ou um texto apagado não quebra nada, então ninguém percebe |
+| O mesmo passeio confere se tudo o que se toca tem nome, se o que se diz botão pode ser acionado pelo leitor de tela e se nenhum nome tem sobras de campo vazio; as paletas têm teste de contraste (`theme_test`) | Um botão mudo ou um texto apagado não quebra nada, então ninguém percebe. A barra de baixo inteira dizia o nome das guias e não abria nenhuma |

@@ -14,6 +14,7 @@ import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/cover_store.dart';
 import '../../data/library_store.dart';
+import '../../domain/found_data.dart';
 import '../../domain/snapshot.dart';
 import '../books/cover_picker.dart';
 import '../diagnostics/diagnostic_log.dart';
@@ -120,7 +121,7 @@ class _AddBookSheetState extends State<_AddBookSheet> {
               switch (s.phase) {
                 AddPhase.idle || AddPhase.checking => const _Busy('Verificando…'),
                 AddPhase.lookingUp => _LookingUp(isbn: isbn!, sources: s.sources),
-                AddPhase.duplicate => _Duplicate(existing: s.existing!, canContinue: widget.onAnother != null),
+                AddPhase.duplicate => _Duplicate(existing: s.existing!, isbn: isbn!, canContinue: widget.onAnother != null),
                 AddPhase.result => form(manual: false),
                 AddPhase.failed => _Failed(
                     state: s,
@@ -211,16 +212,37 @@ class _LookingUp extends StatelessWidget {
 }
 
 /// O livro lido já é da biblioteca: em vez de um beco, o que dá para fazer com
-/// ele agora (é o jeito mais rápido de achar um livro que está na mão).
-class _Duplicate extends StatelessWidget {
+/// ele agora (é o jeito mais rápido de achar um livro que está na mão). Se dele
+/// só se conhece o ISBN, pergunta de novo às fontes na mesma hora.
+class _Duplicate extends StatefulWidget {
   final BookRow existing;
+  final Isbn13 isbn;
   final bool canContinue;
-  const _Duplicate({required this.existing, required this.canContinue});
+  const _Duplicate({required this.existing, required this.isbn, required this.canContinue});
+  @override
+  State<_Duplicate> createState() => _DuplicateState();
+}
+
+class _DuplicateState extends State<_Duplicate> {
+  late bool _asking = onlyIsbn(widget.existing);
+
+  @override
+  void initState() {
+    super.initState();
+    if (_asking) unawaited(_ask());
+  }
+
+  Future<void> _ask() async {
+    await context.read<AddBookFlow>().completeNow(widget.isbn);
+    if (mounted) setState(() => _asking = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
-    final b = s.book(existing.id) ?? existing;
+    final b = s.book(widget.existing.id) ?? widget.existing;
     final p = context.pal;
+    final authors = s.authorsOf(b).join(', ');
     final st = s.statusOf(b);
     final code = s.locationCode(b.id);
     final loan = s.openLoan(b.id);
@@ -244,7 +266,16 @@ class _Duplicate extends StatelessWidget {
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text, height: 1.2))),
-            Text(s.authorsOf(b).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted)),
+            if (onlyIsbn(b))
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _asking ? 'Buscando título, autor e capa…' : 'Título, autor e capa entram sozinhos quando uma fonte responder.',
+                  style: TextStyle(color: p.muted, height: 1.3),
+                ),
+              )
+            else if (authors.isNotEmpty)
+              Text(authors, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted)),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               StatusChip(st),
@@ -263,7 +294,7 @@ class _Duplicate extends StatelessWidget {
       FilledButton(onPressed: () => go(AfterAdd.open), child: const Text('Abrir a ficha')),
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: Text(canContinue ? 'Ler outro código' : 'Fechar'),
+        child: Text(widget.canContinue ? 'Ler outro código' : 'Fechar'),
       ),
     ]);
   }

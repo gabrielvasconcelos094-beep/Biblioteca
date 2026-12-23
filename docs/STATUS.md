@@ -67,7 +67,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Widget, atalhos do ícone | T, E |
 | Bloqueio por senha ou biometria, com escolha de quando pedir de novo | T, E (biometria só em T) |
 | 15 temas, claros e escuros, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |
-| Leitor de tela: tudo o que se toca tem nome, e as estrelas se ajustam sem arrastar | T |
+| Leitor de tela: tudo o que se toca tem nome e pode ser acionado por ele, e as estrelas se ajustam sem arrastar | T |
 | Banco v4, com migração a partir das versões 1, 2 e 3 | T |
 
 ## Fontes de dados, vistas ao vivo

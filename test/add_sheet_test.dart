@@ -209,6 +209,34 @@ void main() {
     expect(out?.next, AfterAdd.updatePage);
   });
 
+  testWidgets('livro que entrou só com o ISBN: ler o código de novo busca o que falta', (t) async {
+    await t.runAsync(() async {
+      await repo.insert(BookDraft(isbn13: isbn.value, title: 'ISBN ${isbn.value}', status: MetadataStatus.pending));
+      await repo.addPending(isbn);
+      await store.reload();
+    });
+    await open_(t);
+    expect(find.text('Este livro já é seu'), findsOneWidget);
+    expect(find.text('O Cortiço'), findsWidgets, reason: 'os dados entram na própria folha');
+    expect(find.text('Aluísio Azevedo'), findsOneWidget);
+    final s = await snap(t);
+    expect((s.books.single.title, s.books.single.pageCount), ('O Cortiço', 304));
+    expect(await t.runAsync(() => db.select(db.pendingLookups).get()), isEmpty);
+  });
+
+  testWidgets('só o ISBN e nenhuma resposta: diz que os dados entram depois', (t) async {
+    google.answer = (_) async => const ProviderNetworkError('google_books', 'sem rede');
+    open.answer = (_) async => const ProviderNetworkError('open_library', 'sem rede');
+    await t.runAsync(() async {
+      await repo.insert(BookDraft(isbn13: isbn.value, title: 'ISBN ${isbn.value}', status: MetadataStatus.pending));
+      await repo.addPending(isbn);
+      await store.reload();
+    });
+    await open_(t);
+    expect(find.text('Título, autor e capa entram sozinhos quando uma fonte responder.'), findsOneWidget);
+    expect((await snap(t)).books.single.metadataStatus, MetadataStatus.pending.name);
+  });
+
   testWidgets('nenhuma fonte conhece o ISBN: diz isso e oferece procurar pelo título', (t) async {
     google.answer = (_) async => const ProviderNotFound('google_books');
     await open_(t);
