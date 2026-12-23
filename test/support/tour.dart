@@ -30,6 +30,7 @@ import 'package:biblioteca/features/books/book_detail_page.dart';
 import 'package:biblioteca/features/books/book_list_page.dart';
 import 'package:biblioteca/features/scanner/shelf_scan_page.dart';
 import 'package:biblioteca/features/shell/main_shell.dart';
+import 'package:biblioteca/features/shelves/labels_page.dart';
 import 'package:biblioteca/features/shelves/locator_page.dart';
 import 'package:biblioteca/features/shelves/shelf_page.dart';
 import 'package:biblioteca/features/shelves/shelves_page.dart';
@@ -127,6 +128,11 @@ final tourScreens = <TourScreen>[
     await t.tap(find.text('Pôr livros'));
     await s.settle(t);
     await s.shot(t, 'por_livros');
+  }),
+  TourScreen('etiquetas', (_) => const LabelsPage(), then: (t, s) async {
+    await t.tap(find.textContaining('Cartão'));
+    await s.settle(t, 2);
+    await s.shot(t, 'etiquetas_cartao');
   }),
   TourScreen('localizador', (_) => const LocatorPage(), then: (t, s) async {
     await t.enterText(find.byType(TextField), 'machado');

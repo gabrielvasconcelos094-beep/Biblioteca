@@ -293,7 +293,7 @@ class LibraryImporter {
   Future<void> _place(IncomingLibrary lib, _Index index, ImportReport rep) async {
     if (lib.books.every((b) => b.shelf == null)) return;
     final s = store.snap;
-    final shelves = {for (final sh in s.shelves) fold('${s.bookcase(sh.bookcaseId)?.code}-${sh.label}'): sh.id};
+    final shelves = {for (final sh in s.shelves) fold(s.shelfCode(sh)): sh.id};
     for (final b in lib.books) {
       final shelf = b.shelf == null ? null : shelves[fold(b.shelf!)];
       final id = index.find(b);

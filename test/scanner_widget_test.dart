@@ -1,14 +1,18 @@
 // O leitor de ponta a ponta com uma câmera de mentira: do quadro lido ao livro
 // na biblioteca, pelos mesmos caminhos do plugin.
 import 'package:biblioteca/data/app_database.dart';
+import 'package:biblioteca/domain/shelf_label.dart';
 import 'package:biblioteca/features/scanner/scanner_page.dart';
 import 'package:biblioteca/features/scanner/shelf_scan.dart';
 import 'package:biblioteca/features/scanner/shelf_scan_page.dart';
+import 'package:biblioteca/features/shelves/locator_page.dart';
+import 'package:biblioteca/features/shelves/shelf_page.dart';
+import 'package:biblioteca/features/shelves/shelf_picker.dart';
 import 'package:book_lookup/book_lookup.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isbn_core/isbn_core.dart';
-import 'package:mobile_scanner/mobile_scanner.dart' show MobileScannerErrorCode;
+import 'package:mobile_scanner/mobile_scanner.dart' show BarcodeFormat, MobileScannerErrorCode;
 
 import 'support/screens.dart';
 
@@ -38,9 +42,9 @@ void main() {
   }
 
   /// O relógio do leitor é o real: os quadros chegam com pausa de verdade.
-  Future<void> see(WidgetTester t, Screens s, String code, {int frames = 3}) async {
+  Future<void> see(WidgetTester t, Screens s, String code, {int frames = 3, BarcodeFormat format = BarcodeFormat.ean13}) async {
     for (var i = 0; i < frames; i++) {
-      s.camera.see([code]);
+      s.camera.see([code], format: format);
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
       await t.pump(const Duration(milliseconds: 120));
     }
@@ -143,6 +147,66 @@ void main() {
     final BookRow own = s.store.snap.books.firstWhere((b) => b.isbn13 != null);
     await see(t, s, own.isbn13!);
     expect(find.textContaining('1. ${own.title}'), findsOneWidget);
+    await s.close(t);
+  });
+
+  testWidgets('etiquetas: a da prateleira recebe os livros, a seguinte pede para guardar antes', (t) async {
+    final s = await open(t, const ShelfScanPage());
+    final snap = s.store.snap;
+    final one = snap.shelves[0], two = snap.shelves[1];
+    Future<void> label(ShelfRow sh) => see(t, s, shelfLabelData(snap.shelfCode(sh)), format: BarcodeFormat.qrCode);
+
+    await see(t, s, 'https://editora.example/promo', format: BarcodeFormat.qrCode); // propaganda na capa
+    await see(t, s, shelfLabelData('ZZ-9'), format: BarcodeFormat.qrCode);
+    expect(find.textContaining('Nenhuma prateleira tem o código ZZ-9'), findsOneWidget);
+
+    await label(one);
+    expect(find.text(shelfName(snap, one)), findsOneWidget, reason: 'o título passa a dizer onde os livros entram');
+    await see(t, s, '9788535914849');
+    await see(t, s, '9780140328721');
+    expect(find.text('2 livros'), findsOneWidget);
+
+    await label(two);
+    expect(find.text('Conferir 2 livros'), findsOneWidget);
+    await t.tap(find.text('Guardar 2 livros'));
+    await s.settle(t, 8);
+    expect([for (final b in s.store.snap.booksOnShelf(one.id)) b.title], containsAllInOrder(['Livro Um', 'Livro Dois']));
+    expect(find.text(shelfName(snap, two)), findsOneWidget, reason: 'continua na prateleira seguinte');
+    expect(find.text('Nenhum livro ainda'), findsOneWidget);
+
+    await see(t, s, '9782070360024');
+    expect(find.text('1 livro'), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+    await s.close(t);
+  });
+
+  testWidgets('etiqueta lida depois dos livros diz para onde eles vão', (t) async {
+    final s = await open(t, const ShelfScanPage());
+    final sh = s.store.snap.shelves.first;
+    await see(t, s, '9788535914849');
+    await see(t, s, shelfLabelData(s.store.snap.shelfCode(sh)), format: BarcodeFormat.qrCode);
+    expect(find.text('Este livro vai para ${shelfName(s.store.snap, sh)}.'), findsOneWidget);
+    expect(find.text('1 livro'), findsOneWidget);
+    await s.close(t);
+  });
+
+  testWidgets('Localizador: a etiqueta abre a prateleira, o livro mostra onde ele fica', (t) async {
+    final s = await open(t, const LocatorPage());
+    final sh = s.store.snap.shelves.first;
+    await t.tap(find.byTooltip('Ler o código do livro'));
+    await s.settle(t, 4);
+    await see(t, s, shelfLabelData(s.store.snap.shelfCode(sh)), format: BarcodeFormat.qrCode);
+    await s.settle(t, 4);
+    expect(find.byType(ShelfPage), findsOneWidget);
+    await s.close(t);
+  });
+
+  testWidgets('no cadastro, o QR de uma capa não atrapalha o código do livro', (t) async {
+    final s = await open(t, const ScannerPage());
+    s.camera.see(['9788535914849']);
+    await see(t, s, 'BIBLIOTECA:SA-A1', format: BarcodeFormat.qrCode);
+    await see(t, s, '9788535914849');
+    expect(find.text('Livro Um'), findsWidgets);
     await s.close(t);
   });
 }

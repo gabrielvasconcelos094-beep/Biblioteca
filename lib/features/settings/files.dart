@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -26,11 +27,14 @@ Future<bool> shareText(String text, {String? subject}) async {
   return r.status == ShareResultStatus.success;
 }
 
-/// Grava um texto para compartilhar. A pasta é esvaziada antes: exportações
+/// Grava um texto para compartilhar.
+Future<File> fileToShare(String name, String content) => bytesToShare(name, utf8.encode(content));
+
+/// Grava um arquivo para sair do app. A pasta é esvaziada antes: exportações
 /// antigas não ficam ocupando espaço.
-Future<File> fileToShare(String name, String content) async {
+Future<File> bytesToShare(String name, Uint8List bytes) async {
   final dir = Directory(p.join((await getTemporaryDirectory()).path, 'enviar'));
   if (await dir.exists()) await dir.delete(recursive: true);
   await dir.create(recursive: true);
-  return File(p.join(dir.path, name)).writeAsString(content, flush: true);
+  return File(p.join(dir.path, name)).writeAsBytes(bytes, flush: true);
 }

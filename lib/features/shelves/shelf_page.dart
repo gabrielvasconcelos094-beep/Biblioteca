@@ -15,6 +15,7 @@ import '../books/book_picker.dart';
 import '../books/loan_sheet.dart';
 import '../scanner/shelf_scan.dart';
 import '../scanner/shelf_scan_page.dart';
+import 'labels_page.dart';
 import 'shelf_picker.dart';
 import 'shelves_page.dart' show CodePlate, shelfNote;
 import 'spines.dart';
@@ -41,6 +42,7 @@ class ShelfPage extends StatelessWidget {
             onSelected: (v) => _menu(context, v, sh, books),
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'rename', child: Text('Mudar o rótulo')),
+              const PopupMenuItem(value: 'label', child: Text('Imprimir a etiqueta')),
               if (books.isNotEmpty) const PopupMenuItem(value: 'transfer', child: Text('Passar todos para outra')),
               if (books.isNotEmpty) const PopupMenuItem(value: 'empty', child: Text('Esvaziar')),
               const PopupMenuItem(value: 'delete', child: Text('Excluir prateleira')),
@@ -177,6 +179,8 @@ class ShelfPage extends StatelessWidget {
           return;
         }
         await store.renameShelf(sh.id, label);
+      case 'label':
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LabelsPage(shelves: {sh.id})));
       case 'transfer':
         final to = await showShelfPicker(context, title: 'Passar $n para onde?', exclude: {sh.id});
         if (to?.shelfId == null) return;

@@ -113,6 +113,10 @@ extension Prefs on LibraryStore {
   }
 
   /// Última prateleira em que um livro foi posto (atalho no próximo cadastro).
+  /// A pessoa imprimiu etiquetas: vale oferecer a leitura delas.
+  bool get hasShelfLabels => setting('shelf_labels') == '1';
+  Future<void> setHasShelfLabels() => putSetting('shelf_labels', '1');
+
   int? get lastShelfId => int.tryParse(setting('last_shelf') ?? '');
   Future<void> setLastShelfId(int v) => putSetting('last_shelf', '$v');
 

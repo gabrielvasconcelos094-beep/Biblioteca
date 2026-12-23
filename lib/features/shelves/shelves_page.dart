@@ -10,6 +10,7 @@ import '../../data/library_store.dart';
 import '../../domain/library_query.dart';
 import '../../domain/snapshot.dart';
 import '../books/book_list_page.dart';
+import 'labels_page.dart';
 import 'locator_page.dart';
 import 'shelf_page.dart';
 import 'shelf_picker.dart';
@@ -37,16 +38,21 @@ class ShelvesPage extends StatelessWidget {
             icon: const Icon(Icons.search),
             onPressed: () => _open(context, const LocatorPage(autofocus: true)),
           ),
-          if (s.bookcases.length > 1)
-            IconButton(
-              tooltip: 'Mudar a ordem das estantes',
-              icon: const Icon(Icons.swap_vert),
-              onPressed: () => _reorder(
-                context,
-                title: 'Ordem das estantes',
-                items: [for (final b in s.bookcases) (b.id, b.name, b.code)],
-                onDone: context.read<LibraryStore>().reorderBookcases,
-              ),
+          if (s.shelves.isNotEmpty)
+            PopupMenuButton<int>(
+              tooltip: 'Mais opções das estantes',
+              onSelected: (v) => v == 0
+                  ? _open(context, const LabelsPage())
+                  : _reorder(
+                      context,
+                      title: 'Ordem das estantes',
+                      items: [for (final b in s.bookcases) (b.id, b.name, b.code)],
+                      onDone: context.read<LibraryStore>().reorderBookcases,
+                    ),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 0, child: Text('Imprimir etiquetas')),
+                if (s.bookcases.length > 1) const PopupMenuItem(value: 1, child: Text('Mudar a ordem')),
+              ],
             ),
         ],
       ),
@@ -251,6 +257,7 @@ class BookcasePage extends StatelessWidget {
             tooltip: 'Mais opções da estante',
             onSelected: (v) => switch (v) {
               'edit' => editBookcase(context, bc),
+              'labels' => _open(context, LabelsPage(shelves: {for (final x in shelves) x.id})),
               'order' => _reorder(
                   context,
                   title: 'Ordem das prateleiras',
@@ -264,6 +271,7 @@ class BookcasePage extends StatelessWidget {
             },
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'edit', child: Text('Nome e sigla')),
+              if (shelves.isNotEmpty) const PopupMenuItem(value: 'labels', child: Text('Imprimir etiquetas')),
               if (shelves.length > 1) const PopupMenuItem(value: 'order', child: Text('Ordem das prateleiras')),
               const PopupMenuItem(value: 'delete', child: Text('Excluir estante')),
             ],

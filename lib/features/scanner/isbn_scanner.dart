@@ -13,6 +13,7 @@ import '../../data/library_store.dart';
 import '../../services/device.dart';
 import '../add_book/manual_isbn_dialog.dart';
 import '../add_book/messages.dart';
+import '../../domain/shelf_label.dart';
 import '../diagnostics/diagnostic_log.dart';
 import 'printed_isbn.dart';
 import 'scan_box.dart';
@@ -56,6 +57,12 @@ class IsbnScanner extends StatefulWidget {
   /// Ocupa a parte de baixo, sob o zoom (na leitura em série, os livros lidos).
   final Widget? tray;
   final VoidCallback? onClose;
+
+  /// Etiqueta de prateleira lida ("SA-A1"). Nulo = o leitor nem procura QR.
+  final Future<ScanReply> Function(String code)? onShelf;
+
+  /// O que dizer quando a leitura demora; o padrão fala do código do livro.
+  final String? hint;
   const IsbnScanner({
     super.key,
     this.title = 'Lendo códigos de barras…',
@@ -64,6 +71,8 @@ class IsbnScanner extends StatefulWidget {
     this.series = false,
     this.tray,
     this.onClose,
+    this.onShelf,
+    this.hint,
   });
 
   @override
@@ -74,7 +83,9 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
   late final MobileScannerController _controller = MobileScannerController(
     // autoStart padrão (true): o widget inicia a câmera sozinho. Só chamamos
     // start() manualmente para RETOMAR depois de pause()/erro.
-    formats: const [BarcodeFormat.ean13],
+    // O QR das etiquetas só entra onde é esperado: no cadastro, o ML Kit procura
+    // apenas o código do livro.
+    formats: [BarcodeFormat.ean13, if (widget.onShelf != null) BarcodeFormat.qrCode],
     detectionSpeed: DetectionSpeed.normal, // NÃO noDuplicates: o consenso precisa repetir
     detectionTimeoutMs: _frameGapMs,
     // Explícito para não depender do padrão do plugin: um EAN-13 pequeno precisa
@@ -104,6 +115,8 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
   DateTime? _firstDetectionAt;
   int _detections = 0;
   String? _lastRaw;
+  String? _label; // última etiqueta de prateleira lida, e quando foi vista
+  DateTime? _labelAt;
 
   @override
   void initState() {
@@ -111,7 +124,7 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     _log.add('session_start', {
-      'formats': ['ean13'],
+      'formats': ['ean13', if (widget.onShelf != null) 'qr'],
       'speed': 'normal',
       'timeout_ms': _frameGapMs,
       'consensus': '${_session.config.consensusCount}/${_session.config.consensusWindow.inMilliseconds}ms'
@@ -208,9 +221,15 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
   void _onDetect(BarcodeCapture capture) {
     if (_busy) return;
     final now = DateTime.now();
+    if (widget.onShelf != null) {
+      for (final b in capture.barcodes) {
+        final code = b.format == BarcodeFormat.qrCode ? shelfCodeIn(b.rawValue ?? '') : null;
+        if (code != null) return _onLabel(code, now);
+      }
+    }
     final dets = <RawDetection>[
       for (final b in capture.barcodes)
-        if (b.rawValue != null) RawDetection(b.rawValue!, format: b.format.name),
+        if (b.rawValue != null && b.format != BarcodeFormat.qrCode) RawDetection(b.rawValue!, format: b.format.name),
     ];
     if (dets.isEmpty) return;
     _firstDetectionAt ??= now;
@@ -258,7 +277,27 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
     unawaited(_handleAccepted(isbn, 'camera'));
   }
 
-  Future<void> _handleAccepted(Isbn13 isbn, String source) async {
+  /// Etiqueta de prateleira: o QR se corrige sozinho, uma leitura basta. Vale de
+  /// novo só depois de sair da frente da câmera.
+  void _onLabel(String code, DateTime now) {
+    final still = code == _label && now.difference(_labelAt!) < const Duration(seconds: 2);
+    _label = code;
+    _labelAt = now;
+    if (still) return;
+    _log.add('shelf_label', {'code': code});
+    unawaited(_handle('camera', () => widget.onShelf!(code), (_, now) => _labelAt = now));
+  }
+
+  Future<void> _handleAccepted(Isbn13 isbn, String source) => _handle(source, () => widget.onIsbn(isbn), (next, now) {
+        if (next == ScanNext.hold) {
+          _session.hold(isbn, now);
+        } else {
+          _session.cancelAccepted(isbn, now); // cooldown de 3 s só para este ISBN
+        }
+      });
+
+  /// Confirma a leitura, deixa a tela tratar e volta a procurar.
+  Future<void> _handle(String source, Future<ScanReply> Function() act, void Function(ScanNext, DateTime) settle) async {
     if (_busy) return;
     _busy = true;
     final store = context.read<LibraryStore>();
@@ -270,17 +309,16 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
     });
     if (source == 'camera' && !widget.series) await _controller.pause();
     if (!mounted) return;
-    final reply = await widget.onIsbn(isbn);
-    _log.add('handled', {'isbn': isbn.value, 'next': reply.next.name});
+    final reply = await act();
+    _log.add('handled', {'next': reply.next.name});
     if (!mounted || reply.next == ScanNext.stop) return;
     final now = DateTime.now();
     if (reply.message != null) _flash(reply.message!);
+    settle(reply.next, now);
     if (reply.next == ScanNext.hold) {
-      _session.hold(isbn, now);
       // A moldura fica verde por um instante: é a confirmação de cada livro.
       _greenUntil = now.add(const Duration(milliseconds: 700));
     } else {
-      _session.cancelAccepted(isbn, now); // cooldown de 3 s só para este ISBN
       setState(() => _boxState = ScanBoxState.searching);
     }
     _busy = false;
@@ -383,7 +421,7 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
             left: 24,
             right: 24,
             top: window.bottom + 18,
-            child: _StatusText(message: _message, hint: _hint, reading: _boxState == ScanBoxState.reading, idle: widget.idle),
+            child: _StatusText(message: _message, hint: _hint ? widget.hint ?? _isbnHint : null, reading: _boxState == ScanBoxState.reading, idle: widget.idle),
           ),
           Positioned(
             left: 0,
@@ -504,12 +542,15 @@ class _TopBar extends StatelessWidget {
       );
 }
 
+const _isbnHint = 'Não consegui ler. Ligue a lanterna, afaste e aproxime o livro. '
+    'Sem código de barras? Digite ou fotografe o número.';
+
 class _StatusText extends StatelessWidget {
   final String? message;
-  final bool hint;
+  final String? hint;
   final bool reading;
   final String idle;
-  const _StatusText({this.message, required this.hint, required this.reading, required this.idle});
+  const _StatusText({this.message, this.hint, required this.reading, required this.idle});
   @override
   Widget build(BuildContext context) {
     String text;
@@ -519,9 +560,8 @@ class _StatusText extends StatelessWidget {
       emphasize = true;
     } else if (reading) {
       text = 'Segure firme…';
-    } else if (hint) {
-      text = 'Não consegui ler. Ligue a lanterna, afaste e aproxime o livro. '
-          'Sem código de barras? Digite ou fotografe o número.';
+    } else if (hint != null) {
+      text = hint!;
       emphasize = true;
     } else {
       text = idle;

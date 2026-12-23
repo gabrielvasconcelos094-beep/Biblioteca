@@ -46,8 +46,13 @@ class _LocatorPageState extends State<LocatorPage> {
   }
 
   Future<void> _scan() async {
-    final isbn = await readIsbn(context, title: 'Onde este livro fica?', idle: 'Aponte para o código de barras do livro que está na mão');
-    if (isbn == null || !mounted) return;
+    final labels = context.read<LibraryStore>().hasShelfLabels;
+    final seen = await readBookOrShelf(context,
+        title: 'Onde este livro fica?',
+        idle: labels ? 'Aponte para o código do livro ou para a etiqueta da prateleira' : 'Aponte para o código de barras do livro que está na mão');
+    if (seen == null || !mounted) return;
+    if (seen.shelf case final sh?) return _open(context, ShelfPage(shelfId: sh.id));
+    final isbn = seen.isbn!;
     final b = await context.read<BookRepository>().findByIsbn(isbn);
     if (!mounted) return;
     if (b == null) {
@@ -114,7 +119,7 @@ class _LocatorPageState extends State<LocatorPage> {
                               onTap: () => _open(context, ShelfPage(shelfId: sh.id)),
                               padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
                               child: Row(children: [
-                                CodePlate('${s.bookcase(sh.bookcaseId)!.code}-${sh.label}', size: 15),
+                                CodePlate(s.shelfCode(sh), size: 15),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text('${shelfName(s, sh)}, ${plural(s.locationsOn(sh.id).length, 'livro', 'livros')}',
@@ -153,7 +158,7 @@ class _LocatorPageState extends State<LocatorPage> {
     final want = q.toUpperCase().replaceAll(RegExp('[^A-Z0-9]+'), '-');
     return [
       for (final sh in s.shelves)
-        if ('${s.bookcase(sh.bookcaseId)?.code}-${sh.label}' == want) sh,
+        if (s.shelfCode(sh) == want) sh,
     ];
   }
 }

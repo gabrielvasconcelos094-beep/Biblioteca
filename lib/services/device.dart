@@ -40,6 +40,9 @@ abstract final class Device {
   /// Android 9, onde isso exigiria acesso às fotos da pessoa.
   static Future<bool> saveImage(String path, String name) async => await _call<bool>('saveImage', {'path': path, 'name': name}) ?? false;
 
+  /// Abre a impressão do Android com um PDF pronto.
+  static Future<bool> printPdf(String path, String name) async => await _call<bool>('printPdf', {'path': path, 'name': name}) ?? false;
+
   /// As palavras de uma foto, lidas no próprio aparelho (sem internet).
   static Future<PhotoText?> readText(String path) async {
     final r = await _call<Map<Object?, Object?>>('readText', path);

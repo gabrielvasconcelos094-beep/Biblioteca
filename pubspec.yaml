@@ -63,6 +63,7 @@ dependencies:
   xml: ^6.6.1
   image: ^4.13.1
   image_picker: ^1.2.3
+  qr: ^3.0.2
 
 dev_dependencies:
   flutter_test:

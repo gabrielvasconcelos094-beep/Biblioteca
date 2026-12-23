@@ -1,5 +1,6 @@
 import 'package:biblioteca/core/prefs.dart';
 import 'package:biblioteca/data/app_database.dart';
+import 'package:biblioteca/domain/page_text.dart';
 import 'package:biblioteca/domain/review.dart';
 import 'package:biblioteca/features/notes/memorize_page.dart';
 import 'package:biblioteca/features/notes/note_edit_page.dart';
@@ -99,7 +100,7 @@ void main() {
 
   testWidgets('foto da página: tocar na primeira e na última palavra', (t) async {
     final s = await Screens.open(t);
-    late (String, dynamic) photo;
+    late (String, PhotoText) photo;
     await t.runAsync(() async => photo = await samplePage(s.dir));
     PagePassage? got;
     await s.show(
@@ -114,7 +115,7 @@ void main() {
     await tap(t, s, find.text('abrir'), 8);
     final text = photo.$2;
     final box = t.getRect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_MarkPainter'));
-    Offset at(String w) => box.topLeft + (text.words.firstWhere((x) => x.text == w).box.center as Offset) * (box.width / text.size.width as double);
+    Offset at(String w) => box.topLeft + text.words.firstWhere((x) => x.text == w).box.center * (box.width / text.size.width);
     expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Usar este trecho')).onPressed, isNull);
     await t.tapAt(at('bairro,'));
     await t.pump();

@@ -62,6 +62,11 @@ class MainActivity : FlutterFragmentActivity() {
                     val keep = call.argument<Int>("keep")!!
                     background(result) { Downloads.prune(applicationContext, prefix, keep) }
                 }
+                "printPdf" -> {
+                    val path = call.argument<String>("path")!!
+                    val name = call.argument<String>("name")!!
+                    result.success(PdfPrint.start(this, File(path), name))
+                }
                 "readText" -> {
                     val path = call.arguments as String
                     background(result) { PageText.read(applicationContext, path) }

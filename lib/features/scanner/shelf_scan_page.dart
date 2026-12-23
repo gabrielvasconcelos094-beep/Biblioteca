@@ -11,12 +11,14 @@ import '../../core/theme.dart';
 import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
+import '../../domain/shelf_label.dart';
 import '../add_book/add_book_flow.dart';
 import '../add_book/book_search_page.dart';
 import '../books/book_list_page.dart' show pickBook;
 import '../shelves/shelf_picker.dart';
 import 'isbn_scanner.dart';
 import 'printed_isbn.dart';
+import 'scanner_page.dart' show unknownShelf;
 import 'shelf_scan.dart';
 
 /// Lê uma prateleira inteira: passe a câmera de livro em livro, na ordem da
@@ -33,8 +35,12 @@ class ShelfScanPage extends StatefulWidget {
 
 class _ShelfScanPageState extends State<ShelfScanPage> {
   final _camera = GlobalKey<IsbnScannerState>();
-  late final ShelfScan _scan =
-      ShelfScan(flow: context.read<AddBookFlow>(), store: context.read<LibraryStore>(), origin: widget.shelfId);
+
+  /// Prateleira de agora: a que abriu a tela ou a da última etiqueta lida.
+  late int? _shelf = widget.shelfId;
+  late ShelfScan _scan = _start(_shelf);
+
+  ShelfScan _start(int? shelfId) => ShelfScan(flow: context.read<AddBookFlow>(), store: context.read<LibraryStore>(), origin: shelfId);
 
   @override
   void initState() {
@@ -59,6 +65,31 @@ class _ShelfScanPageState extends State<ShelfScanPage> {
     final b = _scan.add(isbn)!;
     final title = b.bookId == null ? null : _scan.store.snap.book(b.bookId!)?.title;
     return ScanReply(ScanNext.hold, title == null ? 'Livro ${_scan.items.length} anotado.' : '${_scan.items.length}. $title');
+  }
+
+  /// Etiqueta colada na estante: os próximos livros vão para lá.
+  Future<ScanReply> _onShelf(String code) async {
+    final s = _scan.store.snap;
+    final sh = shelfByCode(s, code);
+    if (sh == null) return ScanReply(ScanNext.hold, unknownShelf(code));
+    final name = shelfName(s, sh);
+    if (sh.id == _shelf) return ScanReply(ScanNext.hold, 'Já estamos em $name.');
+    final n = _scan.items.length;
+    if (_shelf == null && n > 0) {
+      setState(() => _shelf = sh.id);
+      return ScanReply(ScanNext.hold, n == 1 ? 'Este livro vai para $name.' : 'Estes $n livros vão para $name.');
+    }
+    if (n > 0 && !await _review(leave: false)) {
+      return const ScanReply(ScanNext.hold, 'Guarde estes livros antes de mudar de prateleira.');
+    }
+    if (!mounted) return const ScanReply(ScanNext.stop);
+    final old = _scan;
+    setState(() {
+      _shelf = sh.id;
+      _scan = _start(sh.id)..restore();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    return ScanReply(ScanNext.hold, '$name: aponte para o primeiro livro.');
   }
 
   /// Abre outra tela por cima com a câmera em descanso.
@@ -122,10 +153,12 @@ class _ShelfScanPageState extends State<ShelfScanPage> {
 
   void _details(ScannedBook b) => unawaited(_during(() => showScannedBook(context, _scan, b)));
 
-  Future<void> _review() async {
-    final done = await _during(() => Navigator.of(context)
-        .push<bool>(MaterialPageRoute(builder: (_) => ShelfScanReview(scan: _scan, shelfId: widget.shelfId))));
-    if (done == true && mounted) Navigator.of(context).pop();
+  /// Verdadeiro se tudo foi guardado.
+  Future<bool> _review({bool leave = true}) async {
+    final done = await _during(() =>
+        Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ShelfScanReview(scan: _scan, shelfId: _shelf))));
+    if (done == true && leave && mounted) Navigator.of(context).pop();
+    return done == true;
   }
 
   void _leave() {
@@ -137,7 +170,7 @@ class _ShelfScanPageState extends State<ShelfScanPage> {
   @override
   Widget build(BuildContext context) {
     final s = context.read<LibraryStore>().snap;
-    final sh = widget.shelfId == null ? null : s.shelf(widget.shelfId!);
+    final sh = _shelf == null ? null : s.shelf(_shelf!);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (did, _) {
@@ -149,6 +182,7 @@ class _ShelfScanPageState extends State<ShelfScanPage> {
         idle: 'Um livro de cada vez, na ordem da estante',
         series: true,
         onIsbn: _onIsbn,
+        onShelf: _onShelf,
         onClose: _leave,
         tray: ListenableBuilder(
           listenable: _scan,

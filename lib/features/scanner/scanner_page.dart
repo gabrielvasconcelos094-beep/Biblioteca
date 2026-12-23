@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:isbn_core/isbn_core.dart';
+import 'package:provider/provider.dart';
 
+import '../../data/app_database.dart';
+import '../../data/library_store.dart';
+import '../../domain/shelf_label.dart';
 import '../add_book/add_book_sheet.dart';
 import '../diagnostics/diagnostic_log.dart';
 import 'isbn_scanner.dart';
@@ -38,16 +42,43 @@ class _ScannerPageState extends State<ScannerPage> {
   Widget build(BuildContext context) => IsbnScanner(onIsbn: _onIsbn);
 }
 
-/// Só lê: devolve o ISBN do livro que está na mão, ou `null` se desistiu.
-Future<Isbn13?> readIsbn(BuildContext context, {String? title, String? idle}) => Navigator.of(context).push<Isbn13>(
-      MaterialPageRoute(
-        builder: (ctx) => IsbnScanner(
-          title: title ?? 'Lendo códigos de barras…',
-          idle: idle ?? 'Aponte para o código de barras do livro',
-          onIsbn: (isbn) async {
-            Navigator.of(ctx).pop(isbn);
-            return const ScanReply(ScanNext.stop);
-          },
-        ),
-      ),
-    );
+/// O que está na frente da câmera: um livro ou a etiqueta de uma prateleira.
+typedef ScannedThing = ({Isbn13? isbn, ShelfRow? shelf});
+
+/// Lê um livro ou uma etiqueta de prateleira e volta. `null` = desistiu.
+Future<ScannedThing?> readBookOrShelf(BuildContext context, {required String title, required String idle}) =>
+    Navigator.of(context).push<ScannedThing>(MaterialPageRoute(builder: (_) => _ReadOnce(title: title, idle: idle)));
+
+/// Lê a etiqueta de uma prateleira. `null` = desistiu.
+Future<ShelfRow?> readShelfLabel(BuildContext context) async {
+  final r = await Navigator.of(context).push<ScannedThing>(MaterialPageRoute(
+      builder: (_) => const _ReadOnce(title: 'Etiqueta da prateleira', idle: 'Aponte para a etiqueta colada na prateleira', books: false)));
+  return r?.shelf;
+}
+
+class _ReadOnce extends StatelessWidget {
+  final String title, idle;
+  final bool books;
+  const _ReadOnce({required this.title, required this.idle, this.books = true});
+
+  @override
+  Widget build(BuildContext context) => IsbnScanner(
+        title: title,
+        idle: idle,
+        hint: books ? null : 'Não consegui ler. Ligue a lanterna e aproxime a câmera da etiqueta.',
+        tray: books ? null : const SizedBox(height: 28),
+        onIsbn: (isbn) async {
+          if (!books) return const ScanReply(ScanNext.again, 'Este é o código de um livro. Aponte para a etiqueta da prateleira.');
+          Navigator.of(context).pop<ScannedThing>((isbn: isbn, shelf: null));
+          return const ScanReply(ScanNext.stop);
+        },
+        onShelf: (code) async {
+          final sh = shelfByCode(context.read<LibraryStore>().snap, code);
+          if (sh == null) return ScanReply(ScanNext.again, unknownShelf(code));
+          Navigator.of(context).pop<ScannedThing>((isbn: null, shelf: sh));
+          return const ScanReply(ScanNext.stop);
+        },
+      );
+}
+
+String unknownShelf(String code) => 'Nenhuma prateleira tem o código $code. Se ele mudou, imprima a etiqueta de novo.';

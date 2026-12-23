@@ -205,6 +205,9 @@ class Snapshot {
   List<BookRow> booksOnShelf(int shelfId) => [for (final l in locationsOn(shelfId)) ?_byId[l.bookId]];
 
   /// Identificador físico (ex.: `LF-B2-07`) ou null se o livro não tem lugar.
+  /// Código da prateleira: "SA-A1".
+  String shelfCode(ShelfRow sh) => '${bookcase(sh.bookcaseId)?.code ?? '?'}-${sh.label}';
+
   String? locationCode(int bookId) {
     final l = locationOf(bookId);
     if (l == null) return null;

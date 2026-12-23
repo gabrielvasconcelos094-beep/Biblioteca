@@ -4,10 +4,12 @@ import 'package:provider/provider.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../core/undo.dart';
+import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/shelf_names.dart';
 import '../../domain/snapshot.dart';
+import '../scanner/scanner_page.dart';
 
 /// "Sala, prateleira B2".
 String shelfName(Snapshot s, ShelfRow sh) => '${s.bookcase(sh.bookcaseId)?.name ?? '?'}, prateleira ${sh.label}';
@@ -70,6 +72,22 @@ class _ShelfPicker extends StatelessWidget {
               style: TextStyle(color: p.muted, height: 1.35),
             ),
           ),
+        if (store.hasShelfLabels) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ActionChip(
+              avatar: const Icon(Icons.qr_code_scanner, size: 18),
+              label: const Text('Ler a etiqueta'),
+              onPressed: () async {
+                final sh = await readShelfLabel(context);
+                if (sh == null || !context.mounted) return;
+                if (exclude.contains(sh.id)) return toast(context, 'Essa é a própria ${shelfName(s, sh)}. Escolha outra.');
+                Navigator.pop(context, ShelfPick(sh.id));
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (last != null && last.id != current && !exclude.contains(last.id) && s.shelves.length > 4) ...[
           Text('Última usada', style: TextStyle(color: p.muted, fontSize: 13)),
           const SizedBox(height: 4),
