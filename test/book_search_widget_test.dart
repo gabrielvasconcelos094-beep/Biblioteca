@@ -78,10 +78,10 @@ void main() {
     store.start();
     flow = AddBookFlow(
       repo: repo,
-      orchestrator: LookupOrchestrator([GoogleBooksProvider(client)], priority: const ['google_books']),
+      orchestrator: LookupOrchestrator([GoogleBooksProvider(client, apiKey: 'K')], priority: const ['google_books']),
       covers: covers,
     );
-    search = BookSearch(client, google: GoogleBooksProvider(client), openLibraryUrl: 'https://ol.invalid/search.json');
+    search = BookSearch(client, google: GoogleBooksProvider(client, apiKey: 'K'), openLibraryUrl: 'https://ol.invalid/search.json');
   });
 
   tearDown(() async {

@@ -84,10 +84,12 @@ void main() {
     covers = CoverStore(dir, client);
     store.dispose();
     store = LibraryStore(db, covers: covers);
+    final google = GoogleBooksProvider(client, apiKey: 'K');
     flow = AddBookFlow(
       repo: repo,
-      orchestrator: LookupOrchestrator([GoogleBooksProvider(client)], priority: const ['google_books']),
+      orchestrator: LookupOrchestrator([google], priority: const ['google_books']),
       covers: covers,
+      titleCovers: BookSearch(client, google: google).coversByTitle,
     );
   });
 

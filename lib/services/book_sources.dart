@@ -15,6 +15,6 @@ LookupOrchestrator buildOrchestrator(http.Client client, GoogleBooksProvider goo
         BnfProvider(client),
         K10plusProvider(client),
       ],
-      plan: planByIsbnGroup,
+      plan: (isbn) => planByIsbnGroup(isbn, googleKey: google.hasKey),
       providerTimeout: const Duration(seconds: 10),
     );

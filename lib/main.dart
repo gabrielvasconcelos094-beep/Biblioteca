@@ -50,10 +50,12 @@ Future<void> main() async {
     apiKeyProvider: () => store.googleBooksKey,
   );
   final orchestrator = buildOrchestrator(client, google);
+  final search = BookSearch(client, google: google);
   final flow = AddBookFlow(
     repo: repo,
     orchestrator: orchestrator,
     covers: covers,
+    titleCovers: search.coversByTitle,
     // dica do grupo do ISBN; se não houver, o idioma padrão das configurações
     languageHint: (isbn) {
       final d = store.defaultLanguage;
@@ -91,7 +93,7 @@ Future<void> main() async {
       ChangeNotifierProvider<LaunchActions>.value(value: launch),
       ChangeNotifierProvider<AddBookFlow>.value(value: flow),
       ChangeNotifierProvider<CatchUp>.value(value: catchUp),
-      Provider<BookSearch>.value(value: BookSearch(client, google: google)),
+      Provider<BookSearch>.value(value: search),
     ],
     child: const LockBackGuard(child: BibliotecaApp()),
   ));

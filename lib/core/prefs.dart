@@ -34,10 +34,12 @@ extension Prefs on LibraryStore {
   String get defaultLanguage => setting('default_language') ?? '';
   Future<void> setDefaultLanguage(String v) => putSetting('default_language', v);
 
-  /// Chave opcional da API do Google Books (evita o limite de consultas sem chave).
+  /// Chave da API do Google Books: sem ela o Google não responde.
   String get googleBooksKey => (setting('google_books_key') ?? '').trim();
-  Future<void> setGoogleBooksKey(String v) =>
-      v.trim().isEmpty ? removeSetting('google_books_key') : putSetting('google_books_key', v.trim());
+  Future<void> setGoogleBooksKey(String v) async {
+    v.trim().isEmpty ? await removeSetting('google_books_key') : await putSetting('google_books_key', v.trim());
+    await reload(); // a próxima consulta, que vem logo a seguir, já usa a chave nova
+  }
 
   bool get scannerHaptic => (setting('scanner_haptic') ?? '1') == '1';
   Future<void> setScannerHaptic(bool v) => putSetting('scanner_haptic', v ? '1' : '0');

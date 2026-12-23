@@ -15,6 +15,7 @@ import '../../services/lock.dart';
 import '../../services/notifications.dart';
 import '../goals/goals_page.dart';
 import '../notes/review_settings.dart';
+import 'data_sources_page.dart';
 import 'themes_page.dart';
 import '../home/home_page.dart';
 
@@ -38,7 +39,7 @@ class SettingsPage extends StatelessWidget {
         Card(child: Column(children: [
           tile(Icons.palette_outlined, 'Aparência', 'Temas, fonte dos títulos, data e hora', const AppearanceSettings()),
           tile(Icons.home_outlined, 'Início', 'Cards exibidos e tempo restante', const HomeSettings()),
-          tile(Icons.menu_book_outlined, 'Livros e leitor', 'Idioma padrão, nome dos autores, leitor', const BooksSettings()),
+          tile(Icons.menu_book_outlined, 'Livros e leitor', 'Idioma, autores, fontes de dados, leitor', const BooksSettings()),
           tile(Icons.flag_outlined, 'Metas', 'Meta diária e anual', const GoalsSettings()),
           tile(Icons.timer_outlined, 'Cronômetro', 'Tela ligada, velocidade de leitura', const TimerSettings()),
           tile(Icons.notifications_outlined, 'Notificações', 'Lembrete diário e devolução', const NotificationSettings()),
@@ -149,32 +150,15 @@ class BooksSettings extends StatelessWidget {
       ),
       const _MissingCoversTile(),
       ListTile(
-        title: const Text('Chave da API do Google Books'),
-        subtitle: Text(store.googleBooksKey.isEmpty
-            ? 'Opcional — informe se aparecer “Limite de consultas atingido”'
-            : 'Configurada (${store.googleBooksKey.length} caracteres)'),
-        trailing: const Icon(Icons.vpn_key_outlined),
-        onTap: () async {
-          final c = TextEditingController(text: store.googleBooksKey);
-          final r = await showDialog<String>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text('Chave da API do Google Books'),
-              content: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text('Crie uma chave gratuita no Google Cloud (API “Books API”) e cole aqui. '
-                    'Ela fica só neste aparelho e entra no backup.', style: TextStyle(fontSize: 12)),
-                const SizedBox(height: 10),
-                TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'AIza…')),
-              ]),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Remover')),
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-                FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Salvar')),
-              ],
-            ),
-          );
-          if (r != null) await store.setGoogleBooksKey(r);
-        },
+        title: const Text('Fontes de dados'),
+        subtitle: Text(switch (context.read<AddBookFlow?>()?.google) {
+          null => 'De onde vêm título, autor e capa',
+          final g when g.refusal != null => 'A chave do Google Books não está valendo',
+          final g when (g.currentKey ?? '').isEmpty => 'Falta a chave do Google Books, que é de graça',
+          _ => 'De onde vêm título, autor e capa; Google Books com chave',
+        }),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DataSourcesPage())),
       ),
       const Divider(),
       SwitchListTile(

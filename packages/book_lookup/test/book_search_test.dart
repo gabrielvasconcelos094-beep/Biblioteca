@@ -56,7 +56,7 @@ void main() {
   };
 
   BookSearch searchWith(MockClient c) =>
-      BookSearch(c, google: GoogleBooksProvider(c, baseUrl: 'https://g.test/volumes'), openLibraryUrl: 'https://ol.test/search.json');
+      BookSearch(c, google: GoogleBooksProvider(c, apiKey: 'K', baseUrl: 'https://g.test/volumes'), openLibraryUrl: 'https://ol.test/search.json');
 
   test('funde Google e Open Library pela edição e converte ISBN-10', () async {
     final seen = <String>[];

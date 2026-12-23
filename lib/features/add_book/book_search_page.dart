@@ -11,6 +11,7 @@ import '../../data/book_repository.dart';
 import '../../data/cover_store.dart';
 import '../../data/library_store.dart';
 import '../../domain/snapshot.dart' show BookStatus;
+import '../settings/data_sources_page.dart';
 import '../books/book_edit_page.dart';
 import 'add_book_sheet.dart';
 
@@ -258,6 +259,7 @@ class _Empty extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(color: p.muted)),
       const SizedBox(height: 18),
+      GoogleKeyHint(margin: const EdgeInsets.only(bottom: 14), onSaved: onRetry),
       Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 8, children: [
         if (failed) FilledButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('Tentar de novo')),
         if (!forIsbn)

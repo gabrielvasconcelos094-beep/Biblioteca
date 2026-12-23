@@ -30,6 +30,9 @@ abstract final class Device {
   /// Bipe curto de leitura confirmada; obedece ao modo silencioso.
   static Future<void> beep() => _call<void>('beep');
 
+  /// Abre um endereço no navegador. Falso se não há navegador.
+  static Future<bool> openUrl(String url) async => await _call<bool>('openUrl', url) ?? false;
+
   /// Copia o arquivo para Downloads/Biblioteca. Devolve falso se este Android
   /// não permite gravar ali sem pedir acesso aos arquivos (até o 9).
   static Future<bool> copyToDownloads(String path, String name) async =>

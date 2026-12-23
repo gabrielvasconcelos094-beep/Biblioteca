@@ -1,8 +1,10 @@
 package br.app.biblioteca
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -63,6 +65,9 @@ class MainActivity : FlutterFragmentActivity() {
                     val keep = call.argument<Int>("keep")!!
                     background(result) { Downloads.prune(applicationContext, prefix, keep) }
                 }
+                "openUrl" -> {
+                    result.success(openUrl(call.arguments as String))
+                }
                 "printPdf" -> {
                     val path = call.argument<String>("path")!!
                     val name = call.argument<String>("name")!!
@@ -100,6 +105,14 @@ class MainActivity : FlutterFragmentActivity() {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
         intent.removeExtra(TARGET)
         return t
+    }
+
+    /** Abre no navegador da pessoa; falso se o aparelho não tem nenhum. */
+    private fun openUrl(url: String): Boolean = try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
     }
 
     private fun beep() {

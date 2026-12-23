@@ -176,6 +176,14 @@ void main() {
       expect(planByIsbnGroup(isbn('9783453315839')).priority.first, 'dnb');
       expect(planByIsbnGroup(isbn('9782070643028')).priority.first, 'bnf');
       expect(planByIsbnGroup(isbn('9780140328721')).first, ['google_books', 'open_library']);
+      // Sem chave a API do Google não aceita nada: o feed vai no lugar dela.
+      for (final x in ['9786559211319', '9783453315839', '9782070643028', '9780140328721']) {
+        final p = planByIsbnGroup(isbn(x), googleKey: false);
+        expect([...p.first, ...p.then, ...p.priority], isNot(contains('google_books')));
+        expect(p.first, contains('google_feed'));
+        expect(p.then, isNot(contains('google_feed')));
+        expect(p.priority.toSet().length, p.priority.length);
+      }
     });
 
     ProviderFound full(String id, Isbn13 i) => ProviderFound(

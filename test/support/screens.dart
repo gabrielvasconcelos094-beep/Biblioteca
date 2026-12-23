@@ -42,6 +42,30 @@ class _Offline implements BookMetadataProvider {
   ProviderResult parse(Isbn13 isbn, String body) => const ProviderNotFound('offline');
 }
 
+/// Fonte de mentira com a resposta que o teste quiser.
+class FakeSource implements BookMetadataProvider {
+  @override
+  final String id;
+  final Future<ProviderResult> Function(String id, Isbn13 isbn) answer;
+
+  /// Os ISBNs consultados.
+  final List<String> asked = [];
+  FakeSource(this.id, this.answer);
+
+  /// Uma fonte que tem qualquer livro.
+  FakeSource.found(String id) : this(id, (id, i) async => ProviderFound(id, BookMetadata.from(id, i, title: 'Um livro'), ''));
+  FakeSource.gives(String id, ProviderResult r) : this(id, (_, _) async => r);
+
+  @override
+  Future<ProviderResult> lookup(Isbn13 isbn) {
+    asked.add(isbn.value);
+    return answer(id, isbn);
+  }
+
+  @override
+  ProviderResult parse(Isbn13 isbn, String body) => ProviderNotFound(id);
+}
+
 class Screens {
   final AppDatabase db;
   final LibraryStore store;
@@ -57,7 +81,7 @@ class Screens {
   Screens._(this.db, this.store, this.covers, this.dir, this.ids, this.flow, this.camera);
 
   static Future<Screens> open(WidgetTester t,
-      {bool sample = true, List<BookMetadataProvider> sources = const [_Offline()], Size size = const Size(1080, 2400), double ratio = 2.75}) async {
+      {bool sample = true, List<BookMetadataProvider>? sources, Size size = const Size(1080, 2400), double ratio = 2.75}) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = ratio;
     addTearDown(t.view.reset);
@@ -71,9 +95,10 @@ class Screens {
       final ids = sample ? await fillSampleLibrary(db, store, covers: visual ? dir : null) : <String, int>{};
       await store.start();
       if (visual) await CoverColorWorker(store, covers).run();
+      final from = sources ?? const [_Offline()];
       final flow = AddBookFlow(
           repo: BookRepository(db),
-          orchestrator: LookupOrchestrator(sources, priority: [for (final p in sources) p.id]),
+          orchestrator: LookupOrchestrator(from, priority: [for (final p in from) p.id]),
           covers: covers,
           autoRetry: const []);
       return Screens._(db, store, covers, dir, ids, flow, FakeCamera.install());

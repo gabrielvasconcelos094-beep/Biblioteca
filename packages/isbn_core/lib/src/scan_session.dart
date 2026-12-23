@@ -32,6 +32,10 @@ final class ScanConfig {
   /// depois de sumir do quadro por este tempo.
   final Duration releaseAfter;
 
+  /// Num aparelho lento as leituras chegam espaçadas, e a espera acima cresce
+  /// com o ritmo dele (ver [ScanSession.release]) até este limite.
+  final Duration releaseAtMost;
+
   /// Tempo sem aceitar nada após o qual mostramos dicas ("falha de leitura"
   /// não é evento: o ML Kit simplesmente não emite nada).
   final Duration hintAfter;
@@ -44,6 +48,7 @@ final class ScanConfig {
     this.consensusWindow = const Duration(seconds: 4),
     this.soloAfter = const Duration(milliseconds: 1200),
     this.releaseAfter = const Duration(milliseconds: 2500),
+    this.releaseAtMost = const Duration(seconds: 10),
     this.hintAfter = const Duration(seconds: 8),
     this.rejectFeedbackInterval = const Duration(seconds: 1),
   });
@@ -94,15 +99,31 @@ final class ScanSession {
   DateTime? _lastRejectFeedback;
   DateTime _hintBase;
 
+  /// Intervalo entre duas leituras seguidas do mesmo código: o ritmo deste
+  /// aparelho. Sobe na hora e desce aos poucos.
+  Duration _pace = Duration.zero;
+
   ScanSession({required DateTime now, this.config = const ScanConfig()}) : _hintBase = now;
 
   /// Reinicia o relógio das dicas (a câmera acabou de abrir ou de voltar): o
   /// tempo gasto no pedido de permissão não é "falha de leitura".
   void restartHint(DateTime now) => _hintBase = now;
 
+  /// Quanto tempo sem ver um código basta para dizer que ele saiu do quadro.
+  /// Quem lê vinte quadros por segundo sabe logo; quem lê um a cada três
+  /// segundos ainda não pode concluir nada depois de dois e meio.
+  Duration get release {
+    final r = _pace * 3;
+    if (r < config.releaseAfter) return config.releaseAfter;
+    return r > config.releaseAtMost ? config.releaseAtMost : r;
+  }
+
+  void _learnPace(Duration gap) => _pace = gap > _pace ? gap : (_pace * 3 + gap) ~/ 4;
+
   void _forgetOld(DateTime now) {
     _counters.removeWhere((_, c) => now.difference(c.lastSeen) > config.consensusWindow);
-    _held.removeWhere((_, h) => now.difference(h.seen) > config.releaseAfter);
+    final r = release;
+    _held.removeWhere((_, h) => now.difference(h.seen) > r);
   }
 
   /// Há uma leitura válida em andamento (para o "Segure firme…").
@@ -135,9 +156,12 @@ final class ScanSession {
           if (!seenNow.add(isbn.value)) continue;
           final held = _held[isbn.value];
           if (held != null) {
+            _learnPace(now.difference(held.seen));
             _held[isbn.value] = (since: held.since, seen: now);
             continue;
           }
+          final before = _counters[isbn.value];
+          if (before != null) _learnPace(now.difference(before.lastSeen));
           final c = _counters.putIfAbsent(isbn.value, () => _Counter(isbn, now));
           c.count++;
           c.lastSeen = now;
@@ -166,6 +190,8 @@ final class ScanSession {
     if (_counters.length != 1) return null; // nada, ou ISBNs em conflito
     final c = _counters.values.single;
     if (now.difference(c.firstSeen) < config.soloAfter) return null;
+    // Não veio uma segunda leitura: o ritmo é, no melhor caso, o dobro disto.
+    _learnPace(now.difference(c.lastSeen) * 2);
     return _accept(c.isbn, now);
   }
 

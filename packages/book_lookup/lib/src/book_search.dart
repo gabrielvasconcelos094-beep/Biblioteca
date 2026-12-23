@@ -228,7 +228,8 @@ final class BookSearch {
       await Future.wait([
         if (google != null)
           () async {
-            final ok = await run(GoogleBooksProvider.providerId, () => _google(q));
+            // Sem chave a API não responde: vai direto ao feed.
+            final ok = google!.hasKey && await run(GoogleBooksProvider.providerId, () => _google(q));
             if (!ok && fallbacks) await run(GoogleFeedProvider.providerId, () => _feed(q));
           }(),
         run(OpenLibraryProvider.providerId, () => _openLib(q)),
@@ -240,23 +241,62 @@ final class BookSearch {
     return controller.stream;
   }
 
-  Future<http.Response> _get(Uri uri) async {
-    final res = await _client.get(uri).timeout(timeout);
+  Future<http.Response> _get(Uri uri) async => _checked(await _client.get(uri).timeout(timeout));
+
+  http.Response _checked(http.Response res) {
     if (res.statusCode == 429) throw const _Limited();
-    if (res.statusCode != 200) throw http.ClientException('HTTP ${res.statusCode}', uri);
+    if (res.statusCode != 200) throw http.ClientException('HTTP ${res.statusCode}', res.request?.url);
     return res;
+  }
+
+  /// Capas de outras edições pelo título (e autor). Cada item são as variações
+  /// de URL de uma mesma capa, da maior para a menor. As fontes respondem em
+  /// paralelo e as capas se intercalam: a que falhar não esconde a outra.
+  Future<List<List<String>>> coversByTitle(String title, {String? author, int max = 12}) async {
+    final t = title.trim(), a = author?.trim() ?? '';
+    if (t.isEmpty) return const [];
+    Future<List<List<String>>> safely(Future<List<List<String>>> Function() f) async {
+      try {
+        return await f();
+      } on Object {
+        return const [];
+      }
+    }
+
+    final found = await Future.wait([
+      safely(() async {
+        final api = google?.hasKey ?? false ? await google!.searchCovers(t, author: a, max: max) : const <List<String>>[];
+        if (api.isNotEmpty || !fallbacks) return api;
+        final res = await _get(GoogleFeedProvider.query(a.isEmpty ? 'intitle:$t' : 'intitle:$t inauthor:$a', max: 20));
+        return [
+          for (final v in GoogleFeedProvider.volumes(utf8.decode(res.bodyBytes, allowMalformed: true)))
+            if (v.covers.isNotEmpty) v.covers,
+        ];
+      }),
+      safely(() async {
+        final res = await _get(_openLibrary.replace(queryParameters: {'title': t, if (a.isNotEmpty) 'author': a, 'limit': '20', 'fields': 'cover_i'}));
+        final json = jsonDecode(utf8.decode(res.bodyBytes));
+        return [
+          for (final d in (json is Map && json['docs'] is List ? json['docs'] as List : const []))
+            if (d is Map)
+              if (d['cover_i'] case final int c when c > 0) ['https://covers.openlibrary.org/b/id/$c-L.jpg'],
+        ];
+      }),
+    ]);
+    final out = <List<String>>[];
+    final seen = <String>{};
+    for (var i = 0; i < 20 && out.length < max; i++) {
+      for (final list in found) {
+        if (i < list.length && out.length < max && seen.add(list[i].last)) out.add(list[i]);
+      }
+    }
+    return out;
   }
 
   Future<List<BookSearchResult>> _google(String q) async {
     final g = google!;
     if (g.blocked) throw const _Limited();
-    final key = g.currentKey;
-    final res = await _get(Uri.parse(g.baseUrl).replace(queryParameters: {
-      'q': q,
-      'maxResults': '20',
-      'printType': 'books',
-      if (key != null && key.isNotEmpty) 'key': key,
-    }));
+    final res = _checked(await g.ask({'q': q, 'maxResults': '20', 'printType': 'books'}));
     final json = jsonDecode(utf8.decode(res.bodyBytes));
     final items = json is Map ? json['items'] : null;
     if (items is! List) return const [];

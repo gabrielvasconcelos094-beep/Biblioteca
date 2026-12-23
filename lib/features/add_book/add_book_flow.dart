@@ -103,6 +103,9 @@ class AddBookFlow extends ChangeNotifier {
   final CoverStore covers;
   final String? Function(Isbn13 isbn)? languageHint;
 
+  /// Procura capas de outras edições pelo título (`BookSearch.coversByTitle`).
+  final Future<List<List<String>>> Function(String title, {String? author})? titleCovers;
+
   /// Esperas antes de cada nova tentativa automática (vazio = não tenta).
   final List<Duration> autoRetry;
 
@@ -111,6 +114,7 @@ class AddBookFlow extends ChangeNotifier {
     required this.orchestrator,
     required this.covers,
     this.languageHint,
+    this.titleCovers,
     this.autoRetry = const [Duration(seconds: 8), Duration(seconds: 25)],
   }) : providersById = {for (final p in orchestrator.providers) p.id: p};
 
@@ -509,12 +513,15 @@ class AddBookFlow extends ChangeNotifier {
     return coverCandidates(isbn, m);
   }
 
-  /// Capas de outras edições (busca por título/autor no Google Books).
-  Future<List<List<String>>> otherEditionCovers(String title, String? author) async {
-    final g = providersById[GoogleBooksProvider.providerId];
-    if (g is! GoogleBooksProvider) return const [];
-    return g.searchCovers(title, author: author);
-  }
+  /// Capas de outras edições (busca por título e autor).
+  Future<List<List<String>>> otherEditionCovers(String title, String? author) async =>
+      await titleCovers?.call(title, author: author) ?? const [];
+
+  /// A fonte do Google, que muda de comportamento com a chave da pessoa.
+  GoogleBooksProvider? get google => switch (providersById[GoogleBooksProvider.providerId]) {
+        final GoogleBooksProvider g => g,
+        _ => null,
+      };
 
   /// Procura capa para os livros com ISBN que estão sem capa (e cuja capa o
   /// usuário não tirou de propósito). Usa o cache de consultas quando há;

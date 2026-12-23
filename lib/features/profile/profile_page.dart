@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_logo.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart' show plural;
 import '../../core/theme.dart';
@@ -126,6 +127,7 @@ class ProfilePage extends StatelessWidget {
       context: context,
       applicationName: 'Biblioteca',
       applicationVersion: v,
+      applicationIcon: const AppLogo(),
       applicationLegalese: 'Aplicativo independente de organização de leitura. Os dados ficam só neste aparelho.',
     );
   }

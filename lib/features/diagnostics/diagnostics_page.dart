@@ -14,7 +14,7 @@ class DiagnosticsPage extends StatelessWidget {
     final log = DiagnosticLog.instance;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Diagnóstico do leitor'),
+        title: const Text('Diagnóstico'),
         actions: [
           StatefulBuilder(
             builder: (_, set) => IconButton(

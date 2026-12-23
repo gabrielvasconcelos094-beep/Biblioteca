@@ -113,6 +113,30 @@ void main() {
     expect(s.onFrame(_at(1100), [upc]), isA<ScanRejected>());
   });
 
+  test('aparelho lento: o livro tratado não volta só porque a próxima leitura demorou', () {
+    final s = ScanSession(now: _at(0));
+    s.onFrame(_at(0), [const RawDetection(_b)]);
+    final acc = s.onFrame(_at(3000), [const RawDetection(_b)]) as ScanAccepted; // uma leitura a cada 3 s
+    s.hold(acc.isbn, _at(6000)); // a câmera reabriu agora
+    expect(s.onFrame(_at(11000), [const RawDetection(_b)]), isNull, reason: 'a primeira leitura depois de reabrir demora mais');
+    expect(s.onFrame(_at(14000), [const RawDetection(_b)]), isNull);
+    // Dez segundos sem ele: saiu mesmo.
+    s.onTick(_at(24500));
+    expect(s.onFrame(_at(24600), [const RawDetection(_b)]), isA<ScanProgress>());
+  });
+
+  test('aparelho rápido: volta a valer 2,5 s depois de sair do quadro', () {
+    final s = ScanSession(now: _at(0));
+    s.onFrame(_at(0), [const RawDetection(_b)]);
+    final acc = s.onFrame(_at(100), [const RawDetection(_b)]) as ScanAccepted;
+    s.hold(acc.isbn, _at(200));
+    for (var t = 300; t <= 1500; t += 100) {
+      expect(s.onFrame(_at(t), [const RawDetection(_b)]), isNull);
+    }
+    expect(s.release, const Duration(milliseconds: 2500));
+    expect(s.onFrame(_at(4100), [const RawDetection(_b)]), isA<ScanProgress>());
+  });
+
   test('livro já tratado que fica na frente: não é relido, e dá para saber há quanto tempo', () {
     final s = ScanSession(now: _t0);
     s.onFrame(_at(0), [const RawDetection(_a)]);

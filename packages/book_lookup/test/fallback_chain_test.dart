@@ -16,7 +16,7 @@ LookupOrchestrator chain({required http.Response Function(Uri) onBrasil, require
   http.Client c(http.Response Function(Uri) f) => MockClient((r) async => f(r.url));
   return LookupOrchestrator(
     [
-      GoogleBooksProvider(c((_) => http.Response('{}', 429)), retryDelay: Duration.zero),
+      GoogleBooksProvider(c((_) => http.Response('{}', 429)), apiKey: 'K', retryDelay: Duration.zero),
       BrasilApiProvider(c(onBrasil)),
       OpenLibraryProvider(c(onOl)),
     ],
@@ -59,7 +59,7 @@ void main() {
   test('provedores rodam em paralelo: o retry do Google não atrasa a BrasilAPI', () async {
     final sw = Stopwatch()..start();
     final orch = LookupOrchestrator([
-      GoogleBooksProvider(MockClient((_) async => http.Response('{}', 429)), retryDelay: const Duration(seconds: 2)),
+      GoogleBooksProvider(MockClient((_) async => http.Response('{}', 429)), apiKey: 'K', retryDelay: const Duration(seconds: 2)),
       BrasilApiProvider(MockClient((_) async => http.Response(ba.body, 200))),
     ]);
     final first = await orch.lookup(isbn).first;

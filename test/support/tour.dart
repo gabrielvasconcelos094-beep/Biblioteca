@@ -30,6 +30,7 @@ import 'package:biblioteca/core/prefs.dart';
 import 'package:biblioteca/domain/days.dart';
 import 'package:biblioteca/features/profile/profile_page.dart';
 import 'package:biblioteca/features/settings/backup_page.dart';
+import 'package:biblioteca/features/settings/data_sources_page.dart';
 import 'package:biblioteca/features/settings/export_page.dart';
 import 'package:biblioteca/features/settings/import_page.dart';
 import 'package:biblioteca/features/settings/settings_page.dart';
@@ -44,8 +45,11 @@ import 'package:biblioteca/features/shelves/shelf_page.dart';
 import 'package:biblioteca/features/shelves/shelves_page.dart';
 import 'package:biblioteca/features/stats/language_page.dart';
 import 'package:biblioteca/features/stats/stats_page.dart';
+import 'package:book_lookup/book_lookup.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'sample_incoming.dart';
 import 'sample_page.dart';
 import 'screens.dart';
@@ -59,7 +63,10 @@ class TourScreen {
   final String? theme;
   final Future<void> Function(Screens s)? before;
   final Future<void> Function(WidgetTester t, Screens s)? then;
-  const TourScreen(this.name, this.page, {this.scroll = const [], this.theme, this.before, this.then});
+
+  /// Fontes de dados de mentira (sem isto, o app está sem rede).
+  final List<BookMetadataProvider> Function()? sources;
+  const TourScreen(this.name, this.page, {this.scroll = const [], this.theme, this.before, this.then, this.sources});
 
   Future<void> visit(WidgetTester t, Screens s) async {
     final b = before;
@@ -110,6 +117,18 @@ Offset _onPhoto(WidgetTester t, String word) {
   final box = t.getRect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_MarkPainter'));
   return box.topLeft + text.words.firstWhere((w) => w.text == word).box.center * (box.width / text.size.width);
 }
+
+/// As fontes do app, cada uma num estado.
+List<BookMetadataProvider> _sources() => [
+      GoogleBooksProvider(MockClient((_) async => http.Response('{"error":{"details":[{"reason":"API_KEY_INVALID"}]}}', 400))),
+      FakeSource.found('google_feed'),
+      FakeSource.found('open_library'),
+      FakeSource.gives('mercado_editorial', const ProviderRateLimited('mercado_editorial', retryAfter: Duration(minutes: 5))),
+      FakeSource.found('brasil_api'),
+      FakeSource.gives('dnb', const ProviderNotFound('dnb')),
+      FakeSource.gives('bnf', const ProviderNetworkError('bnf', 'tempo esgotado')),
+      FakeSource.found('k10plus'),
+    ];
 
 int _noteAt(Screens s, String part) => s.store.snap.notes.indexWhere((n) => n.body.contains(part));
 
@@ -342,6 +361,21 @@ final tourScreens = <TourScreen>[
   }),
   TourScreen('perfil', (_) => const Scaffold(body: ProfilePage()), scroll: [600]),
   TourScreen('config', (_) => const SettingsPage()),
+  TourScreen('config_livros', (_) => const BooksSettings(), sources: _sources),
+  TourScreen('fontes', (_) => const DataSourcesPage(), sources: _sources, scroll: [500], then: (t, s) async {
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 900));
+    await s.settle(t, 2);
+    await t.tap(find.text('Criar ou colar a chave'));
+    await s.settle(t);
+    await s.shot(t, 'fontes_chave');
+    await _reach(t, find.byType(TextField));
+    await t.enterText(find.byType(TextField), 'AIzaSyErrada');
+    await t.pump();
+    await _reach(t, find.text('Conferir e salvar'));
+    await t.tap(find.text('Conferir e salvar'));
+    await s.settle(t);
+    await s.shot(t, 'fontes_chave_erro');
+  }),
   TourScreen('backup', (_) => const BackupPage(), before: (s) async {
     final now = DateTime.now();
     await s.autoBackup.save(now: addDays(now, -9).add(const Duration(hours: 9, minutes: 12)));

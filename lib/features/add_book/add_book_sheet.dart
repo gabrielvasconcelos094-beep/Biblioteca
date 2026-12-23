@@ -18,6 +18,7 @@ import '../../domain/snapshot.dart';
 import '../books/cover_picker.dart';
 import '../diagnostics/diagnostic_log.dart';
 import '../shelves/location_fields.dart';
+import '../settings/data_sources_page.dart';
 import 'add_book_flow.dart';
 import 'add_outcome.dart';
 import 'book_search_page.dart';
@@ -304,6 +305,7 @@ class _Failed extends StatelessWidget {
       ]),
       const SizedBox(height: 12),
       SourceStatusRow(state.sources),
+      GoogleKeyHint(margin: const EdgeInsets.only(top: 12), onSaved: flow.retry),
       if (state.retrying || state.retryAt != null) ...[
         const SizedBox(height: 12),
         _RetryCountdown(at: state.retryAt, retrying: state.retrying),

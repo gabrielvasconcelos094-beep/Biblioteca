@@ -165,7 +165,7 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
     if (running) {
       _startedAt ??= DateTime.now();
       _session.restartHint(DateTime.now());
-      _log.add('camera_running', {'size': _controller.value.size.toString()});
+      _log.add('camera_running', {'size': '${_controller.value.size.width.round()}x${_controller.value.size.height.round()}'});
     }
   }
 
@@ -310,7 +310,7 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
   /// Etiqueta de prateleira: o QR se corrige sozinho, uma leitura basta. Vale de
   /// novo só depois de sair da frente da câmera.
   void _onLabel(String code, DateTime now) {
-    final still = code == _label && now.difference(_labelAt!) < const Duration(seconds: 2);
+    final still = code == _label && now.difference(_labelAt!) < _session.release;
     _label = code;
     _labelAt = now;
     if (still) return;
