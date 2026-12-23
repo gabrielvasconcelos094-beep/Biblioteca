@@ -1,39 +1,97 @@
-# Status do projeto (v1.7.0)
+# Estado do projeto (v1.8.0)
+
+O que o app faz, como cada parte foi conferida e o que ainda não foi.
+
+## Como as coisas foram conferidas
+
+| Sigla | O que quer dizer |
+|---|---|
+| **T** | Testes automáticos. Rodam as regras e as telas de verdade, com banco SQLite real em memória, sem câmera e sem internet. |
+| **E** | Vista funcionando no APK de release, num Android 9 emulado com câmera virtual apontada para códigos e páginas de verdade. |
+| **R** | Conferida com a internet de verdade em 23/12/2026, com os mesmos parsers do app (`packages/book_lookup/tool/live_check.dart`). |
+| **A** | Conferida em aparelho físico. |
+
+**Nenhum aparelho físico esteve disponível no desenvolvimento.** O único registro em aparelho é de uma versão anterior, na mão de quem usa o app: leu o ISBN 978-65-5921-131-9. O roteiro para conferir o leitor num celular está em [`testes/PROTOCOLO-LEITOR.md`](testes/PROTOCOLO-LEITOR.md).
 
 ## O que existe
-| Área | Estado | Verificação |
-|---|---|---|
-| Navegação (4 abas + botão central "Adicionar livro") | implementado | teste de widget (abas renderizam) |
-| Início (lendo agora, meta diária, meta anual, sequência, listas, organizar, estantes, calendário, sorteio, retrospectiva) | implementado | teste de widget |
-| Cadastro: **leitor de código de barras ISBN**, ISBN digitado, cadastro manual | implementado | núcleo testado (21+19+9 testes); **câmera confirmada em aparelho pelo usuário (leu 978-65-5921-131-9); consulta de metadados: BrasilAPI + retry + chave opcional do Google Books, só testada com fixtures — aguardando reteste** |
-| Detalhe do livro (status, leituras múltiplas, progresso, sessões, notas, tags, coleções, série, aquisição, localização) | implementado | testes de domínio + widget |
-| Cronômetro de leitura persistente + registro manual de sessão | implementado | lógica testada; UI não exercitada em aparelho |
-| Memorizar (notas: trecho/reflexão, curtir, buscar, aleatória, compartilhar) | implementado | testes |
-| Coleções, séries, tags | implementado | testes |
-| **Estantes / prateleiras / posição / `LF-B2-07` / Localizador** | implementado | testes (inserção desloca, reordenar, transferir, remover, índice único) |
-| Estatísticas gerais | implementado | teste |
-| **Estatísticas por idioma** (livros/páginas/horas, mensal, anual, evolução, %, comparação, filtro de período) | implementado | testes + widget |
-| Conquistas (19) | implementado | — |
-| Configurações: temas (15, ver abaixo), data/hora, cards do Início, idioma padrão, nome do autor, vibração do leitor, metas, cronômetro, notificações, bloqueio (senha + biometria), parabéns | implementado | widget (abre) |
-| Backup/restauração local (JSON + capas), exportar CSV/notas, importar CSV | implementado | teste de ida-e-volta do backup |
-| **Capas** (v1.6.0): várias URLs por livro (todas as dos provedores + Open Library por ISBN + Amazon por ISBN-10), testadas em paralelo na ordem de preferência, com validação real da imagem (dimensões lidas do cabeçalho; GIF 1×1, miniaturas e faixas rejeitados); prévia no cadastro = bytes gravados; capa buscada mesmo quando nenhum provedor acha o livro; busca continua depois de salvar. **Capa manual**: tela "Capa do livro" no cadastro, no detalhe (tocar na capa) e na edição — capas desta edição, de outras edições (Google Books por título/autor), fotografar com recorte 2:3, galeria, colar link, tirar a capa; foto reduzida para 1200 px em JPEG. "Buscar capas que faltam" em Configurações › Livros e leitor | implementado | 13 testes (validação, ordem, cadastro com 404 → Amazon, livro não encontrado com capa, capa tardia, escolha do usuário, "sem capa" respeitado, busca em lote, troca apaga o arquivo antigo, recorte) + 5 no pacote + 3 de widget (cadastro, tirar a capa, trocar no detalhe) + capturas `capa_1_cadastro.png` e `capa_2_escolha.png`; **não testado em aparelho nem em rede real** |
-| **Busca de livros pelo nome** (v1.7.0): "Buscar por título ou autor" no botão Adicionar e na escolha dos livros da meta (botão "Buscar pelo nome", ícone na barra do seletor, atalho "Buscar “…” na internet" quando a busca local não acha, e com a biblioteca vazia). Google Books + Open Library em paralelo, resultados da mesma edição fundidos; ISBN-10 vira ISBN-13; na Open Library, que lista os ISBNs de todas as edições, a edição brasileira (978-65/978-85) tem preferência. Com ISBN, o resultado segue para a folha de cadastro normal já preenchida (o que a busca por ISBN trouxer completa ou prevalece); sem ISBN, uma confirmação própria salva título, autor, páginas e capa | implementado | 4 testes do pacote (fusão, ISBN-10, preferência brasileira, falhas → lista vazia) + 3 de widget (cadastro com ISBN, sem ISBN, meta com biblioteca vazia) + capturas `busca_*.png`; **não testado em rede real nem em aparelho** |
-| **Temas e aparência** (v1.7.0): 15 temas (10 claros, 5 escuros, incluindo AMOLED preto), galeria com miniatura de cada tema feita com os componentes do app, "Seguir o modo do sistema" (um claro de dia e um escuro à noite), títulos em Literata (fonte OFL embutida, desligável); encadernação gerada para livros sem capa (tecido, lombada e filetes dourados com o título); gráficos com cor fixa por idioma (paleta categórica com versão clara e escura); seleção, chips e textos ajustados para os temas escuros | implementado | contraste conferido por script (texto branco sobre a cor do tema ≥ 4,5:1); capturas `temas_*.png` e `tema_<id>_*.png` (Sépia, Abajur, AMOLED, Ameixa); **não visto em aparelho** |
-| **Plano de leitura** (v1.5.0): escolha dos livros da meta (seletor com busca, filtros, coleções, leitor de ISBN e, desde a v1.7.0, busca pelo nome na internet; roteiro reordenável), meta de hoje com página-alvo no livro da vez, adiantado/atrasado em dias e páginas, recuperação em 2 semanas, ritmo real (30 dias), previsão de término, prazos por livro, vagas livres e bônus, gráfico previsto × lido, mês a mês; "Na meta de AAAA" no detalhe do livro. Marcações de página datadas (banco v3) | implementado | 13 testes de cálculo com datas fixas (incl. migração v2→v3 e backup) + testes de widget (escolha na cerimônia, edição preserva a lista, números do painel) + capturas `plano_*.png` e `meta_2*.png`; **não testado em aparelho** |
-| **Metas anuais por ano** (livros + extras opcionais: páginas, horas, livros em outro idioma; frase) e **cerimônia da meta do próximo ano** (retrospectiva do ano, sugestões e ritmo, extras, ficha de compromisso selada ao segurar o botão, confete, ficha compartilhável); convite no Início em dezembro/janeiro; tela Metas anuais com ritmo, projeção e histórico; parabéns ao bater a meta | implementado (v1.4.0) | 13 testes (domínio + fluxo completo de widget) + 12 capturas em `test/goldens/meta_*.png` (`VISUAL=1 flutter test --update-goldens test/goals_golden_test.dart`); **não testado em aparelho** (vibração, compartilhamento da imagem e confete só vistos em renderização) |
-| Banco v2 + migração a partir do APK v1 | implementado | teste com banco v1 real |
 
-## Limitações conhecidas (honestas)
-- **Nenhum teste em aparelho físico foi feito por mim** (não há aparelho/emulador neste ambiente). O leitor depende de você: use o Diagnóstico (5 toques no título do Início; o ícone de inseto liga a faixa de depuração sobre a câmera).
-- **Interface refeita (v1.2.0)** no estilo do Bookmory a partir das capturas do usuário (Início, Conquista, barra de 4 ícones). Calendário redesenhado (v1.3.0: troca de mês por deslize, resumo do mês, capas com nota, calor por tempo lido, detalhe do dia, seletor de mês); barras superiores curvas e cartões de livro com progresso/nota em todo o app. Memorizar/Perfil só reaproveitam o mesmo estilo; telas internas ainda não foram convertidas. Capturas de conferência: `test/goldens/` (`VISUAL=1 flutter test --update-goldens test/visual_golden_test.dart`).
-- Interface apenas em **português (pt-BR)** — o original tem 14 idiomas de interface; não reproduzidos.
-- Sem OCR de texto (usa Cloud Function proprietária no original), sem nuvem/login/anúncios/assinatura (backends proprietários; substituídos por backup local).
-- Provedores de metadados testados só com fixtures escritas a partir da documentação das APIs (rede externa bloqueada no ambiente de desenvolvimento); Google Books sem chave pode responder 429.
-- Notificações usam agendamento inexato do Android (pode atrasar alguns minutos).
-- Estantes: uma localização por livro (exemplares múltiplos adiados — ver `ADVISOR-DECISIONS.md`, Consulta 6).
-- Plano: o ritmo diário só enxerga páginas registradas a partir da v1.5.0 (sessões já existiam; marcações de página são novas). Livros marcados como lidos sem atualizar as páginas entram inteiros no dia da conclusão. Em livros sem nº de páginas, o plano usa a média.
-- Capas: as imagens do Google Books e da Open Library não são acessíveis neste ambiente; a CDN da Amazon é (conferida com o ISBN 978-65-5921-131-9: 317×500). A API do Google respondeu 429 (cota diária do endereço compartilhado esgotada), então o formato real de `imageLinks` para esse ISBN não foi conferido. O pedido de versão maior do Google (`fife=w800`) não foi conferido em rede; se falhar, cai na miniatura original. A imagem da Amazon por ISBN-10 é um recurso não documentado e só existe para ISBN 978-. Livros sem ISBN só têm "Outras edições" (busca por título). Câmera e galeria (`image_picker`) e a tela de recorte não foram testadas em aparelho. Com o bloqueio por senha ligado, ir à câmera/galeria não bloqueia mais o app na volta. Se o Android encerrar o app enquanto a câmera está aberta (pouca memória), a foto se perde e é preciso repetir (`retrieveLostData` não tratado).
-- Busca pelo nome (v1.7.0): testada só com respostas simuladas; a Open Library não é acessível deste ambiente e o Google pode responder 429 (cota sem chave). Resultados sem ISBN (comuns na Open Library) entram sem ISBN, para completar depois. A preferência pela edição brasileira é uma heurística: se a obra tiver edição brasileira na Open Library, é ela que vem, mesmo que você procure a original.
-- Temas (v1.7.0): as telas da cerimônia da meta e do plano mantêm o fundo escuro próprio em qualquer tema (é a identidade da cerimônia); a ficha de compromisso tem cores fixas de papel. As capturas de conferência usam Roboto, Literata e DejaVu Mono carregadas no teste.
-- Metas: a ficha usa a fonte mono do sistema (`monospace`); nas capturas de conferência foi usada a DejaVu Sans Mono, então o desenho no aparelho pode variar um pouco.
-- Desejos: "Quero ler" e "Não iniciado" são estados distintos; livros adicionados pelo menu "Adicionar à lista de desejos" ficam como Quero ler.
+### Cadastro
+
+| Recurso | Conferência |
+|---|---|
+| Leitor de código de barras ISBN (EAN-13, só livros), com consenso de leituras e dígito verificador | T, E |
+| ISBN impresso lido pela câmera quando o código está rasgado ou não existe | T, E |
+| Prateleira inteira em sequência, com conferência no fim e rascunho salvo | T, E |
+| ISBN digitado (10 ou 13), cadastro à mão | T, E |
+| Busca por título ou autor, no idioma de quem lê, com filtro por idioma | T, R |
+| Sete fontes de dados, na ordem do país do ISBN; o livro entra só com o ISBN se nenhuma responder e se completa depois | T, R |
+| Capas de várias fontes, conferidas antes de gravar; capa de outra edição, foto com recorte, galeria ou link | T, R (15 de 15 livros da amostra tinham capa) |
+| Quem traduziu separado de quem escreveu | T, R (25 duplas de nomes) |
+
+### Estantes
+
+| Recurso | Conferência |
+|---|---|
+| Estantes, prateleiras e posição exata, com códigos como `LF-B2-07`; criar, editar, remover, reordenar, transferir | T, E |
+| Localizador por título, autor ou ISBN, com a prateleira desenhada e o livro destacado | T, E |
+| Etiquetas com QR em PDF para imprimir; ler a etiqueta abre a prateleira | T, E |
+
+### Leitura e metas
+
+| Recurso | Conferência |
+|---|---|
+| Situações, releituras, páginas, notas de 0,5 a 5, histórico editável | T, E |
+| Cronômetro que continua com a tela apagada, com controles na notificação e no widget | T, E |
+| Meta do ano como projeto: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, previsão, dias de descanso, sugestões | T, E |
+| Cerimônia da meta do ano seguinte, com ficha selada para compartilhar | T, E |
+| Calendário, retrospectiva, 43 medalhas | T, E |
+| Números por leitura, idioma e acervo; livros, páginas, horas e ritmo em cada língua | T, E |
+
+### Notas
+
+| Recurso | Conferência |
+|---|---|
+| Trechos, ideias e perguntas; busca, curtir, revisão espaçada | T, E |
+| Texto copiado da página pela câmera | T, E |
+| Trecho em imagem, para enviar ou guardar | T, E |
+| Corretor ortográfico no idioma do livro | T |
+
+### Dados e aparelho
+
+| Recurso | Conferência |
+|---|---|
+| Cópia automática diária, também em Downloads; restaurar com cópia de segurança antes | T, E |
+| Importar do Bookmory, Goodreads, StoryGraph, planilha ou outra cópia da Biblioteca, com conferência e desfazer | T, E |
+| Exportar livros e notas | T, E |
+| Lembrete diário na hora marcada, aviso de devolução, aviso de revisão | T, E (o de devolução só em T) |
+| Widget, atalhos do ícone, bloqueio por senha e biometria | T, E (biometria só em T) |
+| 15 temas, claros e escuros; letra grande do Android | T, E |
+| Banco v4, com migração a partir das versões 1, 2 e 3 | T |
+
+## Fontes de dados, vistas ao vivo
+
+| Fonte | Situação em 23/12/2026 |
+|---|---|
+| Google Books (API) | Sem chave, a cota é zero: o app nem tenta. Com chave, o caminho só foi testado com respostas gravadas. |
+| Google Books (feed antigo) | Responde sem chave, inclusive na busca por nome. É a fonte principal de quem não tem chave. |
+| BrasilAPI (registro brasileiro de ISBN) | Responde. Registros antigos vêm sem autor e sem páginas; o app pergunta de novo pela Open Library. |
+| Open Library | Responde com o formato esperado. Do ambiente de desenvolvimento, a conexão cai na maioria das vezes. |
+| DNB (Alemanha) | Responde. |
+| BnF (França) | Responde. Livros antigos só são achados pelo ISBN de 10 dígitos, e o app procura pelos dois. |
+| K10plus | Não respondeu nenhuma vez do ambiente de desenvolvimento. Testada só com respostas gravadas. |
+| Mercado Editorial | Fora do ar (HTTP 410). Removida. |
+
+A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cada uma no próprio aparelho.
+
+## Limitações
+
+- **Aparelho físico:** ver acima. O que mais depende dele é a câmera (foco, luz, reflexo), a vibração, o bipe, a biometria e o desempenho.
+- **Chave do Google Books:** opcional e de graça, mas é preciso criar a sua. Sem ela, livros raros podem vir sem sinopse.
+- **Quem traduziu:** a separação compara com as edições de outros países. Se a pessoa que escreveu não é publicada fora, a lista de nomes fica como a fonte mandou. Prefácio e organização podem aparecer junto com a tradução.
+- **Capa pelo ISBN na Amazon:** é um endereço sem documentação oficial e só existe para ISBN que começa com 978.
+- **Idioma da interface:** só português do Brasil. O Bookmory tem 14 idiomas de interface.
+- **Sem conta e sem nuvem:** os dados vivem no aparelho. Para não perder tudo com o celular, é preciso guardar uma cópia fora dele (a tela da cópia de segurança lembra disso).
+- **Um lugar por livro:** dois exemplares da mesma edição em lugares diferentes são dois cadastros.
+- **Ritmo:** só conta o que foi registrado. Um livro marcado como lido sem páginas registradas entra inteiro no dia em que terminou.
+- **Texto pela câmera:** palavras muito coladas na página podem sair juntas. O corretor marca, a pessoa separa.
+- **Android 9 ou anterior:** guardar em Downloads ou na galeria pede permissão de armazenamento na hora.

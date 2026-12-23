@@ -249,7 +249,7 @@ List<String> drawFacts(LibraryStore store, BookRow b, DateTime now) {
   final l = s.locationOf(b.id), sh = l == null ? null : s.shelf(l.shelfId);
   return [
     if (pages != null)
-      '$pages páginas, cerca de ${Fmt.span(speed.secondsFor(pages))}${speed.basis == SpeedBasis.setting ? '' : ' no seu ritmo'}.',
+      '${thousands(pages)} páginas, cerca de ${Fmt.span(speed.secondsFor(pages))}${speed.basis == SpeedBasis.setting ? '' : ' no seu ritmo'}.',
     if (days >= 60) 'Espera desde ${DateFormat("MMMM 'de' yyyy", 'pt_BR').format(b.createdAt)}.',
     if (sh != null) 'Está em ${shelfName(s, sh)}.',
   ];

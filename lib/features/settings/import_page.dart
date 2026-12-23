@@ -81,7 +81,7 @@ class _ImportPageState extends State<ImportPage> {
     ),
     (
       'Outra cópia da Biblioteca',
-      'Escolha o arquivo .zip do backup. Ele não se soma ao que há aqui: toma o lugar de tudo, e você confirma antes.',
+      'Escolha o arquivo .zip da cópia de segurança. Ele não se soma ao que há aqui: toma o lugar de tudo, e você confirma antes.',
       null,
     ),
   ];

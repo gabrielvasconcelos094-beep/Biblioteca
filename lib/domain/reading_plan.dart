@@ -5,6 +5,7 @@ import 'goals.dart';
 import 'reading_events.dart';
 import 'snapshot.dart';
 import 'stats.dart';
+import '../core/text.dart';
 
 /// Plano de leitura de um ano: os livros escolhidos para a meta, em ordem, e
 /// tudo o que dá para saber a partir deles (páginas por dia, adiantado ou
@@ -297,7 +298,7 @@ class YearPlan {
 
   /// Frase curta de hoje, sem prometer "ritmo" quando se está atrasado.
   String get todayShort {
-    String pages(int n) => n == 1 ? '1 página' : '$n páginas';
+    String pages(int n) => plural(n, 'página', 'páginas');
     if (!started) return '${pages(neededPerDay)} por dia a partir de 1º de janeiro';
     if (finished) return 'Plano concluído!';
     if (over) return 'O ano terminou';

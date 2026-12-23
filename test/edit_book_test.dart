@@ -36,6 +36,9 @@ FakeSource _source() => FakeSource('brasil_api', (id, i) async => ProviderFound(
 void main() {
   test('dinheiro como as pessoas escrevem', () {
     expect([for (final x in ['39,90', '39.90', '1.250,00', '1.250', ' 12 ', '', 'abc']) parseMoney(x)], [39.9, 39.9, 1250, 1250, 12, null, null]);
+    expect([for (final n in [0, 999, 1000, 4159, 1234567, -4159]) thousands(n)], ['0', '999', '1.000', '4.159', '1.234.567', '-4.159']);
+    expect(plural(1, 'página', 'páginas'), '1 página');
+    expect(plural(1216, 'página', 'páginas'), '1.216 páginas');
     expect(joinWords(['a']), 'a');
     expect(joinWords(['a', 'b', 'c']), 'a, b e c');
     expect(missingText(['as páginas']), 'Faltam as páginas.');

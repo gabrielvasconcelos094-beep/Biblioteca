@@ -120,7 +120,10 @@ class LanguagePage extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: () => list(BookFilter(languageCode: code), name),
           icon: const Icon(Icons.menu_book_outlined),
-          label: Text('Todos os ${s.books.where((BookRow b) => b.languageCode == code).length} livros em $lower'),
+          label: Text(switch (s.books.where((BookRow b) => b.languageCode == code).length) {
+            1 => 'O livro em $lower',
+            final n => 'Todos os $n livros em $lower',
+          }),
         ),
         SizedBox(height: now.year > 0 ? 4 : 0),
       ]),

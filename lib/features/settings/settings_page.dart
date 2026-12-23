@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/language_field.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
+import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/book_repository.dart';
@@ -16,6 +17,7 @@ import '../../services/lock.dart';
 import '../../services/notifications.dart';
 import '../goals/goals_page.dart';
 import '../notes/review_settings.dart';
+import '../organize/roles_page.dart';
 import 'data_sources_page.dart';
 import 'themes_page.dart';
 import '../home/home_page.dart';
@@ -147,6 +149,15 @@ class BooksSettings extends StatelessWidget {
         onChanged: store.setAuthorLastFirst,
       ),
       const _MissingCoversTile(),
+      ListTile(
+        title: const Text('Separar quem traduziu'),
+        subtitle: Text(switch (uncheckedAuthors(store).length) {
+          0 => 'Nenhum livro novo com mais de um autor',
+          final n => '${plural(n, 'livro tem', 'livros têm')} mais de um nome como autor',
+        }),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => openRoles(context),
+      ),
       ListTile(
         title: const Text('Fontes de dados'),
         subtitle: Text(switch (context.read<AddBookFlow?>()?.google) {
@@ -393,7 +404,7 @@ class _LockSettingsState extends State<LockSettings> {
       ],
       const Padding(
         padding: EdgeInsets.all(16),
-        child: Text('Não há como recuperar uma senha esquecida: nesse caso, reinstale o app e restaure um backup. O backup não guarda a senha.', style: TextStyle(fontSize: 13, height: 1.35)),
+        child: Text('Não há como recuperar uma senha esquecida: nesse caso, reinstale o app e volte a uma cópia de segurança. A senha não vai na cópia.', style: TextStyle(fontSize: 13, height: 1.35)),
       ),
     ]);
   }

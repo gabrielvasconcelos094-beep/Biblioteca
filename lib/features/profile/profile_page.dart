@@ -79,7 +79,7 @@ class ProfilePage extends StatelessWidget {
                     : 'Em ${now.year}: ${[if (y.books > 0) plural(y.books, 'livro', 'livros'), '${Fmt.number(y.pages)} páginas'].join(' e ')}'),
             _Line(Icons.flag_outlined, 'Metas', const GoalsPage(),
                 sub: goal != null
-                    ? '${y.books} de ${goal.books} livros em ${now.year}'
+                    ? '${y.books} de ${plural(goal.books, 'livro', 'livros')} em ${now.year}'
                     : next != null
                         ? '${plural(next.books, 'livro', 'livros')} em ${next.year}'
                         : 'Quantos e quais livros ler no ano'),

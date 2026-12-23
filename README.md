@@ -6,16 +6,19 @@ Funciona sem conta, sem anúncio e sem servidor próprio. A internet só é usad
 
 | Início | Biblioteca | Ficha do livro |
 |---|---|---|
-| ![Início](docs/capturas/inicio.png) | ![Biblioteca](docs/capturas/biblioteca.png) | ![Livro](docs/capturas/livro.png) |
-| **Prateleira** | **Plano do ano** | **Números** |
-| ![Prateleira](docs/capturas/prateleira.png) | ![Plano do ano](docs/capturas/plano.png) | ![Números](docs/capturas/numeros.png) |
+| ![Início](docs/capturas/inicio.png) | ![Biblioteca](docs/capturas/biblioteca.png) | ![Ficha do livro](docs/capturas/livro.png) |
+| **Estante** | **Localizador** | **Busca pelo nome** |
+| ![Estante](docs/capturas/estante.png) | ![Localizador](docs/capturas/localizador.png) | ![Busca pelo nome](docs/capturas/busca.png) |
+| **Plano do ano** | **Números** | **Retrospectiva** |
+| ![Plano do ano](docs/capturas/plano.png) | ![Números](docs/capturas/numeros.png) | ![Retrospectiva](docs/capturas/retrospectiva.png) |
 
 *As capturas usam uma biblioteca inventada, com clássicos em domínio público.*
 
 ## O que ele faz
 
 - **Lê o ISBN pela câmera**, pelo código de barras ou pelo número impresso, e também uma prateleira inteira em sequência, com conferência no fim. Sem câmera: ISBN digitado, busca por título ou autor, cadastro à mão.
-- **Busca os dados em oito fontes**, na ordem do país do ISBN (Google Books, Open Library, Mercado Editorial, BrasilAPI, DNB, BnF, K10plus). Se nenhuma responder, o livro entra só com o ISBN e se completa depois.
+- **Busca os dados em sete fontes**, na ordem do país do ISBN: dois catálogos do Google, Open Library, BrasilAPI, DNB, BnF e K10plus. Se nenhuma responder, o livro entra só com o ISBN e se completa depois.
+- **Acha livros pelo nome** no idioma de quem lê, com filtro por idioma e a edição certa na frente.
 - **Diz onde o livro está**: estantes, prateleiras, códigos como `LF-B2-07`, etiquetas com QR para imprimir e um Localizador por título, autor ou ISBN.
 - **Trata a meta do ano como um projeto**: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, sugestões e recuperação.
 - **Mostra a leitura por idioma**: livros, páginas, horas e ritmo em cada língua.

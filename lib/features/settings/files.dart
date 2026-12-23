@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../services/device.dart';
 import '../../services/lock.dart';
 
 /// A pessoa escolhe um arquivo do aparelho. Nulo = desistiu.
@@ -26,6 +27,11 @@ Future<bool> shareText(String text, {String? subject}) async {
   final r = await LockGate.whileExternal(() => SharePlus.instance.share(ShareParams(text: text, subject: subject)));
   return r.status == ShareResultStatus.success;
 }
+
+/// Guarda em Downloads/Biblioteca, pedindo acesso se for preciso (até o Android
+/// 9). Falso = não deu.
+Future<bool> saveToDownloads(File f) async =>
+    await LockGate.whileExternal(Device.askStorage) && await Device.copyToDownloads(f.path, p.basename(f.path));
 
 /// Grava um texto para compartilhar.
 Future<File> fileToShare(String name, String content) => bytesToShare(name, utf8.encode(content));

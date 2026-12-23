@@ -126,17 +126,16 @@ class _BarsState extends State<Bars> {
                     ),
                   ),
               if (at != null)
-                Positioned(
-                  left: (slot * (at + .5) - 70).clamp(-6.0, math.max(-6.0, box.maxWidth - 134)),
-                  width: 140,
-                  bottom: 24 + (top == 0 ? 0 : v[at] / top * widget.height),
+                Positioned.fill(
                   child: IgnorePointer(
                     child: ExcludeSemantics(
-                      child: Text(text(v[at]),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.text)),
+                      child: CustomSingleChildLayout(
+                        delegate: OverBar(slot * (at + .5), 24 + (top == 0 ? 0 : v[at] / top * widget.height)),
+                        child: Text(text(v[at]),
+                            maxLines: 1,
+                            textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.text)),
+                      ),
                     ),
                   ),
                 ),
@@ -146,6 +145,20 @@ class _BarsState extends State<Bars> {
       ),
     );
   }
+}
+
+/// Põe o número bem em cima da sua barra. Só se afasta do centro o bastante para
+/// não sair do gráfico, e nunca parece ser da barra ao lado.
+class OverBar extends SingleChildLayoutDelegate {
+  final double center, bottom;
+  const OverBar(this.center, this.bottom);
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) => constraints.loosen();
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => Offset(
+      (center - childSize.width / 2).clamp(0.0, math.max(0.0, size.width - childSize.width)), size.height - bottom - childSize.height);
+  @override
+  bool shouldRelayout(OverBar old) => old.center != center || old.bottom != bottom;
 }
 
 /// Linha com nome, valor e barra proporcional ao maior da lista.

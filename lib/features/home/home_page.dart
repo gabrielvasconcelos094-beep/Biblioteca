@@ -116,7 +116,7 @@ class _HomePageState extends State<HomePage> {
             right: 0,
             top: 0,
             bottom: hero.belowHeader,
-            child: ClipPath(clipper: const HeaderShape(drop: 34), child: ColoredBox(color: p.primary)),
+            child: ClipPath(clipper: const HeaderShape(drop: 34), child: ColoredBox(color: p.header)),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(

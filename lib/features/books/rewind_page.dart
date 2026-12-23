@@ -562,7 +562,7 @@ class _GoalPoster extends StatelessWidget {
       children: [
         Text('A meta de $year', style: context.display(const TextStyle(fontSize: 34, height: 1.1, color: _paper, fontWeight: FontWeight.w600))),
         const SizedBox(height: 6),
-        _say(verdict ?? (reached ? 'Já cumprida!' : 'Faltam ${goal - done} para chegar lá.'), size: 18),
+        _say(verdict ?? (reached ? 'Já cumprida!' : '${goal - done == 1 ? 'Falta 1' : 'Faltam ${goal - done}'} para chegar lá.'), size: 18),
       ],
       bottom: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _big(context, '$done', size: 150, color: reached ? _gold : _paper),

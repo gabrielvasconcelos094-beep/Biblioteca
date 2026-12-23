@@ -81,7 +81,7 @@ class _CalendarPageState extends State<CalendarPage> {
           ClipPath(
             clipper: const HeaderShape(drop: 30),
             child: Container(
-              color: p.primary,
+              color: p.header,
               padding: EdgeInsets.fromLTRB(4, MediaQuery.paddingOf(context).top + 6, 4, 72),
               child: IconTheme.merge(
                 data: const IconThemeData(color: Colors.white),

@@ -14,7 +14,7 @@ import android.provider.MediaStore
 import java.io.File
 
 /**
- * Cópias em Downloads/Biblioteca: ficam no aparelho mesmo que o app seja
+ * Cópias e listas em Downloads/Biblioteca: ficam no aparelho mesmo que o app seja
  * desinstalado. Do Android 10 em diante, gravar ali é livre; até o 9, depende da
  * permissão de arquivos, pedida só quando a pessoa toca para guardar.
  */
@@ -25,12 +25,28 @@ object Downloads {
         context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
 
     fun copy(context: Context, file: File, name: String): Boolean {
-        if (Build.VERSION.SDK_INT >= 29) {
-            return put(context, file, name, MediaStore.Downloads.EXTERNAL_CONTENT_URI, "application/zip", Environment.DIRECTORY_DOWNLOADS)
+        val mime = when (name.substringAfterLast('.')) {
+            "csv" -> "text/csv"
+            "txt" -> "text/plain"
+            else -> "application/zip"
         }
-        val to = write(context, file, name, "application/zip", Environment.DIRECTORY_DOWNLOADS) ?: return false
-        mine(context, own(context) + to.path)
+        if (Build.VERSION.SDK_INT >= 29) {
+            return put(context, file, name, MediaStore.Downloads.EXTERNAL_CONTENT_URI, mime, Environment.DIRECTORY_DOWNLOADS)
+        }
+        val backup = mime == "application/zip"
+        // A planilha de antes pode ter sido editada: a nova ganha outro nome.
+        val to = write(context, file, if (backup) name else unused(name), mime, Environment.DIRECTORY_DOWNLOADS) ?: return false
+        if (backup) mine(context, own(context) + to.path)
         return true
+    }
+
+    /** "livros.csv", ou "livros (1).csv" se já existe um (do Android 10 em diante o sistema faz isso). */
+    @Suppress("DEPRECATION")
+    private fun unused(name: String): String {
+        val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FOLDER)
+        val base = name.substringBeforeLast('.')
+        val end = name.substringAfterLast('.')
+        return generateSequence(0) { it + 1 }.map { if (it == 0) name else "$base ($it).$end" }.first { !File(folder, it).exists() }
     }
 
     /** Imagem em Pictures/Biblioteca: aparece na galeria. */
@@ -83,12 +99,12 @@ object Downloads {
         }
     }
 
-    /** Mantém só as [keep] cópias mais novas entre as que ESTE app gravou. */
+    /** Mantém só as [keep] cópias de segurança (.zip) mais novas entre as que ESTE app gravou. */
     fun prune(context: Context, prefix: String, keep: Int) {
         if (Build.VERSION.SDK_INT < 29) {
             if (!allowed(context)) return
             val there = own(context).map(::File).filter { it.exists() }
-            val old = there.filter { it.name.startsWith(prefix) }.sortedByDescending { it.lastModified() }.drop(keep)
+            val old = there.filter { it.name.startsWith(prefix) && it.name.endsWith(".zip") }.sortedByDescending { it.lastModified() }.drop(keep)
             old.forEach { it.delete() }
             mine(context, (there - old.toSet()).map { it.path }.toSet())
             return
@@ -101,7 +117,7 @@ object Downloads {
             arrayOf(MediaStore.Downloads._ID),
             "${MediaStore.Downloads.OWNER_PACKAGE_NAME} = ? AND ${MediaStore.Downloads.DISPLAY_NAME} LIKE ? " +
                 "AND ${MediaStore.Downloads.RELATIVE_PATH} LIKE ?",
-            arrayOf(context.packageName, "$prefix%", "%/$FOLDER/%"),
+            arrayOf(context.packageName, "$prefix%.zip", "%/$FOLDER/%"),
             "${MediaStore.Downloads.DATE_ADDED} DESC, ${MediaStore.Downloads._ID} DESC",
         )?.use { c -> while (c.moveToNext()) ids.add(c.getLong(0)) }
         ids.drop(keep).forEach { r.delete(ContentUris.withAppendedId(uri, it), null, null) }

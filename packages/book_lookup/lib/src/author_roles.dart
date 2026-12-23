@@ -32,42 +32,65 @@ final class AuthorRoles {
   /// Edições de fora que provam que um autor é publicado no exterior.
   static const _abroadEnough = 5;
 
-  /// `null` quando não há o que separar: um autor só, tradutor já conhecido ou
-  /// nomes de um catálogo que distingue as funções.
+  /// Nomes já procurados: numa série, quem escreveu e quem traduziu se repetem.
+  final _asked = <String, Future<List<_Signed>>>{};
+
+  /// `null` quando não há o que separar: um autor só, tradutor já conhecido,
+  /// edição na língua original ou nomes de um catálogo que distingue as funções.
   Future<ProviderFound?>? ask(BookMetadata m) {
     if (m.authors.length < 2 || m.translators.isNotEmpty || !_mixed.contains(m.sources['authors'])) return null;
-    final language = m.languageCode ??
-        switch (isbnRegion(m.isbn13)) {
-          IsbnRegion.brazil => 'pt',
-          IsbnRegion.german => 'de',
-          IsbnRegion.french => 'fr',
-          IsbnRegion.other => null,
-        };
-    return language == null ? null : _ask(m, language);
+    final language = m.languageCode ?? languageOf(m.isbn13);
+    return language == null || language == m.originalLanguage ? null : _ask(m, language);
   }
 
+  /// O idioma do país do ISBN, quando ele diz.
+  static String? languageOf(Isbn13 isbn) => switch (isbnRegion(isbn)) {
+        IsbnRegion.brazil => 'pt',
+        IsbnRegion.german => 'de',
+        IsbnRegion.french => 'fr',
+        IsbnRegion.other => null,
+      };
+
   Future<ProviderFound?> _ask(BookMetadata m, String language) async {
-    bool abroad(FeedVolume v) => v.language != null && v.language != language;
-    final lead = m.authors.first;
+    final names = await helpersIn(m.authors, language);
+    return names.isEmpty
+        ? null
+        : ProviderFound(providerId, BookMetadata.from(providerId, m.isbn13, translators: names), jsonEncode({'translators': names}));
+  }
+
+  /// De [authors], quem só assina edições em [language]: deve ter traduzido ou
+  /// organizado. Vazio quando não há o que separar ou não dá para saber. Lança
+  /// se o Google não responder.
+  Future<List<String>> helpersIn(List<String> authors, String language) async {
+    if (authors.length < 2) return const [];
+    bool abroad(_Signed v) => v.language != null && v.language != language;
+    final lead = authors.first;
     final own = (await _signedBy([lead])).where((v) => v.authors.any((a) => samePerson(a, lead))).toList();
     final outside = own.where(abroad).length;
-    if (outside < _abroadEnough || outside * 2 < own.length) return null;
-    final others = m.authors.skip(1).take(6).toList();
+    if (outside < _abroadEnough || outside * 2 < own.length) return const [];
+    final others = authors.skip(1).take(6).toList();
     final together = await Future.wait([for (final o in others) _signedBy([lead, o])]);
-    final helpers = [
+    return [
       for (final (i, o) in others.indexed)
         if (!together[i].any((v) => abroad(v) && v.authors.any((a) => samePerson(a, o)))) o,
     ];
-    if (helpers.isEmpty) return null;
-    return ProviderFound(
-        providerId, BookMetadata.from(providerId, m.isbn13, translators: helpers), jsonEncode({'translators': helpers}));
   }
 
-  Future<List<FeedVolume>> _signedBy(List<String> names) async {
+  Future<List<_Signed>> _signedBy(List<String> names) {
     final q = [for (final n in names) 'inauthor:"${n.replaceAll('"', '')}"'].join(' ');
+    if (_asked.length > 400) _asked.clear();
+    return _asked[q] ??= _fetch(q).onError<Object>((e, st) {
+      _asked.remove(q); // uma falha não vale como resposta
+      Error.throwWithStackTrace(e, st);
+    });
+  }
+
+  Future<List<_Signed>> _fetch(String q) async {
     final res = await _client.get(GoogleFeedProvider.query(q, max: 20)).timeout(timeout);
     if (res.statusCode != 200) throw http.ClientException('HTTP ${res.statusCode}', res.request?.url);
-    return GoogleFeedProvider.volumes(utf8.decode(res.bodyBytes, allowMalformed: true));
+    return [
+      for (final v in GoogleFeedProvider.volumes(utf8.decode(res.bodyBytes, allowMalformed: true))) (language: v.language, authors: v.authors),
+    ];
   }
 
   /// Refaz o resultado a partir do que ficou guardado.
@@ -82,6 +105,8 @@ final class AuthorRoles {
     }
   }
 }
+
+typedef _Signed = ({String? language, List<String> authors});
 
 /// "James Robinson" = "James A. Robinson" = "J. Robinson".
 bool samePerson(String a, String b) {

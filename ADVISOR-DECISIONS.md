@@ -226,11 +226,24 @@ Somente consultas **realmente feitas** constam aqui.
 | Um leitor novo espera a câmera do anterior fechar (20 tentativas de 150 ms) | A troca rápida de tela dava "controlador já iniciado" e câmera preta |
 | ISBN **impresso** lido por reconhecimento de texto (ML Kit embutido, sem internet) como saída para código rasgado ou ausente; o leitor principal continua só EAN-13 | A foto passa pela mesma validação do dígito verificador; nenhum número entra sem conferir |
 | Leitura em série de uma prateleira: lê livro atrás de livro e **confere tudo no fim**, com rascunho salvo | Confirmar um a um torna impossível cadastrar 200 livros |
-| Oito fontes, na ordem do **grupo do ISBN** (Brasil, Alemanha, França, inglês) | Nenhuma fonte sozinha cobre livros brasileiros, franceses e alemães |
+| Sete fontes, na ordem do **grupo do ISBN** (Brasil, Alemanha, França, inglês) | Nenhuma fonte sozinha cobre livros brasileiros, franceses e alemães. Eram oito: o Mercado Editorial saiu do ar (HTTP 410 em 23/12/2026) e foi removido |
 | Sem chave, a API do Google Books é **pulada** (a cota anônima é zero, visto na resposta de erro em 2026-12-23) e o catálogo antigo do Google entra no lugar; com chave, ela é conferida antes de salvar e, se for recusada, sai de uso sozinha | Insistir numa cota zero só atrasa a leitura |
 | Página "Fontes de dados" testa cada catálogo ao abrir, com um livro conhecido de cada um | "Não achei o livro" e "a fonte caiu" são problemas diferentes, e a pessoa precisa distinguir |
 | Completar uma ficha que já existe: o vazio vem marcado, o diferente **nunca** é trocado sem a pessoa marcar, e dá para desfazer | A ficha pode ter sido corrigida à mão |
 | Editar um livro sem idioma não preenche o idioma padrão | Quem não viu o campo não o escolheu, e o erro iria para as estatísticas por idioma |
+
+### Dados dos livros, conferidos com a internet de verdade
+| Decisão | Por quê |
+|---|---|
+| Uma ferramenta (`packages/book_lookup/tool/live_check.dart`) consulta cada fonte com os parsers do app | Até aqui as respostas eram gravadas a partir da documentação. Ao vivo apareceram erros que os testes não mostravam |
+| Se uma fonte liga o código a **outro livro** (o Google dizia "Das Glasperlenspiel" para o ISBN de "Der Steppenwolf"), ela não empresta nenhum dado. Vence a maioria e, no empate, a prioridade | Misturar capa e páginas de dois livros é pior que ficar sem elas |
+| Cada campo pode ser marcado como de segunda mão, e qualquer outra fonte vence nele | A BrasilAPI trouxe da Open Library um autor errado que ganhava do certo |
+| Para livros brasileiros, o registro nacional vem primeiro na fusão | É quem emite o ISBN |
+| Na BnF, o app procura pelo ISBN de 13 **e** pelo de 10 dígitos | Registros antigos só têm o de 10 |
+| Quem traduziu sai da lista de autores quando o primeiro nome é publicado no exterior e a outra pessoa não assina nenhuma edição de fora com ele | O Google e o registro brasileiro dão uma lista só. Medido em 25 duplas reais; na dúvida, a lista fica como veio |
+| Na busca pelo nome, uma segunda consulta leva uma palavra comum do idioma de quem lê ("uma", "the", "les") | O feed do Google ignora o filtro de idioma. "1984 orwell" foi de nenhuma edição em português entre as primeiras 60 para quatro no topo |
+| Da Open Library, mostra-se a edição no idioma de quem lê, e não a obra com o título original | "Animal Farm" aparece como "O Triunfo dos Porcos" |
+| O que já apareceu na lista de resultados não muda de lugar quando outra fonte responde | Tocar no livro errado porque a lista andou é um erro do app |
 
 ### Leitura e metas
 | Decisão | Por quê |
@@ -241,6 +254,10 @@ Somente consultas **realmente feitas** constam aqui.
 | Sugestões saem só da própria biblioteca, cada uma com o motivo, um autor por vez | Não inventar gosto nem depender de servidor |
 | Medalhas são calculadas do histórico, não gravadas | Corrigir um registro corrige a medalha |
 | No calendário, a trilha de um livro termina no último dia registrado | Não prolongar uma leitura parada |
+| Na cerimônia do ano seguinte, os livros vêm antes do número: a quantidade sai da escolha, com a conta de páginas por dia ao lado | "Só escolher a quantidade" foi a crítica de quem usa |
+| Pausar, retomar e terminar também na notificação e no widget; a hora gravada é a do **toque**, não a de quando o app acorda | O Android pode levar minutos para abrir o app em segundo plano |
+| Lembrete diário com alarme exato quando o Android permite, e a opção de não avisar nos dias em que já houve leitura | O agendamento comum atrasava, e aviso repetido vira ruído |
+| Hora sempre em 24 h, inclusive no relógio de escolher | É como se diz a hora em português |
 
 ### Notas
 | Decisão | Por quê |
@@ -262,7 +279,10 @@ Somente consultas **realmente feitas** constam aqui.
 ### Segurança dos dados
 | Decisão | Por quê |
 |---|---|
-| Uma cópia automática por dia em que algo mudou, três guardadas; do Android 10 em diante também em Downloads/Biblioteca; cópia de segurança antes de restaurar | A pasta do app some na desinstalação; Downloads não |
+| Uma cópia automática por dia em que algo mudou, três guardadas; também em Downloads/Biblioteca (sozinha do Android 10 em diante; antes dele, depois da permissão); cópia de segurança antes de restaurar | A pasta do app some na desinstalação; Downloads não |
+| Permissão de armazenamento só no Android 9 ou anterior, e só na hora de guardar em Downloads ou na galeria | Sem ela, o botão não fazia nada nesses aparelhos |
+| Edições repetidas dentro do arquivo importado entram como um livro só, com as leituras das duas | A mesma obra marcada duas vezes no Bookmory dobrava os números |
+| Um pedido antigo de abertura (atalho, widget) não reabre a tela quando o Android recria o app | Voltar ao app abria o leitor sem ninguém pedir |
 | Importação reconhece o arquivo **pelo conteúdo** (Bookmory, Goodreads, CSV, cópia da Biblioteca), mostra o que vai entrar e dá para desfazer | O nome do arquivo não diz nada |
 | Depois de 5 senhas erradas, 30 segundos de espera, só na memória | Atrasa tentativas sem poder trancar a pessoa para sempre fora dos próprios dados |
 

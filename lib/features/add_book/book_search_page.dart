@@ -378,7 +378,7 @@ class _ResultTile extends StatelessWidget {
       if (showLanguage && r.languageCode != null) languageLabel(r.languageCode),
       if (r.year != null) '${r.year}',
       ?r.publisher,
-      if (r.pageCount != null) '${r.pageCount} páginas',
+      if (r.pageCount case final n?) plural(n, 'página', 'páginas'),
     ].join(', ');
     return SoftCard(
       onTap: onTap,
@@ -581,7 +581,7 @@ class _NoIsbnSheetState extends State<_NoIsbnSheet> {
                   style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text, height: 1.2))),
               if (r.authors.isNotEmpty) Text(r.authors.join(', '), style: TextStyle(color: p.muted)),
               const SizedBox(height: 6),
-              if (r.pageCount != null) Text('${r.pageCount} páginas', style: TextStyle(color: p.muted, fontSize: 13)),
+              if (r.pageCount case final n?) Text(plural(n, 'página', 'páginas'), style: TextStyle(color: p.muted, fontSize: 13)),
               if (r.year != null) Text('Publicado em ${r.year}', style: TextStyle(color: p.muted, fontSize: 13)),
             ]),
           ),

@@ -16,7 +16,7 @@ void main() {
     testWidgets('letra grande: ${x.name}', skip: only.isNotEmpty && !only.contains(x.name), (t) async {
       t.platformDispatcher.textScaleFactorTestValue = 1.5;
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
-      await x.visit(t, await Screens.open(t, sources: x.sources?.call(), size: const Size(720, 1440), ratio: 2));
+      await x.visit(t, await Screens.open(t, sources: x.sources?.call(), roles: x.roles, size: const Size(720, 1440), ratio: 2));
     });
   }
 }

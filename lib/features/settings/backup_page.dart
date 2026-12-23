@@ -149,7 +149,7 @@ class _BackupPageState extends State<BackupPage> {
     Widget title(String t) => Text(t, style: context.display(TextStyle(fontSize: 21, height: 1.2, fontWeight: FontWeight.w600, color: p.text)));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Backup')),
+      appBar: AppBar(title: const Text('Cópia de segurança')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 32), children: [
         SoftCard(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),

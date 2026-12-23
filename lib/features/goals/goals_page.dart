@@ -252,7 +252,7 @@ class _CurrentGoal extends StatelessWidget {
   /// Projeção em páginas, coerente com o andamento do plano.
   static String _planProjection(YearPlan plan) {
     final proj = plan.projectedFinish;
-    if (proj == null) return 'Faltam ${fmtN(plan.remainingPages)} páginas até 31 de dezembro.';
+    if (proj == null) return '${remaining(plan.remainingPages, 'página', 'páginas')} até 31 de dezembro.';
     if (proj.isBefore(plan.end)) return 'No seu ritmo, você termina ${onDay(proj, now: plan.now)}.';
     return 'No seu ritmo, o ano fecha com ${plural(plan.booksBy(plan.pace.round()), 'livro', 'livros')}.';
   }
@@ -263,9 +263,14 @@ class _CurrentGoal extends StatelessWidget {
     if (days <= 0) return '';
     if (left == 1) return 'Falta 1 livro, e ainda há ${days == 1 ? '1 dia' : '$days dias'} no ano.';
     final per = days / left;
-    return per >= 7
-        ? 'Faltam $left: um a cada ${(per / 7).toStringAsFixed(per < 14 ? 1 : 0).replaceAll('.', ',')} semanas.'
-        : 'Faltam $left: um a cada ${per.round()} dias.';
+    final pace = per < .75
+        ? '${(left / days).ceil()} por dia'
+        : per < 1.5
+            ? 'um por dia'
+            : per < 14
+                ? 'um a cada ${per.round()} dias'
+                : 'um a cada ${(per / 7).round()} semanas';
+    return 'Faltam $left: $pace.';
   }
 
   Widget _bar(BuildContext context, String label, int done, int goal) {

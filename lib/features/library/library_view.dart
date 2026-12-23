@@ -342,7 +342,7 @@ String bookBrief(Snapshot s, BookRow b) {
       final d = lastReadDate(s, b);
       return d == null ? 'Lido' : 'Lido em ${d.year}';
     case BookStatus.notStarted:
-      return b.pageCount == null ? 'Para ler' : '${b.pageCount} páginas';
+      return b.pageCount == null ? 'Para ler' : plural(b.pageCount!, 'página', 'páginas');
     case BookStatus.wishlist:
       return 'Quero ler';
     case BookStatus.gaveUp:

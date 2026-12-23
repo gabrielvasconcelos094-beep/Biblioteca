@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/prefs.dart';
+import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/undo.dart';
 import '../../data/library_store.dart';
@@ -70,7 +71,7 @@ class _SessionSheetState extends State<_SessionSheet> {
     } else if (to < from) {
       e = 'A página em que parou vem antes da página em que começou.';
     } else if (total != null && to > total) {
-      e = 'O livro tem $total páginas.';
+      e = 'O livro tem ${thousands(total)} páginas.';
     }
     if (e != null) {
       setState(() => _error = e);

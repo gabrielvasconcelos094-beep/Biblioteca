@@ -116,7 +116,7 @@ class _StatsPageState extends State<StatsPage> {
 
     if (!widget.inShell) return Scaffold(appBar: AppBar(title: const Text('Números')), body: body);
     return Column(children: [
-      ColoredBox(color: p.primary, child: SizedBox(height: MediaQuery.paddingOf(context).top, width: double.infinity)),
+      ColoredBox(color: p.header, child: SizedBox(height: MediaQuery.paddingOf(context).top, width: double.infinity)),
       Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: body)),
     ]);
   }

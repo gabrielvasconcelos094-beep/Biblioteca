@@ -247,6 +247,26 @@ void main() {
       expect(roles.ask(book(['George Orwell'])), isNull);
       expect(roles.ask(book(['A', 'B'], source: 'dnb')), isNull, reason: 'o catálogo já distingue as funções');
       expect(roles.ask(BookMetadata.from('google_feed', i, title: 'T', authors: const ['A', 'B'], translators: const ['B'])), isNull);
+      expect(roles.ask(BookMetadata.from('google_feed', i, title: 'T', authors: const ['A', 'B'], languageCode: 'pt', originalLanguage: 'pt')), isNull,
+          reason: 'edição na língua original não tem tradução');
+    });
+
+    test('numa série pergunta uma vez por nome; uma falha não fica guardada', () async {
+      var calls = 0, down = true;
+      final roles = AuthorRoles(MockClient((r) async {
+        calls++;
+        if (down) return http.Response('', 503);
+        return utf(feed('inauthor'.allMatches(r.url.queryParameters['q']!).length > 1 ? const [] : editions(['J. K. Rowling'], 9, 'en')));
+      }));
+      const names = ['J. K. Rowling', 'Lia Wyler'];
+      await expectLater(roles.helpersIn(names, 'pt'), throwsA(isA<http.ClientException>()));
+      down = false;
+      calls = 0;
+      for (var k = 0; k < 7; k++) {
+        expect(await roles.helpersIn(names, 'pt'), ['Lia Wyler']);
+      }
+      expect(calls, 2);
+      expect(await roles.helpersIn(const ['Só um'], 'pt'), isEmpty);
     });
 
     test('é a última etapa da consulta; se falhar, vale a lista como veio', () async {

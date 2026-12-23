@@ -1,36 +1,49 @@
-import 'dart:convert';
-
+import '../core/languages.dart';
+import '../domain/days.dart';
+import '../domain/found_data.dart';
 import '../domain/snapshot.dart';
 
 /// CSV (UTF-8): exportação da biblioteca e leitura de listas de outros apps.
+///
+/// A planilha é para gente ler: nomes e valores em português, ponto e vírgula
+/// entre as colunas e vírgula nos decimais (com vírgula entre as colunas, o Excel
+/// em português joga tudo na primeira). O leitor de listas entende tudo de volta.
 class CsvService {
   static const header = [
-    'titulo', 'subtitulo', 'autores', 'tradutores', 'isbn13', 'idioma', 'idioma_original', 'paginas', 'editora', 'ano',
-    'formato', 'status', 'nota', 'inicio', 'fim', 'pagina_atual', 'localizacao', 'serie', 'volume', 'colecoes', 'tags', //
+    'Título', 'Subtítulo', 'Autores', 'Tradução', 'ISBN', 'Idioma', 'Idioma original', 'Páginas', 'Editora', 'Ano',
+    'Formato', 'Situação', 'Nota', 'Início', 'Fim', 'Vezes lido', 'Página atual', 'Localização', 'Série', 'Volume', 'Coleções', 'Tags',
+    'Preço', 'Comprado em', 'Adicionado em', //
   ];
 
   static String _q(String? v) {
     final s = v ?? '';
     // Planilhas executam o que começa com = + - @; um apóstrofo desarma.
     final safe = RegExp(r'^[=+@]').hasMatch(s) ? "'$s" : s;
-    return (safe.contains(',') || safe.contains('"') || safe.contains('\n') || safe.contains('\r'))
-        ? '"${safe.replaceAll('"', '""')}"'
-        : safe;
+    return RegExp('[;"\n\r]').hasMatch(safe) ? '"${safe.replaceAll('"', '""')}"' : safe;
   }
 
   static String export(Snapshot s) {
-    final b = StringBuffer('${header.join(',')}\n');
-    String d(DateTime? x) => x == null ? '' : x.toIso8601String().substring(0, 10);
+    final b = StringBuffer('${header.join(';')}\n');
+    String d(DateTime? x) => x == null || !isKnownDate(x) ? '' : x.toIso8601String().substring(0, 10);
+    String n(double? x) => x == null ? '' : (x == x.roundToDouble() ? '${x.round()}' : '$x'.replaceAll('.', ','));
+    String language(String? code) => code == null ? '' : languageLabel(code);
     final collections = {for (final c in s.collections) c.id: c.name};
     for (final k in s.books) {
       final r = s.latestRead(k.id);
+      final times = s.readsOf(k.id).where((x) => x.status == 'done').length;
       b.writeln([
-        k.title, k.subtitle, s.authorsOf(k).join('; '), (jsonDecode(k.translators) as List).join('; '), k.isbn13,
-        k.languageCode, k.originalLanguage, k.pageCount, k.publisher, k.publishedYear, k.format,
-        s.statusOf(k).name, k.rating, d(r != null && startKnown(r) ? r.startedAt : null), d(r?.finishedAt), r?.currentPage, s.locationCode(k.id),
-        k.seriesName, k.seriesIndex, [for (final c in s.collectionIdsOf(k.id)) ?collections[c]].join('; '),
-        s.tagNamesOf(k.id).join('; '), //
-      ].map((e) => _q(e?.toString())).join(','));
+        for (final v in [k.title, k.subtitle, s.authorsOf(k).join('; '), s.translatorsOf(k).join('; ')]) _q(v),
+        // Como texto: solto, o Excel mostraria 9,78854E+12.
+        k.isbn13 == null ? '' : '"=""${k.isbn13}"""',
+        for (final v in [
+          language(k.languageCode), language(k.originalLanguage), k.pageCount, k.publisher, k.publishedYear,
+          k.format == null ? '' : formatLabel(k.format!), statusLabel(s.statusOf(k)), n(k.rating),
+          d(r != null && startKnown(r) ? r.startedAt : null), d(r?.finishedAt), times == 0 ? '' : times, r?.currentPage, s.locationCode(k.id),
+          k.seriesName, n(k.seriesIndex), [for (final c in s.collectionIdsOf(k.id)) ?collections[c]].join('; '), s.tagNamesOf(k.id).join('; '),
+          k.price?.toStringAsFixed(2).replaceAll('.', ','), d(k.acquiredAt), d(k.createdAt), //
+        ])
+          _q(v?.toString()),
+      ].join(';'));
     }
     return b.toString();
   }

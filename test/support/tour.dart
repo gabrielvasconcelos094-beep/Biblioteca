@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:biblioteca/core/theme.dart';
+import 'package:biblioteca/data/app_database.dart';
+import 'package:biblioteca/data/book_repository.dart';
 import 'package:biblioteca/features/achievements/medals_page.dart';
 import 'package:biblioteca/features/add_book/book_search_page.dart';
 import 'package:biblioteca/features/books/book_edit_page.dart';
@@ -26,6 +28,7 @@ import 'package:biblioteca/features/notes/review_settings.dart';
 import 'package:biblioteca/features/library/library_view.dart';
 import 'package:biblioteca/features/organize/index_page.dart';
 import 'package:biblioteca/features/organize/organize_pages.dart';
+import 'package:biblioteca/features/organize/roles_page.dart';
 import 'package:biblioteca/features/organize/series_page.dart';
 import 'package:biblioteca/core/prefs.dart';
 import 'package:biblioteca/domain/days.dart';
@@ -68,7 +71,10 @@ class TourScreen {
 
   /// Fontes de dados de mentira (sem isto, o app está sem rede).
   final List<BookMetadataProvider> Function()? sources;
-  const TourScreen(this.name, this.page, {this.scroll = const [], this.theme, this.before, this.then, this.sources});
+
+  /// Quem diz se um nome escreveu ou traduziu, também de mentira.
+  final AuthorRoles? roles;
+  const TourScreen(this.name, this.page, {this.scroll = const [], this.theme, this.before, this.then, this.sources, this.roles});
 
   Future<void> visit(WidgetTester t, Screens s) async {
     final b = before;
@@ -130,6 +136,17 @@ List<BookMetadataProvider> _sources() => [
       FakeSource.gives('bnf', const ProviderNetworkError('bnf', 'tempo esgotado')),
       FakeSource.found('k10plus'),
     ];
+
+/// Só estas duplas assinam edições de fora do Brasil.
+AuthorRoles _roles() => AuthorRoles(MockClient((r) async {
+      final q = r.url.queryParameters['q']!;
+      final names = [for (final m in RegExp('inauthor:"([^"]+)"').allMatches(q)) m[1]!];
+      final n = names.length == 1 || q.contains('Pratchett') || q.contains('Robinson') ? 8 : 0;
+      return http.Response.bytes(
+          utf8.encode('<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms">'
+              '${[for (var i = 0; i < n; i++) '<entry><id>v$i</id>${names.map((a) => '<dc:creator>$a</dc:creator>').join()}<dc:language>en</dc:language><dc:title>T$i</dc:title></entry>'].join()}</feed>'),
+          200);
+    }));
 
 /// Busca pelo nome com edições em vários idiomas (o alemão não acha nada).
 BookSearch _search() {
@@ -435,6 +452,26 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 6);
     await s.shot(t, 'busca_nada');
   }),
+  TourScreen('quem_traduziu', (_) => const RolesPage(), roles: _roles(), before: (s) async {
+    final repo = BookRepository(s.db);
+    for (final (title, names) in const [
+      ('1984', ['George Orwell', 'Alexandre Hubner', 'Heloisa Jahn']),
+      ('Sapiens: uma breve história da humanidade', ['Yuval Noah Harari', 'Janaína Marcoantonio']),
+      ('Belas maldições', ['Neil Gaiman', 'Terry Pratchett', 'Fábio Fernandes']),
+      ('Por que as nações fracassam', ['Daron Acemoglu', 'James A. Robinson']),
+    ]) {
+      await repo.insert(BookDraft(isbn13: null, title: title, authors: names, languageCode: 'pt', status: MetadataStatus.complete));
+    }
+    await s.store.reload();
+  }, then: (t, s) async {
+    await t.tap(find.textContaining('Conferir'));
+    await s.settle(t, 8);
+    await t.tap(find.widgetWithText(FilterChip, 'Fábio Fernandes'));
+    await s.settle(t, 2);
+    await s.shot(t, 'quem_traduziu_nomes');
+  }),
+  TourScreen('preto_inicio', (_) => const MainShell(), theme: 'amoled'),
+  TourScreen('preto_calendario', (_) => const CalendarPage(), theme: 'amoled'),
   TourScreen('fontes', (_) => const DataSourcesPage(), sources: _sources, scroll: [500], then: (t, s) async {
     await t.drag(find.byType(Scrollable).first, const Offset(0, 900));
     await s.settle(t, 2);

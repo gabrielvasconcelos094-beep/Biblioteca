@@ -101,7 +101,7 @@ List<Widget> collectionSection(BuildContext context, DateTime now) {
           '.',
           if (months != null && pile.pages > 0)
             months < 1 ? ' No passo dos últimos meses, acaba em menos de um mês.' : ' No passo dos últimos meses, acaba em ${_span(months)}.',
-          if (pile.unsized > 0 && pile.pages > 0) ' ${plural(pile.unsized, 'livro', 'livros')} sem número de páginas ficaram fora da conta.',
+          if (pile.unsized > 0 && pile.pages > 0) ' ${plural(pile.unsized, 'livro sem número de páginas ficou', 'livros sem número de páginas ficaram')} fora da conta.',
         ].join(),
         trailing: SeeButton(() => _open(context, const BookListPage(filter: BookFilter(status: BookStatus.notStarted), title: 'Por começar'))),
         child: CoverStrip(next, width: 64),

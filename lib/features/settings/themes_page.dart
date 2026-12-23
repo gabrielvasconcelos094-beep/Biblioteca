@@ -199,7 +199,7 @@ class ThemePreview extends StatelessWidget {
               ClipPath(
                 clipper: const HeaderShape(),
                 child: Container(
-                  color: p.primary,
+                  color: p.header,
                   padding: const EdgeInsets.fromLTRB(12, 14, 12, 26),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('Lendo agora',

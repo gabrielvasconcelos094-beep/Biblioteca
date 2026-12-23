@@ -247,7 +247,9 @@ Future<String> drawCover(Directory root, int id, String title, String author, in
         textDirection: TextDirection.ltr,
         maxLines: 5,
       )..layout(maxWidth: w - 44);
-  final t = tp(title, title.length > 22 ? 25 : 31, FontWeight.w600)..paint(c, const Offset(24, 30));
+  // A palavra mais longa cabe inteira: a capa de mentira não quebra "Frankenstein".
+  final longest = title.split(' ').fold(1, (a, x) => math.max(a, x.length));
+  final t = tp(title, math.min(title.length > 22 ? 25 : 31, (w - 44) / (longest * .62)), FontWeight.w600)..paint(c, const Offset(24, 30));
   tp(author, 14, FontWeight.w400, family: 'Roboto').paint(c, Offset(24, 30 + t.height + 12));
   final img = await rec.endRecording().toImage(w.toInt(), h.toInt());
   final png = await img.toByteData(format: ui.ImageByteFormat.png);

@@ -41,8 +41,14 @@ String sortTitle(String title, String? language) {
   return t;
 }
 
-/// "1 livro", "3 livros".
-String plural(int n, String one, String many) => '$n ${n == 1 ? one : many}';
+/// 4159 → "4.159".
+String thousands(int n) => '$n'.replaceAllMapped(RegExp(r'(?<=\d)(?=(\d{3})+$)'), (_) => '.');
+
+/// "1 livro", "3 livros", "4.159 páginas".
+String plural(int n, String one, String many) => '${thousands(n)} ${n == 1 ? one : many}';
+
+/// "Falta 1 página", "Faltam 4.159 páginas".
+String remaining(int n, String one, String many) => '${n == 1 ? 'Falta' : 'Faltam'} ${plural(n, one, many)}';
 
 /// Dinheiro como as pessoas escrevem: "39,90", "39.90", "1.250,00", "1.250".
 double? parseMoney(String s) {

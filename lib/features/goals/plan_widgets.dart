@@ -375,7 +375,7 @@ class _RouteRow extends StatelessWidget {
       EntryState.reading => 'Na página ${e.currentPage} de ${e.pages}${e.until == null ? '' : ', até ${dayMonth(e.until!)}'}',
       EntryState.done => 'Lido',
       EntryState.gaveUp => 'Largado na página ${e.currentPage}',
-      EntryState.upcoming => '${e.estimated ? 'Sem número de páginas' : '${e.pages} páginas'}${e.from == null ? '' : ', ${spanOfDays(e.from!, e.until!)}'}',
+      EntryState.upcoming => '${e.estimated ? 'Sem número de páginas' : plural(e.pages, 'página', 'páginas')}${e.from == null ? '' : ', ${spanOfDays(e.from!, e.until!)}'}',
     };
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -619,7 +619,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
                         ),
                         subtitle: Text(
                           [
-                            if ((b.pageCount ?? 0) > 0) '${b.pageCount} páginas' else 'Sem número de páginas',
+                            if ((b.pageCount ?? 0) > 0) plural(b.pageCount!, 'página', 'páginas') else 'Sem número de páginas',
                             if (st == BookStatus.reading || st == BookStatus.paused) 'na página ${s.currentPage(b)}' else statusLabel(st).toLowerCase(),
                           ].join(', '),
                           style: const TextStyle(color: Colors.white70, fontSize: 13.5),

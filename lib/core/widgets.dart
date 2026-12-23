@@ -95,7 +95,8 @@ class BookCoverArt extends StatelessWidget {
     final spine = (width * .075).clamp(3.0, 12.0);
     final rule = (height * .09).clamp(5.0, 22.0);
     final serif = context.display(const TextStyle());
-    final trimmed = title.trim();
+    final code = RegExp(r'^ISBN (\d{3})(\d{4})(\d{6})$').firstMatch(title.trim());
+    final trimmed = code == null ? title.trim() : 'ISBN ${code[1]} ${code[2]} ${code[3]}';
     final initial = trimmed.isEmpty ? '?' : trimmed.characters.first.toUpperCase();
     // A palavra mais longa cabe inteira na linha: nada de "Frankenstei/n".
     final longest = trimmed.split(RegExp(r'\s+')).fold(1, (a, w) => w.length > a ? w.length : a);
@@ -130,7 +131,9 @@ class BookCoverArt extends StatelessWidget {
           right: width * .1,
           top: rule + 4,
           bottom: rule + 4,
-          child: small
+          child: small && code != null
+              ? Center(child: Icon(Icons.barcode_reader, color: gilt, size: width * .46))
+              : small
               ? Center(
                   child: Text(initial,
                       style: serif.copyWith(
@@ -228,7 +231,7 @@ class CurvedHeader extends StatelessWidget {
       clipper: const HeaderShape(),
       child: Container(
         width: double.infinity,
-        color: p.primary,
+        color: p.header,
         padding: EdgeInsets.fromLTRB(22, MediaQuery.of(context).padding.top + 14, 10, 46 + extra),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [

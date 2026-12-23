@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/book_tint.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
+import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../settings/files.dart' show shareText;
 import '../../core/undo.dart';
@@ -227,7 +228,7 @@ class _Header extends StatelessWidget {
     final status = s.statusOf(b);
     final rated = b.rating != null || status == BookStatus.done || status == BookStatus.reading || status == BookStatus.gaveUp;
     final facts = [
-      if (b.pageCount != null) '${b.pageCount} páginas',
+      if (b.pageCount case final n?) plural(n, 'página', 'páginas'),
       if (b.languageCode != null) languageLabel(b.languageCode).toLowerCase(),
     ].join(', em ');
     return DecoratedBox(
@@ -476,7 +477,7 @@ class _NowPanel extends StatelessWidget {
             ),
           if (left != null && left > 0 && store.showRemainingTime)
             line(
-              'Faltam $left páginas, ${about(left)}${switch (speed.basis) {
+              '${remaining(left, 'página', 'páginas')}, ${about(left)}${switch (speed.basis) {
                 SpeedBasis.book => ' no seu ritmo neste livro',
                 SpeedBasis.language => ' no seu ritmo em ${languageLabel(book.languageCode).toLowerCase()}',
                 SpeedBasis.overall => ' no seu ritmo',
@@ -484,7 +485,12 @@ class _NowPanel extends StatelessWidget {
               }}.',
             ),
           if (paused)
-            line('Leitura em pausa${since == null ? '' : ', começada há ${since - 1} dias'}.')
+            line('Leitura em pausa${switch (since) {
+              null => '',
+              1 => ', começada hoje',
+              2 => ', começada ontem',
+              final n => ', começada há ${n - 1} dias',
+            }}.')
           else if (end != null)
             line('Lendo como nos últimos dias, termina por volta de ${_day(end, now)}.')
           else if (since != null)
@@ -509,7 +515,7 @@ class _NowPanel extends StatelessWidget {
           title('Ainda não começou'),
           if (total != null)
             line(
-              '$total páginas, ${about(total)} de leitura${speed.basis == SpeedBasis.language ? ' no seu ritmo em ${languageLabel(book.languageCode).toLowerCase()}' : ''}.',
+              '${thousands(total)} páginas, ${about(total)} de leitura${speed.basis == SpeedBasis.language ? ' no seu ritmo em ${languageLabel(book.languageCode).toLowerCase()}' : ''}.',
             ),
           actions(
             [

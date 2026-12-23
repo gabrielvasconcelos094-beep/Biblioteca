@@ -169,7 +169,7 @@ class _ForecastCardState extends State<ForecastCard> {
   }
 
   String _fits(int n, int goal, List<PlanEntry> later) {
-    if (n > goal) return 'Os ${plural(goal, 'livro', 'livros')} da meta cabem, e ainda sobra tempo para mais ${n - goal}.';
+    if (n > goal) return '${goal == 1 ? 'O livro da meta cabe' : 'Os $goal livros da meta cabem'}, e ainda sobra tempo para mais ${n - goal}.';
     if (n == goal) return goal == 1 ? 'O livro da meta cabe no ano.' : 'Os $goal livros da meta cabem no ano.';
     final names = [for (final e in later.take(2)) e.book.title], more = later.length - names.length;
     final left = later.isEmpty

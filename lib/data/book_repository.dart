@@ -179,11 +179,17 @@ class BookRepository {
   Future<Set<String>> applyLateMetadata(BookRow row, BookMetadata m) async {
     final f = fillable(row, m);
     Value<T> put<T>(String field, T v) => f.contains(field) ? Value(v) : const Value.absent();
+    // Quem a consulta acabou de dizer que traduziu sai da lista de autores que
+    // veio da fonte (a que a pessoa escreveu não muda).
+    final names = decodeList(row.authors);
+    final writers = f.contains('translators') && !decodeList(row.userEditedFields).contains('authors')
+        ? [for (final a in names) if (!m.translators.contains(a)) a]
+        : names;
     await (db.update(db.books)..where((b) => b.id.equals(row.id))).write(
       BooksCompanion(
         title: f.contains('title') ? Value(m.title!) : const Value.absent(),
         subtitle: put('subtitle', m.subtitle),
-        authors: put('authors', jsonEncode(m.authors)),
+        authors: writers.isNotEmpty && writers.length < names.length ? Value(jsonEncode(writers)) : put('authors', jsonEncode(m.authors)),
         publisher: put('publisher', m.publisher),
         publishedYear: put('publishedYear', m.publishedYear),
         pageCount: put('pageCount', m.pageCount),

@@ -57,7 +57,7 @@ Object openLibraryFileSync(Uint8List bytes, Directory tmp) {
   final text = decodeText(bytes);
   if (text.trimLeft().startsWith('{')) return BackupService.openSync(bytes);
   if (starts(ascii.encode('%PDF')) || text.contains('\u0000')) {
-    throw const FormatException('Este tipo de arquivo não traz uma lista de livros. Use CSV, Excel, o backup do Bookmory ou o da Biblioteca.');
+    throw const FormatException('Este tipo de arquivo não traz uma lista de livros. Use CSV, Excel, o backup do Bookmory ou uma cópia de segurança da Biblioteca.');
   }
   return readList(text);
 }

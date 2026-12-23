@@ -11,7 +11,7 @@ void main() {
   final only = (Platform.environment['TOUR'] ?? '').split(',').where((e) => e.isNotEmpty).toSet();
   for (final x in tourScreens) {
     testWidgets('tela ${x.name}', skip: only.isNotEmpty && !only.contains(x.name), (t) async {
-      await x.visit(t, await Screens.open(t, sources: x.sources?.call()));
+      await x.visit(t, await Screens.open(t, sources: x.sources?.call(), roles: x.roles));
     });
   }
 }

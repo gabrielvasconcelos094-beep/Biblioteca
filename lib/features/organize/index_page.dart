@@ -10,6 +10,7 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/snapshot.dart';
 import '../books/book_list_page.dart';
+import 'roles_page.dart';
 
 /// Os índices da biblioteca, como as gavetas de fichas.
 enum LibraryIndex {
@@ -95,6 +96,7 @@ class _IndexPageState extends State<IndexPage> {
     final p = context.pal;
     final list = indexEntries(_kind, s, lastFirst: store.authorLastFirst);
     if (_alpha) list.sort((a, b) => fold(a.name).compareTo(fold(b.name)));
+    final mixed = _kind == LibraryIndex.authors ? uncheckedAuthors(store).length : 0;
     return Scaffold(
       appBar: AppBar(
         title: Text(_kind.label),
@@ -122,6 +124,7 @@ class _IndexPageState extends State<IndexPage> {
               ),
           ]),
         ),
+        if (mixed > 0) Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 8), child: RolesInvite(mixed)),
         Expanded(
           child: list.isEmpty
               ? EmptyState(

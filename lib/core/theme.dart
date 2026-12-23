@@ -29,6 +29,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final String note;
   final bool dark;
   final Color primary, primaryDark, primaryLight, secondary, background, card, text, muted;
+
+  /// Cor dos cabeçalhos, quando não é a [primary].
+  final Color? band;
   const AppPalette({
     required this.id,
     required this.name,
@@ -42,7 +45,10 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.card,
     required this.text,
     required this.muted,
+    this.band,
   });
+
+  Color get header => band ?? primary;
 
   /// Texto e ícones sobre [primary] (cabeçalhos, botões, aba ativa).
   Color get onPrimary => Colors.white;
@@ -75,6 +81,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       card: l(card, other.card),
       text: l(text, other.text),
       muted: l(muted, other.muted),
+      band: l(header, other.header),
     );
   }
 }
@@ -172,6 +179,7 @@ const kPalettes = <AppPalette>[
     primary: Color(0xFF3C78B4), primaryDark: Color(0xFF2D5D8C), primaryLight: Color(0xFF7FB2E5),
     secondary: Color(0xFFF3C11D), background: Color(0xFF000000), card: Color(0xFF121316),
     text: Color(0xFFF2F2F2), muted: Color(0xFF9A9A9A),
+    band: Color(0xFF0F1D2A), // um cabeçalho azul aceso desmentiria o nome
   ),
 ];
 
@@ -257,7 +265,7 @@ ThemeData buildTheme([AppPalette? palette, bool serifTitles = true]) {
     canvasColor: p.background,
     iconTheme: IconThemeData(color: p.text),
     appBarTheme: AppBarTheme(
-      backgroundColor: p.primary,
+      backgroundColor: p.header,
       foregroundColor: p.onPrimary,
       elevation: 0,
       scrolledUnderElevation: 0,

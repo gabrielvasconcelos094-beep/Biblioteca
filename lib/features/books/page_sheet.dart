@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/prefs.dart';
+import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/undo.dart';
 import '../../core/widgets.dart';
@@ -200,9 +201,9 @@ class _PageSheetState extends State<PageSheet> {
           const SizedBox(height: 4),
           Text(
             overshoot
-                ? 'O livro tem $total páginas'
+                ? 'O livro tem ${thousands(total)} páginas'
                 : [
-                    if (total != null) _percent ? 'página $_page de $total' : 'de $total páginas (${(_page * 100 / total).round()}%)',
+                    if (total != null) _percent ? 'página $_page de $total' : 'de ${thousands(total)} páginas (${(_page * 100 / total).round()}%)',
                     if (diff > 0) '$diff ${diff == 1 ? 'nova' : 'novas'}' else if (diff < 0) 'volta ${-diff}',
                   ].join(', '),
             textAlign: TextAlign.center,

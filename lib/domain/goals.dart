@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../core/text.dart';
 import 'snapshot.dart';
 import 'stats.dart';
 
@@ -245,7 +246,7 @@ List<GoalSuggestion> suggestGoals(Snapshot s, Map<String, String> st, int target
 
   if (prevGoal != null) add('Repetir a meta', 'a mesma de $prev', prevGoal);
   if (pace != null) {
-    add(f >= 1 ? 'O que você leu' : 'No seu ritmo', f >= 1 ? '$prevDone livros em $prev' : 'cerca de $pace até o fim de $prev', pace);
+    add(f >= 1 ? 'O que você leu' : 'No seu ritmo', f >= 1 ? '${plural(prevDone, 'livro', 'livros')} em $prev' : 'cerca de $pace até o fim de $prev', pace);
   }
   if (avg != null) add('Sua média', 'dos últimos ${past.length} anos', avg);
   final base = [prevGoal ?? 0, pace ?? 0, avg ?? 0].reduce(math.max);
@@ -290,7 +291,7 @@ class PacePlan {
   /// "1 livro a cada 15 dias", "1 livro a cada 3 semanas"…
   String get everyText {
     final d = daysPerBook;
-    if (d <= 1.2) return '${(1 / d).toStringAsFixed(1).replaceAll('.', ',').replaceAll(',0', '')} livro por dia';
+    if (d < 1.5) return '${(1 / d).toStringAsFixed(1).replaceAll('.', ',').replaceAll(',0', '')} ${d > .52 ? 'livro' : 'livros'} por dia';
     if (d < 14) return '1 livro a cada ${d.round()} dias';
     if (d < 60) return '1 livro a cada ${(d / 7).round()} semanas';
     return '1 livro a cada ${(d / 30.4).round()} meses';

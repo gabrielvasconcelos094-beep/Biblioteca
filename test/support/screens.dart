@@ -84,7 +84,7 @@ class Screens {
   Screens._(this.db, this.store, this.covers, this.dir, this.ids, this.flow, this.camera);
 
   static Future<Screens> open(WidgetTester t,
-      {bool sample = true, List<BookMetadataProvider>? sources, Size size = const Size(1080, 2400), double ratio = 2.75}) async {
+      {bool sample = true, List<BookMetadataProvider>? sources, AuthorRoles? roles, Size size = const Size(1080, 2400), double ratio = 2.75}) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = ratio;
     addTearDown(t.view.reset);
@@ -101,7 +101,7 @@ class Screens {
       final from = sources ?? const [_Offline()];
       final flow = AddBookFlow(
           repo: BookRepository(db),
-          orchestrator: LookupOrchestrator(from, priority: [for (final p in from) p.id]),
+          orchestrator: LookupOrchestrator(from, priority: [for (final p in from) p.id], roles: roles),
           covers: covers,
           autoRetry: const []);
       return Screens._(db, store, covers, dir, ids, flow, FakeCamera.install());

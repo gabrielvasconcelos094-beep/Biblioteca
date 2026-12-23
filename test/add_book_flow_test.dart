@@ -248,6 +248,22 @@ void main() {
     expect(f.state.sources.keys, isNot(contains(AuthorRoles.providerId)), reason: 'não é uma fonte para mostrar');
   });
 
+  test('salvo antes de saber quem traduziu: o nome sai dos autores quando a resposta chega', () async {
+    Future<BookRow> late({Set<String> edited = const {}}) async {
+      final id = await repo.insert(BookDraft(
+          isbn13: null, title: '1984', authors: const ['George Orwell', 'Heloisa Jahn'], userEditedFields: edited, status: MetadataStatus.partial));
+      await repo.applyLateMetadata((await repo.byId(id))!,
+          BookMetadata.from('google_feed', isbn, title: '1984', authors: const ['George Orwell'], translators: const ['Heloisa Jahn']));
+      return (await repo.byId(id))!;
+    }
+
+    final row = await late();
+    expect(BookRepository.decodeList(row.authors), ['George Orwell']);
+    expect(BookRepository.decodeList(row.translators), ['Heloisa Jahn']);
+    // A lista que a pessoa escreveu fica como ela deixou.
+    expect(BookRepository.decodeList((await late(edited: {'authors'})).authors), ['George Orwell', 'Heloisa Jahn']);
+  });
+
   test('pendente sem resposta continua pendente (backoff), não some', () async {
     provider.handler = (_) => const ProviderNetworkError('p1', 'x');
     await flow.saveWithIsbnOnly(isbn);

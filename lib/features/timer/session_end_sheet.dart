@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/prefs.dart';
-import '../../core/text.dart' show plural;
+import '../../core/text.dart' show plural, thousands;
 import '../../core/theme.dart';
 import '../../core/undo.dart';
 import '../../core/widgets.dart';
@@ -166,7 +166,7 @@ class _EndSheetState extends State<_EndSheet> {
           const SizedBox(height: 6),
           Text(
             over
-                ? 'O livro tem $total páginas'
+                ? 'O livro tem ${thousands(total)} páginas'
                 : n < 0
                     ? 'Antes da página em que começou'
                     : [

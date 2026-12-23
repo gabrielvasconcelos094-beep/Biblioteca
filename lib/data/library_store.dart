@@ -625,6 +625,35 @@ class LibraryStore extends ChangeNotifier {
         });
   }
 
+  /// Tira nomes da lista de autores e os põe na de tradução. A pessoa confirmou
+  /// cada um, então as consultas não mexem mais nesses campos.
+  Future<Undo> moveToTranslators(Map<int, List<String>> names) async {
+    final before = [for (final b in await db.select(db.books).get()) if (names.containsKey(b.id)) b];
+    await db.transaction(() async {
+      for (final b in before) {
+        final moved = names[b.id]!;
+        final writers = [for (final a in BookRepository.decodeList(b.authors)) if (!moved.contains(a)) a];
+        if (writers.isEmpty) continue; // livro sem ninguém que o tenha escrito, não
+        final edited = {...BookRepository.decodeList(b.userEditedFields), 'authors', 'translators'};
+        await (db.update(db.books)..where((x) => x.id.equals(b.id))).write(BooksCompanion(
+          authors: Value(jsonEncode(writers)),
+          translators: Value(jsonEncode({...BookRepository.decodeList(b.translators), ...moved}.toList())),
+          userEditedFields: Value(jsonEncode(edited.toList()..sort())),
+          updatedAt: Value(DateTime.now()),
+        ));
+      }
+    });
+    return () => db.transaction(() async {
+          for (final b in before) {
+            await (db.update(db.books)..where((x) => x.id.equals(b.id))).write(BooksCompanion(
+              authors: Value(b.authors),
+              translators: Value(b.translators),
+              userEditedFields: Value(b.userEditedFields),
+            ));
+          }
+        });
+  }
+
   Future<void> setBookCollections(int bookId, Set<int> ids) => db.transaction(() async {
         await (db.delete(db.collectionBooks)..where((c) => c.bookId.equals(bookId))).go();
         for (final id in ids) {

@@ -161,7 +161,7 @@ class _DataSourcesPageState extends State<DataSourcesPage> {
             ? 'Nenhuma respondeu. Confira a internet do aparelho.'
             : ok == asked
                 ? 'Todas estão respondendo.'
-                : '$ok de $asked estão respondendo.';
+                : '$ok de $asked ${ok == 1 ? 'está' : 'estão'} respondendo.';
     return Scaffold(
       appBar: AppBar(title: const Text('Fontes de dados')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [

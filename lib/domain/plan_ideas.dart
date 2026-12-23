@@ -5,6 +5,7 @@ import 'goals.dart';
 import 'reading_plan.dart';
 import 'series.dart';
 import 'snapshot.dart';
+import '../core/text.dart';
 
 /// Um livro que faz sentido pôr na meta, e por quê.
 typedef PlanIdea = ({BookRow book, String why});
@@ -32,7 +33,7 @@ List<PlanIdea> planIdeas(Snapshot s, {required int year, required List<int> chos
     final st = s.statusOf(b);
     if (st == BookStatus.reading || st == BookStatus.paused) {
       final left = (b.pageCount ?? 0) - s.currentPage(b);
-      return (100, left > 0 ? 'Já começado, faltam $left páginas' : 'Já começado');
+      return (100, left > 0 ? 'Já começado, ${left == 1 ? 'falta' : 'faltam'} ${plural(left, 'página', 'páginas')}' : 'Já começado');
     }
     if (behind.contains(b.id)) return (90, 'Ficou da lista de ${year - 1}');
     if (next[b.id] case final name?) return (80, 'O próximo de $name');
@@ -46,8 +47,8 @@ List<PlanIdea> planIdeas(Snapshot s, {required int year, required List<int> chos
       return (10 + math.min(28, months / 2), months >= 24 ? 'Espera na estante há ${months ~/ 12} anos' : 'Espera na estante há $months meses');
     }
     final pages = b.pageCount ?? 0;
-    if (pages > 0 && pages <= 180) return (14, 'Curto, $pages páginas');
-    if (pages >= 600) return (8, 'Um calhamaço de $pages páginas');
+    if (pages > 0 && pages <= 180) return (14, 'Curto, ${plural(pages, 'página', 'páginas')}');
+    if (pages >= 600) return (8, 'Um calhamaço de ${thousands(pages)} páginas');
     return (st == BookStatus.wishlist ? 5 : 6, st == BookStatus.wishlist ? 'Da lista de desejos' : 'Já está na estante');
   }
 
