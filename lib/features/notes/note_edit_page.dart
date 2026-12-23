@@ -210,8 +210,8 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
     final question = _kind == 'question';
     Widget field(TextEditingController c, String hint, {int lines = 5, FocusNode? focus}) => Spelled(
           text: c,
-          // Um trecho está no idioma do livro; o que a pessoa escreve, no dela.
-          language: _kind == 'quote' ? book?.languageCode : null,
+          // Um trecho costuma estar no idioma do livro; o que a pessoa escreve, no dela.
+          languages: _kind == 'quote' ? [?book?.languageCode, null] : [null, ?book?.languageCode],
           builder: (context, spelling) => TextField(
             controller: c,
             focusNode: focus,

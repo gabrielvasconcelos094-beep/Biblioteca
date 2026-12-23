@@ -51,6 +51,13 @@ android {
             // Chave própria do projeto (android/key.properties, fora do git).
             // Sem key.properties o build release falha de propósito: nunca assinar com debug.
             signingConfig = signingConfigs.getByName("release")
+            // Só os processadores pedidos em --target-platform. Sem isto, as
+            // bibliotecas dos plugins vêm também para x86_64, que é de emulador.
+            val abis = mapOf("android-arm" to "armeabi-v7a", "android-arm64" to "arm64-v8a", "android-x64" to "x86_64")
+            (findProperty("target-platform") as String?)?.split(",")?.mapNotNull(abis::get)?.let {
+                ndk.abiFilters.clear()
+                ndk.abiFilters += it
+            }
         }
     }
 }

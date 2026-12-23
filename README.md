@@ -12,7 +12,7 @@ Funciona sem conta, sem anúncio e sem servidor próprio. A internet só é usad
 | **Plano do ano** | **Números** | **Retrospectiva** |
 | ![Plano do ano](docs/capturas/plano.png) | ![Números](docs/capturas/numeros.png) | ![Retrospectiva](docs/capturas/retrospectiva.png) |
 
-*As capturas usam uma biblioteca inventada, com clássicos em domínio público.*
+*As capturas usam uma biblioteca de exemplo, com leituras inventadas e capas desenhadas pelo próprio app.*
 
 ## O que ele faz
 
@@ -49,7 +49,7 @@ flutter pub get
 dart run build_runner build --force-jit --delete-conflicting-outputs   # gera app_database.g.dart
 flutter analyze && flutter test
 (cd packages/isbn_core && dart test) && (cd packages/book_lookup && dart test)
-flutter build apk --release   # exige android/key.properties, fora do git, apontando para a sua keystore
+flutter build apk --release --target-platform android-arm,android-arm64   # exige android/key.properties, fora do git, apontando para a sua keystore
 ```
 
 `VISUAL=1 VISUAL_DIR=/tmp/telas flutter test test/tour_test.dart --update-goldens` desenha todas as telas em PNG.

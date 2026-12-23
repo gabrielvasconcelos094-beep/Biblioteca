@@ -95,23 +95,29 @@ void main() {
         final language = call.arguments['language'] as String, text = call.arguments['text'] as String;
         asked.add((language, text));
         await hold?.future;
-        final odd = {'en': 'genrall', 'fr': 'chatt'}[language];
-        if (odd == null) return null;
+        // O que cada um conhece; o resto ele estranha.
+        final known = {'en': 'it was the snow general', 'fr': 'le chat est la neige', 'pt-BR': 'a neve era geral'}[language]?.split(' ');
+        if (known == null) return null;
         return [
-          if (text.contains(odd))
-            {'at': text.indexOf(odd), 'length': odd.length, 'words': <String>['${odd}1']},
+          for (final w in RegExp(r'[a-z]+\.?', caseSensitive: false).allMatches(text))
+            if (!known.contains(w[0]!.toLowerCase()))
+              {
+                'at': w.start,
+                'length': w[0]!.length,
+                'words': <String>[known.contains(w[0]!.toLowerCase().replaceAll('.', '')) ? w[0]!.replaceAll('.', '') : 'outra'],
+              },
         ];
       });
     });
     tearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('br.app.biblioteca/device'), null));
 
-    Future<void> show(WidgetTester t, String? language) async {
+    Future<void> show(WidgetTester t, List<String?> languages) async {
       t.platformDispatcher.nativeSpellCheckServiceDefinedTestValue = true;
       addTearDown(t.platformDispatcher.clearNativeSpellCheckServiceDefined);
       await t.pumpWidget(MaterialApp(
         home: Scaffold(
-          body: Spelled(text: note, language: language, builder: (_, spelling) => TextField(controller: note, spellCheckConfiguration: spelling)),
+          body: Spelled(text: note, languages: languages, builder: (_, spelling) => TextField(controller: note, spellCheckConfiguration: spelling)),
         ),
       ));
       await t.pump(const Duration(milliseconds: 600));
@@ -125,31 +131,52 @@ void main() {
 
     testWidgets('confere a nota antiga e o texto da foto, que não vêm do teclado', (t) async {
       note.text = 'It was genrall';
-      await show(t, 'en');
+      await show(t, ['en']);
       expect(marked(t), ['genrall']);
-      note.text = 'It was genrall\nthe genrall snow'; // o que a foto acrescenta
+      note.text = 'It was genrall\nthe snow was genral'; // o que a foto acrescenta
       await t.pump(const Duration(milliseconds: 600));
       await t.pump();
       expect(asked.last, ('en', note.text));
-      expect(marked(t), ['genrall']);
+      expect(marked(t), ['genrall', 'genral']);
     });
 
     testWidgets('trocar o livro troca o idioma, e o que não tem corretor fica sem marcas', (t) async {
-      note.text = 'le chatt genrall';
-      await show(t, 'fr');
+      note.text = 'chatt snow';
+      await show(t, ['fr']);
+      expect(marked(t), ['chatt', 'snow']);
+      await show(t, ['en']);
       expect(marked(t), ['chatt']);
-      await show(t, 'en');
-      expect(marked(t), ['genrall']);
-      await show(t, 'el');
+      await show(t, ['el']);
       expect(marked(t), isEmpty);
-      await show(t, null);
+      await show(t, [null]);
       expect(asked.last.$1, 'en-US', reason: 'sem idioma, vale o do app');
+    });
+
+    testWidgets('o trecho traduzido de um livro estrangeiro não fica todo sublinhado', (t) async {
+      note.text = 'A neve era gerall';
+      await show(t, ['fr', 'pt-BR']);
+      expect([for (final a in asked) a.$1], ['fr', 'pt-BR']);
+      expect(marked(t), ['gerall']);
+      note.text = 'Dit is geen Portugees'; // nem num, nem no outro
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump();
+      expect(marked(t), isEmpty);
+    });
+
+    testWidgets('a pontuação fica fora da palavra', (t) async {
+      note.text = 'It was general. The snow.';
+      await show(t, ['en']);
+      expect(marked(t), isEmpty);
+      note.text = 'It was the genrall.';
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump();
+      expect(marked(t), ['genrall']);
     });
 
     testWidgets('uma pergunta por vez: digitando rápido, só a última espera', (t) async {
       hold = Completer();
-      await show(t, 'en');
-      for (final x in ['a', 'a g', 'a genrall']) {
+      await show(t, ['en']);
+      for (final x in ['a', 'a g', 'was genrall']) {
         await t.enterText(find.byType(TextField), x);
       }
       expect(asked, [('en', 'a')]);
@@ -157,7 +184,7 @@ void main() {
       hold = null;
       await t.pump();
       await t.pump();
-      expect(asked, [('en', 'a'), ('en', 'a genrall')]);
+      expect(asked, [('en', 'a'), ('en', 'was genrall')]);
       expect(marked(t), ['genrall']);
       await t.pump(const Duration(seconds: 7)); // o limite de espera das perguntas
       expect(asked, hasLength(2), reason: 'não pergunta de novo o que já sabe');
@@ -167,7 +194,7 @@ void main() {
       note.text = 'genrall';
       await t.pumpWidget(MaterialApp(
         home: Scaffold(
-          body: Spelled(text: note, language: 'en', builder: (_, spelling) => TextField(controller: note, spellCheckConfiguration: spelling)),
+          body: Spelled(text: note, languages: const ['en'], builder: (_, spelling) => TextField(controller: note, spellCheckConfiguration: spelling)),
         ),
       ));
       await t.pump(const Duration(seconds: 1));

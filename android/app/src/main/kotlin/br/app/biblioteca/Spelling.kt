@@ -45,7 +45,9 @@ class Spelling(context: Context) {
         fun ask(text: String, result: MethodChannel.Result) {
             if (checker == null) return result.success(null)
             waiting.addLast(result)
-            checker.getSentenceSuggestions(arrayOf(TextInfo(text)), 3)
+            // O espaço: sem nada depois, ele toma o ponto final por parte da última
+            // palavra e estranha "livre.".
+            checker.getSentenceSuggestions(arrayOf(TextInfo("$text ")), 3)
         }
 
         fun close() {
