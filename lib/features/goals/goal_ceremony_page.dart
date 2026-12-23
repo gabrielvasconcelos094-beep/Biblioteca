@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -238,19 +239,30 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
   Widget _scroll(List<Widget> children, {Widget? bottom}) => Column(
     children: [
       Expanded(
-        child: ListView(padding: const EdgeInsets.fromLTRB(24, 18, 24, 24), children: children),
+        // O que continua abaixo se apaga antes do botão, em vez de parecer cortado.
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (r) => LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: const [Colors.black, Colors.black, Colors.transparent],
+            stops: [0, bottom == null ? 1 : (1 - 28 / math.max(r.height, 56)), 1],
+          ).createShader(r),
+          child: ListView(padding: const EdgeInsets.fromLTRB(24, 18, 24, 32), children: children),
+        ),
       ),
-      if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 20), child: bottom),
+      if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(24, 4, 24, 20), child: bottom),
     ],
   );
 
-  Widget _primary(String label, VoidCallback onTap) => SizedBox(
+  /// O botão do passo; [quiet] quando seguir adiante não é o que o passo propõe.
+  Widget _primary(String label, VoidCallback onTap, {bool quiet = false}) => SizedBox(
     width: double.infinity,
     height: 56,
     child: FilledButton(
       style: FilledButton.styleFrom(
-        backgroundColor: GoalColors.gold,
-        foregroundColor: GoalColors.ink,
+        backgroundColor: quiet ? Colors.white.withValues(alpha: .12) : GoalColors.gold,
+        foregroundColor: quiet ? Colors.white : GoalColors.ink,
         textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 17, fontWeight: FontWeight.w800),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       ),
@@ -588,7 +600,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
           if (!_langOn) _langBooks = (_books ~/ 4).clamp(1, _books);
         });
         _go(3);
-      }),
+      }, quiet: _list.isEmpty),
     );
   }
 

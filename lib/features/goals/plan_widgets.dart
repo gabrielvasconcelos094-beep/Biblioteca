@@ -112,6 +112,16 @@ class _PlanListEditorState extends State<PlanListEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _DarkButton(icon: Icons.playlist_add_check, label: 'Escolher da biblioteca', filled: true, onTap: _pick),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: _DarkButton(icon: Icons.travel_explore, label: 'Buscar pelo nome', onTap: _search)),
+            const SizedBox(width: 10),
+            Expanded(child: _DarkButton(icon: Icons.qr_code_scanner, label: 'Ler ISBN', onTap: _scan)),
+          ],
+        ),
+        const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           decoration: BoxDecoration(color: Colors.white.withValues(alpha: .09), borderRadius: BorderRadius.circular(18)),
@@ -158,16 +168,6 @@ class _PlanListEditorState extends State<PlanListEditor> {
               if (sum.vsLastYear != null) ...[const SizedBox(height: 10), _Realism(ratio: sum.vsLastYear!, prevYear: year - 1)],
             ],
           ),
-        ),
-        const SizedBox(height: 14),
-        _DarkButton(icon: Icons.playlist_add_check, label: 'Escolher da biblioteca', filled: true, onTap: _pick),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(child: _DarkButton(icon: Icons.travel_explore, label: 'Buscar pelo nome', onTap: _search)),
-            const SizedBox(width: 10),
-            Expanded(child: _DarkButton(icon: Icons.qr_code_scanner, label: 'Ler ISBN', onTap: _scan)),
-          ],
         ),
         if (live.isNotEmpty) ...[
           const SizedBox(height: 20),
