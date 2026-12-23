@@ -149,6 +149,8 @@ class _RandomDrawPageState extends State<RandomDrawPage> with SingleTickerProvid
     _row.removeWhere((id) => !pool.any((b) => b.id == id));
     if (_row.isEmpty) _fill(pool);
     final b = _picked == null ? null : s.book(_picked!);
+    // Poucos livros ficam no meio da prateleira, e não encostados num canto.
+    final free = MediaQuery.sizeOf(context).width - _row.fold(0.0, (a, id) => a + _width(s, id));
     return Scaffold(
       appBar: AppBar(title: const Text('Sortear')),
       body: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
@@ -190,7 +192,7 @@ class _RandomDrawPageState extends State<RandomDrawPage> with SingleTickerProvid
                   builder: (context, _) => ListView.builder(
                     controller: _scroll,
                     scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: _side),
+                    padding: EdgeInsets.symmetric(horizontal: math.max(_side, free / 2)),
                     itemCount: _row.length,
                     itemBuilder: (_, i) {
                       final x = s.book(_row[i]);

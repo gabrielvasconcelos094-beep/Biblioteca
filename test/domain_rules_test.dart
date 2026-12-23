@@ -1,0 +1,327 @@
+// Regras puras: busca e ordem da biblioteca, velocidade, previsão, arrumação da
+// prateleira, histórico do livro, retrospectiva, avisos e cronômetro.
+import 'package:biblioteca/data/app_database.dart';
+import 'package:biblioteca/domain/book_history.dart';
+import 'package:biblioteca/domain/days.dart';
+import 'package:biblioteca/domain/library_query.dart';
+import 'package:biblioteca/domain/reading_pace.dart';
+import 'package:biblioteca/domain/rewind.dart';
+import 'package:biblioteca/domain/shelf_names.dart';
+import 'package:biblioteca/domain/shelf_order.dart';
+import 'package:biblioteca/domain/snapshot.dart';
+import 'package:biblioteca/features/timer/timer_state.dart';
+import 'package:biblioteca/services/notifications.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+BookRow book(int id, String title,
+        {String authors = '["A"]',
+        String? lang = 'pt',
+        String? isbn,
+        int? pages,
+        int? year,
+        double? rating,
+        String? series,
+        double? n,
+        int? color,
+        String? original,
+        String translators = '[]',
+        String acquisition = 'owned',
+        bool wishlist = false,
+        DateTime? due,
+        DateTime? created}) =>
+    BookRow(
+        id: id,
+        title: title,
+        authors: authors,
+        languageCode: lang,
+        isbn13: isbn,
+        pageCount: pages,
+        publishedYear: year,
+        rating: rating,
+        seriesName: series,
+        seriesIndex: n,
+        coverColor: color,
+        originalLanguage: original,
+        translators: translators,
+        acquisition: acquisition,
+        wishlist: wishlist,
+        dueAt: due,
+        metadataStatus: 'manual',
+        userEditedFields: '[]',
+        createdAt: created ?? DateTime(2026, 1, id),
+        updatedAt: DateTime(2026));
+
+ReadRow read(int id, int bookId, String status, DateTime from, {DateTime? to, int page = 0}) =>
+    ReadRow(id: id, bookId: bookId, status: status, startedAt: from, finishedAt: to, currentPage: page);
+
+SessionRow session(int id, int readId, int bookId, DateTime at, int seconds, int from, int to) =>
+    SessionRow(id: id, readId: readId, bookId: bookId, startedAt: at, seconds: seconds, startPage: from, endPage: to);
+
+NoteRow note(int id, int bookId, String body, DateTime at, {String kind = 'quote', bool liked = false}) =>
+    NoteRow(id: id, bookId: bookId, kind: kind, body: body, liked: liked, createdAt: at, reviewLevel: 0);
+
+List<String> titles(Iterable<BookRow> l) => [for (final b in l) b.title];
+
+void main() {
+  group('busca', () {
+    final b = book(1, 'Memórias Póstumas de Brás Cubas', authors: '["Machado de Assis"]', isbn: '9788535914849');
+    final s = Snapshot(books: [b]);
+    bool hit(String q) => LibraryQuery.matchesText(s, b, q);
+
+    test('palavras em qualquer ordem, sem acento', () {
+      expect(hit('assis bras'), isTrue);
+      expect(hit('  MEMORIAS  '), isTrue);
+      expect(hit('assis cortiço'), isFalse);
+      expect(hit(''), isTrue);
+    });
+
+    test('ISBN de 13, de 10 e um pedaço dele', () {
+      expect(hit('978-85-359-1484-9'), isTrue);
+      expect(hit('ISBN 9788535914849'), isTrue);
+      expect(hit('14849'), isTrue);
+      expect(hit('8535914846'), isTrue, reason: 'o livro antigo traz o ISBN de 10 dígitos');
+      expect(hit('85-359-1484-6'), isTrue);
+      expect(hit('8535914853'), isFalse);
+      expect(hit('1484'), isFalse, reason: 'pedaço curto demais casaria com qualquer coisa');
+      final x = book(2, 'Outro', isbn: '9780306406157');
+      expect(LibraryQuery.matchesText(Snapshot(books: [x]), x, '030640615X'), isTrue);
+    });
+  });
+
+  group('lista da biblioteca', () {
+    final s = Snapshot(books: [
+      book(1, 'O Cortiço', authors: '["Aluísio Azevedo"]', rating: 4.5),
+      book(2, 'The Waves', authors: '["Virginia Woolf"]', lang: 'en', rating: 3),
+      book(3, 'Água Viva', authors: '["Clarice Lispector"]'),
+      book(4, '1984', authors: '["George Orwell"]', original: 'en'),
+      book(5, 'Ulysses', authors: '["James Joyce"]', wishlist: true),
+    ], reads: [
+      read(1, 1, 'done', DateTime(2024, 3, 1), to: DateTime(2024, 4, 1)),
+      read(2, 2, 'done', DateTime(2026, 3, 1), to: DateTime(2026, 4, 1)),
+      read(3, 3, 'reading', DateTime(2026, 5, 1)),
+    ]);
+
+    test('título: sem o artigo do idioma, números no "#"', () {
+      final l = const LibraryQuery(sort: LibrarySort.title, desc: false).sections(s, s.books);
+      expect([for (final x in l) '${x.title}: ${titles(x.books).join(', ')}'],
+          ['#: 1984', 'A: Água Viva', 'C: O Cortiço', 'U: Ulysses', 'W: The Waves']);
+    });
+
+    test('desejo não se mistura à biblioteca, mas aparece quando é procurado', () {
+      const q = LibraryQuery(ownedFirst: true);
+      expect(titles(q.run(s, s.books)), isNot(contains('Ulysses')));
+      expect(titles(const LibraryQuery(ownedFirst: true, text: 'joyce').run(s, s.books)), ['Ulysses']);
+      expect(titles(const LibraryQuery(ownedFirst: true, picked: {Facet.status: {'wishlist'}}).run(s, s.books)), ['Ulysses']);
+      expect([for (final o in q.options(Facet.status, s, s.books)) (o.key, o.count)],
+          [('reading', 1), ('notStarted', 1), ('done', 2), ('wishlist', 1)], reason: 'a opção mostra que há desejos escondidos');
+    });
+
+    test('dentro de um critério as opções somam; entre critérios, restringem', () {
+      final both = LibraryQuery(picked: const {Facet.language: {'pt', 'en'}, Facet.status: {'done'}}).run(s, s.books);
+      expect(titles(both)..sort(), ['O Cortiço', 'The Waves']);
+      const q = LibraryQuery(picked: {Facet.language: {'en'}, Facet.rating: {'4'}});
+      expect(q.run(s, s.books), isEmpty);
+      final rating = q.options(Facet.rating, s, s.books);
+      expect(rating.firstWhere((o) => o.key == '4').count, 0, reason: 'o que está marcado continua à vista');
+      expect(rating.firstWhere((o) => o.key == '3').count, 1);
+    });
+
+    test('quem não tem o dado fica no fim, nos dois sentidos', () {
+      for (final desc in [true, false]) {
+        final l = LibraryQuery(sort: LibrarySort.rating, desc: desc).sections(s, s.books);
+        expect(l.last.title, 'Sem nota');
+        expect([for (final x in l.take(2)) x.title], desc ? ['4,5 estrelas', '3 estrelas'] : ['3 estrelas', '4,5 estrelas']);
+        final r = LibraryQuery(sort: LibrarySort.read, desc: desc).sections(s, s.books);
+        expect(r.last.title, 'Ainda não lidos');
+        expect([for (final x in r) x.title].take(2), desc ? ['2026', '2024'] : ['2024', '2026']);
+      }
+    });
+
+    test('autor pelo sobrenome só quando pedido', () {
+      final first = const LibraryQuery(sort: LibrarySort.author, desc: false).run(s, s.books);
+      final last = const LibraryQuery(sort: LibrarySort.author, desc: false, authorLastFirst: true).run(s, s.books);
+      expect(titles(first), ['O Cortiço', 'Água Viva', '1984', 'Ulysses', 'The Waves']);
+      expect(titles(last), ['O Cortiço', 'Ulysses', 'Água Viva', '1984', 'The Waves']);
+    });
+  });
+
+  group('velocidade e previsão', () {
+    final now = DateTime(2026, 6, 20, 21);
+    test('a do livro; senão a do idioma; senão a geral; senão a das configurações', () {
+      final s = Snapshot(books: [
+        book(1, 'Um', pages: 300), book(2, 'Dois', lang: 'de'), book(3, 'Três', lang: 'de'), book(4, 'Quatro', lang: 'fr'),
+      ], sessions: [
+        session(1, 1, 1, DateTime(2026, 6, 1), 3600, 0, 40),
+        session(2, 2, 2, DateTime(2026, 6, 2), 7200, 0, 60),
+        session(3, 1, 1, DateTime(2026, 6, 3), 600, 40, 300), // folheado: não conta
+        session(4, 1, 1, DateTime(2026, 6, 4), 36000, 40, 42), // cronômetro esquecido
+      ]);
+      final own = speedFor(s, s.book(1)!, fallback: 30);
+      expect((own.pagesPerHour, own.basis), (40, SpeedBasis.book));
+      final lang = speedFor(s, s.book(3)!, fallback: 30);
+      expect((lang.pagesPerHour, lang.basis), (30, SpeedBasis.language));
+      final all = speedFor(s, s.book(4)!, fallback: 25);
+      expect((all.pagesPerHour.toStringAsFixed(1), all.basis), ('33.3', SpeedBasis.overall));
+      expect(speedFor(Snapshot(books: [book(1, 'Um')]), book(1, 'Um'), fallback: 25).basis, SpeedBasis.setting);
+      expect(own.secondsFor(20), 1800);
+    });
+
+    test('o término sai do ritmo das últimas duas semanas, contando os dias parados', () {
+      final s = Snapshot(books: [book(1, 'Um', pages: 300)], reads: [
+        read(1, 1, 'reading', DateTime(2026, 5, 1), page: 160),
+      ], sessions: [
+        session(1, 1, 1, DateTime(2026, 5, 2, 20), 3600, 0, 90), // antiga: fora do ritmo
+        session(2, 1, 1, DateTime(2026, 6, 10, 20), 3600, 90, 130),
+        session(3, 1, 1, DateTime(2026, 6, 18, 20), 3600, 130, 160),
+      ]);
+      final b = s.book(1)!;
+      expect(recentPagesPerDay(s, b, now), 5, reason: '70 páginas em 14 dias');
+      expect(finishForecast(s, b, now), addDays(now, 28), reason: 'faltam 140');
+    });
+
+    test('sem ritmo, sem total ou já terminado não há previsão', () {
+      final stale = Snapshot(books: [book(1, 'Um', pages: 300)], reads: [read(1, 1, 'reading', DateTime(2026, 1, 1), page: 90)],
+          sessions: [session(1, 1, 1, DateTime(2026, 1, 2), 3600, 0, 90)]);
+      expect(finishForecast(stale, stale.book(1)!, now), isNull);
+      final noTotal = Snapshot(books: [book(1, 'Um')], reads: [read(1, 1, 'reading', DateTime(2026, 6, 18), page: 30)],
+          sessions: [session(1, 1, 1, DateTime(2026, 6, 19), 3600, 0, 30)]);
+      expect(finishForecast(noTotal, noTotal.book(1)!, now), isNull);
+    });
+  });
+
+  group('arrumar a prateleira', () {
+    test('autor: a série fica junta e na ordem, no meio dos outros livros dele', () {
+      // Com a regra antiga (série entre si, o resto por título) a ordem se
+      // contradizia: Zebra < Abelha < Macaco < Zebra.
+      final books = [
+        book(1, 'Macaco'),
+        book(2, 'Abelha', series: 'Floresta', n: 2),
+        book(3, 'Zebra', series: 'Floresta', n: 1),
+        book(4, 'Casa'),
+        book(5, 'Outro', authors: '["Zé Alves"]'),
+      ];
+      final want = ['Outro', 'Casa', 'Zebra', 'Abelha', 'Macaco'];
+      final s = Snapshot(books: books);
+      for (final order in [books, books.reversed.toList(), [books[2], books[0], books[4], books[1], books[3]]]) {
+        final got = titles(arrangeShelf(s, order, ShelfOrder.author));
+        expect(got.where((t) => t != 'Outro'), want.where((t) => t != 'Outro'));
+        expect(got.indexOf('Outro'), anyOf(0, 4));
+      }
+    });
+
+    test('sobrenome: Júnior e Neto não contam', () {
+      expect(authorKey('Machado de Assis'), 'assis machado de');
+      expect(authorKey('João Silva Neto'), 'silva neto joao');
+      expect(authorKey('Homero'), 'homero');
+      expect(authorKey('José Neto'), 'neto jose', reason: 'só dois nomes: é o sobrenome');
+      expect(authorKey(null).compareTo('zzz'), greaterThan(0));
+    });
+
+    test('cor: claros, arco-íris, escuros e, no fim, os sem capa', () {
+      final s = Snapshot(books: [
+        book(1, 'Sem capa'), book(2, 'Preto', color: 0xFF101010), book(3, 'Azul', color: 0xFF2040D0),
+        book(4, 'Branco', color: 0xFFF8F8F8), book(5, 'Vermelho', color: 0xFFD02020), book(6, 'Verde', color: 0xFF20A040),
+      ]);
+      expect(titles(arrangeShelf(s, s.books, ShelfOrder.color)), ['Branco', 'Vermelho', 'Verde', 'Azul', 'Preto', 'Sem capa']);
+    });
+
+    test('espessura e ano: quem não tem o dado vai para o fim, empate mantém a ordem', () {
+      final s = Snapshot(books: [book(1, 'A', pages: 300), book(2, 'B'), book(3, 'C', pages: 100, year: 1990), book(4, 'D', pages: 300, year: 1980)]);
+      expect(titles(arrangeShelf(s, s.books, ShelfOrder.thickness)), ['C', 'A', 'D', 'B']);
+      expect(titles(arrangeShelf(s, s.books, ShelfOrder.year)), ['D', 'C', 'A', 'B']);
+    });
+
+    test('siglas e rótulos sugeridos não repetem os que existem', () {
+      expect(suggestCode('Sala', []), 'SA');
+      expect(suggestCode('Sala', ['SA', 'SA2']), 'SA3');
+      expect(suggestCode('Quarto do Léo', []), 'QL');
+      expect(suggestCode('São João', []), 'SJ');
+      expect(suggestCode('de', []), '');
+      expect(nextShelfLabel([]), '1');
+      expect(nextShelfLabel(['A1', 'A2']), 'A3');
+      expect(nextShelfLabel(['A3', 'A1', 'A2']), 'A4');
+      expect(nextShelfLabel(['A', 'B']), 'C');
+      expect(nextShelfLabel(['B', 'A']), 'A2');
+      expect(nextShelfLabel(['Alto']), 'Alto2');
+    });
+  });
+
+  group('história do livro e do ano', () {
+    test('do mais recente ao mais antigo; data desconhecida no fim', () {
+      final s = Snapshot(books: [book(1, 'Um', pages: 100)], reads: [
+        read(1, 1, 'done', kUnknownDate, page: 100),
+        read(2, 1, 'done', DateTime(2026, 3, 1), to: DateTime(2026, 3, 10), page: 100),
+        read(3, 1, 'done', DateTime(2026, 5, 9), to: DateTime(2026, 5, 9), page: 100), // só o fim é conhecido
+      ], loans: [
+        LoanRow(id: 1, bookId: 1, person: 'Bia', lentAt: DateTime(2026, 4, 1), returnedAt: DateTime(2026, 4, 20)),
+      ]);
+      final h = bookHistory(s, 1);
+      expect([for (final e in h) e.runtimeType.toString()], ['ReadEnded', 'LoanBack', 'LentOut', 'ReadEnded', 'ReadStarted', 'ReadEnded']);
+      expect((h[0] as ReadEnded).days, 0, reason: 'não se sabe quando começou');
+      expect((h[3] as ReadEnded).days, 10);
+      expect((h[4] as ReadStarted).number, 2, reason: 'a primeira leitura é a de data desconhecida');
+      expect(h.last.at, isNull);
+    });
+
+    test('retrospectiva: mês com mais livros, favoritos, o mais longo e o trecho', () {
+      final long = 'x' * 300;
+      final s = Snapshot(books: [
+        book(1, 'Um', pages: 900, rating: 4), book(2, 'Dois', pages: 200, rating: 5), book(3, 'Três', pages: 150), book(4, 'Quatro', pages: 90),
+      ], reads: [
+        read(1, 1, 'done', DateTime(2026, 1, 1), to: DateTime(2026, 2, 1), page: 900),
+        read(2, 2, 'done', DateTime(2026, 5, 1), to: DateTime(2026, 5, 4), page: 200),
+        read(3, 3, 'done', DateTime(2026, 5, 5), to: DateTime(2026, 5, 20), page: 150),
+        read(4, 4, 'done', DateTime(2026, 7, 1), to: DateTime(2026, 7, 1, 12), page: 90),
+        read(5, 2, 'done', DateTime(2025, 5, 1), to: DateTime(2025, 5, 4), page: 200),
+      ], notes: [
+        note(1, 1, long, DateTime(2026, 3, 1), liked: true),
+        note(2, 1, 'Um trecho que cabe no cartaz.', DateTime(2026, 3, 2)),
+        note(3, 1, 'Outro trecho, este com coração.', DateTime(2026, 3, 1), liked: true),
+        note(4, 1, 'Do ano passado, com coração também.', DateTime(2025, 3, 1), liked: true),
+      ]);
+      final y = yearStory(s, 2026);
+      expect(titles(y.books), ['Um', 'Dois', 'Três', 'Quatro']);
+      expect(y.bestMonth, 5);
+      expect(titles(y.bestMonthBooks), ['Dois', 'Três']);
+      expect(titles(y.favorites), ['Dois'], reason: 'com um 5, o 4 não entra');
+      expect(y.longest?.title, 'Um');
+      expect(y.fastest?.book.title, 'Dois');
+      expect(y.quote?.id, 3);
+      expect(y.notes, 3);
+      expect(yearStory(s, 2020).isEmpty, isTrue);
+    });
+  });
+
+  group('avisos e cronômetro', () {
+    test('o lembrete fala da leitura em curso, e com senha não conta nada', () {
+      final s = Snapshot(books: [book(1, 'Um', pages: 100)], reads: [read(1, 1, 'reading', DateTime(2026, 5, 1), page: 40)]);
+      expect(reminderText(s).$2, 'Você parou na página 40 de Um.');
+      expect(reminderText(s, private: true).$2, isNot(contains('Um.')));
+      expect(reminderText(Snapshot(books: [book(1, 'Um')])).$2, 'Que tal começar Um?');
+      expect(reminderText(Snapshot()).$2, 'Reserve um tempo para um livro hoje.');
+    });
+
+    test('devoluções nos dois sentidos, sem as já resolvidas', () {
+      final due = DateTime(2026, 6, 30);
+      final s = Snapshot(books: [book(1, 'Da biblioteca', due: due), book(2, 'Meu')], loans: [
+        LoanRow(id: 7, bookId: 2, person: 'Bia', lentAt: DateTime(2026, 6, 1), dueAt: due),
+        LoanRow(id: 8, bookId: 2, person: 'Caio', lentAt: DateTime(2026, 1, 1), dueAt: due, returnedAt: DateTime(2026, 2, 1)),
+      ]);
+      final l = returnNotices(s);
+      expect([for (final n in l) (n.bookId, n.due)], [(1, due), (2, due)]);
+      expect(l.last.text, 'Bia combinou de devolver Meu amanhã.');
+      expect({for (final n in l) n.id}, hasLength(2));
+    });
+
+    test('cronômetro: guarda, retoma e não volta no tempo', () {
+      final t0 = DateTime(2026, 6, 1, 20);
+      final t = TimerState(3, t0, 120, t0, 40);
+      expect(t.elapsed(t0.add(const Duration(minutes: 5))), 420);
+      expect(t.elapsed(t0.subtract(const Duration(hours: 1))), 120, reason: 'relógio do aparelho atrasado no meio');
+      final back = TimerState.decode('{"b":3,"s":"2026-06-01T20:00:00.000","a":120,"r":null,"p":40}')!;
+      expect((back.running, back.elapsed(DateTime(2027)), back.startPage), (false, 120, 40));
+      expect(TimerState.decode('lixo'), isNull);
+      expect(TimerState.decode(''), isNull);
+    });
+  });
+}

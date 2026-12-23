@@ -65,7 +65,7 @@ class NotificationService {
       final m = store.reminderMinutes;
       var at = tz.TZDateTime(tz.local, now.year, now.month, now.day, m ~/ 60, m % 60);
       if (!at.isAfter(now)) at = tz.TZDateTime(tz.local, now.year, now.month, now.day + 1, m ~/ 60, m % 60);
-      final (title, body) = reminderText(s);
+      final (title, body) = reminderText(s, private: store.lockEnabled);
       await _plugin.zonedSchedule(
         id: _daily,
         title: title,
@@ -147,8 +147,10 @@ class NotificationService {
   }
 }
 
-/// Texto do lembrete diário: fala do livro em curso, se houver.
-(String, String) reminderText(Snapshot s) {
+/// Texto do lembrete diário: fala do livro em curso, se houver. Com senha no
+/// app ([private]), nada do que se lê aparece fora dele.
+(String, String) reminderText(Snapshot s, {bool private = false}) {
+  if (private) return ('Hora de ler', 'Reserve um tempo para a leitura hoje.');
   final reading = s.withStatus(BookStatus.reading);
   if (reading.isEmpty) {
     final next = s.withStatus(BookStatus.notStarted);
@@ -226,7 +228,7 @@ class NotificationSync {
   void _check() {
     if (!store.loaded) return;
     final plan = [
-      if (store.reminderEnabled) '${store.reminderMinutes} ${reminderText(store.snap)}',
+      if (store.reminderEnabled) '${store.reminderMinutes} ${reminderText(store.snap, private: store.lockEnabled)}',
       if (store.returnNoticeEnabled)
         for (final n in returnNotices(store.snap)) '${n.id} ${n.due} ${n.text}',
       for (final n in reviewNotices(store, DateTime.now())) '${n.at} ${n.title} ${n.body}',

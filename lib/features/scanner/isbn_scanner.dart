@@ -290,7 +290,7 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
         _flash(rejectMessage(reason));
       case ScanAmbiguous(:final isbns):
         _log.add('ambiguous', {'isbns': isbns.map((e) => e.value).toList()});
-        _flash('Mais de um código no quadro — enquadre só um livro.');
+        _flash('Há mais de um código no quadro. Enquadre só um livro.');
       case ScanAccepted(:final isbn):
         _onAccepted(isbn, now);
     }

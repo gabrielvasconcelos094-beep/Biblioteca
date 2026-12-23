@@ -212,7 +212,8 @@ class _SeriesStripState extends State<SeriesStrip> {
                     width: _w,
                     height: h,
                     child: Stack(clipBehavior: Clip.none, children: [
-                      Opacity(opacity: status == BookStatus.wishlist ? .45 : 1, child: CoverImage(b, width: _w, radius: 5)),
+                      Opacity(opacity: status == BookStatus.wishlist ? .5 : 1, child: CoverImage(b, width: _w, radius: 5)),
+                      if (status == BookStatus.wishlist) const Positioned(right: -4, top: -4, child: _Wished()),
                       if (status == BookStatus.done) const Positioned(right: -4, top: -4, child: _Read()),
                       if (status == BookStatus.reading || status == BookStatus.paused)
                         Positioned(
@@ -236,6 +237,21 @@ class _SeriesStripState extends State<SeriesStrip> {
           );
         },
       ),
+    );
+  }
+}
+
+/// Ainda não é meu: está na lista de desejos.
+class _Wished extends StatelessWidget {
+  const _Wished();
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Container(
+      width: 21,
+      height: 21,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: p.card, border: Border.all(color: p.muted.withValues(alpha: .5))),
+      child: Icon(Icons.favorite, size: 12, color: p.dark ? p.primaryLight : p.primary),
     );
   }
 }

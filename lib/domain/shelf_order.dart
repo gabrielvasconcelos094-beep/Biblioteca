@@ -33,13 +33,18 @@ String authorKey(String? name) {
 List<BookRow> arrangeShelf(Snapshot s, List<BookRow> books, ShelfOrder by) {
   String author(BookRow b) => authorKey(s.authorsOf(b).firstOrNull);
   String title(BookRow b) => sortTitle(b.title, b.languageCode);
+  // Os volumes de uma série ficam juntos e na ordem, no lugar do nome dela entre
+  // os títulos do autor.
+  String place(BookRow b) {
+    final n = b.seriesName?.trim() ?? '';
+    return n.isEmpty ? title(b) : sortTitle(n, b.languageCode);
+  }
+
   int byAuthor(BookRow a, BookRow b) {
-    final c = author(a).compareTo(author(b));
-    if (c != 0) return c;
-    if (a.seriesName != null && a.seriesName == b.seriesName) {
-      return (a.seriesIndex ?? 1e9).compareTo(b.seriesIndex ?? 1e9);
-    }
-    return title(a).compareTo(title(b));
+    var c = author(a).compareTo(author(b));
+    if (c == 0) c = place(a).compareTo(place(b));
+    if (c == 0) c = (a.seriesIndex ?? 1e9).compareTo(b.seriesIndex ?? 1e9);
+    return c != 0 ? c : title(a).compareTo(title(b));
   }
 
   // A série fica onde ficaria o seu autor.

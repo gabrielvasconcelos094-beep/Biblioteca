@@ -315,7 +315,7 @@ class _Candidate extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: p.text)),
-            Text(small ? '${c.width}×${c.height} · pequena' : '${c.width}×${c.height}',
+            Text(small ? '${c.width}×${c.height}, pequena' : '${c.width}×${c.height}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 10.5, color: small ? const Color(0xFFB26A00) : p.muted)),
@@ -349,7 +349,7 @@ class _LinkDialogState extends State<_LinkDialog> {
           keyboardType: TextInputType.url,
           decoration: InputDecoration(
             hintText: 'https://…',
-            helperText: 'Toque e segure a imagem no navegador › Copiar endereço',
+            helperText: 'No navegador, toque e segure a imagem e copie o endereço dela',
             helperMaxLines: 2,
             suffixIcon: IconButton(
               tooltip: 'Colar',

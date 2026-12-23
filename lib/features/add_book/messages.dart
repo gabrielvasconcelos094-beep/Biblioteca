@@ -9,7 +9,7 @@ String rejectMessage(RejectReason r) => switch (r) {
       RejectReason.notEan13 => 'Isto não parece um código de barras de livro.',
       RejectReason.wrongLength => 'O ISBN deve ter 10 ou 13 dígitos.',
       RejectReason.badChecksum =>
-        'Dígito verificador inválido — leia de novo ou confira a digitação.',
+        'O número não confere. Leia de novo ou confira a digitação.',
       RejectReason.notBookland => 'Este código não é de um livro (não começa com 978/979).',
       RejectReason.issn => 'Código de revista/periódico (ISSN), não de livro.',
       RejectReason.ismn => 'Código de partitura musical (ISMN), não de livro.',

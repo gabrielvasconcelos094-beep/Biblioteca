@@ -208,6 +208,61 @@ void main() {
     await s.close(t);
   });
 
+  testWidgets('ficha: marca, cria tag e coleção na mesma folha, e dá para desfazer', (t) async {
+    final s = await Screens.open(t);
+    final id = s.ids['Dom Casmurro']!;
+    final before = s.store.snap.tagNamesOf(id).toSet(), cols = s.store.snap.collectionIdsOf(id).toSet();
+    await s.show(t, BookDetailPage(bookId: id));
+    final open = find.byWidgetPredicate((w) => w is ActionChip && w.avatar is Icon && (w.avatar! as Icon).icon == Icons.add);
+    await t.scrollUntilVisible(open, 300, scrollable: find.byType(Scrollable).first);
+    await s.settle(t, 6);
+    await t.ensureVisible(open);
+    await t.pump();
+    await t.tap(open);
+    await s.settle(t, 4);
+    await t.enterText(find.widgetWithText(TextField, 'Nova tag'), ' #Relido ');
+    await t.tap(find.byTooltip('Pôr esta tag'));
+    await t.pump();
+    expect(t.widget<FilterChip>(find.widgetWithText(FilterChip, 'Relido')).selected, isTrue);
+    // a mesma tag escrita de outro jeito marca a que existe, sem criar outra
+    await t.enterText(find.widgetWithText(TextField, 'Nova tag'), 'RELIDO');
+    await t.tap(find.byTooltip('Pôr esta tag'));
+    await t.pump();
+    expect(find.widgetWithText(FilterChip, 'RELIDO'), findsNothing);
+    await t.ensureVisible(find.text('Nova coleção'));
+    await t.pump();
+    await t.tap(find.text('Nova coleção'));
+    await s.settle(t, 3);
+    await t.enterText(find.byType(TextField).last, 'Clube de março');
+    await t.tap(find.text('Criar'));
+    await s.settle(t, 3);
+    expect(s.store.snap.collections.any((c) => c.name == 'Clube de março'), isFalse, reason: 'só passa a existir ao salvar');
+    await t.tap(find.widgetWithText(FilledButton, 'Salvar'));
+    await s.settle(t, 6);
+    expect(s.store.snap.tagNamesOf(id).toSet(), {...before, 'Relido'});
+    final club = s.store.snap.collections.firstWhere((c) => c.name == 'Clube de março');
+    expect(s.store.snap.booksInCollection(club.id).single.id, id);
+
+    await t.tap(find.text('Desfazer'));
+    await s.settle(t, 5);
+    expect(s.store.snap.tagNamesOf(id).toSet(), before);
+    expect(s.store.snap.collectionIdsOf(id).toSet(), cols);
+    expect(s.store.snap.collections.any((c) => c.name == 'Clube de março'), isFalse);
+    await t.pump(const Duration(seconds: 8));
+
+    // a etiqueta na ficha leva aos livros dela
+    await t.runAsync(() => s.store.setBookTags(id, ['Relido']));
+    await s.settle(t, 4);
+    final tag = find.text('#Relido');
+    await Scrollable.ensureVisible(t.element(tag), alignment: .4);
+    await t.pump();
+    await t.tap(tag);
+    await s.settle(t, 5);
+    expect(find.descendant(of: find.byType(AppBar), matching: find.text('#Relido')), findsWidgets);
+    expect(find.text('Dom Casmurro'), findsWidgets);
+    await s.close(t);
+  });
+
   testWidgets('medalhas: a mais recente primeiro, com a história dela', (t) async {
     final s = await Screens.open(t);
     await s.show(t, const MedalsPage());

@@ -15,11 +15,12 @@ import '../../domain/snapshot.dart';
 import '../notes/note_edit_page.dart';
 import '../notes/note_page.dart';
 import '../notes/note_tile.dart';
-import '../organize/organize_pages.dart';
+import '../organize/organize_sheet.dart';
 import '../shelves/shelf_picker.dart';
 import '../shelves/spines.dart';
 import 'book_detail_page.dart';
 import 'book_edit_page.dart';
+import 'book_list_page.dart';
 import 'finish_sheet.dart' show FinishDate;
 import 'history_text.dart';
 import 'loan_sheet.dart';
@@ -395,8 +396,10 @@ class _AboutSectionState extends State<AboutSection> {
     final p = context.pal;
     final fmt = Fmt.of(store);
     final translators = s.translatorsOf(b);
-    final tags = s.tagNamesOf(b.id);
-    final cols = [for (final id in s.collectionIdsOf(b.id)) for (final c in s.collections) if (c.id == id) c.name];
+    final tags = [for (final name in s.tagNamesOf(b.id)) for (final t in s.tags) if (t.name == name) t];
+    final cols = [for (final id in s.collectionIdsOf(b.id)) for (final c in s.collections) if (c.id == id) c];
+    void list(BookFilter filter, String title) =>
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookListPage(filter: filter, title: title)));
     final text = b.description?.trim() ?? '';
     final original = b.originalLanguage;
     final facts = <(String, String)>[
@@ -452,12 +455,17 @@ class _AboutSectionState extends State<AboutSection> {
             ),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 4, children: [
-            for (final c in cols) Chip(avatar: const Icon(Icons.collections_bookmark_outlined, size: 16), label: Text(c)),
-            for (final t in tags) Chip(label: Text('#$t')),
+            for (final c in cols)
+              ActionChip(
+                avatar: const Icon(Icons.collections_bookmark_outlined, size: 16),
+                label: Text(c.name),
+                onPressed: () => list(BookFilter(collectionId: c.id), c.name),
+              ),
+            for (final t in tags) ActionChip(label: Text('#${t.name}'), onPressed: () => list(BookFilter(tagId: t.id), '#${t.name}')),
             ActionChip(
               avatar: const Icon(Icons.add, size: 16),
               label: Text(tags.isEmpty && cols.isEmpty ? 'Tags e coleções' : 'Editar'),
-              onPressed: () => showOrganizeBookDialog(context, b.id),
+              onPressed: () => showOrganizeBook(context, b.id),
             ),
           ]),
         ]),

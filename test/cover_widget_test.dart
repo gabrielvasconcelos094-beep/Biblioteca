@@ -158,7 +158,7 @@ void main() {
     expect(find.text('Escolher da galeria'), findsOneWidget);
     expect(find.text('Colar link de imagem'), findsOneWidget);
     expect(find.text('Tirar a capa'), findsOneWidget);
-    expect(find.text('128×196 · pequena'), findsOneWidget);
+    expect(find.text('128×196, pequena'), findsOneWidget);
 
     await t.tap(find.text('300×460'));
     await settle(t);

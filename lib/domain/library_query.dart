@@ -200,8 +200,12 @@ class LibraryQuery {
   static bool matchesText(Snapshot s, BookRow b, String text) {
     final q = fold(text.trim());
     if (q.isEmpty) return true;
-    final digits = q.replaceAll(RegExp(r'[^0-9x]'), '');
-    if (digits.length >= 5 && (b.isbn13?.contains(digits) ?? false)) return true;
+    if (b.isbn13 != null) {
+      final digits = q.replaceAll(RegExp(r'[^0-9x]'), '');
+      if (digits.length >= 5 && b.isbn13!.contains(digits)) return true;
+      // Livro antigo traz o ISBN de 10 dígitos: o último muda no de 13.
+      if (digits.length == 10 && b.isbn13!.startsWith('978${digits.substring(0, 9)}')) return true;
+    }
     final hay = fold([
       b.title,
       b.subtitle ?? '',
