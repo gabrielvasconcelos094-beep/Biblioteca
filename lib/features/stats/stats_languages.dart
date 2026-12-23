@@ -56,7 +56,6 @@ class _LanguagesSectionState extends State<LanguagesSection> {
           icon: Icons.translate, text: 'Nenhuma leitura registrada em ${widget.period.label.toLowerCase()}.');
     }
     final total = stats.fold<double>(0, (a, x) => a + _metric.of(x.m));
-    final top = stats.fold<double>(0, (a, x) => math.max(a, _metric.of(x.m)));
     final speeds = speedByLanguage(s, r);
     final yearly = yearlyByLanguage(s);
     final years = yearly.keys.toList()..sort();
@@ -92,7 +91,7 @@ class _LanguagesSectionState extends State<LanguagesSection> {
               leading: LanguageDot(x.code),
               label: languageLabel(x.code),
               value: total == 0 ? '0%' : '${(_metric.of(x.m) / total * 100).round()}%',
-              fraction: top == 0 ? 0 : _metric.of(x.m) / top,
+              fraction: total == 0 ? 0 : _metric.of(x.m) / total,
               color: languageColor(x.code, dark: p.dark),
               detail: [
                 plural(x.m.books, 'livro', 'livros'),

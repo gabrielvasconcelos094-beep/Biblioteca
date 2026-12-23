@@ -31,8 +31,10 @@ class _PlanChartState extends State<PlanChart> {
     final d = (_day ?? today).clamp(0, span - 1);
     final when = addDays(plan.start, d);
     final read = d <= today ? plan.cumulative[d] : null;
-    final due = _due(plan, d);
-    final name = when == dayOf(plan.now) ? 'Hoje' : dayMonth(when);
+    final now = when == dayOf(plan.now);
+    // O dia de hoje ainda não acabou: a mesma conta do "atrás do plano", acima.
+    final due = now ? plan.expectedPages : _due(plan, d);
+    final name = now ? 'Hoje' : dayMonth(when);
     return SoftCard(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
