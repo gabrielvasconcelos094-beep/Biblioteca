@@ -201,6 +201,11 @@ extension PaletteContext on BuildContext {
   }
 }
 
+/// Relógio de 24 horas em todo o app. Em português o seletor de hora desenha 24
+/// horas, mas, com o celular em 12 h, recusava digitar "14".
+Widget withClock24(BuildContext context, Widget child) =>
+    MediaQuery(data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true), child: child);
+
 ThemeData buildTheme([AppPalette? palette, bool serifTitles = true]) {
   final p = palette ?? kPalettes.first;
   final display = serifTitles ? kSerifFamily : null;
@@ -216,7 +221,15 @@ ThemeData buildTheme([AppPalette? palette, bool serifTitles = true]) {
     // cor "sorteada" pelo fromSeed (que dava salmão na Sépia, por exemplo)
     secondaryContainer: Color.lerp(p.card, p.primary, p.dark ? .38 : .2),
     onSecondaryContainer: p.text,
+    primaryContainer: Color.lerp(p.card, p.primary, p.dark ? .38 : .2),
+    onPrimaryContainer: p.text,
     surface: p.card,
+    // calendário, relógio e afins: o papel do tema, não o cinza sorteado
+    surfaceContainerLowest: p.card,
+    surfaceContainerLow: p.card,
+    surfaceContainer: p.card,
+    surfaceContainerHigh: p.card,
+    surfaceContainerHighest: p.sunken,
     onSurface: p.text,
     onSurfaceVariant: p.muted,
     outline: p.muted,

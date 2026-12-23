@@ -228,6 +228,10 @@ class Fmt {
 extension NotificationPrefs on LibraryStore {
   bool get returnNoticeEnabled => (setting('return_notice') ?? '1') == '1';
   Future<void> setReturnNotice(bool v) => putSetting('return_notice', v ? '1' : '0');
+
+  /// O lembrete cala nos dias em que já houve leitura.
+  bool get reminderSkipsRead => (setting('reminder_skip_read') ?? '1') == '1';
+  Future<void> setReminderSkipsRead(bool v) => putSetting('reminder_skip_read', v ? '1' : '0');
   Future<void> setReminder(bool on, int minutes) async {
     await putSetting('reminder_on', on ? '1' : '0');
     await putSetting('reminder_min', '$minutes');

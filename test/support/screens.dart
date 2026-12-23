@@ -132,6 +132,7 @@ class Screens {
           supportedLocales: const [Locale('pt', 'BR')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           debugShowCheckedModeBanner: false,
+          builder: (context, child) => withClock24(context, child!),
           home: home,
         ),
       );

@@ -120,7 +120,7 @@ class BibliotecaApp extends StatelessWidget {
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // Por cima de todas as telas: um aviso ou atalho nunca abre algo sem a senha.
-      builder: (_, child) => LockGate(child: child!),
+      builder: (context, child) => withClock24(context, LockGate(child: child!)),
       home: const MainShell(),
     );
   }

@@ -9,10 +9,12 @@ import '../core/prefs.dart';
 import '../data/library_store.dart';
 import '../domain/review.dart';
 import '../domain/snapshot.dart';
+import '../domain/stats.dart';
 import '../features/timer/timer_state.dart';
 
 /// Lembrete diário, avisos de devolução (um dia antes, às 9h) e o cronômetro na
-/// barra de notificações. Agendamentos inexatos (sem permissão de alarme exato).
+/// barra de notificações. Os avisos saem no minuto escolhido quando o Android
+/// permite ([exactAllowed]); sem a permissão, ele pode atrasá-los.
 class NotificationService {
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<void>? _init;
@@ -51,6 +53,19 @@ class NotificationService {
     return (await _android?.requestNotificationsPermission()) ?? false;
   }
 
+  /// Até o Android 11 não há o que pedir; no 12 e no 13 a permissão já vem dada;
+  /// do 14 em diante é preciso autorizar em "Alarmes e lembretes".
+  Future<bool> exactAllowed() async {
+    await init();
+    return (await _android?.canScheduleExactNotifications()) ?? true;
+  }
+
+  /// Abre a tela do Android que autoriza a hora exata; devolve se ficou autorizada.
+  Future<bool> askExact() async {
+    await init();
+    return (await _android?.requestExactAlarmsPermission()) ?? false;
+  }
+
   NotificationDetails _details(String channel, String name) => NotificationDetails(
         android: AndroidNotificationDetails(channel, name, importance: Importance.defaultImportance),
       );
@@ -58,21 +73,20 @@ class NotificationService {
   /// Recalcula TODOS os agendamentos a partir das preferências e dos livros.
   Future<void> sync(LibraryStore store) async {
     await init();
+    final mode = await exactAllowed() ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle;
     await _plugin.cancelAllPendingNotifications();
     final s = store.snap;
     final now = tz.TZDateTime.now(tz.local);
     if (store.reminderEnabled) {
-      final m = store.reminderMinutes;
-      var at = tz.TZDateTime(tz.local, now.year, now.month, now.day, m ~/ 60, m % 60);
-      if (!at.isAfter(now)) at = tz.TZDateTime(tz.local, now.year, now.month, now.day + 1, m ~/ 60, m % 60);
+      final at = nextReminder(DateTime.now(), store.reminderMinutes, skipToday: reminderSkipsToday(store, DateTime.now()));
       final (title, body) = reminderText(s, private: store.lockEnabled);
       await _plugin.zonedSchedule(
         id: _daily,
         title: title,
         body: body,
-        scheduledDate: at,
+        scheduledDate: tz.TZDateTime(tz.local, at.year, at.month, at.day, at.hour, at.minute),
         notificationDetails: _details('reminder', 'Lembrete de leitura'),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: mode,
         matchDateTimeComponents: DateTimeComponents.time,
         payload: 'home',
       );
@@ -88,7 +102,7 @@ class NotificationService {
           body: n.text,
           scheduledDate: at,
           notificationDetails: _details('return', 'Devolução de livros'),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: mode,
           payload: 'book:${n.bookId}',
         );
       }
@@ -103,7 +117,7 @@ class NotificationService {
           android: AndroidNotificationDetails('review', 'Revisão das notas',
               importance: Importance.defaultImportance, styleInformation: BigTextStyleInformation(n.body)),
         ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: mode,
         payload: 'review',
       );
     }
@@ -146,6 +160,18 @@ class NotificationService {
     await _plugin.cancel(id: _timer);
   }
 }
+
+/// Próximo lembrete: hoje, se a hora ainda não passou; senão, amanhã. Com
+/// [skipToday], hoje fica de fora.
+DateTime nextReminder(DateTime now, int minutes, {bool skipToday = false}) {
+  final today = DateTime(now.year, now.month, now.day, minutes ~/ 60, minutes % 60);
+  if (!skipToday && today.isAfter(now)) return today;
+  return DateTime(now.year, now.month, now.day + 1, minutes ~/ 60, minutes % 60);
+}
+
+/// Já houve leitura hoje, ou o cronômetro está rodando: lembrar seria ruído.
+bool reminderSkipsToday(LibraryStore store, DateTime now) =>
+    store.reminderSkipsRead && ((store.timer?.running ?? false) || activeDays(store.snap).contains(dayOf(now)));
 
 /// Texto do lembrete diário: fala do livro em curso, se houver. Com senha no
 /// app ([private]), nada do que se lê aparece fora dele.
@@ -228,7 +254,8 @@ class NotificationSync {
   void _check() {
     if (!store.loaded) return;
     final plan = [
-      if (store.reminderEnabled) '${store.reminderMinutes} ${reminderText(store.snap, private: store.lockEnabled)}',
+      if (store.reminderEnabled)
+        '${store.reminderMinutes} ${reminderSkipsToday(store, DateTime.now())} ${reminderText(store.snap, private: store.lockEnabled)}',
       if (store.returnNoticeEnabled)
         for (final n in returnNotices(store.snap)) '${n.id} ${n.due} ${n.text}',
       for (final n in reviewNotices(store, DateTime.now())) '${n.at} ${n.title} ${n.body}',

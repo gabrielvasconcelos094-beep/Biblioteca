@@ -128,4 +128,21 @@ void main() {
     await t.pump(const Duration(seconds: 8));
     await s.close(t);
   });
+
+  testWidgets('horário digitado: aceita 14:08 mesmo com o celular em 12 horas', (t) async {
+    final s = await Screens.open(t);
+    expect(t.platformDispatcher.alwaysUse24HourFormat, isFalse);
+    TimeOfDay? got;
+    await s.show(t, _button((c) async => got = await showTimePicker(context: c, initialTime: const TimeOfDay(hour: 20, minute: 0))));
+    await t.tap(find.text('abrir'));
+    await s.settle(t, 4);
+    await t.tap(find.byTooltip('Mudar para o modo de entrada de texto'));
+    await s.settle(t, 4);
+    await t.enterText(find.byType(TextField).first, '14');
+    await t.enterText(find.byType(TextField).last, '08');
+    await t.tap(find.text('OK'));
+    await s.settle(t, 4);
+    expect(got, const TimeOfDay(hour: 14, minute: 8));
+    await s.close(t);
+  });
 }

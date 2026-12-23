@@ -229,54 +229,83 @@ class TimerSettings extends StatelessWidget {
   }
 }
 
-class NotificationSettings extends StatelessWidget {
+class NotificationSettings extends StatefulWidget {
   const NotificationSettings({super.key});
+  @override
+  State<NotificationSettings> createState() => _NotificationSettingsState();
+}
+
+class _NotificationSettingsState extends State<NotificationSettings> {
+  /// Os avisos saem no minuto? `null` enquanto o Android não respondeu.
+  bool? _exact;
+
+  @override
+  void initState() {
+    super.initState();
+    _check(context.read<NotificationService>().exactAllowed());
+  }
+
+  Future<void> _check(Future<bool> asked) async {
+    try {
+      final v = await asked;
+      if (mounted) setState(() => _exact = v);
+    } on Object {
+      // sem resposta, a linha da permissão não aparece
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = context.watch<LibraryStore>();
     final svc = context.read<NotificationService>();
     final m = store.reminderMinutes;
     final label = '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+    Future<bool> allowed() async {
+      if (await svc.requestPermission()) return true;
+      if (context.mounted) toast(context, 'Permita as notificações nas configurações do Android.');
+      return false;
+    }
+
+    Future<void> apply(Future<void> Function() save) async {
+      await save();
+      await store.reload();
+      await svc.sync(store);
+    }
+
+    final on = store.reminderEnabled;
     return _page('Notificações', [
       SwitchListTile(
-        title: const Text('Lembrete diário de leitura'),
-        subtitle: Text('Todos os dias às $label'),
-        value: store.reminderEnabled,
+        title: const Text('Lembrete de leitura'),
+        subtitle: Text(store.reminderSkipsRead ? 'Às $label, nos dias ainda sem leitura' : 'Todos os dias às $label'),
+        value: on,
         onChanged: (v) async {
-          if (v && !await svc.requestPermission()) {
-            if (context.mounted) toast(context, 'Permita as notificações nas configurações do Android.');
-            return;
-          }
-          await store.setReminder(v, m);
-          await svc.sync(store);
+          if (v && !await allowed()) return;
+          await apply(() => store.setReminder(v, m));
         },
       ),
       ListTile(
-        enabled: store.reminderEnabled,
+        enabled: on,
         title: const Text('Horário do lembrete'),
         subtitle: Text(label),
         trailing: const Icon(Icons.access_time),
-        onTap: !store.reminderEnabled
-            ? null
-            : () async {
-                final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60));
-                if (t != null) {
-                  await store.setReminder(true, t.hour * 60 + t.minute);
-                  await svc.sync(store);
-                }
-              },
+        onTap: () async {
+          final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60));
+          if (t != null) await apply(() => store.setReminder(true, t.hour * 60 + t.minute));
+        },
+      ),
+      SwitchListTile(
+        title: const Text('Pular os dias com leitura'),
+        subtitle: const Text('Se você já leu no dia, o lembrete não aparece'),
+        value: store.reminderSkipsRead,
+        onChanged: on ? (v) => apply(() => store.setReminderSkipsRead(v)) : null,
       ),
       SwitchListTile(
         title: const Text('Aviso de devolução'),
-        subtitle: const Text('Um dia antes do prazo de livros alugados/emprestados (às 9h)'),
+        subtitle: const Text('Na véspera do prazo dos livros emprestados ou alugados, às 9h'),
         value: store.returnNoticeEnabled,
         onChanged: (v) async {
-          if (v && !await svc.requestPermission()) {
-            if (context.mounted) toast(context, 'Permita as notificações nas configurações do Android.');
-            return;
-          }
-          await store.setReturnNotice(v);
-          await svc.sync(store);
+          if (v && !await allowed()) return;
+          await apply(() => store.setReturnNotice(v));
         },
       ),
       ListTile(
@@ -285,6 +314,18 @@ class NotificationSettings extends StatelessWidget {
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReviewSettingsPage())),
       ),
+      if (_exact == false)
+        ListTile(
+          title: const Text('Avisos na hora exata'),
+          subtitle: const Text('Sem esta permissão, o Android pode atrasar os avisos'),
+          trailing: TextButton(
+            onPressed: () async {
+              await _check(svc.askExact());
+              await svc.sync(store);
+            },
+            child: const Text('Permitir'),
+          ),
+        ),
     ]);
   }
 }

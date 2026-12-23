@@ -144,6 +144,27 @@ final _full = FakeSource('mercado_editorial', (id, i) async => ProviderFound(id,
         publishedYear: 2019, pageCount: 560, languageCode: 'pt', format: 'print',
         description: 'Riobaldo, jagunço aposentado, conta a sua vida a um visitante: as guerras do sertão, o pacto e Diadorim.'), ''));
 
+/// Calendário e relógio do Android com as cores do tema.
+class _Pickers extends StatelessWidget {
+  const _Pickers();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextButton(
+              onPressed: () => showDatePicker(
+                  context: context, initialDate: DateTime(2026, 12, 15), firstDate: DateTime(1920), lastDate: DateTime(2027), helpText: 'Data de término'),
+              child: const Text('data'),
+            ),
+            TextButton(
+              onPressed: () => showTimePicker(context: context, initialTime: const TimeOfDay(hour: 20, minute: 0)),
+              child: const Text('hora'),
+            ),
+          ]),
+        ),
+      );
+}
+
 int _noteAt(Screens s, String part) => s.store.snap.notes.indexWhere((n) => n.body.contains(part));
 
 final tourScreens = <TourScreen>[
@@ -424,6 +445,17 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 4);
     await s.shot(t, 'idioma_escolher');
   }),
+  for (final (name, theme) in const [('seletores', null), ('seletores_escuro', 'lamp')])
+    TourScreen(name, (_) => const _Pickers(), theme: theme, then: (t, s) async {
+      await t.tap(find.text('data'));
+      await s.settle(t, 4);
+      await s.shot(t, '${name}_data');
+      await t.tap(find.text('Cancelar'));
+      await s.settle(t, 4);
+      await t.tap(find.text('hora'));
+      await s.settle(t, 4);
+      await s.shot(t, '${name}_hora');
+    }),
   TourScreen('livro_novo', (_) => const BookEditPage(), then: (t, s) async {
     await t.enterText(find.widgetWithText(TextFormField, 'Título'), 'Esaú e Jacó');
     await t.tap(find.widgetWithText(TextFormField, 'Autores'));
