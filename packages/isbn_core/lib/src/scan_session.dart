@@ -158,6 +158,7 @@ final class ScanSession {
           if (held != null) {
             _learnPace(now.difference(held.seen));
             _held[isbn.value] = (since: held.since, seen: now);
+            _hintBase = now; // a câmera está lendo bem: não é falha de leitura
             continue;
           }
           final before = _counters[isbn.value];
@@ -222,7 +223,7 @@ final class ScanSession {
   }
 
   /// Verdadeiro quando passou [ScanConfig.hintAfter] sem aceitar leitura alguma
-  /// desde o início (ou desde o último livro tratado).
+  /// desde o início (ou desde que o último livro tratado foi visto).
   bool shouldShowHint(DateTime now) => now.difference(_hintBase) >= config.hintAfter;
 }
 

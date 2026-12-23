@@ -1,9 +1,11 @@
 package br.app.biblioteca
 
+import android.Manifest
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
@@ -24,6 +26,9 @@ class MainActivity : FlutterFragmentActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var launch: MethodChannel? = null
     private var pending: String? = null
+
+    /** Quem espera a resposta ao pedido de acesso aos arquivos (até o Android 9). */
+    private var storage: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Recriada pelo Android depois de fechada na memória: o atalho ou o aviso
@@ -67,6 +72,15 @@ class MainActivity : FlutterFragmentActivity() {
                 "hideInRecents" -> {
                     if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(call.arguments as? Boolean != true)
                     result.success(null)
+                }
+                "askStorage" -> {
+                    if (Downloads.allowed(this)) {
+                        result.success(true)
+                    } else {
+                        storage?.success(false)
+                        storage = result
+                        requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), STORAGE)
+                    }
                 }
                 "copyToDownloads" -> {
                     val path = call.argument<String>("path")!!
@@ -113,6 +127,13 @@ class MainActivity : FlutterFragmentActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         TimerControl.onTap = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != STORAGE) return
+        storage?.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+        storage = null
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -165,6 +186,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     companion object {
         const val TARGET = "target"
+        private const val STORAGE = 28
 
         /** Abre o app num destino ("timer", "book:12"), a partir da notificação ou do widget. */
         fun open(context: Context, target: String): PendingIntent = PendingIntent.getActivity(

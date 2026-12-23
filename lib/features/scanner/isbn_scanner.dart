@@ -225,9 +225,11 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
       _onAccepted(ev.isbn, now, solo: true);
       return;
     }
-    final still = _session.stillThere(now) > const Duration(seconds: 2);
-    if (still && !_toldStill && !widget.series) {
-      _flash('Este livro já foi lido. Aponte para outro, ou afaste a câmera e volte.', d: const Duration(seconds: 5));
+    // Em série, quem ainda está trocando de livro não precisa ouvir isso logo.
+    final still = _session.stillThere(now) > Duration(seconds: widget.series ? 6 : 2);
+    if (still && !_toldStill) {
+      _flash(widget.series ? 'Este já está na lista. Aponte para o próximo.' : 'Este livro já foi lido. Aponte para outro, ou afaste a câmera e volte.',
+          d: const Duration(seconds: 5));
     }
     _toldStill = still;
     final box = _session.isReading(now) ? ScanBoxState.reading : ScanBoxState.searching;

@@ -75,8 +75,10 @@ Future<void> sharePoster(BuildContext context, GlobalKey boundary, String name, 
 
 /// Guarda o quadro na galeria do aparelho e conta se deu certo.
 Future<void> savePoster(BuildContext context, GlobalKey boundary, String name) async {
-  var ok = false;
+  var ok = false, allowed = true;
   try {
+    allowed = await LockGate.whileExternal(Device.askStorage);
+    if (!allowed) throw StateError('sem acesso aos arquivos');
     final file = '$name-${DateTime.now().millisecondsSinceEpoch}.png';
     final f = File(p.join((await getTemporaryDirectory()).path, file));
     await f.writeAsBytes(await posterPng(boundary), flush: true);
@@ -85,5 +87,12 @@ Future<void> savePoster(BuildContext context, GlobalKey boundary, String name) a
   } on Object {
     ok = false;
   }
-  if (context.mounted) toast(context, ok ? 'Imagem guardada na galeria, em Biblioteca.' : 'Neste aparelho, use Enviar para guardar a imagem.');
+  if (!context.mounted) return;
+  toast(
+      context,
+      ok
+          ? 'Imagem guardada na galeria, em Biblioteca.'
+          : allowed
+              ? 'Não deu para guardar a imagem. Veja se há espaço livre no aparelho.'
+              : 'Sem acesso aos arquivos a imagem não vai para a galeria. Use Enviar.');
 }

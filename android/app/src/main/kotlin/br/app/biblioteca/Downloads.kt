@@ -1,8 +1,12 @@
 package br.app.biblioteca
 
+import android.Manifest
+import android.annotation.TargetApi
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -11,23 +15,56 @@ import java.io.File
 
 /**
  * Cópias em Downloads/Biblioteca: ficam no aparelho mesmo que o app seja
- * desinstalado. Só no Android 10 ou mais novo, onde gravar ali não exige acesso
- * aos arquivos da pessoa.
+ * desinstalado. Do Android 10 em diante, gravar ali é livre; até o 9, depende da
+ * permissão de arquivos, pedida só quando a pessoa toca para guardar.
  */
 object Downloads {
     private const val FOLDER = "Biblioteca"
 
-    fun copy(context: Context, file: File, name: String): Boolean = put(
-        context, file, name, MediaStore.Downloads.EXTERNAL_CONTENT_URI, "application/zip", Environment.DIRECTORY_DOWNLOADS,
-    )
+    fun allowed(context: Context): Boolean = Build.VERSION.SDK_INT >= 29 ||
+        context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
+    fun copy(context: Context, file: File, name: String): Boolean {
+        if (Build.VERSION.SDK_INT >= 29) {
+            return put(context, file, name, MediaStore.Downloads.EXTERNAL_CONTENT_URI, "application/zip", Environment.DIRECTORY_DOWNLOADS)
+        }
+        val to = write(context, file, name, "application/zip", Environment.DIRECTORY_DOWNLOADS) ?: return false
+        mine(context, own(context) + to.path)
+        return true
+    }
 
     /** Imagem em Pictures/Biblioteca: aparece na galeria. */
-    fun saveImage(context: Context, file: File, name: String): Boolean = put(
-        context, file, name, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/png", Environment.DIRECTORY_PICTURES,
-    )
+    fun saveImage(context: Context, file: File, name: String): Boolean =
+        if (Build.VERSION.SDK_INT >= 29) {
+            put(context, file, name, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/png", Environment.DIRECTORY_PICTURES)
+        } else {
+            write(context, file, name, "image/png", Environment.DIRECTORY_PICTURES) != null
+        }
 
+    /** Até o Android 9: grava o arquivo direto na pasta e avisa a galeria. */
+    @Suppress("DEPRECATION")
+    private fun write(context: Context, file: File, name: String, mime: String, dir: String): File? {
+        if (!allowed(context)) return null
+        val folder = File(Environment.getExternalStoragePublicDirectory(dir), FOLDER)
+        folder.mkdirs()
+        val to = File(folder, name)
+        try {
+            file.copyTo(to, overwrite = true)
+        } catch (e: Exception) {
+            to.delete() // sem espaço: não deixa meia cópia
+            throw e
+        }
+        MediaScannerConnection.scanFile(context, arrayOf(to.path), arrayOf(mime), null)
+        return to
+    }
+
+    /** Até o Android 9 o sistema não diz de quem é cada arquivo: o app anota os seus. */
+    private fun prefs(context: Context) = context.getSharedPreferences("downloads", Context.MODE_PRIVATE)
+    private fun own(context: Context): Set<String> = prefs(context).getStringSet("files", emptySet())!!
+    private fun mine(context: Context, paths: Set<String>) = prefs(context).edit().putStringSet("files", paths).apply()
+
+    @TargetApi(29)
     private fun put(context: Context, file: File, name: String, where: Uri, mime: String, dir: String): Boolean {
-        if (Build.VERSION.SDK_INT < 29) return false
         val r = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
@@ -48,7 +85,14 @@ object Downloads {
 
     /** Mantém só as [keep] cópias mais novas entre as que ESTE app gravou. */
     fun prune(context: Context, prefix: String, keep: Int) {
-        if (Build.VERSION.SDK_INT < 29) return
+        if (Build.VERSION.SDK_INT < 29) {
+            if (!allowed(context)) return
+            val there = own(context).map(::File).filter { it.exists() }
+            val old = there.filter { it.name.startsWith(prefix) }.sortedByDescending { it.lastModified() }.drop(keep)
+            old.forEach { it.delete() }
+            mine(context, (there - old.toSet()).map { it.path }.toSet())
+            return
+        }
         val r = context.contentResolver
         val uri = MediaStore.Downloads.EXTERNAL_CONTENT_URI
         val ids = mutableListOf<Long>()

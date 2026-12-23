@@ -10,6 +10,8 @@ import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../services/auto_backup.dart';
 import '../../services/backup.dart';
+import '../../services/device.dart';
+import '../../services/lock.dart';
 import '../stats/charts.dart' show decimal;
 import 'files.dart';
 
@@ -97,6 +99,15 @@ class _BackupPageState extends State<BackupPage> {
     }
   }
 
+  /// Até o Android 9 é preciso permitir; as próximas cópias já vão sozinhas.
+  Future<void> _toDownloads() async {
+    if (await LockGate.whileExternal(Device.askStorage)) {
+      await _now();
+    } else if (mounted) {
+      toast(context, 'Sem acesso aos arquivos, a cópia continua só na pasta do app.');
+    }
+  }
+
   Future<void> _send([SavedBackup? which]) async {
     try {
       final b = which ?? await _auto.save();
@@ -153,6 +164,15 @@ class _BackupPageState extends State<BackupPage> {
                       : 'Está na pasta do app, que é apagada se ele for desinstalado.',
               style: muted,
             ),
+            if (last != null && !auto.inDownloads)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  onPressed: auto.running ? null : _toDownloads,
+                  child: const Text('Guardar também em Downloads'),
+                ),
+              ),
             const SizedBox(height: 14),
             FilledButton.icon(
               onPressed: auto.running ? null : _now,

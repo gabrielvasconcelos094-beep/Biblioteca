@@ -37,8 +37,8 @@ class SavedBackup {
 }
 
 /// Cópias automáticas: uma por dia em que algo mudou, com as três últimas
-/// guardadas. Ficam na pasta do app e, do Android 10 em diante, também em
-/// Downloads/Biblioteca, que sobrevive à desinstalação.
+/// guardadas. Ficam na pasta do app e também em Downloads/Biblioteca, que
+/// sobrevive à desinstalação (até o Android 9, depois que a pessoa permite).
 class AutoBackup extends ChangeNotifier with WidgetsBindingObserver {
   final LibraryStore store;
   final BackupService service;

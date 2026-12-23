@@ -166,6 +166,19 @@ void main() {
     expect(s.shouldShowHint(_at(16400)), isTrue);
   });
 
+  test('livro já lido parado na frente da câmera não é falha de leitura', () {
+    final s = ScanSession(now: _t0);
+    s.onFrame(_at(100), [const RawDetection(_a)]);
+    final ev = s.onFrame(_at(300), [const RawDetection(_a)]);
+    s.hold((ev! as ScanAccepted).isbn, _at(400));
+    for (var ms = 600; ms <= 20000; ms += 400) {
+      s.onFrame(_at(ms), [const RawDetection(_a)]);
+      expect(s.shouldShowHint(_at(ms)), isFalse, reason: '$ms ms');
+    }
+    expect(s.shouldShowHint(_at(27000)), isFalse); // saiu do quadro há 7 s
+    expect(s.shouldShowHint(_at(28100)), isTrue);
+  });
+
   test('o relógio da dica recomeça quando a câmera abre', () {
     final s = ScanSession(now: _t0);
     s.restartHint(_at(20000)); // 20 s no pedido de permissão

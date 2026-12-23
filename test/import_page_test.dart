@@ -7,6 +7,7 @@ import 'package:biblioteca/services/import/incoming.dart';
 import 'package:book_lookup/book_lookup.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isbn_core/isbn_core.dart';
 
@@ -196,6 +197,8 @@ void main() {
     await s.settle(t, 2);
     final row = find.textContaining('Hoje, às');
     await t.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(row);
+    await s.settle(t, 1);
     await t.tap(row);
     await s.settle(t, 20);
     expect(find.textContaining('Ela tem $n livros; aqui há ${n - 5}.'), findsOneWidget);
@@ -203,6 +206,41 @@ void main() {
     await s.settle(t, 40);
     expect(s.store.snap.books, hasLength(n));
     expect(find.textContaining('antes da última restauração', skipOffstage: false), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+    await s.close(t);
+  });
+
+  testWidgets('backup em Android antigo: a cópia só vai para Downloads depois da permissão', (t) async {
+    const channel = MethodChannel('br.app.biblioteca/device');
+    var allowed = false, answer = false;
+    final copied = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (c) async {
+      if (c.method == 'askStorage') return allowed = answer;
+      if (c.method != 'copyToDownloads') return null;
+      if (allowed) copied.add((c.arguments as Map)['name'] as String);
+      return allowed;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    final s = await Screens.open(t);
+    await s.show(t, const BackupPage());
+    expect(find.text('Guardar também em Downloads'), findsNothing); // ainda não há cópia
+    await t.tap(find.text('Fazer uma cópia agora'));
+    await s.settle(t, 30);
+    expect(find.textContaining('Está na pasta do app, que é apagada'), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+
+    await t.tap(find.text('Guardar também em Downloads')); // a pessoa nega
+    await s.settle(t, 3);
+    expect(find.text('Sem acesso aos arquivos, a cópia continua só na pasta do app.'), findsOneWidget);
+    expect(copied, isEmpty);
+    await t.pump(const Duration(seconds: 6));
+
+    answer = true; // agora permite
+    await t.tap(find.text('Guardar também em Downloads'));
+    await s.settle(t, 30);
+    expect(copied, hasLength(1));
+    expect(find.textContaining('Está na pasta Downloads/Biblioteca'), findsOneWidget);
+    expect(find.text('Guardar também em Downloads'), findsNothing);
     await t.pump(const Duration(seconds: 6));
     await s.close(t);
   });

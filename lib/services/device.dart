@@ -36,16 +36,19 @@ abstract final class Device {
   /// Abre um endereço no navegador. Falso se não há navegador.
   static Future<bool> openUrl(String url) async => await _call<bool>('openUrl', url) ?? false;
 
-  /// Copia o arquivo para Downloads/Biblioteca. Devolve falso se este Android
-  /// não permite gravar ali sem pedir acesso aos arquivos (até o 9).
+  /// Até o Android 9, pede acesso aos arquivos para guardar em Downloads e na
+  /// galeria; do 10 em diante não é preciso pedir nada.
+  static Future<bool> askStorage() async => await _call<bool>('askStorage') ?? false;
+
+  /// Copia o arquivo para Downloads/Biblioteca. Falso sem esse acesso.
   static Future<bool> copyToDownloads(String path, String name) async =>
       await _call<bool>('copyToDownloads', {'path': path, 'name': name}) ?? false;
 
   /// Apaga as cópias mais antigas que este app gravou em Downloads/Biblioteca.
   static Future<void> pruneDownloads(String prefix, int keep) => _call<void>('pruneDownloads', {'prefix': prefix, 'keep': keep});
 
-  /// Guarda a imagem em Imagens/Biblioteca, à vista na galeria. Falso até o
-  /// Android 9, onde isso exigiria acesso às fotos da pessoa.
+  /// Guarda a imagem em Imagens/Biblioteca, à vista na galeria. Falso sem
+  /// [askStorage].
   static Future<bool> saveImage(String path, String name) async => await _call<bool>('saveImage', {'path': path, 'name': name}) ?? false;
 
   /// Abre a impressão do Android com um PDF pronto.
