@@ -267,6 +267,7 @@ Somente consultas **realmente feitas** constam aqui.
 | Revisão espaçada em 1, 3, 7, 16, 35, 80 e 180 dias; 5 notas novas por dia; 20 por sessão; esquecer volta amanhã | Intervalos crescentes comuns em revisão espaçada, com limite para não virar obrigação |
 | Pergunta e resposta na mesma nota | Uma nota só, um lugar só para editar |
 | Texto pela câmera: palavras coladas **não** são separadas por espaço medido | Medido na página de teste: o espaço entre palavras justificadas varia demais e a regra estragava mais do que consertava. Em troca, corretor ortográfico no idioma do livro |
+| Sugestões do corretor na barra de copiar e colar, ao lado da palavra; sem sugestão, nada aparece | Visto no emulador: a caixa padrão do Flutter cobria a palavra que se quer corrigir, e o "Excluir" dela não fazia nada quando o teclado não estava naquela palavra |
 | Avisos de revisão só 7 dias à frente; com o bloqueio ligado, nem eles nem o lembrete diário mostram título de livro | O aviso aparece na tela bloqueada |
 
 ### Organização

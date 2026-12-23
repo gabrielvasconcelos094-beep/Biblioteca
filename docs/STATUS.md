@@ -54,7 +54,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Trechos, ideias e perguntas; busca, curtir, revisão espaçada | T, E |
 | Texto copiado da página pela câmera | T, E |
 | Trecho em imagem, para enviar ou guardar | T, E |
-| Corretor ortográfico no idioma do livro | T |
+| Corretor ortográfico no idioma do livro, com as sugestões ao lado da palavra | T, E |
 
 ### Dados e aparelho
 
