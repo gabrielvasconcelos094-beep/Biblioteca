@@ -23,10 +23,10 @@ enum ScanNext {
   /// A tela se fechou (ou vai se fechar): não ler mais nada.
   stop,
 
-  /// Voltar a procurar; o mesmo código só vale de novo depois de uns segundos.
+  /// Voltar a procurar outro livro.
   again,
 
-  /// Leitura em série: ignorar este livro enquanto ele estiver na frente.
+  /// O mesmo, em série: a moldura fica verde por um instante, sem parar a câmera.
   hold,
 }
 
@@ -109,6 +109,7 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
   bool _busy = false; // a tela está tratando um código: ignorar leituras
   DateTime? _greenUntil;
   bool _hint = false;
+  bool _toldStill = false; // já avisou que o livro na frente foi lido
   ScanBoxState _boxState = ScanBoxState.searching;
   String? _message;
   DateTime? _startedAt;
@@ -200,6 +201,11 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
       _onAccepted(ev.isbn, now, solo: true);
       return;
     }
+    final still = _session.stillThere(now) > const Duration(seconds: 2);
+    if (still && !_toldStill && !widget.series) {
+      _flash('Este livro já foi lido. Aponte para outro, ou afaste a câmera e volte.', d: const Duration(seconds: 5));
+    }
+    _toldStill = still;
     final box = _session.isReading(now) ? ScanBoxState.reading : ScanBoxState.searching;
     final show = _session.shouldShowHint(now);
     if (show == _hint && box == _boxState) return;
@@ -285,19 +291,16 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
     _labelAt = now;
     if (still) return;
     _log.add('shelf_label', {'code': code});
-    unawaited(_handle('camera', () => widget.onShelf!(code), (_, now) => _labelAt = now));
+    unawaited(_handle('camera', () => widget.onShelf!(code), (now) => _labelAt = now));
   }
 
-  Future<void> _handleAccepted(Isbn13 isbn, String source) => _handle(source, () => widget.onIsbn(isbn), (next, now) {
-        if (next == ScanNext.hold) {
-          _session.hold(isbn, now);
-        } else {
-          _session.cancelAccepted(isbn, now); // cooldown de 3 s só para este ISBN
-        }
-      });
+  /// O livro tratado quase sempre continua na frente da câmera: só vale de novo
+  /// depois de sair do quadro.
+  Future<void> _handleAccepted(Isbn13 isbn, String source) =>
+      _handle(source, () => widget.onIsbn(isbn), (now) => _session.hold(isbn, now));
 
   /// Confirma a leitura, deixa a tela tratar e volta a procurar.
-  Future<void> _handle(String source, Future<ScanReply> Function() act, void Function(ScanNext, DateTime) settle) async {
+  Future<void> _handle(String source, Future<ScanReply> Function() act, void Function(DateTime) settle) async {
     if (_busy) return;
     _busy = true;
     final store = context.read<LibraryStore>();
@@ -314,7 +317,7 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
     if (!mounted || reply.next == ScanNext.stop) return;
     final now = DateTime.now();
     if (reply.message != null) _flash(reply.message!);
-    settle(reply.next, now);
+    settle(now);
     if (reply.next == ScanNext.hold) {
       // A moldura fica verde por um instante: é a confirmação de cada livro.
       _greenUntil = now.add(const Duration(milliseconds: 700));
@@ -322,7 +325,9 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
       setState(() => _boxState = ScanBoxState.searching);
     }
     _busy = false;
-    if (!_controller.value.isRunning) await _start();
+    if (_controller.value.isRunning) return;
+    await _start();
+    if (!_busy) settle(DateTime.now()); // reabrir a câmera demora: conta daqui
   }
 
   /// Aviso passageiro sob a moldura.

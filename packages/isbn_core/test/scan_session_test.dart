@@ -113,20 +113,23 @@ void main() {
     expect(s.onFrame(_at(1100), [upc]), isA<ScanRejected>());
   });
 
-  test('cancelar impõe cooldown de 3 s só para o mesmo ISBN', () {
+  test('livro já tratado que fica na frente: não é relido, e dá para saber há quanto tempo', () {
     final s = ScanSession(now: _t0);
     s.onFrame(_at(0), [const RawDetection(_a)]);
     final acc = s.onFrame(_at(250), [const RawDetection(_a)]) as ScanAccepted;
-    s.cancelAccepted(acc.isbn, _at(300));
-    // dentro do cooldown: ignorado
-    expect(s.onFrame(_at(1000), [const RawDetection(_a)]), isNull);
-    expect(s.onFrame(_at(1250), [const RawDetection(_a)]), isNull);
-    // outro livro continua funcionando
-    s.onFrame(_at(1300), [const RawDetection(_b)]);
-    expect(s.onFrame(_at(1500), [const RawDetection(_b)]), isA<ScanAccepted>());
-    // após o cooldown, volta a aceitar
-    s.onFrame(_at(3400), [const RawDetection(_a)]);
-    expect(s.onFrame(_at(3600), [const RawDetection(_a)]), isA<ScanAccepted>());
+    s.hold(acc.isbn, _at(300));
+    for (var ms = 500; ms <= 9500; ms += 500) {
+      expect(s.onFrame(_at(ms), [const RawDetection(_a)]), isNull, reason: '$ms ms');
+      expect(s.onTick(_at(ms + 100)), isNull);
+    }
+    expect(s.stillThere(_at(9600)), const Duration(milliseconds: 9200));
+    // outro livro, ao lado, continua valendo
+    s.onFrame(_at(9700), [const RawDetection(_b)]);
+    expect(s.onFrame(_at(9900), [const RawDetection(_b)]), isA<ScanAccepted>());
+    // saiu do quadro e voltou
+    expect(s.stillThere(_at(12100)), Duration.zero);
+    s.onFrame(_at(12200), [const RawDetection(_a)]);
+    expect(s.onFrame(_at(12400), [const RawDetection(_a)]), isA<ScanAccepted>());
   });
 
   test('dica por tempo: ~8 s sem aceitar', () {

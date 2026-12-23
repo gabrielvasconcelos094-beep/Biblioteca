@@ -28,12 +28,9 @@ final class ScanConfig {
   /// aceita depois deste tempo se nenhum OUTRO ISBN apareceu na janela.
   final Duration soloAfter;
 
-  /// Modo em série: o livro recém-lido continua na frente da câmera; só volta a
-  /// contar depois de sumir do quadro por este tempo.
+  /// O livro recém-lido costuma continuar na frente da câmera; só volta a contar
+  /// depois de sumir do quadro por este tempo.
   final Duration releaseAfter;
-
-  /// Espera para o mesmo ISBN depois que o usuário cancelou.
-  final Duration cooldown;
 
   /// Tempo sem aceitar nada após o qual mostramos dicas ("falha de leitura"
   /// não é evento: o ML Kit simplesmente não emite nada).
@@ -47,7 +44,6 @@ final class ScanConfig {
     this.consensusWindow = const Duration(seconds: 4),
     this.soloAfter = const Duration(milliseconds: 1200),
     this.releaseAfter = const Duration(milliseconds: 2500),
-    this.cooldown = const Duration(seconds: 3),
     this.hintAfter = const Duration(seconds: 8),
     this.rejectFeedbackInterval = const Duration(seconds: 1),
   });
@@ -84,7 +80,7 @@ final class ScanAmbiguous extends ScanEvent {
   const ScanAmbiguous(this.isbns);
 }
 
-/// Estado de uma sessão de leitura: consenso, cooldown e dicas por tempo.
+/// Estado de uma sessão de leitura: consenso, livro já lido e dicas por tempo.
 ///
 /// Determinística: o tempo é sempre passado por quem chama (`now`), o que a
 /// torna testável sem relógio real nem câmera. Quem usa chama [onFrame] a cada
@@ -94,8 +90,7 @@ final class ScanSession {
   final ScanConfig config;
 
   final Map<String, _Counter> _counters = {};
-  final Map<String, DateTime> _cooldownUntil = {};
-  final Map<String, DateTime> _held = {};
+  final Map<String, ({DateTime since, DateTime seen})> _held = {};
   DateTime? _lastRejectFeedback;
   DateTime _hintBase;
 
@@ -107,7 +102,7 @@ final class ScanSession {
 
   void _forgetOld(DateTime now) {
     _counters.removeWhere((_, c) => now.difference(c.lastSeen) > config.consensusWindow);
-    _held.removeWhere((_, seen) => now.difference(seen) > config.releaseAfter);
+    _held.removeWhere((_, h) => now.difference(h.seen) > config.releaseAfter);
   }
 
   /// Há uma leitura válida em andamento (para o "Segure firme…").
@@ -138,12 +133,11 @@ final class ScanSession {
           // O mesmo código impresso duas vezes no quadro (capa e sobrecapa) é
           // UMA leitura: consenso é entre quadros diferentes.
           if (!seenNow.add(isbn.value)) continue;
-          if (_held.containsKey(isbn.value)) {
-            _held[isbn.value] = now;
+          final held = _held[isbn.value];
+          if (held != null) {
+            _held[isbn.value] = (since: held.since, seen: now);
             continue;
           }
-          final until = _cooldownUntil[isbn.value];
-          if (until != null && now.isBefore(until)) continue;
           final c = _counters.putIfAbsent(isbn.value, () => _Counter(isbn, now));
           c.count++;
           c.lastSeen = now;
@@ -181,23 +175,28 @@ final class ScanSession {
     return ScanAccepted(isbn);
   }
 
-  /// O usuário descartou o ISBN aceito: ignora o mesmo valor por [ScanConfig.cooldown].
-  void cancelAccepted(Isbn13 isbn, DateTime now) {
-    _cooldownUntil[isbn.value] = now.add(config.cooldown);
+  /// Este livro já foi tratado: ignora-o enquanto continuar na frente da câmera
+  /// e volta a aceitá-lo depois que sair do quadro.
+  void hold(Isbn13 isbn, DateTime now) {
+    _held[isbn.value] = (since: now, seen: now);
     _counters.remove(isbn.value);
     _hintBase = now;
   }
 
-  /// Leitura em série: este livro já foi tratado; ignora-o enquanto continuar
-  /// na frente da câmera e volta a aceitá-lo depois que sair do quadro.
-  void hold(Isbn13 isbn, DateTime now) {
-    _held[isbn.value] = now;
-    _counters.remove(isbn.value);
-    _hintBase = now;
+  /// Há quanto tempo um livro já tratado continua na frente da câmera (zero se
+  /// nenhum está): para dizer que ele já foi lido.
+  Duration stillThere(DateTime now) {
+    _forgetOld(now);
+    var longest = Duration.zero;
+    for (final h in _held.values) {
+      final d = h.seen.difference(h.since);
+      if (d > longest) longest = d;
+    }
+    return longest;
   }
 
   /// Verdadeiro quando passou [ScanConfig.hintAfter] sem aceitar leitura alguma
-  /// desde o início (ou desde a última aceitação/cancelamento).
+  /// desde o início (ou desde o último livro tratado).
   bool shouldShowHint(DateTime now) => now.difference(_hintBase) >= config.hintAfter;
 }
 

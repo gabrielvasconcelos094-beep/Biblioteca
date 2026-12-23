@@ -64,6 +64,27 @@ void main() {
     await s.close(t);
   });
 
+  testWidgets('ler outro: o livro que continua na frente da câmera não abre de novo', (t) async {
+    final s = await open(t, const ScannerPage());
+    await see(t, s, '9788535914849');
+    await t.tap(find.text('Adicionar e ler outro'));
+    await s.settle(t, 5);
+    expect(s.camera.running, isTrue);
+    // O mesmo livro parado na frente por mais de quatro segundos.
+    var told = 0;
+    for (var i = 0; i < 14; i++) {
+      await see(t, s, '9788535914849', frames: 2);
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      expect(find.text('Este livro já é seu'), findsNothing);
+      if (find.textContaining('já foi lido').evaluate().isNotEmpty) told++;
+    }
+    expect(told, inInclusiveRange(1, 13), reason: 'avisa uma vez, por alguns segundos');
+    // O próximo abre na hora.
+    await see(t, s, '9780140328721');
+    expect(find.text('Livro Dois'), findsWidgets);
+    await s.close(t);
+  });
+
   testWidgets('código que não é de livro avisa e continua lendo', (t) async {
     final s = await open(t, const ScannerPage());
     await see(t, s, '7891234567895', frames: 1);

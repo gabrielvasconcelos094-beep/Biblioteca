@@ -226,7 +226,7 @@ void main() {
       await t.tap(find.text('Torto Arado'));
       await t.pump(const Duration(milliseconds: 200));
       expect(find.text('2 livros'), findsOneWidget);
-      await t.tap(find.text('Pronto'));
+      await t.tap(find.text('Usar estes livros'));
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));
       expect(find.text('livros escolhidos de 16'), findsOneWidget);

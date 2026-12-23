@@ -9,7 +9,10 @@ import 'package:biblioteca/features/books/calendar_share_page.dart';
 import 'package:biblioteca/features/books/calendar_year_page.dart';
 import 'package:biblioteca/features/books/random_draw_page.dart';
 import 'package:biblioteca/features/books/rewind_page.dart';
+import 'package:biblioteca/features/goals/goal_ceremony_page.dart';
+import 'package:biblioteca/features/goals/goal_widgets.dart' show HoldToConfirm;
 import 'package:biblioteca/features/goals/goals_page.dart';
+import 'package:biblioteca/features/goals/plan_page.dart';
 import 'package:biblioteca/features/notes/memorize_page.dart';
 import 'package:biblioteca/domain/page_text.dart';
 import 'package:biblioteca/features/notes/note_edit_page.dart';
@@ -252,6 +255,46 @@ final tourScreens = <TourScreen>[
     await t.tapAt(_onPhoto(t, 'consigo.'));
     await s.settle(t, 3);
     await s.shot(t, 'foto_texto_2');
+  }),
+  TourScreen('plano', (_) => ReadingPlanPage(year: DateTime.now().year), scroll: [640, 640]),
+  TourScreen('plano_proximo', (_) => ReadingPlanPage(year: DateTime.now().year + 1), before: (s) async {
+    final ids = [for (final t in ['Grande Sertão: Veredas', 'Der Prozess', 'Pride and Prejudice', 'Cem Anos de Solidão']) ?s.ids[t]];
+    await s.store.putSetting('goal_yearly_books_${DateTime.now().year + 1}', '12');
+    await s.store.putSetting('goal_yearly_list_${DateTime.now().year + 1}', ids.join(','));
+  }, scroll: [640]),
+  TourScreen('meta_1', (_) => GoalCeremonyPage(year: DateTime.now().year + 1), scroll: [700], then: (t, s) async {
+    await t.tap(find.textContaining('Planejar'));
+    await s.settle(t, 5);
+    await s.shot(t, 'meta_2');
+    await t.tap(find.text('Continuar'));
+    await s.settle(t, 5);
+    await s.shot(t, 'meta_3');
+    await t.tap(find.text('Escolher da biblioteca'));
+    await s.settle(t, 5);
+    for (final b in ['Grande Sertão: Veredas', 'Der Prozess', 'Pride and Prejudice']) {
+      await t.ensureVisible(find.text(b).first);
+      await t.tap(find.text(b).first);
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await s.settle(t, 3);
+    await s.shot(t, 'meta_3_escolher');
+    await t.tap(find.text('Usar estes livros'));
+    await s.settle(t, 5);
+    await s.shot(t, 'meta_3_lista');
+    await t.tap(find.text('Continuar'));
+    await s.settle(t, 5);
+    await s.shot(t, 'meta_4');
+    await t.tap(find.text('Continuar'));
+    await s.settle(t, 5);
+    await s.shot(t, 'meta_5');
+    final g = await t.startGesture(t.getCenter(find.byType(HoldToConfirm)));
+    for (var i = 0; i < 16; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await g.up();
+    await s.settle(t, 6);
+    await t.pump(const Duration(seconds: 5));
+    await s.shot(t, 'meta_6');
   }),
   TourScreen('perfil', (_) => const Scaffold(body: ProfilePage()), scroll: [600]),
   TourScreen('config', (_) => const SettingsPage()),

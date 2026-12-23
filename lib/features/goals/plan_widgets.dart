@@ -565,7 +565,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                     ),
                     onPressed: () => Navigator.of(context).pop(_sel),
-                    child: const Text('Pronto'),
+                    child: const Text('Usar estes livros'),
                   ),
                 ],
               ),
