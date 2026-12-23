@@ -88,6 +88,8 @@ class _SessionSheetState extends State<_SessionSheet> {
           child: TextField(
             controller: c,
             autofocus: focus,
+            // Tocar num número já preenchido é para trocá-lo.
+            onTap: () => c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length),
             keyboardType: TextInputType.number,
             onChanged: (_) => _error == null ? null : setState(() => _error = null),
             decoration: InputDecoration(labelText: label),

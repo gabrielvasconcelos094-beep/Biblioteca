@@ -79,7 +79,7 @@ class _PageSheetState extends State<PageSheet> {
     _book = s.book(widget.bookId)!;
     _from = _page = s.currentPage(_book);
     _total = _book.pageCount;
-    _c = TextEditingController(text: _from == 0 ? '' : '$_from');
+    _c = TextEditingController.fromValue(allSelected(_from == 0 ? '' : '$_from'));
     final read = s.latestRead(widget.bookId);
     if (read != null) {
       for (final x in s.sessionsOf(widget.bookId)) {
@@ -106,8 +106,7 @@ class _PageSheetState extends State<PageSheet> {
     final p = v < 0 ? 0 : (_total != null && v > _total! ? _total! : v);
     setState(() => _page = p);
     if (!fromText) {
-      final t = _percent && _total != null ? '${(p * 100 / _total!).round()}' : '$p';
-      _c.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
+      _c.value = allSelected(_percent && _total != null ? '${(p * 100 / _total!).round()}' : '$p');
     }
   }
 

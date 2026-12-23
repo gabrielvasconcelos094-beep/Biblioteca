@@ -211,3 +211,62 @@ Somente consultas **realmente feitas** constam aqui.
 | Decisão própria | Busca pelo nome: Google Books + Open Library em paralelo, resultado com ISBN passa pela folha de cadastro normal (a mesma do leitor), sem ISBN tem confirmação própria | **Implementada** — e o "seed" da busca completa o que a consulta por ISBN não trouxer (`BookMetadata.filledFrom`) |
 | Decisão própria | Na meta, a busca fica ao lado de "Escolher da biblioteca" e "Ler ISBN", aparece como atalho quando a busca local não acha e é a ação principal com a biblioteca vazia | **Implementada** — testada com a biblioteca vazia |
 
+
+---
+
+## v1.8.0 — "Leve o app o mais longe possível" (sem Advisor)
+
+**Etapa:** o usuário pediu, com liberdade de escopo: "Improve this app. Take it as far as it can possibly go."
+**Advisor:** continua **desligado pelo usuário** (`/advisor off`). Nenhuma consulta foi feita ou simulada. Tudo abaixo é decisão própria, tomada com o código, com medições ou com o que se viu no emulador.
+
+### Leitor e cadastro
+| Decisão | Por quê |
+|---|---|
+| Depois de lido, um livro só conta de novo quando **sai do quadro**; o tempo sem vê-lo se adapta ao ritmo do aparelho (de 2,5 s a 10 s) | Num emulador que entrega 1–2 quadros por segundo, a espera fixa reabria o mesmo livro. Conferido ao vivo |
+| Um leitor novo espera a câmera do anterior fechar (20 tentativas de 150 ms) | A troca rápida de tela dava "controlador já iniciado" e câmera preta |
+| ISBN **impresso** lido por reconhecimento de texto (ML Kit embutido, sem internet) como saída para código rasgado ou ausente; o leitor principal continua só EAN-13 | A foto passa pela mesma validação do dígito verificador; nenhum número entra sem conferir |
+| Leitura em série de uma prateleira: lê livro atrás de livro e **confere tudo no fim**, com rascunho salvo | Confirmar um a um torna impossível cadastrar 200 livros |
+| Oito fontes, na ordem do **grupo do ISBN** (Brasil, Alemanha, França, inglês) | Nenhuma fonte sozinha cobre livros brasileiros, franceses e alemães |
+| Sem chave, a API do Google Books é **pulada** (a cota anônima é zero, visto na resposta de erro em 2026-12-23) e o catálogo antigo do Google entra no lugar; com chave, ela é conferida antes de salvar e, se for recusada, sai de uso sozinha | Insistir numa cota zero só atrasa a leitura |
+| Página "Fontes de dados" testa cada catálogo ao abrir, com um livro conhecido de cada um | "Não achei o livro" e "a fonte caiu" são problemas diferentes, e a pessoa precisa distinguir |
+| Completar uma ficha que já existe: o vazio vem marcado, o diferente **nunca** é trocado sem a pessoa marcar, e dá para desfazer | A ficha pode ter sido corrigida à mão |
+| Editar um livro sem idioma não preenche o idioma padrão | Quem não viu o campo não o escolheu, e o erro iria para as estatísticas por idioma |
+
+### Leitura e metas
+| Decisão | Por quê |
+|---|---|
+| Início desconhecido fica guardado como "terminou em…", sem duração inventada (`startKnown`) | "Já li em 2019" não pode virar uma leitura de um dia nas médias |
+| O plano do ano conta só os **dias de leitura escolhidos**, guarda a linha original para dizer quanto falta ou sobra e recalcula os prazos a partir de hoje | Prazo vencido no papel não ajuda; a linha original mostra a verdade |
+| "Fechar o ano com N livros" passa o resto para a lista do ano seguinte, com desfazer | Fechar o ano com honestidade é melhor que uma meta impossível |
+| Sugestões saem só da própria biblioteca, cada uma com o motivo, um autor por vez | Não inventar gosto nem depender de servidor |
+| Medalhas são calculadas do histórico, não gravadas | Corrigir um registro corrige a medalha |
+| No calendário, a trilha de um livro termina no último dia registrado | Não prolongar uma leitura parada |
+
+### Notas
+| Decisão | Por quê |
+|---|---|
+| Revisão espaçada em 1, 3, 7, 16, 35, 80 e 180 dias; 5 notas novas por dia; 20 por sessão; esquecer volta amanhã | Intervalos crescentes comuns em revisão espaçada, com limite para não virar obrigação |
+| Pergunta e resposta na mesma nota | Uma nota só, um lugar só para editar |
+| Texto pela câmera: palavras coladas **não** são separadas por espaço medido | Medido na página de teste: o espaço entre palavras justificadas varia demais e a regra estragava mais do que consertava. Em troca, corretor ortográfico no idioma do livro |
+| Avisos de revisão só 7 dias à frente; com o bloqueio ligado, nem eles nem o lembrete diário mostram título de livro | O aviso aparece na tela bloqueada |
+
+### Organização
+| Decisão | Por quê |
+|---|---|
+| Etiqueta da prateleira: QR com **o próprio código visível** (`LF-B2-07`), gerador de PDF próprio e impressão do Android | O QR continua legível por qualquer app, e a etiqueta vale mesmo sem ele. O pacote `pdf` não resolve com as dependências atuais |
+| QR só é lido onde uma prateleira é esperada | O leitor de livros continua só EAN-13 |
+| Volumes que faltam numa série só aparecem quando **todos** os que existem têm número | Sem numeração completa, seria adivinhação |
+| Renomear uma tag para o nome de outra junta as duas; nomes quase iguais ("ficção", "ficcao") reaproveitam a existente | Evita tags gêmeas |
+| Em "por autor", uma série fica junta no lugar do nome dela | A regra antiga se contradizia (série por volume, resto por título) e a ordem mudava entre aberturas |
+
+### Segurança dos dados
+| Decisão | Por quê |
+|---|---|
+| Uma cópia automática por dia em que algo mudou, três guardadas; do Android 10 em diante também em Downloads/Biblioteca; cópia de segurança antes de restaurar | A pasta do app some na desinstalação; Downloads não |
+| Importação reconhece o arquivo **pelo conteúdo** (Bookmory, Goodreads, CSV, cópia da Biblioteca), mostra o que vai entrar e dá para desfazer | O nome do arquivo não diz nada |
+| Depois de 5 senhas erradas, 30 segundos de espera, só na memória | Atrasa tentativas sem poder trancar a pessoa para sempre fora dos próprios dados |
+
+### Conferência
+| Decisão | Por quê |
+|---|---|
+| As imagens de referência antigas (`test/goldens/`) saíram; entrou um passeio que abre **todas** as telas (`tour_test`) e outro com letra grande (`large_text_test`) | As 49 imagens envelheciam a cada mudança e só cobriam parte das telas; o passeio falha quando uma tela quebra ou transborda |

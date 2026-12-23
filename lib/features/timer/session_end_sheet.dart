@@ -89,7 +89,7 @@ class _EndSheet extends StatefulWidget {
 class _EndSheetState extends State<_EndSheet> {
   late int _seconds = widget.timer.accumulated;
   late int _page = widget.timer.startPage;
-  late final _c = TextEditingController(text: widget.timer.startPage == 0 ? '' : '${widget.timer.startPage}');
+  late final _c = TextEditingController.fromValue(allSelected(widget.timer.startPage == 0 ? '' : '${widget.timer.startPage}'));
   late final bool _forgotten = widget.unbroken && widget.timer.accumulated >= kForgottenAfter.inSeconds;
   bool _editTime = false;
 
@@ -108,7 +108,7 @@ class _EndSheetState extends State<_EndSheet> {
   void _set(int v, {bool typed = false}) {
     final total = context.read<LibraryStore>().snap.book(widget.timer.bookId)?.pageCount;
     setState(() => _page = v < 0 ? 0 : (total != null && v > total ? total : v));
-    if (!typed) _c.value = TextEditingValue(text: '$_page', selection: TextSelection.collapsed(offset: '$_page'.length));
+    if (!typed) _c.value = allSelected('$_page');
   }
 
   @override

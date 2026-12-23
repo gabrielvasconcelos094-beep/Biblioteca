@@ -1,31 +1,58 @@
 # Biblioteca
 
-Aplicativo Android (Flutter) independente, inspirado na organização e na experiência de cadastro por câmera do Bookmory, com estatísticas de leitura por idioma e organização física da biblioteca.
+Aplicativo Android para cuidar dos próprios livros: cadastrar pela câmera, saber onde cada um está na estante, acompanhar a leitura em vários idiomas e guardar o que ficou dela.
 
-> **Estado:** Etapa 3 — **prova de conceito do leitor ISBN** (compila; testes de unidade/integração passam; **ainda sem teste em aparelho físico**). As demais telas do Bookmory, estatísticas, idiomas e estantes virão depois da Consulta 4.
+Funciona sem conta, sem anúncio e sem servidor próprio. A internet só é usada para buscar título, autor e capa; o resto vive no aparelho.
 
-## Estrutura
+| Início | Biblioteca | Ficha do livro |
+|---|---|---|
+| ![Início](docs/capturas/inicio.png) | ![Biblioteca](docs/capturas/biblioteca.png) | ![Livro](docs/capturas/livro.png) |
+| **Prateleira** | **Plano do ano** | **Números** |
+| ![Prateleira](docs/capturas/prateleira.png) | ![Plano do ano](docs/capturas/plano.png) | ![Números](docs/capturas/numeros.png) |
+
+*As capturas usam uma biblioteca inventada, com clássicos em domínio público.*
+
+## O que ele faz
+
+- **Lê o ISBN pela câmera**, pelo código de barras ou pelo número impresso, e também uma prateleira inteira em sequência, com conferência no fim. Sem câmera: ISBN digitado, busca por título ou autor, cadastro à mão.
+- **Busca os dados em oito fontes**, na ordem do país do ISBN (Google Books, Open Library, Mercado Editorial, BrasilAPI, DNB, BnF, K10plus). Se nenhuma responder, o livro entra só com o ISBN e se completa depois.
+- **Diz onde o livro está**: estantes, prateleiras, códigos como `LF-B2-07`, etiquetas com QR para imprimir e um Localizador por título, autor ou ISBN.
+- **Trata a meta do ano como um projeto**: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, sugestões e recuperação.
+- **Mostra a leitura por idioma**: livros, páginas, horas e ritmo em cada língua.
+- **Guarda trechos e ideias**: texto pela câmera, revisão espaçada e imagens para compartilhar.
+- **Protege o que você registrou**: cópia automática diária, desfazer em quase tudo e importação do Bookmory, do Goodreads, do StoryGraph e de planilhas.
+
+O que está feito, o que foi conferido e as limitações estão em [`docs/STATUS.md`](docs/STATUS.md).
+
+## Código
+
 ```
-packages/isbn_core     Dart puro: validação EAN-13/ISBN-10/13, consenso de leitura, dica de idioma   (21 testes)
-packages/book_lookup   Provedores (Google Books, Open Library), correspondência de edição, fusão, erros tipados (19 testes)
-lib/                   App Flutter: data (drift/SQLite), features/{scanner,add_book,library,diagnostics}
-test/                  Fluxo de cadastro com SQLite real em memória (9 testes)
-docs/reverse-engineering  Inventário, investigação e arquitetura do leitor
-docs/testes            Protocolo de testes físicos + folha de códigos imprimível
-tools/                 Gerador da folha de códigos de teste
-ADVISOR-DECISIONS.md   Registro das consultas ao Advisor e das decisões
+packages/isbn_core     validação de ISBN, consenso das leituras da câmera, ISBN impresso (Dart puro)
+packages/book_lookup   as fontes de dados, a correspondência de edição, a fusão e as capas (Dart puro)
+lib/domain             regras sem tela: plano, medalhas, revisão, séries, ordem da estante, números
+lib/data               banco (drift/SQLite), leitura e escrita da biblioteca
+lib/services           cópias, importação, avisos, bloqueio, widget
+lib/features           as telas, uma pasta por assunto
+test/                  testes de unidade e de tela, e um passeio por todas as telas
+docs/                  estado do projeto, engenharia reversa e protocolo de testes em aparelho
 ```
 
 ## Compilar
-Flutter 3.38.5 (Dart 3.10.4) · Android SDK 36 · JDK 17+.
+
+Flutter 3.38.5 (Dart 3.10.4), Android SDK 36, JDK 17 ou mais novo.
+
 ```bash
 flutter pub get
 dart run build_runner build --force-jit --delete-conflicting-outputs   # gera app_database.g.dart
-flutter test && (cd packages/isbn_core && dart test) && (cd packages/book_lookup && dart test)
-# release assinado: crie android/key.properties (fora do git) apontando para sua keystore
-flutter build apk --release
+flutter analyze && flutter test
+(cd packages/isbn_core && dart test) && (cd packages/book_lookup && dart test)
+flutter build apk --release   # exige android/key.properties, fora do git, apontando para a sua keystore
 ```
-Chave opcional do Google Books: `--dart-define=GOOGLE_BOOKS_API_KEY=…` (restrinja por pacote + SHA-1).
+
+`VISUAL=1 VISUAL_DIR=/tmp/telas flutter test test/tour_test.dart --update-goldens` desenha todas as telas em PNG.
+
+A chave do Google Books é opcional e se coloca no próprio app, em Perfil, Configurações, Livros e leitor, Fontes de dados.
 
 ## Independência
-Nome, pacote (`br.app.biblioteca`), código, banco e infraestrutura próprios. Nenhum código, imagem, fonte ou marca do Bookmory é reutilizado; só a **paleta do tema padrão** (cores) e padrões de organização foram observados.
+
+Nome, logotipo, pacote (`br.app.biblioteca`), código e banco são próprios. Nenhum código, imagem, fonte ou marca do Bookmory é reutilizado; só padrões de organização e as cores do tema padrão foram observados. As decisões do projeto estão em [`ADVISOR-DECISIONS.md`](ADVISOR-DECISIONS.md).

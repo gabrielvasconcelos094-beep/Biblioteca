@@ -92,7 +92,7 @@ class _StatsPageState extends State<StatsPage> {
     final body = CustomScrollView(slivers: [
       if (widget.inShell)
         SliverToBoxAdapter(
-          child: CurvedHeader(title: 'Números', subtitle: 'O que você leu, em que idiomas e o que tem', actions: [
+          child: CurvedHeader(title: 'Números', subtitle: 'O ano, os idiomas e o acervo', actions: [
             IconButton(
               tooltip: 'Retrospectiva',
               icon: const Icon(Icons.auto_awesome_outlined),

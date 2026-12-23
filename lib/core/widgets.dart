@@ -320,9 +320,12 @@ Future<bool> confirmDialog(BuildContext context, String title, String body, {Str
   return r ?? false;
 }
 
+/// Texto todo selecionado: digitar troca o valor em vez de emendar nele.
+TextEditingValue allSelected(String t) => TextEditingValue(text: t, selection: TextSelection(baseOffset: 0, extentOffset: t.length));
+
 /// Pede um número (metas e preferências).
 Future<int?> askNumber(BuildContext context, String title, {int? initial, int? max, String? suffix}) {
-  final c = TextEditingController(text: initial?.toString() ?? '');
+  final c = TextEditingController.fromValue(allSelected(initial?.toString() ?? ''));
   return showDialog<int>(
     context: context,
     builder: (ctx) => AlertDialog(
