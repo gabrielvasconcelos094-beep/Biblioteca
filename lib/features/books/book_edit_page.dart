@@ -475,7 +475,7 @@ class _BookEditPageState extends State<BookEditPage> {
                 helper: _original != null && _original == _lang ? 'Lido no original' : null,
                 onChanged: (v) => _set(() => _original = v),
               )),
-              _suggest('translators', 'Quem traduziu', _people, many: true),
+              _suggest('translators', 'Quem traduziu ou colaborou', _people, many: true),
               _head('Série'),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(flex: 2, child: _suggest('series', 'Nome da série', _seriesNames)),

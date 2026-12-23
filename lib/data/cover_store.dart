@@ -30,7 +30,7 @@ class CoverImageData {
     if (host.contains('google')) return 'Google Books';
     if (host.contains('openlibrary')) return 'Open Library';
     if (host.contains('amazon')) return 'Amazon';
-    if (host.contains('brasilapi') || host.contains('mercado') || host.contains('cbl')) return 'BrasilAPI';
+    if (host.contains('brasilapi') || host.contains('cbl')) return 'BrasilAPI';
     return host.isEmpty ? 'Link' : host.replaceFirst('www.', '');
   }
 

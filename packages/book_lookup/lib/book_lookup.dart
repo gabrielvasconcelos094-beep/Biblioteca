@@ -1,5 +1,6 @@
 library;
 
+export 'src/author_roles.dart';
 export 'src/book_search.dart';
 export 'src/brasil_api_provider.dart';
 export 'src/cover_candidates.dart';
@@ -10,8 +11,8 @@ export 'src/language_codes.dart';
 export 'src/library_catalogs.dart';
 export 'src/lookup_orchestrator.dart';
 export 'src/marc.dart' show MarcField, MarcRecord, parseMarcXml;
-export 'src/mercado_editorial_provider.dart';
 export 'src/metadata.dart';
 export 'src/open_library_provider.dart';
 export 'src/provider.dart';
 export 'src/source_plan.dart';
+export 'src/tidy_text.dart';

@@ -5,7 +5,6 @@ import 'google_books_provider.dart';
 import 'google_feed_provider.dart';
 import 'library_catalogs.dart';
 import 'lookup_orchestrator.dart';
-import 'mercado_editorial_provider.dart';
 import 'open_library_provider.dart';
 
 /// Escolhe as fontes pelo grupo de registro do ISBN: o país/idioma onde o
@@ -16,7 +15,6 @@ LookupPlan planByIsbnGroup(Isbn13 isbn, {bool googleKey = true}) {
   const feed = GoogleFeedProvider.providerId;
   const open = OpenLibraryProvider.providerId;
   const brasil = BrasilApiProvider.providerId;
-  const mercado = MercadoEditorialProvider.providerId;
   const dnb = DnbProvider.providerId;
   const bnf = BnfProvider.providerId;
   const k10 = K10plusProvider.providerId;
@@ -24,9 +22,10 @@ LookupPlan planByIsbnGroup(Isbn13 isbn, {bool googleKey = true}) {
   final reserve = [if (googleKey) feed];
   return switch (isbnRegion(isbn)) {
     IsbnRegion.brazil => LookupPlan(
-      first: [google, mercado, brasil, open],
+      first: [google, brasil, open],
       then: [...reserve, k10],
-      priority: [mercado, google, ...reserve, brasil, open, k10],
+      // O registro de ISBN manda: às vezes o Google liga o código a outro livro.
+      priority: [brasil, google, ...reserve, open, k10],
     ),
     IsbnRegion.german => LookupPlan(
       first: [dnb, google, open],
@@ -72,7 +71,6 @@ String sourceLabel(String id) => switch (id) {
       GoogleFeedProvider.providerId => 'Google Books (reserva)',
       OpenLibraryProvider.providerId => 'Open Library',
       BrasilApiProvider.providerId => 'BrasilAPI',
-      MercadoEditorialProvider.providerId => 'Mercado Editorial',
       DnbProvider.providerId => 'Biblioteca Nacional da Alemanha',
       BnfProvider.providerId => 'Biblioteca Nacional da França',
       K10plusProvider.providerId => 'K10plus (bibliotecas europeias)',
@@ -90,12 +88,11 @@ String sourceShortLabel(String id) => switch (id) {
     };
 
 /// Um livro que cada fonte deve ter, para testar se ela responde: "Akira" no
-/// Brasil (o exemplo da documentação da BrasilAPI), "1984" da Companhia das
-/// Letras, "Der Steppenwolf", "L'Étranger" e "Fantastic Mr Fox".
+/// Brasil (o exemplo da documentação da BrasilAPI), "Der Steppenwolf",
+/// "L'Étranger" e "Fantastic Mr Fox".
 Isbn13 probeIsbn(String id) {
   final raw = switch (id) {
     BrasilApiProvider.providerId => '9788545702870',
-    MercadoEditorialProvider.providerId => '9788535914849',
     DnbProvider.providerId || K10plusProvider.providerId => '9783518366752',
     BnfProvider.providerId => '9782070360024',
     _ => '9780140328721',
@@ -109,7 +106,6 @@ String sourceAbout(String id) => switch (id) {
       GoogleFeedProvider.providerId => 'O acervo do Google pelo caminho antigo, sem chave.',
       OpenLibraryProvider.providerId => 'Catálogo aberto, forte em livros em inglês.',
       BrasilApiProvider.providerId => 'O registro brasileiro de ISBN e outras bases.',
-      MercadoEditorialProvider.providerId => 'Livros à venda no Brasil, com dados da editora.',
       DnbProvider.providerId => 'O que se publica em alemão.',
       BnfProvider.providerId => 'O que se publica em francês.',
       K10plusProvider.providerId => 'Bibliotecas da Alemanha, com livros de muitos países.',

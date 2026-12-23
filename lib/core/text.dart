@@ -55,5 +55,9 @@ double? parseMoney(String s) {
 String joinWords(List<String> l) =>
     l.length < 2 ? l.join() : '${l.sublist(0, l.length - 1).join(', ')} e ${l.last}';
 
+/// Rótulo de quem não é autor. Um nome só costuma ser quem traduziu; vários
+/// podem incluir prefácio e organização, que as fontes não separam.
+String helpersLabel(int n) => n == 1 ? 'Tradução' : 'Tradução e colaboração';
+
 /// Só a primeira letra maiúscula, sem mexer no resto.
 String toSentence(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);

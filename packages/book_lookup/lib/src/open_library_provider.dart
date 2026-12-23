@@ -8,6 +8,9 @@ import 'cover_candidates.dart';
 import 'language_codes.dart';
 import 'metadata.dart';
 import 'provider.dart';
+import 'tidy_text.dart';
+
+final _translates = RegExp('translat|tradu|übersetz|vertaal|vertaler', caseSensitive: false);
 
 /// Open Library (`/api/books?bibkeys=ISBN:…&jscmd=details`).
 ///
@@ -102,7 +105,7 @@ final class OpenLibraryProvider implements BookMetadataProvider {
     final authors = <String>[
       if (d['authors'] is List)
         for (final a in d['authors'] as List)
-          if (a is Map && str(a['name']) != null) str(a['name'])!,
+          if (a is Map && str(a['name']) != null) calm(str(a['name'])!),
     ];
     final publishers = d['publishers'];
     final publisher = publishers is List && publishers.isNotEmpty
@@ -132,36 +135,41 @@ final class OpenLibraryProvider implements BookMetadataProvider {
             for (final c in coverIds) 'https://covers.openlibrary.org/b/id/$c-L.jpg',
           ])
         : const <String>[];
-    final cover = covers.isEmpty ? null : covers.first;
-    final year = parseYear(str(d['publish_date']));
     final title = str(d['title']);
-    final subtitle = str(d['subtitle']);
+    // Quem traduziu vem em `contributions` ("Tony Ross (Illustrator)") ou em
+    // `contributors` (nome e função separados).
+    final helpers = [
+      for (final c in d['contributions'] is List ? d['contributions'] as List : const [])
+        if (c is String) RegExp(r'^(.+?)\s*\(([^)]*)\)$').firstMatch(c.trim()),
+    ];
+    final translators = {
+      for (final m in helpers)
+        if (m != null && _translates.hasMatch(m[2]!)) calm(m[1]!),
+      for (final c in d['contributors'] is List ? d['contributors'] as List : const [])
+        if (c is Map && _translates.hasMatch(str(c['role']) ?? '')) ?(str(c['name']) == null ? null : calm(str(c['name'])!)),
+    }.toList();
+    final from = d['translated_from'];
 
     return ProviderFound(
       id,
-      BookMetadata(
-        isbn13: isbn,
-        title: title,
-        subtitle: subtitle,
-        authors: authors,
+      BookMetadata.from(
+        id,
+        isbn,
+        title: title == null ? null : tidyTitle(title),
+        subtitle: switch (str(d['subtitle'])) { null => null, final s => calm(s) },
+        authors: [
+          for (final a in authors)
+            if (!translators.contains(a)) a,
+        ],
+        translators: translators,
+        originalLanguage: from is List && from.isNotEmpty && from.first is Map ? normalizeLanguageCode(str((from.first as Map)['key'])) : null,
         publisher: publisher,
-        publishedYear: year,
+        publishedYear: parseYear(str(d['publish_date'])),
         pageCount: pages is int && pages > 0 ? pages : null,
         languageCode: lang,
-        description: description,
-        coverUrl: cover,
+        description: synopsis(description, title: title),
         coverUrls: covers,
-        sources: {
-          if (title != null) 'title': providerId,
-          if (subtitle != null) 'subtitle': providerId,
-          if (authors.isNotEmpty) 'authors': providerId,
-          if (publisher != null) 'publisher': providerId,
-          if (year != null) 'publishedYear': providerId,
-          if (pages is int && pages > 0) 'pageCount': providerId,
-          if (lang != null) 'languageCode': providerId,
-          if (description != null) 'description': providerId,
-          if (cover != null) 'coverUrl': providerId,
-        },
+        weak: {if (title != null && isShouting(title)) 'title'},
       ),
       body,
     );

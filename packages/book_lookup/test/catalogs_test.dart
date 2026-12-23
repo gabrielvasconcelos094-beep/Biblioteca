@@ -57,13 +57,6 @@ const _feed = '''
 <dc:format>312 pages</dc:format><dc:format>book</dc:format><dc:identifier>abcDEF123</dc:identifier><dc:identifier>ISBN:6559211312</dc:identifier><dc:identifier>ISBN:9786559211319</dc:identifier>
 <dc:language>pt-BR</dc:language><dc:publisher>Editora X</dc:publisher><dc:subject>Fiction</dc:subject><dc:title>Um livro</dc:title><dc:title>e seu subtítulo</dc:title></entry></feed>''';
 
-const _mercado = '''
-{"status":{"success":true,"code":101},"books":[
- {"isbn":"9786559211319","titulo":"Um livro","subtitulo":"","sinopse":"Texto.","ano_edicao":"2022","idioma":"Português","paginas":"312","formato":"BROCHURA",
-  "contribuicao":[{"nome":"Autora","sobrenome":"Um","tipo_de_contribuicao":"Autor","codigo_contribuicao":"A01"},{"nome":"Tia","sobrenome":"Dutora","tipo_de_contribuicao":"Tradutor","codigo_contribuicao":"B06"},{"nome":"Zé","sobrenome":"Capista","tipo_de_contribuicao":"Capista"}],
-  "editora":{"razao_social":"X LTDA","nome_fantasia":"Editora X"},
-  "imagens":{"imagem_primeira_capa":{"pequena":"http://img/p.jpg","media":"http://img/m.jpg","grande":"http://img/g.jpg"}}}]}''';
-
 final class _Fake implements BookMetadataProvider {
   @override
   final String id;
@@ -123,16 +116,6 @@ void main() {
     expect(GoogleFeedProvider(_client).parse(isbn('9788535914849'), _feed), isA<ProviderNotFound>());
   });
 
-  test('Mercado Editorial: papéis, capa em https e idioma por extenso', () {
-    final m = found(MercadoEditorialProvider(_client).parse(isbn('9786559211319'), _mercado));
-    expect((m.title, m.subtitle), ('Um livro', null));
-    expect(m.authors, ['Autora Um']);
-    expect(m.translators, ['Tia Dutora']);
-    expect((m.pageCount, m.languageCode, m.publisher), (312, 'pt', 'Editora X'));
-    expect(m.allCoverUrls, ['https://img/g.jpg', 'https://img/m.jpg', 'https://img/p.jpg']);
-    expect(MercadoEditorialProvider(_client).parse(isbn('9786559211319'), '{"books":[]}'), isA<ProviderNotFound>());
-  });
-
   test('páginas, nomes e idiomas dos catálogos', () {
     expect(parsePages('XV, 320 S.'), 320);
     expect(parsePages('1 vol. (185 p.)'), 185);
@@ -172,7 +155,9 @@ void main() {
 
   group('plano por grupo do ISBN', () {
     test('cada país começa pelo catálogo certo', () {
-      expect(planByIsbnGroup(isbn('9786559211319')).first, contains('mercado_editorial'));
+      // O registro brasileiro de ISBN manda nos livros daqui.
+      expect(planByIsbnGroup(isbn('9786559211319')).first, ['google_books', 'brasil_api', 'open_library']);
+      expect(planByIsbnGroup(isbn('9786559211319')).priority.first, 'brasil_api');
       expect(planByIsbnGroup(isbn('9783453315839')).priority.first, 'dnb');
       expect(planByIsbnGroup(isbn('9782070643028')).priority.first, 'bnf');
       expect(planByIsbnGroup(isbn('9780140328721')).first, ['google_books', 'open_library']);
@@ -258,6 +243,7 @@ void main() {
     expect('${DnbProvider(_client).uriFor(i)}', startsWith('https://services.dnb.de/sru/dnb?'));
     expect(DnbProvider(_client).uriFor(i).queryParameters['query'], 'num=9783453315839');
     expect(K10plusProvider(_client).uriFor(i).queryParameters['query'], 'pica.isb=9783453315839');
-    expect(BnfProvider(_client).uriFor(i).queryParameters['query'], 'bib.isbn all "9783453315839"');
+    // Livros franceses antigos só são achados pelo ISBN de 10 dígitos.
+    expect(BnfProvider(_client).uriFor(isbn('9782070360024')).queryParameters['query'], 'bib.isbn any "9782070360024 2070360024"');
   });
 }

@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:isbn_core/isbn_core.dart';
 
+import 'author_roles.dart';
 import 'metadata.dart';
 import 'provider.dart';
+import 'tidy_text.dart';
 
 /// Estado final/parcial de uma consulta, já distinguindo as causas de falha.
 enum LookupStatus {
@@ -43,7 +45,10 @@ final class LookupSnapshot {
 
 /// Funde por campo: para cada campo vale o primeiro valor não vazio na ordem de
 /// [priority]. Listas (autores) não são misturadas entre provedores.
-/// Só recebe resultados já verificados quanto ao ISBN (ver provedores).
+///
+/// Só recebe resultados já verificados quanto ao ISBN (ver provedores), mas uma
+/// base pode ter ligado o código ao livro errado: quem fala de outro título fica
+/// de fora por inteiro, para não emprestar capa e páginas de outro livro.
 BookMetadata? mergeMetadata(
   Isbn13 isbn,
   List<ProviderFound> found, {
@@ -55,18 +60,23 @@ BookMetadata? mergeMetadata(
     return i < 0 ? priority.length : i;
   }
 
-  final ordered = [...found]
-    ..sort((a, b) => rank(a.providerId).compareTo(rank(b.providerId)));
+  final ordered = _sameBook([...found]..sort((a, b) => rank(a.providerId).compareTo(rank(b.providerId))));
   final sources = <String, String>{};
+  final weak = <String>{};
 
+  // Primeiro quem tem certeza do campo; depois, os dados de segunda mão.
   T? pick<T>(String field, T? Function(BookMetadata) get) {
-    for (final f in ordered) {
-      final v = get(f.metadata);
-      if (v == null) continue;
-      if (v is String && v.trim().isEmpty) continue;
-      if (v is List && v.isEmpty) continue;
-      sources[field] = f.providerId;
-      return v;
+    for (final unsure in const [false, true]) {
+      for (final f in ordered) {
+        if (f.metadata.weak.contains(field) != unsure) continue;
+        final v = get(f.metadata);
+        if (v == null) continue;
+        if (v is String && v.trim().isEmpty) continue;
+        if (v is List && v.isEmpty) continue;
+        sources[field] = f.providerId;
+        if (unsure) weak.add(field);
+        return v;
+      }
     }
     return null;
   }
@@ -83,8 +93,8 @@ BookMetadata? mergeMetadata(
   if (onlyAuthors.isNotEmpty) authors = onlyAuthors;
 
   // Título e subtítulo vêm da MESMA fonte sempre que ela tiver os dois:
-  // misturar dá "Der Marsianer: a novel".
-  final title = pick('title', (m) => m.title);
+  // misturar dá "Der Marsianer: a novel". Os em maiúsculas ficam por último.
+  final title = pick('title', (m) => m.weak.contains('title') && !m.secondHand ? null : m.title) ?? pick('title', (m) => m.title);
   final titleOwner = sources['title'];
   final owner = ordered.where((f) => f.providerId == titleOwner).firstOrNull?.metadata;
   final subtitle = owner?.subtitle ??
@@ -99,6 +109,12 @@ BookMetadata? mergeMetadata(
           .firstOrNull;
   if (owner?.subtitle != null) sources['subtitle'] = titleOwner!;
 
+  final language = pick('languageCode', (m) => m.languageCode);
+  // Entre as sinopses, a que está no idioma do livro.
+  final description = pick('description',
+          (m) => language != null && m.description != null && textLanguage(m.description!) == language ? m.description : null) ??
+      pick('description', (m) => m.description);
+
   final series = ordered.where((f) => f.metadata.seriesName != null).firstOrNull;
   if (series != null) sources['seriesName'] = series.providerId;
   return BookMetadata(
@@ -109,8 +125,8 @@ BookMetadata? mergeMetadata(
     publisher: pick('publisher', (m) => m.publisher),
     publishedYear: pick('publishedYear', (m) => m.publishedYear),
     pageCount: pick('pageCount', (m) => m.pageCount),
-    languageCode: pick('languageCode', (m) => m.languageCode),
-    description: pick('description', (m) => m.description),
+    languageCode: language,
+    description: description,
     coverUrl: pick('coverUrl', (m) => m.coverUrl),
     // Todas as capas oferecidas, na ordem de prioridade: se a primeira falhar
     // no download (404, placeholder), o app tenta as seguintes.
@@ -121,23 +137,45 @@ BookMetadata? mergeMetadata(
     seriesName: series?.metadata.seriesName,
     seriesIndex: series?.metadata.seriesIndex,
     sources: sources,
+    weak: weak,
   );
 }
 
-/// Chave de comparação de nomes: "J. R. R. Tolkien" = "J.R.R. Tolkien".
-String nameKey(String s) => _plain(s).replaceAll(RegExp(r'[^a-z0-9]'), '');
+/// Tira quem fala de outro livro. Entre duas versões vence a de mais fontes;
+/// empatadas, a da fonte de maior confiança ([ordered] já vem nessa ordem).
+List<ProviderFound> _sameBook(List<ProviderFound> ordered) {
+  final titled = [
+    for (final unsure in const [false, true])
+      for (final f in ordered)
+        if (f.metadata.hasTitle && f.metadata.secondHand == unsure) f,
+  ];
+  if (titled.length < 2) return ordered;
+  String full(BookMetadata m) => [m.title, ?m.subtitle].join(' ');
+  List<ProviderFound> best = const [];
+  for (final a in titled) {
+    final group = titled.where((b) => titlesAgree(full(a.metadata), full(b.metadata))).toList();
+    if (group.length > best.length) best = group;
+  }
+  return [
+    for (final f in ordered)
+      if (!f.metadata.hasTitle || best.contains(f)) f,
+  ];
+}
+
+/// Os dois títulos podem ser do mesmo livro? Basta um conter o outro ou terem
+/// uma palavra de peso (ou um número) em comum.
+bool titlesAgree(String a, String b) {
+  final ka = nameKey(a), kb = nameKey(b);
+  if (ka.isEmpty || kb.isEmpty || ka.contains(kb) || kb.contains(ka)) return true;
+  Set<String> words(String s) => {
+        for (final w in foldText(s).split(RegExp(r'[^a-z0-9]+')))
+          if (w.length >= 4 || RegExp(r'^\d+$').hasMatch(w)) w,
+      };
+  final wa = words(a), wb = words(b);
+  return wa.isEmpty || wb.isEmpty || wa.intersection(wb).isNotEmpty;
+}
 
 bool _sameTitle(String? a, String b) => a != null && nameKey(a) == nameKey(b);
-
-String _plain(String s) {
-  const from = 'àáâãäåçèéêëìíîïñòóôõöùúûüýÿ', to = 'aaaaaaceeeeiiiinooooouuuuyy';
-  final b = StringBuffer();
-  for (final c in s.toLowerCase().split('')) {
-    final i = from.indexOf(c);
-    b.write(i < 0 ? c : to[i]);
-  }
-  return b.toString();
-}
 
 /// Quem consultar para um ISBN, e em que ordem de confiança.
 final class LookupPlan {
@@ -166,12 +204,17 @@ final class LookupOrchestrator {
   final LookupPlan Function(Isbn13 isbn)? plan;
   final Duration hedgeAfter;
 
+  /// Última etapa, com o livro já conhecido: tira dos autores quem traduziu.
+  /// Se falhar, vale a lista como veio.
+  final AuthorRoles? roles;
+
   LookupOrchestrator(
     this.providers, {
     this.priority = const [],
     this.providerTimeout = const Duration(seconds: 8),
     this.plan,
     this.hedgeAfter = const Duration(milliseconds: 2500),
+    this.roles,
   }) : assert(providers.isNotEmpty);
 
   List<String> priorityFor(Isbn13 isbn) => plan?.call(isbn).priority ?? priority;
@@ -222,13 +265,21 @@ final class LookupOrchestrator {
         rest = [];
         ask(next);
       }
-      final done = pending == 0;
-      emit(done);
-      if (done) {
-        closed = true;
-        hedge?.cancel();
+      if (pending > 0) return emit(false);
+      closed = true;
+      hedge?.cancel();
+      final m = merged();
+      final split = m == null ? null : roles?.ask(m);
+      if (split == null) {
+        emit(true);
         controller.close();
+        return;
       }
+      emit(false);
+      split.then((r) => r == null ? null : results.add(r)).catchError((_) => null).whenComplete(() {
+        emit(true);
+        controller.close();
+      });
     }
 
     ask = (list) {

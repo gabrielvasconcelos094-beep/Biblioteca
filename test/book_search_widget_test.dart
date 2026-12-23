@@ -43,11 +43,16 @@ void main() {
     repo = BookRepository(db);
     final client = MockClient((req) async {
       if (req.url.host == 'www.googleapis.com') {
-        final q = req.url.queryParameters['q'] ?? '';
+        final q = req.url.queryParameters['q'] ?? '', lang = req.url.queryParameters['langRestrict'];
         if (q.startsWith('isbn:')) return _json({'totalItems': 0}); // a busca por ISBN não acha: vale o que veio da busca
         queries.add(q);
+        if (lang == 'de') return _json({'totalItems': 0});
         return _json({
           'items': [
+            if (lang == 'fr' || q == 'azevedo')
+              {
+                'volumeInfo': {'title': 'Le Mulâtre', 'authors': ['Aluísio Azevedo'], 'language': 'fr', 'pageCount': 280},
+              },
             {
               'volumeInfo': {
                 'title': 'O Cortiço',
@@ -150,7 +155,8 @@ void main() {
     expect(find.text('Encontre pelo nome'), findsOneWidget);
     await t.enterText(find.byType(TextField), 'aluisio azevedo');
     await settle(t, 3);
-    expect(queries, ['aluisio azevedo']);
+    // A consulta como foi escrita e a do idioma de quem lê.
+    expect(queries, ['aluisio azevedo', 'aluisio azevedo']);
     expect(find.text('O Cortiço'), findsOneWidget);
     expect(find.text('Casa de Pensão'), findsOneWidget);
     expect(find.text('Sem ISBN nesta fonte'), findsOneWidget);
@@ -172,6 +178,43 @@ void main() {
     expect(b!.title, 'O Cortiço');
     expect(b.pageCount, 304);
     expect(added?.bookId, b.id);
+  });
+
+  testWidgets('escolhe o idioma: os da biblioteca primeiro, depois os que apareceram', (t) async {
+    phone(t);
+    await t.runAsync(() async {
+      await repo.insert(const BookDraft(isbn13: null, title: 'Der Process', authors: ['Franz Kafka'], languageCode: 'de', status: MetadataStatus.manual));
+      await store.reload();
+    });
+    await t.pumpWidget(app(const BookSearchPage()));
+    await settle(t, 2);
+    expect(find.byType(ChoiceChip), findsNothing, reason: 'só depois de procurar');
+    await t.enterText(find.byType(TextField), 'azevedo');
+    await settle(t, 3);
+    List<String> chips() => [for (final c in t.widgetList<ChoiceChip>(find.byType(ChoiceChip))) (c.label as Text).data!];
+    expect(chips(), ['Todos', 'Alemão', 'Português', 'Francês']);
+    expect(find.text('Francês, 280 páginas'), findsOneWidget);
+
+    await t.ensureVisible(find.text('Francês'));
+    await settle(t, 2);
+    await t.tap(find.text('Francês'));
+    await settle(t, 3);
+    expect(find.text('Le Mulâtre'), findsOneWidget);
+    expect(find.text('O Cortiço'), findsNothing);
+    expect(find.text('280 páginas'), findsOneWidget, reason: 'o idioma já está dito no filtro');
+
+    await t.ensureVisible(find.text('Alemão'));
+    await settle(t, 2);
+    await t.tap(find.text('Alemão'));
+    await settle(t, 3);
+    expect(find.text('Nada encontrado para “azevedo” em alemão'), findsOneWidget);
+    expect(chips(), ['Todos', 'Alemão', 'Português', 'Francês'], reason: 'a fila não muda enquanto se escolhe');
+    await t.tap(find.text('Ver em todos os idiomas'));
+    await settle(t, 3);
+    expect(find.text('O Cortiço'), findsOneWidget);
+    expect(find.text('Le Mulâtre'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await settle(t, 2);
   });
 
   testWidgets('resultado sem ISBN: confirmação própria grava título, autor e páginas', (t) async {

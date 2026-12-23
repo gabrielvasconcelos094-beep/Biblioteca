@@ -7,6 +7,7 @@ import 'package:isbn_core/isbn_core.dart';
 import 'language_codes.dart';
 import 'metadata.dart';
 import 'provider.dart';
+import 'tidy_text.dart';
 
 /// O que o Google diz de uma chave da Books API.
 enum KeyCheck {
@@ -240,45 +241,27 @@ final class GoogleBooksProvider implements BookMetadataProvider {
   BookMetadata _toMetadata(Isbn13 isbn, Map<String, dynamic> v) {
     String? str(String k) {
       final x = v[k];
-      return x is String && x.trim().isNotEmpty ? x.trim() : null;
+      return x is String && x.trim().isNotEmpty ? plainText(x) : null;
     }
 
-    final authors = <String>[
-      if (v['authors'] is List)
-        for (final a in v['authors'] as List)
-          if (a is String && a.trim().isNotEmpty) a.trim(),
-    ];
-    final links = v['imageLinks'];
-    final covers = links is Map ? googleCoverVariants(links) : const <String>[];
-    final cover = covers.isEmpty ? null : covers.first;
-    final pages = v['pageCount'];
-    final fields = {
-      for (final k in [
-        if (str('title') != null) 'title',
-        if (str('subtitle') != null) 'subtitle',
-        if (authors.isNotEmpty) 'authors',
-        if (str('publisher') != null) 'publisher',
-        if (parseYear(str('publishedDate')) != null) 'publishedYear',
-        if (pages is int && pages > 0) 'pageCount',
-        if (normalizeLanguageCode(str('language')) != null) 'languageCode',
-        if (str('description') != null) 'description',
-        if (cover != null) 'coverUrl',
-      ])
-        k: providerId,
-    };
-    return BookMetadata(
-      isbn13: isbn,
-      title: str('title'),
-      subtitle: str('subtitle'),
-      authors: authors,
-      publisher: str('publisher'),
+    final title = str('title'), pages = v['pageCount'], links = v['imageLinks'];
+    return BookMetadata.from(
+      id,
+      isbn,
+      title: title == null ? null : tidyTitle(title),
+      subtitle: switch (str('subtitle')) { null => null, final s => calm(s) },
+      authors: [
+        if (v['authors'] is List)
+          for (final a in v['authors'] as List)
+            if (a is String && a.trim().isNotEmpty) calm(a.trim()),
+      ],
+      publisher: switch (str('publisher')) { null => null, final p => calm(p) },
       publishedYear: parseYear(str('publishedDate')),
       pageCount: pages is int && pages > 0 ? pages : null,
       languageCode: normalizeLanguageCode(str('language')),
-      description: str('description'),
-      coverUrl: cover,
-      coverUrls: covers,
-      sources: fields,
+      description: synopsis(v['description'] is String ? v['description'] as String : null, title: title),
+      coverUrls: links is Map ? googleCoverVariants(links) : const [],
+      weak: {if (title != null && isShouting(title)) 'title'},
     );
   }
 }

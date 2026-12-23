@@ -14,6 +14,9 @@ String? normalizeLanguageCode(String? raw) {
   return _marcToIso1[s] ?? _names[s];
 }
 
+/// O código MARC (o dos catálogos) de um idioma: `pt` → `por`.
+String? marcLanguage(String iso) => _marcToIso1.entries.where((e) => e.value == iso).firstOrNull?.key;
+
 const _marcToIso1 = <String, String>{
   'por': 'pt', 'eng': 'en', 'spa': 'es', 'fre': 'fr', 'fra': 'fr', 'ger': 'de', 'deu': 'de', //
   'ita': 'it', 'jpn': 'ja', 'chi': 'zh', 'zho': 'zh', 'rus': 'ru', 'kor': 'ko', 'ara': 'ar',

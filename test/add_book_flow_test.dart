@@ -42,6 +42,25 @@ class FakeProvider implements BookMetadataProvider {
       );
 }
 
+/// Fonte que dá uma lista só de nomes, como o Google.
+class _Mixed implements BookMetadataProvider {
+  int calls = 0;
+  @override
+  String get id => 'google_feed';
+  @override
+  Future<ProviderResult> lookup(Isbn13 i) async {
+    calls++;
+    return parse(i, '1984');
+  }
+
+  @override
+  ProviderResult parse(Isbn13 i, String body) => ProviderFound(
+      id,
+      BookMetadata.from(id, i,
+          title: body, authors: const ['George Orwell', 'Heloisa Jahn'], languageCode: 'pt', pageCount: 416, coverUrls: const ['https://x/c.jpg']),
+      body);
+}
+
 BookMetadata fullMeta({String title = 'Fantastic Mr Fox'}) => BookMetadata(
       isbn13: isbn,
       title: title,
@@ -190,6 +209,43 @@ void main() {
     expect(row.pageCount, 96);
     expect(row.metadataStatus, 'complete');
     expect(await repo.duePending(force: true), isEmpty);
+  });
+
+  test('quem traduziu sai da lista de autores e continua fora dela depois do cache', () async {
+    final br = (parseManual('9788535914849') as IsbnAccepted).isbn;
+    var asked = 0;
+    // O Google de mentira: o primeiro nome é publicado lá fora, a dupla não.
+    final google = MockClient((r) async {
+      asked++;
+      final pair = 'inauthor'.allMatches(r.url.queryParameters['q']!).length > 1;
+      return http.Response.bytes(
+          utf8.encode('<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms">'
+              '${[for (var i = 0; i < 8; i++) if (!pair) '<entry><id>v$i</id><dc:creator>George Orwell</dc:creator><dc:language>en</dc:language><dc:title>T$i</dc:title></entry>'].join()}</feed>'),
+          200);
+    });
+    final source = _Mixed();
+    final f = AddBookFlow(
+      repo: repo,
+      orchestrator: LookupOrchestrator([source], roles: AuthorRoles(google)),
+      covers: CoverStore(tmp, MockClient((_) async => http.Response('', 404))),
+    );
+    addTearDown(f.dispose);
+    final first = (await f.find(br)).metadata!;
+    expect(first.authors, ['George Orwell']);
+    expect(first.translators, ['Heloisa Jahn']);
+    expect(asked, 2);
+
+    final again = (await f.find(br)).metadata!;
+    expect((source.calls, asked), (1, 2), reason: 'veio tudo do cache');
+    expect(again.authors, ['George Orwell']);
+    expect(again.translators, ['Heloisa Jahn']);
+
+    await f.start(br);
+    for (var i = 0; i < 50 && !f.state.lookupDone; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(f.state.metadata!.authors, ['George Orwell']);
+    expect(f.state.sources.keys, isNot(contains(AuthorRoles.providerId)), reason: 'não é uma fonte para mostrar');
   });
 
   test('pendente sem resposta continua pendente (backoff), não some', () async {

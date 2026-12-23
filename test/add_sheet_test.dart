@@ -245,6 +245,17 @@ void main() {
     expect((await snap(t)).books, hasLength(1));
   });
 
+  testWidgets('quem traduziu aparece à parte, com os nomes ligados por "e"', (t) async {
+    google.answer = (i) async => ProviderFound(
+        'google_books',
+        BookMetadata.from('google_books', i,
+            title: '1984', authors: const ['George Orwell'], translators: const ['Alexandre Hubner', 'Heloisa Jahn'], pageCount: 416, languageCode: 'pt'),
+        '{}');
+    await open_(t);
+    expect(find.text('Tradução e colaboração de Alexandre Hubner e Heloisa Jahn'), findsOneWidget);
+    expect(find.text('George Orwell'), findsOneWidget);
+  });
+
   testWidgets('salvar sem esperar a fonte lenta: o que faltava chega depois', (t) async {
     open.answer = (_) => Future.delayed(
         const Duration(seconds: 4),

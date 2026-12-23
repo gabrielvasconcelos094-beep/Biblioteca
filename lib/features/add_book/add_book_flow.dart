@@ -85,7 +85,7 @@ final class AddBookState {
 Map<String, SourceState> _sourcesOf(LookupSnapshot s) => {
       for (final id in s.asked) id: SourceState.asking,
       for (final r in s.results)
-        r.providerId: switch (r) {
+        if (r.providerId != AuthorRoles.providerId) r.providerId: switch (r) {
           ProviderFound() => SourceState.found,
           ProviderNotFound() => SourceState.nothing,
           ProviderRateLimited() => SourceState.limited,
@@ -238,7 +238,9 @@ class AddBookFlow extends ChangeNotifier {
       isbn,
       [
         for (final e in cached.entries)
-          if (providersById[e.key]?.parse(isbn, e.value) case final ProviderFound r) r,
+          if ((e.key == AuthorRoles.providerId ? orchestrator.roles?.parse : providersById[e.key]?.parse)?.call(isbn, e.value)
+              case final ProviderFound r)
+            r,
       ],
       priority: orchestrator.priorityFor(isbn),
     );

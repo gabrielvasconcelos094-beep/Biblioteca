@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
+import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/undo.dart';
 import '../../core/widgets.dart';
@@ -407,7 +408,7 @@ class _AboutSectionState extends State<AboutSection> {
     final original = b.originalLanguage;
     final facts = <(String, String)>[
       ('Idioma', '${languageLabel(b.languageCode)}${original != null && original != b.languageCode ? ', traduzido do ${languageLabel(original).toLowerCase()}' : ''}'),
-      if (translators.isNotEmpty) ('Tradução', translators.join(', ')),
+      if (translators.isNotEmpty) (helpersLabel(translators.length), joinWords(translators)),
       if (b.publisher != null || b.publishedYear != null)
         ('Editora', [?b.publisher, if (b.publishedYear != null) '${b.publishedYear}'].join(', ')),
       if (b.pageCount != null) ('Páginas', '${b.pageCount}'),

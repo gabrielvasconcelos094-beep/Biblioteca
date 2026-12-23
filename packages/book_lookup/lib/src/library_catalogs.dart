@@ -182,7 +182,8 @@ final class BnfProvider extends SruCatalogProvider {
   Uri uriFor(Isbn13 isbn) => Uri.https('catalogue.bnf.fr', '/api/SRU', {
         'version': '1.2',
         'operation': 'searchRetrieve',
-        'query': 'bib.isbn all "${isbn.value}"',
+        // Registros antigos só são achados pelo ISBN de 10 dígitos.
+        'query': 'bib.isbn any "${[isbn.value, ?isbn.isbn10].join(' ')}"',
         'recordSchema': 'unimarcXchange',
         'maximumRecords': '5',
       });
@@ -259,6 +260,8 @@ const _genres = {
   final sub = subtitle == null ? null : cleanCatalogText(subtitle);
   final shown = sub == null || sub.isEmpty || _genres.contains(sub.toLowerCase()) ? null : sub;
   final p = part == null ? null : cleanCatalogText(part);
+  // "[Hauptbd.]": anotação de quem catalogou, não número de volume.
+  if (number != null && !RegExp(r'\d').hasMatch(number) && number.trim().startsWith('[')) number = null;
   final n = number == null ? null : RegExp(r'\d+(?:[.,]\d+)?').firstMatch(number)?.group(0);
   final idx = n == null ? null : double.tryParse(n.replaceAll(',', '.'));
   if (p != null && p.isNotEmpty) return (title: p, subtitle: shown, series: main, index: idx);

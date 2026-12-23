@@ -35,6 +35,11 @@ final class BookMetadata {
   /// e para o "preenchimento tardio" não sobrescrever campos editados.
   final Map<String, String> sources;
 
+  /// Campos em que a própria fonte não é de confiança: título que veio TODO EM
+  /// MAIÚSCULAS (pode ter perdido os acentos), dado emprestado de outra base.
+  /// Na fusão, qualquer outra fonte vence neles.
+  final Set<String> weak;
+
   const BookMetadata({
     required this.isbn13,
     this.title,
@@ -53,6 +58,7 @@ final class BookMetadata {
     this.seriesName,
     this.seriesIndex,
     this.sources = const {},
+    this.weak = const {},
   });
 
   /// Monta os metadados de um provedor marcando [providerId] como origem de
@@ -74,6 +80,7 @@ final class BookMetadata {
     String? format,
     String? seriesName,
     double? seriesIndex,
+    Set<String> weak = const {},
   }) {
     final values = <String, Object?>{
       'title': title,
@@ -111,8 +118,15 @@ final class BookMetadata {
         for (final e in values.entries)
           if (e.value != null && !(e.value is List && (e.value as List).isEmpty)) e.key: providerId,
       },
+      weak: weak,
     );
   }
+
+  /// A ficha inteira é de segunda mão: não dá certeza nem de que livro é.
+  bool get secondHand => sources.isNotEmpty && sources.keys.every(weak.contains);
+
+  /// Os mesmos dados, mas como informação de segunda mão.
+  BookMetadata asWeak() => BookMetadata(isbn13: isbn13, weak: sources.keys.toSet())._with(this);
 
   /// [coverUrl] seguida de [coverUrls], sem repetição.
   List<String> get allCoverUrls => dedupUrls([?coverUrl, ...coverUrls]);
@@ -134,6 +148,22 @@ final class BookMetadata {
   /// Capas: as deste primeiro, depois as de [o].
   BookMetadata filledFrom(BookMetadata? o) {
     if (o == null) return this;
+    final missing = {
+      if (!hasTitle) 'title',
+      if (subtitle == null) 'subtitle',
+      if (authors.isEmpty) 'authors',
+      if (publisher == null) 'publisher',
+      if (publishedYear == null) 'publishedYear',
+      if (pageCount == null) 'pageCount',
+      if (languageCode == null) 'languageCode',
+      if (description == null) 'description',
+      if (translators.isEmpty) 'translators',
+      if (seriesName == null) 'seriesName',
+    };
+    return _with(o, weak: {...weak.difference(missing), ...o.weak.intersection(missing)});
+  }
+
+  BookMetadata _with(BookMetadata o, {Set<String>? weak}) {
     final covers = dedupUrls([...allCoverUrls, ...o.allCoverUrls]);
     return BookMetadata(
       isbn13: isbn13,
@@ -153,6 +183,7 @@ final class BookMetadata {
       seriesName: seriesName ?? o.seriesName,
       seriesIndex: seriesName == null ? o.seriesIndex : seriesIndex,
       sources: {...o.sources, ...sources},
+      weak: weak ?? this.weak,
     );
   }
 }
@@ -208,5 +239,7 @@ String personName(String raw) {
 String cleanCatalogText(String raw) => raw
     .replaceAll(RegExp('[\u0088\u0089\u0098\u009c]'), '')
     .replaceAll(RegExp(r'\s+'), ' ')
+    // "L' etranger": sobra do marcador do artigo.
+    .replaceAllMapped(RegExp(r"(^|\s)([DdLl]['’]) (?=\S)"), (m) => '${m[1]}${m[2]}')
     .replaceAll(RegExp(r'\s*[/:;=,]\s*$'), '')
     .trim();

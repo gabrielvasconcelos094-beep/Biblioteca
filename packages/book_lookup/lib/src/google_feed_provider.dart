@@ -6,10 +6,12 @@ import 'http_source.dart';
 import 'language_codes.dart';
 import 'metadata.dart';
 import 'provider.dart';
+import 'tidy_text.dart';
 
 /// Um volume do feed Atom do Google Books.
 typedef FeedVolume = ({
   String title,
+  bool shouting,
   String? subtitle,
   List<String> authors,
   String? publisher,
@@ -50,25 +52,27 @@ final class GoogleFeedProvider extends HttpSource {
     final out = <FeedVolume>[];
     for (final e in doc.descendantElements.where((x) => x.name.local == 'entry')) {
       // `<title>` (Atom) e `<dc:title>` têm o mesmo nome local: só os do
-      // Dublin Core separam título e subtítulo.
+      // Dublin Core separam título e subtítulo. O Google escapa os textos duas
+      // vezes (`&amp;quot;`): o XML desfaz uma, `plainText` a outra.
       List<String> dc(String n) => [
             for (final c in e.childElements)
               if (c.name.local == n && (c.name.prefix == 'dc' || (c.name.namespaceUri ?? '').contains('purl.org/dc')))
-                if (c.innerText.trim() case final t when t.isNotEmpty) t,
+                if (plainText(c.innerText) case final t when t.isNotEmpty) t,
           ];
       final titles = dc('title');
       if (titles.isEmpty) continue;
       final gid = e.childElements.where((c) => c.name.local == 'id').firstOrNull?.innerText.split('/').last.trim();
       final hasThumb = e.childElements.any((c) => c.name.local == 'link' && (c.getAttribute('rel') ?? '').endsWith('/thumbnail'));
       out.add((
-        title: titles.first,
-        subtitle: titles.length > 1 ? titles.sublist(1).join(' — ') : null,
-        authors: dc('creator'),
-        publisher: dc('publisher').firstOrNull,
+        title: tidyTitle(titles.first),
+        shouting: isShouting(titles.first),
+        subtitle: titles.length > 1 ? titles.sublist(1).map(calm).join(' — ') : null,
+        authors: dc('creator').map(calm).toList(),
+        publisher: switch (dc('publisher').firstOrNull) { null => null, final p => calm(p) },
         year: parseYear(dc('date').firstOrNull),
         pages: dc('format').map(parsePages).nonNulls.firstOrNull,
         language: normalizeLanguageCode(dc('language').firstOrNull),
-        description: dc('description').firstOrNull,
+        description: synopsis(dc('description').firstOrNull, title: titles.first),
         ids: [
           for (final i in dc('identifier'))
             if (i.toUpperCase().startsWith('ISBN:')) i.substring(5).trim(),
@@ -93,26 +97,25 @@ final class GoogleFeedProvider extends HttpSource {
     }
     if (all.isEmpty) return ProviderNotFound(id);
     final wanted = {isbn.value, ?isbn.isbn10};
-    for (final v in all) {
-      if (!v.ids.any((i) => wanted.contains(i.replaceAll('-', '').toUpperCase()))) continue;
-      return ProviderFound(
-        id,
-        BookMetadata.from(
-          id,
-          isbn,
-          title: v.title,
-          subtitle: v.subtitle,
-          authors: v.authors,
-          publisher: v.publisher,
-          publishedYear: v.year,
-          pageCount: v.pages,
-          languageCode: v.language,
-          description: v.description,
-          coverUrls: v.covers,
-        ),
-        body,
-      );
-    }
-    return ProviderNotFound(id, identifierMismatch: true);
+    bool mine(FeedVolume v) => v.ids.any((i) => wanted.contains(i.replaceAll('-', '').toUpperCase()));
+    // Livros digitalizados em bibliotecas são achados pelo código, mas a ficha
+    // não o mostra. Se for a única resposta, serve como dado de segunda mão.
+    final v = all.where(mine).firstOrNull ?? (all.length == 1 && all.single.ids.isEmpty ? all.single : null);
+    if (v == null) return ProviderNotFound(id, identifierMismatch: true);
+    final m = BookMetadata.from(
+      id,
+      isbn,
+      title: v.title,
+      subtitle: v.subtitle,
+      authors: v.authors,
+      publisher: v.publisher,
+      publishedYear: v.year,
+      pageCount: v.pages,
+      languageCode: v.language,
+      description: v.description,
+      coverUrls: v.covers,
+      weak: {if (v.shouting) 'title'},
+    );
+    return ProviderFound(id, mine(v) ? m : m.asWeak(), body);
   }
 }

@@ -65,7 +65,7 @@ List<FoundField> foundFields(BookRow b, BookDraft d, {bool isbnTaken = false}) {
   add('publishedYear', 'Ano', b.publishedYear?.toString(), d.publishedYear?.toString());
   add('originalLanguage', 'Idioma original', b.originalLanguage == null ? null : languageLabel(b.originalLanguage),
       d.originalLanguage == null ? null : languageLabel(d.originalLanguage));
-  add('translators', 'Tradução', BookRepository.decodeList(b.translators).join(', '), d.translators.join(', '));
+  add('translators', helpersLabel(d.translators.length), BookRepository.decodeList(b.translators).join(', '), d.translators.join(', '));
   add('format', 'Formato', b.format == null ? null : formatLabel(b.format!), d.format == null ? null : formatLabel(d.format!));
   add('seriesName', 'Série', series(b.seriesName, b.seriesIndex), series(d.seriesName, d.seriesIndex));
   add('description', 'Sinopse', b.description, d.description);

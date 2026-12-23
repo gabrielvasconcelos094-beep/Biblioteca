@@ -28,7 +28,7 @@ Future<void> _tap(WidgetTester t, Finder f) async {
 
 final _save = find.descendant(of: find.byType(AppBar), matching: find.text('Salvar'));
 
-FakeSource _source() => FakeSource('mercado_editorial', (id, i) async => ProviderFound(id,
+FakeSource _source() => FakeSource('brasil_api', (id, i) async => ProviderFound(id,
     BookMetadata.from(id, i,
         title: 'Grande Sertão: Veredas', authors: const ['João Guimarães Rosa'], publisher: 'Companhia das Letras',
         publishedYear: 2019, pageCount: 560, languageCode: 'pt', format: 'print'), ''));
@@ -76,7 +76,7 @@ void main() {
     await t.pump();
     await t.tap(find.text('Georgiano'));
     await s.settle(t, 3);
-    await t.enterText(find.widgetWithText(TextFormField, 'Quem traduziu'), 'Paulo Bezerra, Outra Pessoa');
+    await t.enterText(find.widgetWithText(TextFormField, 'Quem traduziu ou colaborou'), 'Paulo Bezerra, Outra Pessoa');
     await t.tap(_save);
     await s.settle(t, 6);
     final b = s.store.snap.book(id)!;

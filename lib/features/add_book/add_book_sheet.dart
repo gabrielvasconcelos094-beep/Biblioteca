@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/language_field.dart';
 import '../../core/languages.dart';
+import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
@@ -588,7 +589,7 @@ class _DraftFormState extends State<_DraftForm> {
         m?.originalLanguage != null && m!.originalLanguage != _lang
             ? '${languageLabel(_lang)}, traduzido do ${languageLabel(m.originalLanguage).toLowerCase()}'
             : languageLabel(_lang),
-      if (m != null && m.translators.isNotEmpty) 'Tradução de ${m.translators.join(' e ')}',
+      if (m != null && m.translators.isNotEmpty) '${helpersLabel(m.translators.length)} de ${joinWords(m.translators)}',
       if (m?.seriesName != null)
         '${m!.seriesName}${m.seriesIndex == null ? '' : ', volume ${m.seriesIndex! % 1 == 0 ? m.seriesIndex!.toInt() : m.seriesIndex}'}',
     ].where((x) => x.isNotEmpty).toList();

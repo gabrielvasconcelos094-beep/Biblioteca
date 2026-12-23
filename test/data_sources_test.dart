@@ -24,7 +24,7 @@ void main() {
     final s = await Screens.open(t, sample: false, sources: [
       brasil,
       FakeSource.gives('open_library', const ProviderNotFound('open_library')),
-      FakeSource.gives('mercado_editorial', const ProviderRateLimited('mercado_editorial', retryAfter: Duration(minutes: 5))),
+      FakeSource.gives('outra', const ProviderRateLimited('outra', retryAfter: Duration(minutes: 5))),
       FakeSource.gives('dnb', const ProviderNetworkError('dnb', 'tempo esgotado')),
       FakeSource.gives('bnf', const ProviderParseError('bnf', 'HTTP 418')),
       FakeSource('k10plus', (_, _) => slow.future),

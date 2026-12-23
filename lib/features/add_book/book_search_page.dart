@@ -5,12 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/languages.dart';
+import '../../core/prefs.dart';
+import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/book_repository.dart';
 import '../../data/cover_store.dart';
 import '../../data/library_store.dart';
-import '../../domain/snapshot.dart' show BookStatus;
+import '../../domain/snapshot.dart' show BookStatus, Snapshot;
 import '../settings/data_sources_page.dart';
 import '../books/book_edit_page.dart';
 import 'add_book_sheet.dart';
@@ -62,6 +65,17 @@ int? _sameTitle(LibraryStore store, BookSearchResult r) {
   return null;
 }
 
+/// Idiomas de quem lê, do mais para o menos presente na biblioteca. O padrão das
+/// configurações vem na frente; sem nada disso, português.
+List<String> readingLanguages(Snapshot s, String preferred) {
+  final n = <String, int>{};
+  for (final b in s.books) {
+    if (b.languageCode case final l?) n[l] = (n[l] ?? 0) + 1;
+  }
+  final used = n.keys.toList()..sort((a, b) => n[b]!.compareTo(n[a]!));
+  return {if (preferred.isNotEmpty) preferred, ...used, if (used.isEmpty && preferred.isEmpty) 'pt'}.toList();
+}
+
 class BookSearchPage extends StatefulWidget {
   final String initial;
 
@@ -84,6 +98,12 @@ class _BookSearchPageState extends State<BookSearchPage> {
   bool _loading = false;
   String _searched = '';
   int _gen = 0;
+
+  /// Só este idioma; nulo = todos, com os de quem lê na frente.
+  String? _only;
+
+  /// Idiomas vistos na busca sem filtro, para oferecer.
+  List<String> _seen = const [];
 
   /// A escolha só empresta os dados para um livro que já existe.
   bool get _lending => widget.forBook || widget.forIsbn != null;
@@ -108,7 +128,7 @@ class _BookSearchPageState extends State<BookSearchPage> {
     setState(() {});
   }
 
-  Future<void> _run(String v) async {
+  Future<void> _run(String v, {String? only}) async {
     final q = v.trim();
     unawaited(_sub?.cancel());
     if (q.length < 2) {
@@ -116,21 +136,38 @@ class _BookSearchPageState extends State<BookSearchPage> {
       setState(() {
         _results = null;
         _loading = false;
+        _only = null;
+        _seen = const [];
       });
       return;
     }
     final gen = ++_gen;
-    setState(() => _loading = true);
+    final store = context.read<LibraryStore>();
+    setState(() {
+      _loading = true;
+      _only = only;
+      if (q != _searched) _seen = const [];
+    });
     // Mostra cada fonte assim que responde; a mais lenta não segura as outras.
-    _sub = context.read<BookSearch>().watch(q).listen((r) {
+    _sub = context
+        .read<BookSearch>()
+        .watch(q, readIn: readingLanguages(store.snap, store.defaultLanguage), only: only)
+        .listen((r) {
       if (!mounted || gen != _gen || (r.results.isEmpty && !r.done)) return;
       setState(() {
         _last = r;
         _results = r.results;
         _searched = q;
         _loading = !r.done;
+        if (only == null) _seen = {for (final x in r.results) ?x.languageCode}.toList();
       });
     });
+  }
+
+  /// Escolhe um idioma (ou volta a todos) e procura de novo, só nele.
+  void _pickLanguage(String? code) {
+    _debounce?.cancel();
+    if (code != _only) _run(_q.text, only: code);
   }
 
   @override
@@ -176,12 +213,24 @@ class _BookSearchPageState extends State<BookSearchPage> {
                 'Escolha a edição igual à sua. ${widget.forIsbn == null ? 'Você confere antes de mudar a ficha.' : 'O ${widget.forBook ? 'ISBN da ficha' : 'código que você leu'} (${widget.forIsbn}) é mantido.'}',
                 style: TextStyle(color: p.muted, fontSize: 13)),
           ),
+        if (results != null || _only != null)
+          _Languages(
+            codes: {...readingLanguages(store.snap, store.defaultLanguage), ..._seen, ?_only}.take(10).toList(),
+            current: _only,
+            onPick: _pickLanguage,
+          ),
         SizedBox(height: 3, child: _loading ? const LinearProgressIndicator() : null),
         Expanded(
           child: results == null
               ? _Hint(loading: _loading)
               : results.isEmpty
-                  ? _Empty(query: _searched, last: _last, onRetry: () => _run(_searched), forIsbn: _lending)
+                  ? _Empty(
+                      query: _searched,
+                      last: _last,
+                      onRetry: () => _run(_searched, only: _only),
+                      forIsbn: _lending,
+                      language: _only,
+                      onAnyLanguage: () => _pickLanguage(null))
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                       itemCount: results.length + 1,
@@ -199,7 +248,9 @@ class _BookSearchPageState extends State<BookSearchPage> {
                         }
                         final r = results[i];
                         return _ResultTile(
+                          key: ObjectKey(r),
                           result: r,
+                          showLanguage: _only == null,
                           owned: r.isbn != null && owned.contains(r.isbn!.value),
                           onTap: () => Navigator.pop(context, r),
                         );
@@ -209,6 +260,28 @@ class _BookSearchPageState extends State<BookSearchPage> {
       ]),
     );
   }
+}
+
+/// Em que idioma procurar: os de quem lê primeiro, depois os que apareceram.
+class _Languages extends StatelessWidget {
+  final List<String> codes;
+  final String? current;
+  final ValueChanged<String?> onPick;
+  const _Languages({required this.codes, required this.current, required this.onPick});
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(spacing: 8, children: [
+          for (final c in <String?>[null, ...codes])
+            ChoiceChip(
+              label: Text(c == null ? 'Todos' : languageLabel(c)),
+              selected: c == current,
+              showCheckmark: false,
+              onSelected: (_) => onPick(c),
+            ),
+        ]),
+      );
 }
 
 String _answered(SearchSnapshot? s) =>
@@ -241,9 +314,16 @@ class _Hint extends StatelessWidget {
 class _Empty extends StatelessWidget {
   final String query;
   final SearchSnapshot? last;
-  final VoidCallback onRetry;
+  final VoidCallback onRetry, onAnyLanguage;
   final bool forIsbn;
-  const _Empty({required this.query, required this.last, required this.onRetry, required this.forIsbn});
+  final String? language;
+  const _Empty(
+      {required this.query,
+      required this.last,
+      required this.onRetry,
+      required this.forIsbn,
+      required this.language,
+      required this.onAnyLanguage});
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
@@ -255,20 +335,23 @@ class _Empty extends StatelessWidget {
       Text(
           failed
               ? (limited ? 'As fontes pediram para esperar' : 'Sem conexão com as fontes de livros')
-              : 'Nada encontrado para “$query”',
+              : 'Nada encontrado para “$query”${language == null ? '' : ' em ${languageLabel(language).toLowerCase()}'}',
           textAlign: TextAlign.center,
           style: context.display(TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: p.text))),
       const SizedBox(height: 6),
       Text(
           failed
               ? 'A busca não chegou a ser feita: isto não quer dizer que o livro não exista.'
-              : 'Tente menos palavras ou só o sobrenome do autor.',
+              : (language == null
+                  ? 'Tente menos palavras ou só o sobrenome do autor.'
+                  : 'Pode haver em outros idiomas.'),
           textAlign: TextAlign.center,
           style: TextStyle(color: p.muted)),
       const SizedBox(height: 18),
       GoogleKeyHint(margin: const EdgeInsets.only(bottom: 14), onSaved: onRetry),
       Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 8, children: [
         if (failed) FilledButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('Tentar de novo')),
+        if (!failed && language != null) FilledButton(onPressed: onAnyLanguage, child: const Text('Ver em todos os idiomas')),
         if (!forIsbn)
           OutlinedButton.icon(
             onPressed: () => Navigator.of(context)
@@ -283,15 +366,16 @@ class _Empty extends StatelessWidget {
 
 class _ResultTile extends StatelessWidget {
   final BookSearchResult result;
-  final bool owned;
+  final bool owned, showLanguage;
   final VoidCallback onTap;
-  const _ResultTile({required this.result, required this.owned, required this.onTap});
+  const _ResultTile({super.key, required this.result, required this.owned, required this.showLanguage, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
     final r = result;
     final details = [
+      if (showLanguage && r.languageCode != null) languageLabel(r.languageCode),
       if (r.year != null) '${r.year}',
       ?r.publisher,
       if (r.pageCount != null) '${r.pageCount} páginas',
@@ -311,11 +395,13 @@ class _ResultTile extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: context.display(TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.text, height: 1.2))),
+            if (r.subtitle case final s? when s.trim().isNotEmpty)
+              Text(toSentence(s.trim()), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontSize: 13, height: 1.25)),
             if (r.authors.isNotEmpty)
               Text(r.authors.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted)),
             if (details.isNotEmpty) ...[
               const SizedBox(height: 3),
-              Text(details, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: 12)),
+              Text(details, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: 12)),
             ],
             const SizedBox(height: 6),
             if (owned)
@@ -354,26 +440,74 @@ class _Badge extends StatelessWidget {
   }
 }
 
-/// Capa da internet com a encadernação gerada enquanto carrega ou se falhar.
-class _NetCover extends StatelessWidget {
+/// Capa da internet com a encadernação gerada enquanto carrega. Sem capa na
+/// fonte (ou se ela falhar), tenta a imagem de catálogo do ISBN.
+class _NetCover extends StatefulWidget {
   final BookSearchResult result;
   const _NetCover({required this.result});
   @override
-  Widget build(BuildContext context) {
-    final art = BookCoverArt(
-        title: result.title, author: result.authors.isEmpty ? null : result.authors.first, width: 52, height: 76);
-    // A primeira URL de cada fonte costuma ser a versão grande; para a lista,
-    // a menor (última do Google) carrega mais rápido.
-    final urls = result.coverUrls;
-    if (urls.isEmpty) return art;
-    final url = urls.firstWhere((u) => !u.contains('fife='), orElse: () => urls.first);
-    return Image.network(
-      url,
-      fit: BoxFit.cover,
-      errorBuilder: (_, _, _) => art,
-      frameBuilder: (_, child, frame, sync) => frame == null && !sync ? art : child,
-    );
+  State<_NetCover> createState() => _NetCoverState();
+}
+
+class _NetCoverState extends State<_NetCover> {
+  /// A primeira URL de cada fonte costuma ser a versão grande; para a lista, a
+  /// menor (última do Google) carrega mais rápido.
+  late final _urls = [
+    ?widget.result.coverUrls.where((u) => !u.contains('fife=')).firstOrNull ?? widget.result.coverUrls.firstOrNull,
+    if (widget.result.isbn case final i?) ?amazonIsbnCover(i),
+  ];
+  int _at = 0;
+  ImageStream? _stream;
+  ImageInfo? _image;
+  late final _listener = ImageStreamListener((info, _) {
+    // Um pixel em branco é como o catálogo diz "não tenho".
+    if (info.image.width < 10) {
+      info.dispose();
+      return _next();
+    }
+    setState(() {
+      _image?.dispose();
+      _image = info;
+    });
+  }, onError: (_, _) => _next());
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_stream == null) _load();
   }
+
+  void _load() {
+    if (_at >= _urls.length) return;
+    _stream = NetworkImage(_urls[_at]).resolve(createLocalImageConfiguration(context))..addListener(_listener);
+  }
+
+  void _stop() {
+    _stream?.removeListener(_listener);
+    _stream = null;
+  }
+
+  void _next() {
+    _stop();
+    _at++;
+    if (mounted) _load();
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    _image?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _image == null
+      ? BookCoverArt(
+          title: widget.result.title,
+          author: widget.result.authors.isEmpty ? null : widget.result.authors.first,
+          width: 52,
+          height: 76)
+      : RawImage(image: _image!.image, fit: BoxFit.cover);
 }
 
 /// Confirmação de um resultado sem ISBN: mostra o que será salvo e baixa a capa.

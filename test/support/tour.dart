@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:biblioteca/core/theme.dart';
 import 'package:biblioteca/features/achievements/medals_page.dart';
+import 'package:biblioteca/features/add_book/book_search_page.dart';
 import 'package:biblioteca/features/books/book_edit_page.dart';
 import 'package:biblioteca/features/books/calendar_page.dart';
 import 'package:biblioteca/features/books/calendar_share_page.dart';
@@ -123,13 +124,37 @@ Offset _onPhoto(WidgetTester t, String word) {
 List<BookMetadataProvider> _sources() => [
       GoogleBooksProvider(MockClient((_) async => http.Response('{"error":{"details":[{"reason":"API_KEY_INVALID"}]}}', 400))),
       FakeSource.found('google_feed'),
-      FakeSource.found('open_library'),
-      FakeSource.gives('mercado_editorial', const ProviderRateLimited('mercado_editorial', retryAfter: Duration(minutes: 5))),
+      FakeSource.gives('open_library', const ProviderRateLimited('open_library', retryAfter: Duration(minutes: 5))),
       FakeSource.found('brasil_api'),
       FakeSource.gives('dnb', const ProviderNotFound('dnb')),
       FakeSource.gives('bnf', const ProviderNetworkError('bnf', 'tempo esgotado')),
       FakeSource.found('k10plus'),
     ];
+
+/// Busca pelo nome com edições em vários idiomas (o alemão não acha nada).
+BookSearch _search() {
+  String entry(String title, String by, String lang, int year, String publisher, String isbn, {String? sub}) =>
+      '<entry><id>http://www.google.com/books/feeds/volumes/$isbn</id><dc:creator>$by</dc:creator><dc:date>$year</dc:date>'
+      '<dc:format>${300 + year % 90} pages</dc:format><dc:identifier>ISBN:$isbn</dc:identifier><dc:language>$lang</dc:language>'
+      '<dc:publisher>$publisher</dc:publisher><dc:title>$title</dc:title>${sub == null ? '' : '<dc:title>$sub</dc:title>'}</entry>';
+  final all = [
+    entry('1984', 'George Orwell', 'en', 2013, 'HarperCollins', '9780547249643'),
+    entry('1984', 'George Orwell', 'pt-BR', 2009, 'Companhia das Letras', '9788535914849'),
+    entry('1984', 'George Orwell', 'fr', 2018, 'Gallimard', '9782072730030'),
+    entry('1984', 'George Orwell', 'pt-BR', 2021, 'Antígona', '9789897843532', sub: 'edição ilustrada'),
+    entry('1984', 'George Orwell', 'es', 2021, 'Debolsillo', '9786587921877'),
+    entry('The Ministry of Truth', 'Dorian Lynskey', 'en', 2019, 'Doubleday', '9780385544054', sub: 'the biography of Orwell’s 1984'),
+  ];
+  return BookSearch(
+    MockClient((r) async => http.Response.bytes(
+        utf8.encode(r.url.host == 'openlibrary.org'
+            ? '{"docs":[]}'
+            : '<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms">'
+                '${(r.url.queryParameters['q'] ?? '').contains('eine') ? '' : all.join()}</feed>'),
+        200)),
+    google: GoogleBooksProvider(MockClient((_) async => http.Response('', 429))),
+  );
+}
 
 /// Um livro que entrou só com o ISBN.
 Future<void> _onlyIsbn(Screens s) async {
@@ -138,7 +163,7 @@ Future<void> _onlyIsbn(Screens s) async {
 }
 
 /// Fonte que tem a ficha inteira do livro.
-final _full = FakeSource('mercado_editorial', (id, i) async => ProviderFound(id,
+final _full = FakeSource('brasil_api', (id, i) async => ProviderFound(id,
     BookMetadata.from(id, i,
         title: 'Grande Sertão: Veredas', authors: const ['João Guimarães Rosa'], publisher: 'Companhia das Letras',
         publishedYear: 2019, pageCount: 560, languageCode: 'pt', format: 'print',
@@ -397,6 +422,19 @@ final tourScreens = <TourScreen>[
   TourScreen('perfil', (_) => const Scaffold(body: ProfilePage()), scroll: [600]),
   TourScreen('config', (_) => const SettingsPage()),
   TourScreen('config_livros', (_) => const BooksSettings(), sources: _sources),
+  TourScreen('busca', (_) => const BookSearchPage(), before: (s) async => s.search = _search(), then: (t, s) async {
+    await t.enterText(find.byType(TextField), '1984 orwell');
+    await s.settle(t, 8);
+    await s.shot(t, 'busca_achou');
+    await t.tap(find.text('Francês'));
+    await s.settle(t, 6);
+    await s.shot(t, 'busca_frances');
+    await t.ensureVisible(find.text('Alemão'));
+    await s.settle(t, 2);
+    await t.tap(find.text('Alemão'));
+    await s.settle(t, 6);
+    await s.shot(t, 'busca_nada');
+  }),
   TourScreen('fontes', (_) => const DataSourcesPage(), sources: _sources, scroll: [500], then: (t, s) async {
     await t.drag(find.byType(Scrollable).first, const Offset(0, 900));
     await s.settle(t, 2);

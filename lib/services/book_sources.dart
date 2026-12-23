@@ -9,7 +9,6 @@ LookupOrchestrator buildOrchestrator(http.Client client, GoogleBooksProvider goo
         google,
         GoogleFeedProvider(client),
         OpenLibraryProvider(client),
-        MercadoEditorialProvider(client),
         BrasilApiProvider(client),
         DnbProvider(client),
         BnfProvider(client),
@@ -17,4 +16,5 @@ LookupOrchestrator buildOrchestrator(http.Client client, GoogleBooksProvider goo
       ],
       plan: (isbn) => planByIsbnGroup(isbn, googleKey: google.hasKey),
       providerTimeout: const Duration(seconds: 10),
+      roles: AuthorRoles(client),
     );
