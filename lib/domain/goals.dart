@@ -266,7 +266,7 @@ int averagePages(Snapshot s) {
 PacePlan planFor(Snapshot s, int goal, int year, int pagesPerHour) => PacePlan(
   math.max(goal, 1),
   averagePages(s),
-  DateTime(year + 1).difference(DateTime(year)).inDays,
+  daysBetween(DateTime(year), DateTime(year + 1)),
   pagesPerHour <= 0 ? 40 : pagesPerHour,
 );
 

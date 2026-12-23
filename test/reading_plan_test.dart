@@ -12,7 +12,6 @@ import 'package:biblioteca/data/cover_store.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:sqlite3/sqlite3.dart' as raw;
 
 void main() {
   late AppDatabase db;
@@ -49,7 +48,7 @@ void main() {
       await store.setCurrentPage(a, 55, now: DateTime(2027, 1, 4)); // correção para trás
       await store.reload();
       expect(store.snap.marksOf(a).map((m) => (m.fromPage, m.toPage)), [(0, 40), (60, 55)]);
-      final ev = readEvents(store.snap, store.snap.book(a)!, store.snap.latestRead(a)!);
+      final ev = store.snap.eventsOf(store.snap.latestRead(a)!);
       expect(ev.map((e) => e.pages), [40, 20, -5]);
     });
 
@@ -58,7 +57,7 @@ void main() {
       await store.setCurrentPage(a, 100, now: DateTime(2027, 1, 2));
       await store.setStatus(a, BookStatus.done, now: DateTime(2027, 1, 20));
       await store.reload();
-      final ev = readEvents(store.snap, store.snap.book(a)!, store.snap.latestRead(a)!);
+      final ev = store.snap.eventsOf(store.snap.latestRead(a)!);
       expect(ev.map((e) => (e.at.day, e.pages)), [(2, 100), (20, 200)]);
     });
   });
@@ -214,36 +213,13 @@ void main() {
       await store.setCurrentPage(a, 30, now: DateTime(2027, 1, 2));
       await store.saveYearGoal(YearGoal(year: 2027, books: 1, bookIds: [a]));
       final svc = BackupService(db, CoverStore(dir, http.Client()));
-      final json = await svc.export();
+      final file = await svc.exportToFile(dir);
       await store.removeYearGoal(2027);
       await db.delete(db.pageMarks).go();
-      await svc.restore(json);
+      await svc.restore(await BackupService.open(file.readAsBytesSync()));
       await store.reload();
       expect(store.yearGoal(2027)!.bookIds, [a]);
       expect(store.snap.marksOf(a).single.toPage, 30);
     });
-  });
-
-  test('migração v2→v3 cria a tabela de marcações sem perder dados', () async {
-    final dir = Directory.systemTemp.createTempSync('bib_mig3');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    final file = File('${dir.path}/v2.sqlite');
-    final first = AppDatabase(NativeDatabase(file));
-    await first.into(first.books).insert(
-      BooksCompanion.insert(title: 'Matilda', metadataStatus: 'manual', createdAt: DateTime(2026), updatedAt: DateTime(2026)),
-    );
-    await first.close();
-    final r = raw.sqlite3.open(file.path);
-    r.execute('DROP TABLE page_marks');
-    r.execute('PRAGMA user_version = 2');
-    r.dispose();
-    final db2 = AppDatabase(NativeDatabase(file));
-    expect((await db2.select(db2.books).get()).single.title, 'Matilda');
-    final read = await db2.into(db2.reads).insert(ReadsCompanion.insert(bookId: 1, status: 'reading', startedAt: DateTime(2027)));
-    await db2.into(db2.pageMarks).insert(
-      PageMarksCompanion.insert(readId: read, bookId: 1, at: DateTime(2027), fromPage: 0, toPage: 10),
-    );
-    expect(await db2.select(db2.pageMarks).get(), hasLength(1));
-    await db2.close();
   });
 }

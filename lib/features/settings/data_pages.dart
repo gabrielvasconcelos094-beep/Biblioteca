@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:path_provider/path_provider.dart';
@@ -12,6 +13,7 @@ import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
 import '../../services/backup.dart';
+import '../../services/csv_service.dart';
 
 Future<String?> _pickText(BuildContext context, List<String> exts) async {
   final files = await FilePicker.pickFiles(type: FileType.any);
@@ -23,6 +25,17 @@ Future<String?> _pickText(BuildContext context, List<String> exts) async {
     return null;
   }
   return File(path).readAsString();
+}
+
+Future<Uint8List?> _pickBytes(BuildContext context, List<String> exts) async {
+  final files = await FilePicker.pickFiles(type: FileType.any);
+  final path = files.isEmpty ? null : files.first.path;
+  if (path == null) return null;
+  if (!exts.any((e) => path.toLowerCase().endsWith(e))) {
+    if (context.mounted) toast(context, 'Escolha um arquivo ${exts.join(' ou ')}.');
+    return null;
+  }
+  return File(path).readAsBytes();
 }
 
 class BackupPage extends StatefulWidget {
@@ -47,22 +60,23 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   Future<void> _restore() async {
-    final text = await _pickText(context, ['.json']);
-    if (text == null || !mounted) return;
-    int n;
+    final bytes = await _pickBytes(context, ['.zip', '.json']);
+    if (bytes == null || !mounted) return;
+    final BackupContent content;
     try {
-      n = BackupService.validate(text);
-    } on Object catch (e) {
-      toast(context, e is FormatException ? e.message : 'Arquivo inválido.');
+      content = await BackupService.open(bytes);
+    } on FormatException catch (e) {
+      if (mounted) toast(context, e.message);
       return;
     }
+    final n = content.books;
     if (!mounted) return;
     final ok = await confirmDialog(context, 'Restaurar backup?',
         'Isto SUBSTITUI todos os dados atuais pelos do arquivo ($n livros). Faça um backup antes se precisar.', ok: 'Substituir tudo');
     if (!ok || !mounted) return;
     setState(() => _busy = true);
     try {
-      await context.read<BackupService>().restore(text);
+      await context.read<BackupService>().restore(content);
       await context.read<LibraryStore>().reload();
       if (mounted) toast(context, 'Backup restaurado: $n livros.');
     } on Object catch (e) {

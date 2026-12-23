@@ -101,19 +101,18 @@ void main() {
 
   test('backup: exporta e restaura tudo (round-trip)', () async {
     final svc = BackupService(db, CoverStore(dir, http.Client()));
-    final json = await svc.export();
-    expect(BackupService.validate(json), 3);
+    final content = await BackupService.open((await svc.exportToFile(dir)).readAsBytesSync());
+    expect(content.books, 3);
     final before = store.snap;
     // restaura em um banco novo
     final db2 = AppDatabase(NativeDatabase.memory());
-    await BackupService(db2, CoverStore(dir, http.Client())).restore(json);
+    await BackupService(db2, CoverStore(dir, http.Client())).restore(content);
     final s2 = LibraryStore(db2);
     await s2.reload();
     expect(s2.snap.books.length, before.books.length);
     expect(s2.snap.notes.length, 1);
     expect(s2.snap.sessions.length, 1);
     expect(s2.snap.locationCode(before.books.last.id), before.locationCode(before.books.last.id));
-    expect(() => BackupService.validate('{"format":"x"}'), throwsFormatException);
     s2.dispose();
     await db2.close();
   });

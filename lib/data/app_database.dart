@@ -58,6 +58,20 @@ class Books extends Table {
 
   /// Devolução (aluguel/empréstimo).
   DateTimeColumn get dueAt => dateTime().nullable()();
+
+  // ---- v4 ----
+  /// print | ebook | audio (NULL = não informado).
+  TextColumn get format => text().nullable()();
+
+  /// Idioma ORIGINAL da obra (ISO 639-1): separa "li no original" de "li a
+  /// tradução". [languageCode] continua sendo o idioma da edição lida.
+  TextColumn get originalLanguage => text().nullable()();
+
+  /// Lista JSON de tradutores.
+  TextColumn get translators => text().withDefault(const Constant('[]'))();
+
+  /// Cor dominante da capa (ARGB), calculada uma vez: lombada na estante visual.
+  IntColumn get coverColor => integer().nullable()();
 }
 
 /// Uma "leitura" de um livro (permite ler de novo). O status do livro é
@@ -96,6 +110,22 @@ class PageMarks extends Table {
   DateTimeColumn get at => dateTime()();
   IntColumn get fromPage => integer()();
   IntColumn get toPage => integer()();
+
+  /// v4: o usuário disse que já tinha lido estas páginas antes (livro começado
+  /// antes de entrar no app). Conta no progresso, não em "páginas de hoje".
+  BoolColumn get undated => boolean().withDefault(const Constant(false))();
+}
+
+/// Livro emprestado A ALGUÉM (v4): o Localizador avisa que ele não está na
+/// prateleira. Empréstimo em aberto = [returnedAt] nulo.
+@DataClassName('LoanRow')
+class Loans extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get bookId => integer().references(Books, #id, onDelete: KeyAction.cascade)();
+  TextColumn get person => text()();
+  DateTimeColumn get lentAt => dateTime()();
+  DateTimeColumn get dueAt => dateTime().nullable()();
+  DateTimeColumn get returnedAt => dateTime().nullable()();
 }
 
 @DataClassName('NoteRow')
@@ -103,12 +133,18 @@ class Notes extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get bookId => integer().references(Books, #id, onDelete: KeyAction.cascade)();
 
-  /// quote (trecho) | thought (reflexão)
+  /// quote (trecho) | thought (reflexão) | summary (resumo) | question (pergunta)
   TextColumn get kind => text().withDefault(const Constant('quote'))();
   TextColumn get body => text()();
   IntColumn get page => integer().nullable()();
   BoolColumn get liked => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();
+
+  // ---- v4: revisão espaçada ----
+  /// Degrau da revisão (0 = nunca revisada).
+  IntColumn get reviewLevel => integer().withDefault(const Constant(0))();
+  DateTimeColumn get reviewedAt => dateTime().nullable()();
+  DateTimeColumn get nextReviewAt => dateTime().nullable()();
 }
 
 @DataClassName('TagRow')
@@ -211,6 +247,7 @@ class PendingLookups extends Table {
   Reads,
   ReadingSessions,
   PageMarks,
+  Loans,
   Notes,
   Tags,
   BookTags,
@@ -235,7 +272,7 @@ class AppDatabase extends _$AppDatabase {
       });
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -264,7 +301,7 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(books, books.dueAt);
             await m.createTable(reads);
             await m.createTable(readingSessions);
-            await m.createTable(notes);
+            await m.createTable(notes); // já nasce com as colunas da v4
             await m.createTable(tags);
             await m.createTable(bookTags);
             await m.createTable(collections);
@@ -276,7 +313,21 @@ class AppDatabase extends _$AppDatabase {
             await _createLocationIndex();
           }
           if (from < 3) {
-            await m.createTable(pageMarks);
+            await m.createTable(pageMarks); // idem
+          }
+          if (from < 4) {
+            await m.addColumn(books, books.format);
+            await m.addColumn(books, books.originalLanguage);
+            await m.addColumn(books, books.translators);
+            await m.addColumn(books, books.coverColor);
+            // Tabelas criadas nos passos acima já têm as colunas novas.
+            if (from >= 3) await m.addColumn(pageMarks, pageMarks.undated);
+            if (from >= 2) {
+              await m.addColumn(notes, notes.reviewLevel);
+              await m.addColumn(notes, notes.reviewedAt);
+              await m.addColumn(notes, notes.nextReviewAt);
+            }
+            await m.createTable(loans);
           }
         },
       );

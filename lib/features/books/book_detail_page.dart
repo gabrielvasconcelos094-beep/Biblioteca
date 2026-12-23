@@ -194,7 +194,7 @@ class BookDetailPage extends StatelessWidget {
                 subtitle: Text('págs. ${x.startPage} → ${x.endPage}'),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: () => store.deleteSession(x.id),
+                  onPressed: () => store.deleteSession(x),
                 ),
               ),
             Padding(

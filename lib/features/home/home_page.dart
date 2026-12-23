@@ -238,7 +238,7 @@ class _HomePageState extends State<HomePage> {
     ];
 
     final reads = focus == null ? null : s.latestRead(focus.id);
-    final day = reads == null ? null : (DateTime.now().difference(reads.startedAt).inDays + 1);
+    final day = reads == null ? null : (daysBetween(reads.startedAt, DateTime.now()) + 1);
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -565,7 +565,7 @@ class _StreakCard extends StatelessWidget {
     final st = streak(s, now);
     final p = context.pal;
     final days = activeDays(s);
-    final monday = dayOf(now).subtract(Duration(days: now.weekday - 1));
+    final monday = mondayOf(now);
     const names = ['seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.', 'dom.'];
     return SoftCard(
       onTap: onTap,
@@ -581,7 +581,7 @@ class _StreakCard extends StatelessWidget {
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           for (var i = 0; i < 7; i++)
             Builder(builder: (_) {
-              final d = monday.add(Duration(days: i));
+              final d = addDays(monday, i);
               final read = days.contains(d);
               final today = d == dayOf(now);
               return Column(children: [
@@ -854,7 +854,7 @@ class _GoalPromptCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final days = DateTime(year).difference(DateTime(now.year, now.month, now.day)).inDays;
+    final days = daysBetween(now, DateTime(year));
     final text = days > 1
         ? 'Faltam $days dias para $year. Olhe para o seu ano, escolha o número e sele sua ficha de compromisso.'
         : days == 1

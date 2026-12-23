@@ -198,6 +198,23 @@ class CoverStore {
     } on Object {/* já não existe */}
   }
 
+  /// Apaga capas que nenhum livro usa ([used] = caminhos relativos em uso).
+  /// Arquivos dos últimos 7 dias ficam: pode haver uma gravação em andamento.
+  Future<int> deleteOrphans(Set<String> used, {DateTime? now}) async {
+    if (!await _dir.exists()) return 0;
+    final limit = (now ?? DateTime.now()).subtract(const Duration(days: 7));
+    var n = 0;
+    await for (final f in _dir.list()) {
+      if (f is! File || used.contains(p.basename(f.path))) continue;
+      try {
+        if ((await f.lastModified()).isAfter(limit)) continue;
+        await f.delete();
+        n++;
+      } on FileSystemException {/* em uso ou já apagado */}
+    }
+    return n;
+  }
+
   /// Compatibilidade: baixa a primeira URL válida e grava.
   Future<String?> download(int bookId, String url) async {
     final c = await fetch(url);

@@ -33,12 +33,12 @@ void main() {
       await f.copy(out.path);
       return name;
     });
-    final json = await BackupService(db, covers).export();
-    File(env['BOOKMORY_OUT']!).writeAsStringSync(json);
+    final out = File(env['BOOKMORY_OUT']!);
+    await (await BackupService(db, covers).exportToFile(tmp)).copy(out.path);
     // Conferência: restaura num banco novo, como o app faz, e compara.
     final db2 = AppDatabase(NativeDatabase.memory());
     final tmp2 = Directory.systemTemp.createTempSync('bkm_restore');
-    await BackupService(db2, CoverStore(tmp2, http.Client())).restore(json);
+    await BackupService(db2, CoverStore(tmp2, http.Client())).restore(await BackupService.open(out.readAsBytesSync()));
     Future<List<int>> counts(AppDatabase d) async => [
           (await d.select(d.books).get()).length,
           (await d.select(d.reads).get()).length,

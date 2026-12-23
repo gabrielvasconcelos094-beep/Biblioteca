@@ -33,31 +33,54 @@ class LibraryStore extends ChangeNotifier {
     });
   }
 
-  Future<void> reload() async {
-    final s = Snapshot(
-      books: await (db.select(db.books)..orderBy([(b) => OrderingTerm.desc(b.createdAt)])).get(),
-      reads: await db.select(db.reads).get(),
-      sessions: await db.select(db.readingSessions).get(),
-      marks: await db.select(db.pageMarks).get(),
-      notes: await (db.select(db.notes)..orderBy([(n) => OrderingTerm.desc(n.createdAt)])).get(),
-      tags: await db.select(db.tags).get(),
-      bookTags: await db.select(db.bookTags).get(),
-      collections: await db.select(db.collections).get(),
-      collectionBooks: await db.select(db.collectionBooks).get(),
-      bookcases: await (db.select(db.bookcases)
-            ..orderBy([(b) => OrderingTerm.asc(b.sortOrder), (b) => OrderingTerm.asc(b.id)]))
-          .get(),
-      shelves: await (db.select(db.shelves)
-            ..orderBy([(b) => OrderingTerm.asc(b.sortOrder), (b) => OrderingTerm.asc(b.label)]))
-          .get(),
-      locations: await db.select(db.bookLocations).get(),
-      settings: {for (final r in await db.select(db.appSettings).get()) r.key: r.value},
-    );
-    if (_disposed) return;
-    _snap = s;
-    _loaded = true;
-    notifyListeners();
+  Future<void>? _reloading;
+  bool _again = false;
+
+  /// Relê o banco. Chamadas simultâneas são agrupadas: quem chama no meio de uma
+  /// leitura espera a PRÓXIMA (que já enxerga o que acabou de ser gravado).
+  Future<void> reload() {
+    final running = _reloading;
+    if (running != null) {
+      _again = true;
+      return running;
+    }
+    return _reloading = () async {
+      try {
+        do {
+          _again = false;
+          final s = await _load();
+          if (_disposed) return;
+          _snap = s;
+          _loaded = true;
+          notifyListeners();
+        } while (_again);
+      } finally {
+        _reloading = null;
+      }
+    }();
   }
+
+  /// Numa transação só: nunca mistura o antes de uma tabela com o depois de outra.
+  Future<Snapshot> _load() => db.transaction(() async => Snapshot(
+        books: await (db.select(db.books)..orderBy([(b) => OrderingTerm.desc(b.createdAt), (b) => OrderingTerm.desc(b.id)])).get(),
+        reads: await db.select(db.reads).get(),
+        sessions: await db.select(db.readingSessions).get(),
+        marks: await db.select(db.pageMarks).get(),
+        loans: await (db.select(db.loans)..orderBy([(l) => OrderingTerm.desc(l.lentAt)])).get(),
+        notes: await (db.select(db.notes)..orderBy([(n) => OrderingTerm.desc(n.createdAt)])).get(),
+        tags: await db.select(db.tags).get(),
+        bookTags: await db.select(db.bookTags).get(),
+        collections: await db.select(db.collections).get(),
+        collectionBooks: await db.select(db.collectionBooks).get(),
+        bookcases: await (db.select(db.bookcases)
+              ..orderBy([(b) => OrderingTerm.asc(b.sortOrder), (b) => OrderingTerm.asc(b.id)]))
+            .get(),
+        shelves: await (db.select(db.shelves)
+              ..orderBy([(b) => OrderingTerm.asc(b.sortOrder), (b) => OrderingTerm.asc(b.label)]))
+            .get(),
+        locations: await db.select(db.bookLocations).get(),
+        settings: {for (final r in await db.select(db.appSettings).get()) r.key: r.value},
+      ));
 
   @override
   void dispose() {
@@ -98,20 +121,114 @@ class LibraryStore extends ChangeNotifier {
     if (cs == null) throw StateError('CoverStore indisponível');
     final old = (await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull())?.coverFile;
     final rel = cover == null ? null : await cs.save(bookId, cover);
-    await updateBook(bookId, BooksCompanion(coverFile: Value(rel)), edited: {BookRepository.coverField});
+    await updateBook(bookId, BooksCompanion(coverFile: Value(rel), coverColor: const Value(null)), edited: {BookRepository.coverField});
     if (old != null && old != rel) await cs.deleteFile(old);
   }
 
   Future<void> setRating(int id, double? rating) => updateBook(id, BooksCompanion(rating: Value(rating)));
 
-  Future<void> deleteBook(int id) async {
-    final b = _snap.book(id);
-    await (db.delete(db.books)..where((x) => x.id.equals(id))).go();
-    if (b?.coverFile != null) {
-      try {
-        await covers?.resolve(b!.coverFile!).delete();
-      } on Exception {/* arquivo já não existe */}
-    }
+  /// Cor dominante da capa, calculada em segundo plano (não é edição do usuário).
+  Future<void> setCoverColor(int bookId, int argb) => (db.update(db.books)..where((b) => b.id.equals(bookId)))
+      .write(BooksCompanion(coverColor: Value(argb)));
+
+  // ── desfazer ────────────────────────────────────────────────────────────
+  /// Cópia de um livro com tudo o que depende dele (leituras, sessões, notas,
+  /// tags, coleções, lugar na estante, empréstimos).
+  Future<BookMemento?> capture(int bookId) => db.transaction(() async {
+        final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
+        if (book == null) return null;
+        final tagIds = [for (final t in await (db.select(db.bookTags)..where((t) => t.bookId.equals(bookId))).get()) t.tagId];
+        return BookMemento(
+          book: book,
+          reads: await (db.select(db.reads)..where((r) => r.bookId.equals(bookId))).get(),
+          sessions: await (db.select(db.readingSessions)..where((r) => r.bookId.equals(bookId))).get(),
+          marks: await (db.select(db.pageMarks)..where((r) => r.bookId.equals(bookId))).get(),
+          notes: await (db.select(db.notes)..where((r) => r.bookId.equals(bookId))).get(),
+          loans: await (db.select(db.loans)..where((r) => r.bookId.equals(bookId))).get(),
+          tags: [for (final t in await (db.select(db.tags)..where((t) => t.id.isIn(tagIds))).get()) t.name],
+          collections: [
+            for (final c in await (db.select(db.collectionBooks)..where((c) => c.bookId.equals(bookId))).get()) c.collectionId,
+          ],
+          location: await (db.select(db.bookLocations)..where((l) => l.bookId.equals(bookId))).getSingleOrNull(),
+          pending: book.isbn13 == null
+              ? null
+              : await (db.select(db.pendingLookups)..where((l) => l.isbn13.equals(book.isbn13!))).getSingleOrNull(),
+        );
+      });
+
+  /// Devolve o livro exatamente ao estado da cópia (mesmos ids).
+  Future<void> restoreMemento(BookMemento m) => db.transaction(() async {
+        final id = m.book.id;
+        await removeLocation(id);
+        await (db.delete(db.books)..where((b) => b.id.equals(id))).go();
+        await db.into(db.books).insert(m.book);
+        for (final r in m.reads) {
+          await db.into(db.reads).insert(r);
+        }
+        for (final r in m.sessions) {
+          await db.into(db.readingSessions).insert(r);
+        }
+        for (final r in m.marks) {
+          await db.into(db.pageMarks).insert(r);
+        }
+        for (final r in m.notes) {
+          await db.into(db.notes).insert(r);
+        }
+        for (final r in m.loans) {
+          await db.into(db.loans).insert(r);
+        }
+        await setBookTags(id, m.tags);
+        for (final c in m.collections) {
+          final exists = await (db.select(db.collections)..where((x) => x.id.equals(c))).getSingleOrNull();
+          if (exists != null) {
+            await db.into(db.collectionBooks).insert(CollectionBooksCompanion.insert(collectionId: c, bookId: id),
+                mode: InsertMode.insertOrIgnore);
+          }
+        }
+        final loc = m.location;
+        if (loc != null && await (db.select(db.shelves)..where((x) => x.id.equals(loc.shelfId))).getSingleOrNull() != null) {
+          await assignLocation(id, loc.shelfId, position: loc.position);
+        }
+        if (m.pending != null) await db.into(db.pendingLookups).insertOnConflictUpdate(m.pending!);
+      });
+
+  /// Executa [action] sobre o livro e devolve como desfazer.
+  Future<Undo> undoable(int bookId, Future<void> Function() action) async {
+    final before = await capture(bookId);
+    await action();
+    return () async {
+      if (before != null) await restoreMemento(before);
+    };
+  }
+
+  /// O arquivo da capa fica no disco até a próxima limpeza ([sweepCovers]),
+  /// para que desfazer devolva o livro com a capa.
+  Future<Undo> deleteBook(int id) => undoable(id, () => db.transaction(() async {
+        await removeLocation(id); // fecha o espaço na prateleira
+        await (db.delete(db.books)..where((x) => x.id.equals(id))).go();
+      }));
+
+  /// Apaga vários livros; desfazer devolve todos.
+  Future<Undo> deleteBooks(List<int> ids) async {
+    final undos = <Undo>[];
+    await db.transaction(() async {
+      for (final id in ids) {
+        undos.add(await deleteBook(id));
+      }
+    });
+    return () => db.transaction(() async {
+          for (final u in undos.reversed) {
+            await u();
+          }
+        });
+  }
+
+  /// Remove do disco as capas que nenhum livro usa. Só na abertura do app e com
+  /// livros carregados: um banco vazio por engano não pode levar as capas junto.
+  Future<int> sweepCovers({DateTime? now}) async {
+    final cs = covers;
+    if (cs == null || _snap.books.isEmpty) return 0;
+    return cs.deleteOrphans({for (final b in _snap.books) ?b.coverFile}, now: now);
   }
 
   // ── leituras ────────────────────────────────────────────────────────────
@@ -179,25 +296,32 @@ class LibraryStore extends ChangeNotifier {
 
   /// Atualiza a página atual; ao chegar na última página conclui a leitura.
   /// [logMark]: registra o avanço com data (as sessões já têm a sua; por isso
-  /// `addSession` passa `false`).
-  Future<void> setCurrentPage(int bookId, int page, {DateTime? now, bool logMark = true}) async {
-    final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
-    if (book == null) return;
-    final reads = await (db.select(db.reads)..where((r) => r.bookId.equals(bookId))).get();
-    if (reads.isEmpty || reads.every((r) => r.status == 'done' || r.status == 'gaveUp')) {
-      await setStatus(bookId, BookStatus.reading, now: now);
-    }
-    final last = await _latestRead(bookId);
-    final total = book.pageCount;
-    final p = page < 0 ? 0 : (total != null && page > total ? total : page);
-    if (logMark && p != last.currentPage) {
-      await db.into(db.pageMarks).insert(PageMarksCompanion.insert(
-          readId: last.id, bookId: bookId, at: now ?? DateTime.now(), fromPage: last.currentPage, toPage: p));
-    }
-    await (db.update(db.reads)..where((r) => r.id.equals(last.id)))
-        .write(ReadsCompanion(currentPage: Value(p), status: last.status == 'paused' ? const Value('reading') : const Value.absent()));
-    if (total != null && p >= total) await setStatus(bookId, BookStatus.done, now: now);
-  }
+  /// `addSession` passa `false`). [undated]: páginas que o usuário já tinha lido
+  /// antes de o livro entrar no app — contam no progresso, não no dia.
+  Future<void> setCurrentPage(int bookId, int page, {DateTime? now, bool logMark = true, bool undated = false}) =>
+      db.transaction(() async {
+        final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
+        if (book == null) return;
+        final reads = await (db.select(db.reads)..where((r) => r.bookId.equals(bookId))).get();
+        if (reads.isEmpty || reads.every((r) => r.status == 'done' || r.status == 'gaveUp')) {
+          await setStatus(bookId, BookStatus.reading, now: now);
+        }
+        final last = await _latestRead(bookId);
+        final total = book.pageCount;
+        final p = page < 0 ? 0 : (total != null && page > total ? total : page);
+        if (logMark && p != last.currentPage) {
+          await db.into(db.pageMarks).insert(PageMarksCompanion.insert(
+              readId: last.id,
+              bookId: bookId,
+              at: now ?? DateTime.now(),
+              fromPage: last.currentPage,
+              toPage: p,
+              undated: Value(undated)));
+        }
+        await (db.update(db.reads)..where((r) => r.id.equals(last.id))).write(ReadsCompanion(
+            currentPage: Value(p), status: last.status == 'paused' ? const Value('reading') : const Value.absent()));
+        if (total != null && p >= total) await setStatus(bookId, BookStatus.done, now: now);
+      });
 
   Future<ReadRow> _latestRead(int bookId) => (db.select(db.reads)
         ..where((r) => r.bookId.equals(bookId))
@@ -209,32 +333,76 @@ class LibraryStore extends ChangeNotifier {
       (db.update(db.reads)..where((r) => r.id.equals(readId))).write(
           ReadsCompanion(startedAt: Value(startedAt), finishedAt: Value(finishedAt)));
 
-  Future<void> deleteRead(int readId) =>
-      (db.delete(db.reads)..where((r) => r.id.equals(readId))).go();
+  Future<Undo> deleteRead(ReadRow read) =>
+      undoable(read.bookId, () => (db.delete(db.reads)..where((r) => r.id.equals(read.id))).go());
 
   /// Registra uma sessão de leitura (cronômetro ou manual).
   Future<void> addSession(int bookId,
-      {required DateTime startedAt, required int seconds, required int startPage, required int endPage}) async {
-    final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
-    if (book == null) return;
-    final reads = await (db.select(db.reads)..where((r) => r.bookId.equals(bookId))).get();
-    if (reads.isEmpty || reads.every((r) => r.status == 'done' || r.status == 'gaveUp')) {
-      await setStatus(bookId, BookStatus.reading, now: startedAt);
-    }
-    final last = await _latestRead(bookId);
-    await db.into(db.readingSessions).insert(ReadingSessionsCompanion.insert(
-          readId: last.id,
-          bookId: bookId,
-          startedAt: startedAt,
-          seconds: seconds,
-          startPage: Value(startPage),
-          endPage: Value(endPage),
-        ));
-    if (endPage > 0) await setCurrentPage(bookId, endPage, now: startedAt.add(Duration(seconds: seconds)), logMark: false);
+          {required DateTime startedAt, required int seconds, required int startPage, required int endPage}) =>
+      db.transaction(() async {
+        final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
+        if (book == null) return;
+        final reads = await (db.select(db.reads)..where((r) => r.bookId.equals(bookId))).get();
+        if (reads.isEmpty || reads.every((r) => r.status == 'done' || r.status == 'gaveUp')) {
+          await setStatus(bookId, BookStatus.reading, now: startedAt);
+        }
+        final last = await _latestRead(bookId);
+        await db.into(db.readingSessions).insert(ReadingSessionsCompanion.insert(
+              readId: last.id,
+              bookId: bookId,
+              startedAt: startedAt,
+              seconds: seconds,
+              startPage: Value(startPage),
+              endPage: Value(endPage),
+            ));
+        // Sessão antiga registrada depois não faz a página atual andar para trás.
+        final newer = (await (db.select(db.readingSessions)..where((x) => x.readId.equals(last.id))).get())
+                .any((x) => x.startedAt.isAfter(startedAt) && x.endPage > endPage) ||
+            (await (db.select(db.pageMarks)..where((x) => x.readId.equals(last.id))).get())
+                .any((x) => x.at.isAfter(startedAt.add(Duration(seconds: seconds))) && x.toPage > endPage);
+        if (endPage > 0 && !newer) {
+          await setCurrentPage(bookId, endPage, now: startedAt.add(Duration(seconds: seconds)), logMark: false);
+        }
+      });
+
+  Future<Undo> deleteSession(SessionRow x) => undoable(
+      x.bookId,
+      () => db.transaction(() async {
+            await (db.delete(db.readingSessions)..where((s) => s.id.equals(x.id))).go();
+            await _rewindPage(x.readId, x.endPage, x.startPage);
+          }));
+
+  Future<Undo> deleteMark(PageMarkRow x) => undoable(
+      x.bookId,
+      () => db.transaction(() async {
+            await (db.delete(db.pageMarks)..where((s) => s.id.equals(x.id))).go();
+            await _rewindPage(x.readId, x.toPage, x.fromPage);
+          }));
+
+  /// Apagado o registro que tinha levado a leitura até [to], ela volta a [from].
+  Future<void> _rewindPage(int readId, int to, int from) async {
+    final read = await (db.select(db.reads)..where((r) => r.id.equals(readId))).getSingleOrNull();
+    if (read == null || read.status == 'done' || read.currentPage != to) return;
+    await (db.update(db.reads)..where((r) => r.id.equals(readId))).write(ReadsCompanion(currentPage: Value(from)));
   }
 
-  Future<void> deleteSession(int id) =>
-      (db.delete(db.readingSessions)..where((s) => s.id.equals(id))).go();
+  // ── empréstimos ─────────────────────────────────────────────────────────
+  /// Empresta o livro a [person]. Um empréstimo em aberto por vez.
+  Future<int> lend(int bookId, String person, {DateTime? at, DateTime? dueAt}) => db.transaction(() async {
+        final who = person.trim();
+        if (who.isEmpty) throw ArgumentError('Informe para quem.');
+        final t = at ?? DateTime.now();
+        await (db.update(db.loans)..where((l) => l.bookId.equals(bookId) & l.returnedAt.isNull()))
+            .write(LoansCompanion(returnedAt: Value(t)));
+        return db.into(db.loans).insert(
+            LoansCompanion.insert(bookId: bookId, person: who, lentAt: t, dueAt: Value(dueAt)));
+      });
+
+  Future<void> returnLoan(int loanId, {DateTime? at}) => (db.update(db.loans)..where((l) => l.id.equals(loanId)))
+      .write(LoansCompanion(returnedAt: Value(at ?? DateTime.now())));
+
+  Future<void> reopenLoan(int loanId) => (db.update(db.loans)..where((l) => l.id.equals(loanId)))
+      .write(const LoansCompanion(returnedAt: Value(null)));
 
   // ── notas ───────────────────────────────────────────────────────────────
   Future<int> addNote(int bookId, String body, {String kind = 'quote', int? page, DateTime? now}) =>
@@ -250,7 +418,18 @@ class LibraryStore extends ChangeNotifier {
           .write(NotesCompanion(body: Value(body), kind: Value(kind), page: Value(page)));
   Future<void> toggleLike(int id, bool liked) =>
       (db.update(db.notes)..where((n) => n.id.equals(id))).write(NotesCompanion(liked: Value(liked)));
-  Future<void> deleteNote(int id) => (db.delete(db.notes)..where((n) => n.id.equals(id))).go();
+  Future<Undo> deleteNote(int id) async {
+    final row = await (db.select(db.notes)..where((n) => n.id.equals(id))).getSingleOrNull();
+    await (db.delete(db.notes)..where((n) => n.id.equals(id))).go();
+    return () async {
+      if (row != null) await db.into(db.notes).insert(row, mode: InsertMode.insertOrIgnore);
+    };
+  }
+
+  /// Grava o resultado de uma revisão (degrau e próxima data).
+  Future<void> saveReview(int noteId, {required int level, required DateTime reviewedAt, required DateTime? nextAt}) =>
+      (db.update(db.notes)..where((n) => n.id.equals(noteId))).write(NotesCompanion(
+          reviewLevel: Value(level), reviewedAt: Value(reviewedAt), nextReviewAt: Value(nextAt)));
 
   // ── tags e coleções ─────────────────────────────────────────────────────
   Future<void> setBookTags(int bookId, Iterable<String> names) => db.transaction(() async {
@@ -272,8 +451,43 @@ class LibraryStore extends ChangeNotifier {
   Future<void> renameCollection(int id, String name) => (db.update(db.collections)
         ..where((c) => c.id.equals(id)))
       .write(CollectionsCompanion(name: Value(name.trim())));
-  Future<void> deleteCollection(int id) =>
-      (db.delete(db.collections)..where((c) => c.id.equals(id))).go();
+  Future<Undo> deleteCollection(int id) async {
+    final row = await (db.select(db.collections)..where((c) => c.id.equals(id))).getSingleOrNull();
+    final books = await (db.select(db.collectionBooks)..where((c) => c.collectionId.equals(id))).get();
+    await (db.delete(db.collections)..where((c) => c.id.equals(id))).go();
+    return () => db.transaction(() async {
+          if (row == null) return;
+          await db.into(db.collections).insert(row);
+          for (final b in books) {
+            if (await (db.select(db.books)..where((x) => x.id.equals(b.bookId))).getSingleOrNull() != null) {
+              await db.into(db.collectionBooks).insert(b);
+            }
+          }
+        });
+  }
+
+  /// Põe (ou tira) vários livros numa coleção de uma vez.
+  Future<void> addBooksToCollection(int id, Iterable<int> bookIds) => db.transaction(() async {
+        for (final b in bookIds) {
+          await db.into(db.collectionBooks)
+              .insert(CollectionBooksCompanion.insert(collectionId: id, bookId: b), mode: InsertMode.insertOrIgnore);
+        }
+      });
+
+  Future<void> removeFromCollection(int id, int bookId) =>
+      (db.delete(db.collectionBooks)..where((c) => c.collectionId.equals(id) & c.bookId.equals(bookId))).go();
+
+  /// Acrescenta tags sem mexer nas que cada livro já tem.
+  Future<void> addTags(Iterable<int> bookIds, Iterable<String> names) => db.transaction(() async {
+        for (final n in names.map((n) => n.trim()).where((n) => n.isNotEmpty).toSet()) {
+          await db.into(db.tags).insert(TagsCompanion.insert(name: n), mode: InsertMode.insertOrIgnore);
+          final tag = await (db.select(db.tags)..where((t) => t.name.equals(n))).getSingle();
+          for (final b in bookIds) {
+            await db.into(db.bookTags)
+                .insert(BookTagsCompanion.insert(bookId: b, tagId: tag.id), mode: InsertMode.insertOrIgnore);
+          }
+        }
+      });
   Future<void> setBookCollections(int bookId, Set<int> ids) => db.transaction(() async {
         await (db.delete(db.collectionBooks)..where((c) => c.bookId.equals(bookId))).go();
         for (final id in ids) {
@@ -299,8 +513,51 @@ class LibraryStore extends ChangeNotifier {
       (db.update(db.bookcases)..where((b) => b.id.equals(id))).write(
           BookcasesCompanion(name: Value(name.trim()), code: Value(normalizeCode(code))));
 
-  Future<void> deleteBookcase(int id) =>
-      (db.delete(db.bookcases)..where((b) => b.id.equals(id))).go();
+  /// Apaga o móvel com as prateleiras; os livros continuam na biblioteca, sem
+  /// lugar. Desfazer devolve tudo às mesmas posições.
+  Future<Undo> deleteBookcase(int id) async {
+    final row = await (db.select(db.bookcases)..where((b) => b.id.equals(id))).getSingleOrNull();
+    final shelves = await (db.select(db.shelves)..where((s) => s.bookcaseId.equals(id))).get();
+    final locs = await (db.select(db.bookLocations)..where((l) => l.shelfId.isIn([for (final s in shelves) s.id]))).get();
+    await (db.delete(db.bookcases)..where((b) => b.id.equals(id))).go();
+    return () => db.transaction(() async {
+          if (row == null) return;
+          await db.into(db.bookcases).insert(row);
+          for (final s in shelves) {
+            await db.into(db.shelves).insert(s);
+          }
+          await _restoreLocations(locs);
+        });
+  }
+
+  /// Livro que nesse meio-tempo ganhou outro lugar (ou foi apagado) fica como está.
+  Future<void> _restoreLocations(List<LocationRow> locs) async {
+    final byShelf = <int, List<LocationRow>>{};
+    for (final l in locs) {
+      final free = await (db.select(db.bookLocations)..where((x) => x.bookId.equals(l.bookId))).getSingleOrNull() == null;
+      final exists = await (db.select(db.books)..where((x) => x.id.equals(l.bookId))).getSingleOrNull() != null;
+      if (free && exists) (byShelf[l.shelfId] ??= []).add(l);
+    }
+    for (final e in byShelf.entries) {
+      e.value.sort((a, b) => a.position.compareTo(b.position));
+      for (final l in e.value) {
+        await assignLocation(l.bookId, e.key, position: l.position);
+      }
+    }
+  }
+
+  /// Nova ordem dos móveis / das prateleiras de um móvel.
+  Future<void> reorderBookcases(List<int> ids) => db.transaction(() async {
+        for (var i = 0; i < ids.length; i++) {
+          await (db.update(db.bookcases)..where((b) => b.id.equals(ids[i]))).write(BookcasesCompanion(sortOrder: Value(i)));
+        }
+      });
+
+  Future<void> reorderShelves(List<int> ids) => db.transaction(() async {
+        for (var i = 0; i < ids.length; i++) {
+          await (db.update(db.shelves)..where((b) => b.id.equals(ids[i]))).write(ShelvesCompanion(sortOrder: Value(i)));
+        }
+      });
 
   Future<int> addShelf(int bookcaseId, String label) {
     final l = normalizeCode(label);
@@ -314,7 +571,33 @@ class LibraryStore extends ChangeNotifier {
         ..where((s) => s.id.equals(id)))
       .write(ShelvesCompanion(label: Value(normalizeCode(label))));
 
-  Future<void> deleteShelf(int id) => (db.delete(db.shelves)..where((s) => s.id.equals(id))).go();
+  Future<Undo> deleteShelf(int id) async {
+    final row = await (db.select(db.shelves)..where((s) => s.id.equals(id))).getSingleOrNull();
+    final locs = await _onShelf(id);
+    await (db.delete(db.shelves)..where((s) => s.id.equals(id))).go();
+    return () => db.transaction(() async {
+          if (row == null) return;
+          await db.into(db.shelves).insert(row);
+          await _restoreLocations(locs);
+        });
+  }
+
+  /// Aplica o resultado de catalogar/conferir uma prateleira: [ordered] fica
+  /// nela, nesta ordem (livros de outras prateleiras são trazidos); o que estava
+  /// nela e não foi visto vai para o fim ou, se estiver em [remove], perde o
+  /// lugar. Atômico.
+  Future<void> applyShelfOrder(int shelfId, List<int> ordered, {Set<int> remove = const {}}) => db.transaction(() async {
+        for (final id in remove) {
+          await removeLocation(id);
+        }
+        final wanted = <int>{...ordered};
+        for (final id in wanted) {
+          final loc = await (db.select(db.bookLocations)..where((l) => l.bookId.equals(id))).getSingleOrNull();
+          if (loc?.shelfId != shelfId) await assignLocation(id, shelfId);
+        }
+        final rest = [for (final l in await _onShelf(shelfId)) if (!wanted.contains(l.bookId)) l.bookId];
+        await _renumber(shelfId, [...wanted, ...rest]);
+      });
 
   Future<List<LocationRow>> _onShelf(int shelfId) => (db.select(db.bookLocations)
         ..where((l) => l.shelfId.equals(shelfId))
@@ -372,4 +655,33 @@ class LibraryStore extends ChangeNotifier {
         }
         await _renumber(toShelf, [...target, ...moving]);
       });
+}
+
+/// Desfaz a última ação destrutiva.
+typedef Undo = Future<void> Function();
+
+/// Cópia de um livro e de tudo o que depende dele (ver [LibraryStore.capture]).
+class BookMemento {
+  final BookRow book;
+  final List<ReadRow> reads;
+  final List<SessionRow> sessions;
+  final List<PageMarkRow> marks;
+  final List<NoteRow> notes;
+  final List<LoanRow> loans;
+  final List<String> tags;
+  final List<int> collections;
+  final LocationRow? location;
+  final PendingRow? pending;
+  const BookMemento({
+    required this.book,
+    required this.reads,
+    required this.sessions,
+    required this.marks,
+    required this.notes,
+    required this.loans,
+    required this.tags,
+    required this.collections,
+    required this.location,
+    required this.pending,
+  });
 }

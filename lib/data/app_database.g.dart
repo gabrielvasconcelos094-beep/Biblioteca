@@ -260,6 +260,49 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _formatMeta = const VerificationMeta('format');
+  @override
+  late final GeneratedColumn<String> format = GeneratedColumn<String>(
+    'format',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _originalLanguageMeta = const VerificationMeta(
+    'originalLanguage',
+  );
+  @override
+  late final GeneratedColumn<String> originalLanguage = GeneratedColumn<String>(
+    'original_language',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _translatorsMeta = const VerificationMeta(
+    'translators',
+  );
+  @override
+  late final GeneratedColumn<String> translators = GeneratedColumn<String>(
+    'translators',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _coverColorMeta = const VerificationMeta(
+    'coverColor',
+  );
+  @override
+  late final GeneratedColumn<int> coverColor = GeneratedColumn<int>(
+    'cover_color',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -285,6 +328,10 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     price,
     acquiredAt,
     dueAt,
+    format,
+    originalLanguage,
+    translators,
+    coverColor,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -462,6 +509,36 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
         dueAt.isAcceptableOrUnknown(data['due_at']!, _dueAtMeta),
       );
     }
+    if (data.containsKey('format')) {
+      context.handle(
+        _formatMeta,
+        format.isAcceptableOrUnknown(data['format']!, _formatMeta),
+      );
+    }
+    if (data.containsKey('original_language')) {
+      context.handle(
+        _originalLanguageMeta,
+        originalLanguage.isAcceptableOrUnknown(
+          data['original_language']!,
+          _originalLanguageMeta,
+        ),
+      );
+    }
+    if (data.containsKey('translators')) {
+      context.handle(
+        _translatorsMeta,
+        translators.isAcceptableOrUnknown(
+          data['translators']!,
+          _translatorsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('cover_color')) {
+      context.handle(
+        _coverColorMeta,
+        coverColor.isAcceptableOrUnknown(data['cover_color']!, _coverColorMeta),
+      );
+    }
     return context;
   }
 
@@ -563,6 +640,22 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}due_at'],
       ),
+      format: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}format'],
+      ),
+      originalLanguage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}original_language'],
+      ),
+      translators: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}translators'],
+      )!,
+      coverColor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cover_color'],
+      ),
     );
   }
 
@@ -616,6 +709,19 @@ class BookRow extends DataClass implements Insertable<BookRow> {
 
   /// Devolução (aluguel/empréstimo).
   final DateTime? dueAt;
+
+  /// print | ebook | audio (NULL = não informado).
+  final String? format;
+
+  /// Idioma ORIGINAL da obra (ISO 639-1): separa "li no original" de "li a
+  /// tradução". [languageCode] continua sendo o idioma da edição lida.
+  final String? originalLanguage;
+
+  /// Lista JSON de tradutores.
+  final String translators;
+
+  /// Cor dominante da capa (ARGB), calculada uma vez: lombada na estante visual.
+  final int? coverColor;
   const BookRow({
     required this.id,
     this.isbn13,
@@ -640,6 +746,10 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     this.price,
     this.acquiredAt,
     this.dueAt,
+    this.format,
+    this.originalLanguage,
+    required this.translators,
+    this.coverColor,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -694,6 +804,16 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     }
     if (!nullToAbsent || dueAt != null) {
       map['due_at'] = Variable<DateTime>(dueAt);
+    }
+    if (!nullToAbsent || format != null) {
+      map['format'] = Variable<String>(format);
+    }
+    if (!nullToAbsent || originalLanguage != null) {
+      map['original_language'] = Variable<String>(originalLanguage);
+    }
+    map['translators'] = Variable<String>(translators);
+    if (!nullToAbsent || coverColor != null) {
+      map['cover_color'] = Variable<int>(coverColor);
     }
     return map;
   }
@@ -751,6 +871,16 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       dueAt: dueAt == null && nullToAbsent
           ? const Value.absent()
           : Value(dueAt),
+      format: format == null && nullToAbsent
+          ? const Value.absent()
+          : Value(format),
+      originalLanguage: originalLanguage == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originalLanguage),
+      translators: Value(translators),
+      coverColor: coverColor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(coverColor),
     );
   }
 
@@ -783,6 +913,10 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       price: serializer.fromJson<double?>(json['price']),
       acquiredAt: serializer.fromJson<DateTime?>(json['acquiredAt']),
       dueAt: serializer.fromJson<DateTime?>(json['dueAt']),
+      format: serializer.fromJson<String?>(json['format']),
+      originalLanguage: serializer.fromJson<String?>(json['originalLanguage']),
+      translators: serializer.fromJson<String>(json['translators']),
+      coverColor: serializer.fromJson<int?>(json['coverColor']),
     );
   }
   @override
@@ -812,6 +946,10 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       'price': serializer.toJson<double?>(price),
       'acquiredAt': serializer.toJson<DateTime?>(acquiredAt),
       'dueAt': serializer.toJson<DateTime?>(dueAt),
+      'format': serializer.toJson<String?>(format),
+      'originalLanguage': serializer.toJson<String?>(originalLanguage),
+      'translators': serializer.toJson<String>(translators),
+      'coverColor': serializer.toJson<int?>(coverColor),
     };
   }
 
@@ -839,6 +977,10 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     Value<double?> price = const Value.absent(),
     Value<DateTime?> acquiredAt = const Value.absent(),
     Value<DateTime?> dueAt = const Value.absent(),
+    Value<String?> format = const Value.absent(),
+    Value<String?> originalLanguage = const Value.absent(),
+    String? translators,
+    Value<int?> coverColor = const Value.absent(),
   }) => BookRow(
     id: id ?? this.id,
     isbn13: isbn13.present ? isbn13.value : this.isbn13,
@@ -865,6 +1007,12 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     price: price.present ? price.value : this.price,
     acquiredAt: acquiredAt.present ? acquiredAt.value : this.acquiredAt,
     dueAt: dueAt.present ? dueAt.value : this.dueAt,
+    format: format.present ? format.value : this.format,
+    originalLanguage: originalLanguage.present
+        ? originalLanguage.value
+        : this.originalLanguage,
+    translators: translators ?? this.translators,
+    coverColor: coverColor.present ? coverColor.value : this.coverColor,
   );
   BookRow copyWithCompanion(BooksCompanion data) {
     return BookRow(
@@ -909,6 +1057,16 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           ? data.acquiredAt.value
           : this.acquiredAt,
       dueAt: data.dueAt.present ? data.dueAt.value : this.dueAt,
+      format: data.format.present ? data.format.value : this.format,
+      originalLanguage: data.originalLanguage.present
+          ? data.originalLanguage.value
+          : this.originalLanguage,
+      translators: data.translators.present
+          ? data.translators.value
+          : this.translators,
+      coverColor: data.coverColor.present
+          ? data.coverColor.value
+          : this.coverColor,
     );
   }
 
@@ -937,7 +1095,11 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           ..write('acquisition: $acquisition, ')
           ..write('price: $price, ')
           ..write('acquiredAt: $acquiredAt, ')
-          ..write('dueAt: $dueAt')
+          ..write('dueAt: $dueAt, ')
+          ..write('format: $format, ')
+          ..write('originalLanguage: $originalLanguage, ')
+          ..write('translators: $translators, ')
+          ..write('coverColor: $coverColor')
           ..write(')'))
         .toString();
   }
@@ -967,6 +1129,10 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     price,
     acquiredAt,
     dueAt,
+    format,
+    originalLanguage,
+    translators,
+    coverColor,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -994,7 +1160,11 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           other.acquisition == this.acquisition &&
           other.price == this.price &&
           other.acquiredAt == this.acquiredAt &&
-          other.dueAt == this.dueAt);
+          other.dueAt == this.dueAt &&
+          other.format == this.format &&
+          other.originalLanguage == this.originalLanguage &&
+          other.translators == this.translators &&
+          other.coverColor == this.coverColor);
 }
 
 class BooksCompanion extends UpdateCompanion<BookRow> {
@@ -1021,6 +1191,10 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
   final Value<double?> price;
   final Value<DateTime?> acquiredAt;
   final Value<DateTime?> dueAt;
+  final Value<String?> format;
+  final Value<String?> originalLanguage;
+  final Value<String> translators;
+  final Value<int?> coverColor;
   const BooksCompanion({
     this.id = const Value.absent(),
     this.isbn13 = const Value.absent(),
@@ -1045,6 +1219,10 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.price = const Value.absent(),
     this.acquiredAt = const Value.absent(),
     this.dueAt = const Value.absent(),
+    this.format = const Value.absent(),
+    this.originalLanguage = const Value.absent(),
+    this.translators = const Value.absent(),
+    this.coverColor = const Value.absent(),
   });
   BooksCompanion.insert({
     this.id = const Value.absent(),
@@ -1070,6 +1248,10 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.price = const Value.absent(),
     this.acquiredAt = const Value.absent(),
     this.dueAt = const Value.absent(),
+    this.format = const Value.absent(),
+    this.originalLanguage = const Value.absent(),
+    this.translators = const Value.absent(),
+    this.coverColor = const Value.absent(),
   }) : title = Value(title),
        metadataStatus = Value(metadataStatus),
        createdAt = Value(createdAt),
@@ -1098,6 +1280,10 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Expression<double>? price,
     Expression<DateTime>? acquiredAt,
     Expression<DateTime>? dueAt,
+    Expression<String>? format,
+    Expression<String>? originalLanguage,
+    Expression<String>? translators,
+    Expression<int>? coverColor,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1123,6 +1309,10 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       if (price != null) 'price': price,
       if (acquiredAt != null) 'acquired_at': acquiredAt,
       if (dueAt != null) 'due_at': dueAt,
+      if (format != null) 'format': format,
+      if (originalLanguage != null) 'original_language': originalLanguage,
+      if (translators != null) 'translators': translators,
+      if (coverColor != null) 'cover_color': coverColor,
     });
   }
 
@@ -1150,6 +1340,10 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Value<double?>? price,
     Value<DateTime?>? acquiredAt,
     Value<DateTime?>? dueAt,
+    Value<String?>? format,
+    Value<String?>? originalLanguage,
+    Value<String>? translators,
+    Value<int?>? coverColor,
   }) {
     return BooksCompanion(
       id: id ?? this.id,
@@ -1175,6 +1369,10 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       price: price ?? this.price,
       acquiredAt: acquiredAt ?? this.acquiredAt,
       dueAt: dueAt ?? this.dueAt,
+      format: format ?? this.format,
+      originalLanguage: originalLanguage ?? this.originalLanguage,
+      translators: translators ?? this.translators,
+      coverColor: coverColor ?? this.coverColor,
     );
   }
 
@@ -1250,6 +1448,18 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     if (dueAt.present) {
       map['due_at'] = Variable<DateTime>(dueAt.value);
     }
+    if (format.present) {
+      map['format'] = Variable<String>(format.value);
+    }
+    if (originalLanguage.present) {
+      map['original_language'] = Variable<String>(originalLanguage.value);
+    }
+    if (translators.present) {
+      map['translators'] = Variable<String>(translators.value);
+    }
+    if (coverColor.present) {
+      map['cover_color'] = Variable<int>(coverColor.value);
+    }
     return map;
   }
 
@@ -1278,7 +1488,11 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
           ..write('acquisition: $acquisition, ')
           ..write('price: $price, ')
           ..write('acquiredAt: $acquiredAt, ')
-          ..write('dueAt: $dueAt')
+          ..write('dueAt: $dueAt, ')
+          ..write('format: $format, ')
+          ..write('originalLanguage: $originalLanguage, ')
+          ..write('translators: $translators, ')
+          ..write('coverColor: $coverColor')
           ..write(')'))
         .toString();
   }
@@ -2844,6 +3058,21 @@ class $PageMarksTable extends PageMarks
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _undatedMeta = const VerificationMeta(
+    'undated',
+  );
+  @override
+  late final GeneratedColumn<bool> undated = GeneratedColumn<bool>(
+    'undated',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("undated" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2852,6 +3081,7 @@ class $PageMarksTable extends PageMarks
     at,
     fromPage,
     toPage,
+    undated,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2905,6 +3135,12 @@ class $PageMarksTable extends PageMarks
     } else if (isInserting) {
       context.missing(_toPageMeta);
     }
+    if (data.containsKey('undated')) {
+      context.handle(
+        _undatedMeta,
+        undated.isAcceptableOrUnknown(data['undated']!, _undatedMeta),
+      );
+    }
     return context;
   }
 
@@ -2938,6 +3174,10 @@ class $PageMarksTable extends PageMarks
         DriftSqlType.int,
         data['${effectivePrefix}to_page'],
       )!,
+      undated: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}undated'],
+      )!,
     );
   }
 
@@ -2954,6 +3194,10 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
   final DateTime at;
   final int fromPage;
   final int toPage;
+
+  /// v4: o usuário disse que já tinha lido estas páginas antes (livro começado
+  /// antes de entrar no app). Conta no progresso, não em "páginas de hoje".
+  final bool undated;
   const PageMarkRow({
     required this.id,
     required this.readId,
@@ -2961,6 +3205,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
     required this.at,
     required this.fromPage,
     required this.toPage,
+    required this.undated,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2971,6 +3216,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
     map['at'] = Variable<DateTime>(at);
     map['from_page'] = Variable<int>(fromPage);
     map['to_page'] = Variable<int>(toPage);
+    map['undated'] = Variable<bool>(undated);
     return map;
   }
 
@@ -2982,6 +3228,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
       at: Value(at),
       fromPage: Value(fromPage),
       toPage: Value(toPage),
+      undated: Value(undated),
     );
   }
 
@@ -2997,6 +3244,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
       at: serializer.fromJson<DateTime>(json['at']),
       fromPage: serializer.fromJson<int>(json['fromPage']),
       toPage: serializer.fromJson<int>(json['toPage']),
+      undated: serializer.fromJson<bool>(json['undated']),
     );
   }
   @override
@@ -3009,6 +3257,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
       'at': serializer.toJson<DateTime>(at),
       'fromPage': serializer.toJson<int>(fromPage),
       'toPage': serializer.toJson<int>(toPage),
+      'undated': serializer.toJson<bool>(undated),
     };
   }
 
@@ -3019,6 +3268,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
     DateTime? at,
     int? fromPage,
     int? toPage,
+    bool? undated,
   }) => PageMarkRow(
     id: id ?? this.id,
     readId: readId ?? this.readId,
@@ -3026,6 +3276,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
     at: at ?? this.at,
     fromPage: fromPage ?? this.fromPage,
     toPage: toPage ?? this.toPage,
+    undated: undated ?? this.undated,
   );
   PageMarkRow copyWithCompanion(PageMarksCompanion data) {
     return PageMarkRow(
@@ -3035,6 +3286,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
       at: data.at.present ? data.at.value : this.at,
       fromPage: data.fromPage.present ? data.fromPage.value : this.fromPage,
       toPage: data.toPage.present ? data.toPage.value : this.toPage,
+      undated: data.undated.present ? data.undated.value : this.undated,
     );
   }
 
@@ -3046,13 +3298,15 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
           ..write('bookId: $bookId, ')
           ..write('at: $at, ')
           ..write('fromPage: $fromPage, ')
-          ..write('toPage: $toPage')
+          ..write('toPage: $toPage, ')
+          ..write('undated: $undated')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, readId, bookId, at, fromPage, toPage);
+  int get hashCode =>
+      Object.hash(id, readId, bookId, at, fromPage, toPage, undated);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3062,7 +3316,8 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
           other.bookId == this.bookId &&
           other.at == this.at &&
           other.fromPage == this.fromPage &&
-          other.toPage == this.toPage);
+          other.toPage == this.toPage &&
+          other.undated == this.undated);
 }
 
 class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
@@ -3072,6 +3327,7 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
   final Value<DateTime> at;
   final Value<int> fromPage;
   final Value<int> toPage;
+  final Value<bool> undated;
   const PageMarksCompanion({
     this.id = const Value.absent(),
     this.readId = const Value.absent(),
@@ -3079,6 +3335,7 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
     this.at = const Value.absent(),
     this.fromPage = const Value.absent(),
     this.toPage = const Value.absent(),
+    this.undated = const Value.absent(),
   });
   PageMarksCompanion.insert({
     this.id = const Value.absent(),
@@ -3087,6 +3344,7 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
     required DateTime at,
     required int fromPage,
     required int toPage,
+    this.undated = const Value.absent(),
   }) : readId = Value(readId),
        bookId = Value(bookId),
        at = Value(at),
@@ -3099,6 +3357,7 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
     Expression<DateTime>? at,
     Expression<int>? fromPage,
     Expression<int>? toPage,
+    Expression<bool>? undated,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3107,6 +3366,7 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
       if (at != null) 'at': at,
       if (fromPage != null) 'from_page': fromPage,
       if (toPage != null) 'to_page': toPage,
+      if (undated != null) 'undated': undated,
     });
   }
 
@@ -3117,6 +3377,7 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
     Value<DateTime>? at,
     Value<int>? fromPage,
     Value<int>? toPage,
+    Value<bool>? undated,
   }) {
     return PageMarksCompanion(
       id: id ?? this.id,
@@ -3125,6 +3386,7 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
       at: at ?? this.at,
       fromPage: fromPage ?? this.fromPage,
       toPage: toPage ?? this.toPage,
+      undated: undated ?? this.undated,
     );
   }
 
@@ -3149,6 +3411,9 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
     if (toPage.present) {
       map['to_page'] = Variable<int>(toPage.value);
     }
+    if (undated.present) {
+      map['undated'] = Variable<bool>(undated.value);
+    }
     return map;
   }
 
@@ -3160,7 +3425,406 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
           ..write('bookId: $bookId, ')
           ..write('at: $at, ')
           ..write('fromPage: $fromPage, ')
-          ..write('toPage: $toPage')
+          ..write('toPage: $toPage, ')
+          ..write('undated: $undated')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LoansTable extends Loans with TableInfo<$LoansTable, LoanRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LoansTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _bookIdMeta = const VerificationMeta('bookId');
+  @override
+  late final GeneratedColumn<int> bookId = GeneratedColumn<int>(
+    'book_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES books (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _personMeta = const VerificationMeta('person');
+  @override
+  late final GeneratedColumn<String> person = GeneratedColumn<String>(
+    'person',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lentAtMeta = const VerificationMeta('lentAt');
+  @override
+  late final GeneratedColumn<DateTime> lentAt = GeneratedColumn<DateTime>(
+    'lent_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dueAtMeta = const VerificationMeta('dueAt');
+  @override
+  late final GeneratedColumn<DateTime> dueAt = GeneratedColumn<DateTime>(
+    'due_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _returnedAtMeta = const VerificationMeta(
+    'returnedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> returnedAt = GeneratedColumn<DateTime>(
+    'returned_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    bookId,
+    person,
+    lentAt,
+    dueAt,
+    returnedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'loans';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LoanRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('book_id')) {
+      context.handle(
+        _bookIdMeta,
+        bookId.isAcceptableOrUnknown(data['book_id']!, _bookIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookIdMeta);
+    }
+    if (data.containsKey('person')) {
+      context.handle(
+        _personMeta,
+        person.isAcceptableOrUnknown(data['person']!, _personMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_personMeta);
+    }
+    if (data.containsKey('lent_at')) {
+      context.handle(
+        _lentAtMeta,
+        lentAt.isAcceptableOrUnknown(data['lent_at']!, _lentAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lentAtMeta);
+    }
+    if (data.containsKey('due_at')) {
+      context.handle(
+        _dueAtMeta,
+        dueAt.isAcceptableOrUnknown(data['due_at']!, _dueAtMeta),
+      );
+    }
+    if (data.containsKey('returned_at')) {
+      context.handle(
+        _returnedAtMeta,
+        returnedAt.isAcceptableOrUnknown(data['returned_at']!, _returnedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LoanRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LoanRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      bookId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}book_id'],
+      )!,
+      person: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}person'],
+      )!,
+      lentAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}lent_at'],
+      )!,
+      dueAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}due_at'],
+      ),
+      returnedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}returned_at'],
+      ),
+    );
+  }
+
+  @override
+  $LoansTable createAlias(String alias) {
+    return $LoansTable(attachedDatabase, alias);
+  }
+}
+
+class LoanRow extends DataClass implements Insertable<LoanRow> {
+  final int id;
+  final int bookId;
+  final String person;
+  final DateTime lentAt;
+  final DateTime? dueAt;
+  final DateTime? returnedAt;
+  const LoanRow({
+    required this.id,
+    required this.bookId,
+    required this.person,
+    required this.lentAt,
+    this.dueAt,
+    this.returnedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['book_id'] = Variable<int>(bookId);
+    map['person'] = Variable<String>(person);
+    map['lent_at'] = Variable<DateTime>(lentAt);
+    if (!nullToAbsent || dueAt != null) {
+      map['due_at'] = Variable<DateTime>(dueAt);
+    }
+    if (!nullToAbsent || returnedAt != null) {
+      map['returned_at'] = Variable<DateTime>(returnedAt);
+    }
+    return map;
+  }
+
+  LoansCompanion toCompanion(bool nullToAbsent) {
+    return LoansCompanion(
+      id: Value(id),
+      bookId: Value(bookId),
+      person: Value(person),
+      lentAt: Value(lentAt),
+      dueAt: dueAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dueAt),
+      returnedAt: returnedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(returnedAt),
+    );
+  }
+
+  factory LoanRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LoanRow(
+      id: serializer.fromJson<int>(json['id']),
+      bookId: serializer.fromJson<int>(json['bookId']),
+      person: serializer.fromJson<String>(json['person']),
+      lentAt: serializer.fromJson<DateTime>(json['lentAt']),
+      dueAt: serializer.fromJson<DateTime?>(json['dueAt']),
+      returnedAt: serializer.fromJson<DateTime?>(json['returnedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'bookId': serializer.toJson<int>(bookId),
+      'person': serializer.toJson<String>(person),
+      'lentAt': serializer.toJson<DateTime>(lentAt),
+      'dueAt': serializer.toJson<DateTime?>(dueAt),
+      'returnedAt': serializer.toJson<DateTime?>(returnedAt),
+    };
+  }
+
+  LoanRow copyWith({
+    int? id,
+    int? bookId,
+    String? person,
+    DateTime? lentAt,
+    Value<DateTime?> dueAt = const Value.absent(),
+    Value<DateTime?> returnedAt = const Value.absent(),
+  }) => LoanRow(
+    id: id ?? this.id,
+    bookId: bookId ?? this.bookId,
+    person: person ?? this.person,
+    lentAt: lentAt ?? this.lentAt,
+    dueAt: dueAt.present ? dueAt.value : this.dueAt,
+    returnedAt: returnedAt.present ? returnedAt.value : this.returnedAt,
+  );
+  LoanRow copyWithCompanion(LoansCompanion data) {
+    return LoanRow(
+      id: data.id.present ? data.id.value : this.id,
+      bookId: data.bookId.present ? data.bookId.value : this.bookId,
+      person: data.person.present ? data.person.value : this.person,
+      lentAt: data.lentAt.present ? data.lentAt.value : this.lentAt,
+      dueAt: data.dueAt.present ? data.dueAt.value : this.dueAt,
+      returnedAt: data.returnedAt.present
+          ? data.returnedAt.value
+          : this.returnedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LoanRow(')
+          ..write('id: $id, ')
+          ..write('bookId: $bookId, ')
+          ..write('person: $person, ')
+          ..write('lentAt: $lentAt, ')
+          ..write('dueAt: $dueAt, ')
+          ..write('returnedAt: $returnedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, bookId, person, lentAt, dueAt, returnedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LoanRow &&
+          other.id == this.id &&
+          other.bookId == this.bookId &&
+          other.person == this.person &&
+          other.lentAt == this.lentAt &&
+          other.dueAt == this.dueAt &&
+          other.returnedAt == this.returnedAt);
+}
+
+class LoansCompanion extends UpdateCompanion<LoanRow> {
+  final Value<int> id;
+  final Value<int> bookId;
+  final Value<String> person;
+  final Value<DateTime> lentAt;
+  final Value<DateTime?> dueAt;
+  final Value<DateTime?> returnedAt;
+  const LoansCompanion({
+    this.id = const Value.absent(),
+    this.bookId = const Value.absent(),
+    this.person = const Value.absent(),
+    this.lentAt = const Value.absent(),
+    this.dueAt = const Value.absent(),
+    this.returnedAt = const Value.absent(),
+  });
+  LoansCompanion.insert({
+    this.id = const Value.absent(),
+    required int bookId,
+    required String person,
+    required DateTime lentAt,
+    this.dueAt = const Value.absent(),
+    this.returnedAt = const Value.absent(),
+  }) : bookId = Value(bookId),
+       person = Value(person),
+       lentAt = Value(lentAt);
+  static Insertable<LoanRow> custom({
+    Expression<int>? id,
+    Expression<int>? bookId,
+    Expression<String>? person,
+    Expression<DateTime>? lentAt,
+    Expression<DateTime>? dueAt,
+    Expression<DateTime>? returnedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (bookId != null) 'book_id': bookId,
+      if (person != null) 'person': person,
+      if (lentAt != null) 'lent_at': lentAt,
+      if (dueAt != null) 'due_at': dueAt,
+      if (returnedAt != null) 'returned_at': returnedAt,
+    });
+  }
+
+  LoansCompanion copyWith({
+    Value<int>? id,
+    Value<int>? bookId,
+    Value<String>? person,
+    Value<DateTime>? lentAt,
+    Value<DateTime?>? dueAt,
+    Value<DateTime?>? returnedAt,
+  }) {
+    return LoansCompanion(
+      id: id ?? this.id,
+      bookId: bookId ?? this.bookId,
+      person: person ?? this.person,
+      lentAt: lentAt ?? this.lentAt,
+      dueAt: dueAt ?? this.dueAt,
+      returnedAt: returnedAt ?? this.returnedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (bookId.present) {
+      map['book_id'] = Variable<int>(bookId.value);
+    }
+    if (person.present) {
+      map['person'] = Variable<String>(person.value);
+    }
+    if (lentAt.present) {
+      map['lent_at'] = Variable<DateTime>(lentAt.value);
+    }
+    if (dueAt.present) {
+      map['due_at'] = Variable<DateTime>(dueAt.value);
+    }
+    if (returnedAt.present) {
+      map['returned_at'] = Variable<DateTime>(returnedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LoansCompanion(')
+          ..write('id: $id, ')
+          ..write('bookId: $bookId, ')
+          ..write('person: $person, ')
+          ..write('lentAt: $lentAt, ')
+          ..write('dueAt: $dueAt, ')
+          ..write('returnedAt: $returnedAt')
           ..write(')'))
         .toString();
   }
@@ -3248,6 +3912,40 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _reviewLevelMeta = const VerificationMeta(
+    'reviewLevel',
+  );
+  @override
+  late final GeneratedColumn<int> reviewLevel = GeneratedColumn<int>(
+    'review_level',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _reviewedAtMeta = const VerificationMeta(
+    'reviewedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> reviewedAt = GeneratedColumn<DateTime>(
+    'reviewed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nextReviewAtMeta = const VerificationMeta(
+    'nextReviewAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> nextReviewAt = GeneratedColumn<DateTime>(
+    'next_review_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3257,6 +3955,9 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
     page,
     liked,
     createdAt,
+    reviewLevel,
+    reviewedAt,
+    nextReviewAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3315,6 +4016,30 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('review_level')) {
+      context.handle(
+        _reviewLevelMeta,
+        reviewLevel.isAcceptableOrUnknown(
+          data['review_level']!,
+          _reviewLevelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reviewed_at')) {
+      context.handle(
+        _reviewedAtMeta,
+        reviewedAt.isAcceptableOrUnknown(data['reviewed_at']!, _reviewedAtMeta),
+      );
+    }
+    if (data.containsKey('next_review_at')) {
+      context.handle(
+        _nextReviewAtMeta,
+        nextReviewAt.isAcceptableOrUnknown(
+          data['next_review_at']!,
+          _nextReviewAtMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3352,6 +4077,18 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      reviewLevel: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}review_level'],
+      )!,
+      reviewedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}reviewed_at'],
+      ),
+      nextReviewAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}next_review_at'],
+      ),
     );
   }
 
@@ -3365,12 +4102,17 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
   final int id;
   final int bookId;
 
-  /// quote (trecho) | thought (reflexão)
+  /// quote (trecho) | thought (reflexão) | summary (resumo) | question (pergunta)
   final String kind;
   final String body;
   final int? page;
   final bool liked;
   final DateTime createdAt;
+
+  /// Degrau da revisão (0 = nunca revisada).
+  final int reviewLevel;
+  final DateTime? reviewedAt;
+  final DateTime? nextReviewAt;
   const NoteRow({
     required this.id,
     required this.bookId,
@@ -3379,6 +4121,9 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     this.page,
     required this.liked,
     required this.createdAt,
+    required this.reviewLevel,
+    this.reviewedAt,
+    this.nextReviewAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3392,6 +4137,13 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     }
     map['liked'] = Variable<bool>(liked);
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['review_level'] = Variable<int>(reviewLevel);
+    if (!nullToAbsent || reviewedAt != null) {
+      map['reviewed_at'] = Variable<DateTime>(reviewedAt);
+    }
+    if (!nullToAbsent || nextReviewAt != null) {
+      map['next_review_at'] = Variable<DateTime>(nextReviewAt);
+    }
     return map;
   }
 
@@ -3404,6 +4156,13 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       page: page == null && nullToAbsent ? const Value.absent() : Value(page),
       liked: Value(liked),
       createdAt: Value(createdAt),
+      reviewLevel: Value(reviewLevel),
+      reviewedAt: reviewedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reviewedAt),
+      nextReviewAt: nextReviewAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextReviewAt),
     );
   }
 
@@ -3420,6 +4179,9 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       page: serializer.fromJson<int?>(json['page']),
       liked: serializer.fromJson<bool>(json['liked']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      reviewLevel: serializer.fromJson<int>(json['reviewLevel']),
+      reviewedAt: serializer.fromJson<DateTime?>(json['reviewedAt']),
+      nextReviewAt: serializer.fromJson<DateTime?>(json['nextReviewAt']),
     );
   }
   @override
@@ -3433,6 +4195,9 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       'page': serializer.toJson<int?>(page),
       'liked': serializer.toJson<bool>(liked),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'reviewLevel': serializer.toJson<int>(reviewLevel),
+      'reviewedAt': serializer.toJson<DateTime?>(reviewedAt),
+      'nextReviewAt': serializer.toJson<DateTime?>(nextReviewAt),
     };
   }
 
@@ -3444,6 +4209,9 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     Value<int?> page = const Value.absent(),
     bool? liked,
     DateTime? createdAt,
+    int? reviewLevel,
+    Value<DateTime?> reviewedAt = const Value.absent(),
+    Value<DateTime?> nextReviewAt = const Value.absent(),
   }) => NoteRow(
     id: id ?? this.id,
     bookId: bookId ?? this.bookId,
@@ -3452,6 +4220,9 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     page: page.present ? page.value : this.page,
     liked: liked ?? this.liked,
     createdAt: createdAt ?? this.createdAt,
+    reviewLevel: reviewLevel ?? this.reviewLevel,
+    reviewedAt: reviewedAt.present ? reviewedAt.value : this.reviewedAt,
+    nextReviewAt: nextReviewAt.present ? nextReviewAt.value : this.nextReviewAt,
   );
   NoteRow copyWithCompanion(NotesCompanion data) {
     return NoteRow(
@@ -3462,6 +4233,15 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       page: data.page.present ? data.page.value : this.page,
       liked: data.liked.present ? data.liked.value : this.liked,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      reviewLevel: data.reviewLevel.present
+          ? data.reviewLevel.value
+          : this.reviewLevel,
+      reviewedAt: data.reviewedAt.present
+          ? data.reviewedAt.value
+          : this.reviewedAt,
+      nextReviewAt: data.nextReviewAt.present
+          ? data.nextReviewAt.value
+          : this.nextReviewAt,
     );
   }
 
@@ -3474,14 +4254,27 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
           ..write('body: $body, ')
           ..write('page: $page, ')
           ..write('liked: $liked, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('reviewLevel: $reviewLevel, ')
+          ..write('reviewedAt: $reviewedAt, ')
+          ..write('nextReviewAt: $nextReviewAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, bookId, kind, body, page, liked, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    bookId,
+    kind,
+    body,
+    page,
+    liked,
+    createdAt,
+    reviewLevel,
+    reviewedAt,
+    nextReviewAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3492,7 +4285,10 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
           other.body == this.body &&
           other.page == this.page &&
           other.liked == this.liked &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.reviewLevel == this.reviewLevel &&
+          other.reviewedAt == this.reviewedAt &&
+          other.nextReviewAt == this.nextReviewAt);
 }
 
 class NotesCompanion extends UpdateCompanion<NoteRow> {
@@ -3503,6 +4299,9 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
   final Value<int?> page;
   final Value<bool> liked;
   final Value<DateTime> createdAt;
+  final Value<int> reviewLevel;
+  final Value<DateTime?> reviewedAt;
+  final Value<DateTime?> nextReviewAt;
   const NotesCompanion({
     this.id = const Value.absent(),
     this.bookId = const Value.absent(),
@@ -3511,6 +4310,9 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     this.page = const Value.absent(),
     this.liked = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.reviewLevel = const Value.absent(),
+    this.reviewedAt = const Value.absent(),
+    this.nextReviewAt = const Value.absent(),
   });
   NotesCompanion.insert({
     this.id = const Value.absent(),
@@ -3520,6 +4322,9 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     this.page = const Value.absent(),
     this.liked = const Value.absent(),
     required DateTime createdAt,
+    this.reviewLevel = const Value.absent(),
+    this.reviewedAt = const Value.absent(),
+    this.nextReviewAt = const Value.absent(),
   }) : bookId = Value(bookId),
        body = Value(body),
        createdAt = Value(createdAt);
@@ -3531,6 +4336,9 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     Expression<int>? page,
     Expression<bool>? liked,
     Expression<DateTime>? createdAt,
+    Expression<int>? reviewLevel,
+    Expression<DateTime>? reviewedAt,
+    Expression<DateTime>? nextReviewAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3540,6 +4348,9 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
       if (page != null) 'page': page,
       if (liked != null) 'liked': liked,
       if (createdAt != null) 'created_at': createdAt,
+      if (reviewLevel != null) 'review_level': reviewLevel,
+      if (reviewedAt != null) 'reviewed_at': reviewedAt,
+      if (nextReviewAt != null) 'next_review_at': nextReviewAt,
     });
   }
 
@@ -3551,6 +4362,9 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     Value<int?>? page,
     Value<bool>? liked,
     Value<DateTime>? createdAt,
+    Value<int>? reviewLevel,
+    Value<DateTime?>? reviewedAt,
+    Value<DateTime?>? nextReviewAt,
   }) {
     return NotesCompanion(
       id: id ?? this.id,
@@ -3560,6 +4374,9 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
       page: page ?? this.page,
       liked: liked ?? this.liked,
       createdAt: createdAt ?? this.createdAt,
+      reviewLevel: reviewLevel ?? this.reviewLevel,
+      reviewedAt: reviewedAt ?? this.reviewedAt,
+      nextReviewAt: nextReviewAt ?? this.nextReviewAt,
     );
   }
 
@@ -3587,6 +4404,15 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (reviewLevel.present) {
+      map['review_level'] = Variable<int>(reviewLevel.value);
+    }
+    if (reviewedAt.present) {
+      map['reviewed_at'] = Variable<DateTime>(reviewedAt.value);
+    }
+    if (nextReviewAt.present) {
+      map['next_review_at'] = Variable<DateTime>(nextReviewAt.value);
+    }
     return map;
   }
 
@@ -3599,7 +4425,10 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
           ..write('body: $body, ')
           ..write('page: $page, ')
           ..write('liked: $liked, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('reviewLevel: $reviewLevel, ')
+          ..write('reviewedAt: $reviewedAt, ')
+          ..write('nextReviewAt: $nextReviewAt')
           ..write(')'))
         .toString();
   }
@@ -5551,6 +6380,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $PageMarksTable pageMarks = $PageMarksTable(this);
+  late final $LoansTable loans = $LoansTable(this);
   late final $NotesTable notes = $NotesTable(this);
   late final $TagsTable tags = $TagsTable(this);
   late final $BookTagsTable bookTags = $BookTagsTable(this);
@@ -5573,6 +6403,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     reads,
     readingSessions,
     pageMarks,
+    loans,
     notes,
     tags,
     bookTags,
@@ -5619,6 +6450,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('page_marks', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'books',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('loans', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -5704,6 +6542,10 @@ typedef $$BooksTableCreateCompanionBuilder =
       Value<double?> price,
       Value<DateTime?> acquiredAt,
       Value<DateTime?> dueAt,
+      Value<String?> format,
+      Value<String?> originalLanguage,
+      Value<String> translators,
+      Value<int?> coverColor,
     });
 typedef $$BooksTableUpdateCompanionBuilder =
     BooksCompanion Function({
@@ -5730,6 +6572,10 @@ typedef $$BooksTableUpdateCompanionBuilder =
       Value<double?> price,
       Value<DateTime?> acquiredAt,
       Value<DateTime?> dueAt,
+      Value<String?> format,
+      Value<String?> originalLanguage,
+      Value<String> translators,
+      Value<int?> coverColor,
     });
 
 final class $$BooksTableReferences
@@ -5788,6 +6634,25 @@ final class $$BooksTableReferences
     ).filter((f) => f.bookId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_pageMarksRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$LoansTable, List<LoanRow>> _loansRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.loans,
+    aliasName: $_aliasNameGenerator(db.books.id, db.loans.bookId),
+  );
+
+  $$LoansTableProcessedTableManager get loansRefs {
+    final manager = $$LoansTableTableManager(
+      $_db,
+      $_db.loans,
+    ).filter((f) => f.bookId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_loansRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -5992,6 +6857,26 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get format => $composableBuilder(
+    column: $table.format,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get originalLanguage => $composableBuilder(
+    column: $table.originalLanguage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get translators => $composableBuilder(
+    column: $table.translators,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get coverColor => $composableBuilder(
+    column: $table.coverColor,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> readsRefs(
     Expression<bool> Function($$ReadsTableFilterComposer f) f,
   ) {
@@ -6058,6 +6943,31 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
           }) => $$PageMarksTableFilterComposer(
             $db: $db,
             $table: $db.pageMarks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> loansRefs(
+    Expression<bool> Function($$LoansTableFilterComposer f) f,
+  ) {
+    final $$LoansTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.loans,
+      getReferencedColumn: (t) => t.bookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LoansTableFilterComposer(
+            $db: $db,
+            $table: $db.loans,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6291,6 +7201,26 @@ class $$BooksTableOrderingComposer
     column: $table.dueAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get format => $composableBuilder(
+    column: $table.format,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get originalLanguage => $composableBuilder(
+    column: $table.originalLanguage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get translators => $composableBuilder(
+    column: $table.translators,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get coverColor => $composableBuilder(
+    column: $table.coverColor,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BooksTableAnnotationComposer
@@ -6389,6 +7319,24 @@ class $$BooksTableAnnotationComposer
   GeneratedColumn<DateTime> get dueAt =>
       $composableBuilder(column: $table.dueAt, builder: (column) => column);
 
+  GeneratedColumn<String> get format =>
+      $composableBuilder(column: $table.format, builder: (column) => column);
+
+  GeneratedColumn<String> get originalLanguage => $composableBuilder(
+    column: $table.originalLanguage,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get translators => $composableBuilder(
+    column: $table.translators,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get coverColor => $composableBuilder(
+    column: $table.coverColor,
+    builder: (column) => column,
+  );
+
   Expression<T> readsRefs<T extends Object>(
     Expression<T> Function($$ReadsTableAnnotationComposer a) f,
   ) {
@@ -6455,6 +7403,31 @@ class $$BooksTableAnnotationComposer
           }) => $$PageMarksTableAnnotationComposer(
             $db: $db,
             $table: $db.pageMarks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> loansRefs<T extends Object>(
+    Expression<T> Function($$LoansTableAnnotationComposer a) f,
+  ) {
+    final $$LoansTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.loans,
+      getReferencedColumn: (t) => t.bookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LoansTableAnnotationComposer(
+            $db: $db,
+            $table: $db.loans,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6582,6 +7555,7 @@ class $$BooksTableTableManager
             bool readsRefs,
             bool readingSessionsRefs,
             bool pageMarksRefs,
+            bool loansRefs,
             bool notesRefs,
             bool bookTagsRefs,
             bool collectionBooksRefs,
@@ -6624,6 +7598,10 @@ class $$BooksTableTableManager
                 Value<double?> price = const Value.absent(),
                 Value<DateTime?> acquiredAt = const Value.absent(),
                 Value<DateTime?> dueAt = const Value.absent(),
+                Value<String?> format = const Value.absent(),
+                Value<String?> originalLanguage = const Value.absent(),
+                Value<String> translators = const Value.absent(),
+                Value<int?> coverColor = const Value.absent(),
               }) => BooksCompanion(
                 id: id,
                 isbn13: isbn13,
@@ -6648,6 +7626,10 @@ class $$BooksTableTableManager
                 price: price,
                 acquiredAt: acquiredAt,
                 dueAt: dueAt,
+                format: format,
+                originalLanguage: originalLanguage,
+                translators: translators,
+                coverColor: coverColor,
               ),
           createCompanionCallback:
               ({
@@ -6674,6 +7656,10 @@ class $$BooksTableTableManager
                 Value<double?> price = const Value.absent(),
                 Value<DateTime?> acquiredAt = const Value.absent(),
                 Value<DateTime?> dueAt = const Value.absent(),
+                Value<String?> format = const Value.absent(),
+                Value<String?> originalLanguage = const Value.absent(),
+                Value<String> translators = const Value.absent(),
+                Value<int?> coverColor = const Value.absent(),
               }) => BooksCompanion.insert(
                 id: id,
                 isbn13: isbn13,
@@ -6698,6 +7684,10 @@ class $$BooksTableTableManager
                 price: price,
                 acquiredAt: acquiredAt,
                 dueAt: dueAt,
+                format: format,
+                originalLanguage: originalLanguage,
+                translators: translators,
+                coverColor: coverColor,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -6710,6 +7700,7 @@ class $$BooksTableTableManager
                 readsRefs = false,
                 readingSessionsRefs = false,
                 pageMarksRefs = false,
+                loansRefs = false,
                 notesRefs = false,
                 bookTagsRefs = false,
                 collectionBooksRefs = false,
@@ -6721,6 +7712,7 @@ class $$BooksTableTableManager
                     if (readsRefs) db.reads,
                     if (readingSessionsRefs) db.readingSessions,
                     if (pageMarksRefs) db.pageMarks,
+                    if (loansRefs) db.loans,
                     if (notesRefs) db.notes,
                     if (bookTagsRefs) db.bookTags,
                     if (collectionBooksRefs) db.collectionBooks,
@@ -6782,6 +7774,23 @@ class $$BooksTableTableManager
                                 table,
                                 p0,
                               ).pageMarksRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.bookId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (loansRefs)
+                        await $_getPrefetchedData<
+                          BookRow,
+                          $BooksTable,
+                          LoanRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$BooksTableReferences
+                              ._loansRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$BooksTableReferences(db, table, p0).loansRefs,
                           referencedItemsForCurrentItem:
                               (item, referencedItems) => referencedItems.where(
                                 (e) => e.bookId == item.id,
@@ -6892,6 +7901,7 @@ typedef $$BooksTableProcessedTableManager =
         bool readsRefs,
         bool readingSessionsRefs,
         bool pageMarksRefs,
+        bool loansRefs,
         bool notesRefs,
         bool bookTagsRefs,
         bool collectionBooksRefs,
@@ -8244,6 +9254,7 @@ typedef $$PageMarksTableCreateCompanionBuilder =
       required DateTime at,
       required int fromPage,
       required int toPage,
+      Value<bool> undated,
     });
 typedef $$PageMarksTableUpdateCompanionBuilder =
     PageMarksCompanion Function({
@@ -8253,6 +9264,7 @@ typedef $$PageMarksTableUpdateCompanionBuilder =
       Value<DateTime> at,
       Value<int> fromPage,
       Value<int> toPage,
+      Value<bool> undated,
     });
 
 final class $$PageMarksTableReferences
@@ -8322,6 +9334,11 @@ class $$PageMarksTableFilterComposer
 
   ColumnFilters<int> get toPage => $composableBuilder(
     column: $table.toPage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get undated => $composableBuilder(
+    column: $table.undated,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8401,6 +9418,11 @@ class $$PageMarksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get undated => $composableBuilder(
+    column: $table.undated,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ReadsTableOrderingComposer get readId {
     final $$ReadsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -8468,6 +9490,9 @@ class $$PageMarksTableAnnotationComposer
 
   GeneratedColumn<int> get toPage =>
       $composableBuilder(column: $table.toPage, builder: (column) => column);
+
+  GeneratedColumn<bool> get undated =>
+      $composableBuilder(column: $table.undated, builder: (column) => column);
 
   $$ReadsTableAnnotationComposer get readId {
     final $$ReadsTableAnnotationComposer composer = $composerBuilder(
@@ -8550,6 +9575,7 @@ class $$PageMarksTableTableManager
                 Value<DateTime> at = const Value.absent(),
                 Value<int> fromPage = const Value.absent(),
                 Value<int> toPage = const Value.absent(),
+                Value<bool> undated = const Value.absent(),
               }) => PageMarksCompanion(
                 id: id,
                 readId: readId,
@@ -8557,6 +9583,7 @@ class $$PageMarksTableTableManager
                 at: at,
                 fromPage: fromPage,
                 toPage: toPage,
+                undated: undated,
               ),
           createCompanionCallback:
               ({
@@ -8566,6 +9593,7 @@ class $$PageMarksTableTableManager
                 required DateTime at,
                 required int fromPage,
                 required int toPage,
+                Value<bool> undated = const Value.absent(),
               }) => PageMarksCompanion.insert(
                 id: id,
                 readId: readId,
@@ -8573,6 +9601,7 @@ class $$PageMarksTableTableManager
                 at: at,
                 fromPage: fromPage,
                 toPage: toPage,
+                undated: undated,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -8654,6 +9683,335 @@ typedef $$PageMarksTableProcessedTableManager =
       PageMarkRow,
       PrefetchHooks Function({bool readId, bool bookId})
     >;
+typedef $$LoansTableCreateCompanionBuilder =
+    LoansCompanion Function({
+      Value<int> id,
+      required int bookId,
+      required String person,
+      required DateTime lentAt,
+      Value<DateTime?> dueAt,
+      Value<DateTime?> returnedAt,
+    });
+typedef $$LoansTableUpdateCompanionBuilder =
+    LoansCompanion Function({
+      Value<int> id,
+      Value<int> bookId,
+      Value<String> person,
+      Value<DateTime> lentAt,
+      Value<DateTime?> dueAt,
+      Value<DateTime?> returnedAt,
+    });
+
+final class $$LoansTableReferences
+    extends BaseReferences<_$AppDatabase, $LoansTable, LoanRow> {
+  $$LoansTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $BooksTable _bookIdTable(_$AppDatabase db) =>
+      db.books.createAlias($_aliasNameGenerator(db.loans.bookId, db.books.id));
+
+  $$BooksTableProcessedTableManager get bookId {
+    final $_column = $_itemColumn<int>('book_id')!;
+
+    final manager = $$BooksTableTableManager(
+      $_db,
+      $_db.books,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_bookIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$LoansTableFilterComposer extends Composer<_$AppDatabase, $LoansTable> {
+  $$LoansTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get person => $composableBuilder(
+    column: $table.person,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lentAt => $composableBuilder(
+    column: $table.lentAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get dueAt => $composableBuilder(
+    column: $table.dueAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get returnedAt => $composableBuilder(
+    column: $table.returnedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$BooksTableFilterComposer get bookId {
+    final $$BooksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableFilterComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LoansTableOrderingComposer
+    extends Composer<_$AppDatabase, $LoansTable> {
+  $$LoansTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get person => $composableBuilder(
+    column: $table.person,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lentAt => $composableBuilder(
+    column: $table.lentAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get dueAt => $composableBuilder(
+    column: $table.dueAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get returnedAt => $composableBuilder(
+    column: $table.returnedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$BooksTableOrderingComposer get bookId {
+    final $$BooksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableOrderingComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LoansTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LoansTable> {
+  $$LoansTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get person =>
+      $composableBuilder(column: $table.person, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lentAt =>
+      $composableBuilder(column: $table.lentAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get dueAt =>
+      $composableBuilder(column: $table.dueAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get returnedAt => $composableBuilder(
+    column: $table.returnedAt,
+    builder: (column) => column,
+  );
+
+  $$BooksTableAnnotationComposer get bookId {
+    final $$BooksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LoansTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LoansTable,
+          LoanRow,
+          $$LoansTableFilterComposer,
+          $$LoansTableOrderingComposer,
+          $$LoansTableAnnotationComposer,
+          $$LoansTableCreateCompanionBuilder,
+          $$LoansTableUpdateCompanionBuilder,
+          (LoanRow, $$LoansTableReferences),
+          LoanRow,
+          PrefetchHooks Function({bool bookId})
+        > {
+  $$LoansTableTableManager(_$AppDatabase db, $LoansTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LoansTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LoansTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LoansTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> bookId = const Value.absent(),
+                Value<String> person = const Value.absent(),
+                Value<DateTime> lentAt = const Value.absent(),
+                Value<DateTime?> dueAt = const Value.absent(),
+                Value<DateTime?> returnedAt = const Value.absent(),
+              }) => LoansCompanion(
+                id: id,
+                bookId: bookId,
+                person: person,
+                lentAt: lentAt,
+                dueAt: dueAt,
+                returnedAt: returnedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int bookId,
+                required String person,
+                required DateTime lentAt,
+                Value<DateTime?> dueAt = const Value.absent(),
+                Value<DateTime?> returnedAt = const Value.absent(),
+              }) => LoansCompanion.insert(
+                id: id,
+                bookId: bookId,
+                person: person,
+                lentAt: lentAt,
+                dueAt: dueAt,
+                returnedAt: returnedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) =>
+                    (e.readTable(table), $$LoansTableReferences(db, table, e)),
+              )
+              .toList(),
+          prefetchHooksCallback: ({bookId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (bookId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.bookId,
+                                referencedTable: $$LoansTableReferences
+                                    ._bookIdTable(db),
+                                referencedColumn: $$LoansTableReferences
+                                    ._bookIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$LoansTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LoansTable,
+      LoanRow,
+      $$LoansTableFilterComposer,
+      $$LoansTableOrderingComposer,
+      $$LoansTableAnnotationComposer,
+      $$LoansTableCreateCompanionBuilder,
+      $$LoansTableUpdateCompanionBuilder,
+      (LoanRow, $$LoansTableReferences),
+      LoanRow,
+      PrefetchHooks Function({bool bookId})
+    >;
 typedef $$NotesTableCreateCompanionBuilder =
     NotesCompanion Function({
       Value<int> id,
@@ -8663,6 +10021,9 @@ typedef $$NotesTableCreateCompanionBuilder =
       Value<int?> page,
       Value<bool> liked,
       required DateTime createdAt,
+      Value<int> reviewLevel,
+      Value<DateTime?> reviewedAt,
+      Value<DateTime?> nextReviewAt,
     });
 typedef $$NotesTableUpdateCompanionBuilder =
     NotesCompanion Function({
@@ -8673,6 +10034,9 @@ typedef $$NotesTableUpdateCompanionBuilder =
       Value<int?> page,
       Value<bool> liked,
       Value<DateTime> createdAt,
+      Value<int> reviewLevel,
+      Value<DateTime?> reviewedAt,
+      Value<DateTime?> nextReviewAt,
     });
 
 final class $$NotesTableReferences
@@ -8732,6 +10096,21 @@ class $$NotesTableFilterComposer extends Composer<_$AppDatabase, $NotesTable> {
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reviewLevel => $composableBuilder(
+    column: $table.reviewLevel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get reviewedAt => $composableBuilder(
+    column: $table.reviewedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get nextReviewAt => $composableBuilder(
+    column: $table.nextReviewAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8798,6 +10177,21 @@ class $$NotesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get reviewLevel => $composableBuilder(
+    column: $table.reviewLevel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get reviewedAt => $composableBuilder(
+    column: $table.reviewedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get nextReviewAt => $composableBuilder(
+    column: $table.nextReviewAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$BooksTableOrderingComposer get bookId {
     final $$BooksTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -8848,6 +10242,21 @@ class $$NotesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get reviewLevel => $composableBuilder(
+    column: $table.reviewLevel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get reviewedAt => $composableBuilder(
+    column: $table.reviewedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get nextReviewAt => $composableBuilder(
+    column: $table.nextReviewAt,
+    builder: (column) => column,
+  );
 
   $$BooksTableAnnotationComposer get bookId {
     final $$BooksTableAnnotationComposer composer = $composerBuilder(
@@ -8908,6 +10317,9 @@ class $$NotesTableTableManager
                 Value<int?> page = const Value.absent(),
                 Value<bool> liked = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<int> reviewLevel = const Value.absent(),
+                Value<DateTime?> reviewedAt = const Value.absent(),
+                Value<DateTime?> nextReviewAt = const Value.absent(),
               }) => NotesCompanion(
                 id: id,
                 bookId: bookId,
@@ -8916,6 +10328,9 @@ class $$NotesTableTableManager
                 page: page,
                 liked: liked,
                 createdAt: createdAt,
+                reviewLevel: reviewLevel,
+                reviewedAt: reviewedAt,
+                nextReviewAt: nextReviewAt,
               ),
           createCompanionCallback:
               ({
@@ -8926,6 +10341,9 @@ class $$NotesTableTableManager
                 Value<int?> page = const Value.absent(),
                 Value<bool> liked = const Value.absent(),
                 required DateTime createdAt,
+                Value<int> reviewLevel = const Value.absent(),
+                Value<DateTime?> reviewedAt = const Value.absent(),
+                Value<DateTime?> nextReviewAt = const Value.absent(),
               }) => NotesCompanion.insert(
                 id: id,
                 bookId: bookId,
@@ -8934,6 +10352,9 @@ class $$NotesTableTableManager
                 page: page,
                 liked: liked,
                 createdAt: createdAt,
+                reviewLevel: reviewLevel,
+                reviewedAt: reviewedAt,
+                nextReviewAt: nextReviewAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -11371,6 +12792,8 @@ class $AppDatabaseManager {
       $$ReadingSessionsTableTableManager(_db, _db.readingSessions);
   $$PageMarksTableTableManager get pageMarks =>
       $$PageMarksTableTableManager(_db, _db.pageMarks);
+  $$LoansTableTableManager get loans =>
+      $$LoansTableTableManager(_db, _db.loans);
   $$NotesTableTableManager get notes =>
       $$NotesTableTableManager(_db, _db.notes);
   $$TagsTableTableManager get tags => $$TagsTableTableManager(_db, _db.tags);

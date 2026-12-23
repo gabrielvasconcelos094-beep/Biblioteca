@@ -290,7 +290,7 @@ class _CurrentGoal extends StatelessWidget {
 
   static String _remainingText(int left, DateTime now) {
     if (left <= 0) return '';
-    final days = DateTime(now.year + 1).difference(now).inDays;
+    final days = daysBetween(now, DateTime(now.year + 1));
     if (days <= 0) return '';
     if (left == 1) return 'Falta 1 livro, e ainda há ${days == 1 ? '1 dia' : '$days dias'} no ano.';
     final per = days / left;

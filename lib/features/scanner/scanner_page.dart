@@ -33,14 +33,23 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     // start() manualmente para RETOMAR depois de pause()/erro.
     formats: const [BarcodeFormat.ean13],
     detectionSpeed: DetectionSpeed.normal, // NÃO noDuplicates: o consenso precisa repetir
-    detectionTimeoutMs: 250,
+    detectionTimeoutMs: _frameGapMs,
+    // Explícito para não depender do padrão do plugin: um EAN-13 pequeno precisa
+    // de resolução para as barras finas não se fundirem.
+    cameraResolution: const Size(1920, 1080),
+    // O ML Kit sugere aproximar quando o código aparece pequeno demais.
+    autoZoom: true,
     facing: CameraFacing.back,
     returnImage: false,
   );
 
+  /// Pausa mínima entre quadros analisados.
+  static const _frameGapMs = 120;
+
   final ScanSession _session = ScanSession(now: DateTime.now());
   final _log = DiagnosticLog.instance;
-  Timer? _hintTimer;
+  Timer? _tickTimer;
+  bool _wasRunning = false;
   Timer? _clearTimer;
   bool _starting = false;
   bool _busy = false; // sheet aberta: ignorar leituras
@@ -49,7 +58,6 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   String? _message;
   DateTime? _startedAt;
   DateTime? _firstDetectionAt;
-  double _zoom = 0.0;
   int _detections = 0;
   String? _lastRaw;
 
@@ -61,17 +69,33 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     _log.add('session_start', {
       'formats': ['ean13'],
       'speed': 'normal',
-      'timeout_ms': 250,
-      'consensus': '${_session.config.consensusCount}/${_session.config.consensusWindow.inMilliseconds}ms',
+      'timeout_ms': _frameGapMs,
+      'consensus': '${_session.config.consensusCount}/${_session.config.consensusWindow.inMilliseconds}ms'
+          ' ou 1 em ${_session.config.soloAfter.inMilliseconds}ms',
     });
-    _hintTimer = Timer.periodic(const Duration(seconds: 1), (_) => _tickHint());
+    _controller.addListener(_onCameraState);
+    _tickTimer = Timer.periodic(const Duration(milliseconds: 200), (_) => _tick());
+  }
+
+  /// A dica "não consegui ler" conta a partir da câmera ABERTA: o tempo no
+  /// pedido de permissão ou iniciando não é falha de leitura.
+  void _onCameraState() {
+    final running = _controller.value.isRunning;
+    if (running == _wasRunning) return;
+    _wasRunning = running;
+    if (running) {
+      _startedAt ??= DateTime.now();
+      _session.restartHint(DateTime.now());
+      _log.add('camera_running', {'size': _controller.value.size.toString()});
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _hintTimer?.cancel();
+    _tickTimer?.cancel();
     _clearTimer?.cancel();
+    _controller.removeListener(_onCameraState);
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     unawaited(_controller.dispose());
     super.dispose();
@@ -108,12 +132,24 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     }
   }
 
-  void _tickHint() {
-    final show = !_busy && _session.shouldShowHint(DateTime.now());
-    if (show != _hint) {
-      if (show) _log.add('hint_shown');
-      setState(() => _hint = show);
+  /// 5×/s: conclui a leitura única que ninguém contradisse, tira o "Segure
+  /// firme…" quando a leitura se perde e mostra a dica na hora certa.
+  void _tick() {
+    if (_busy || !_controller.value.isRunning) return;
+    final now = DateTime.now();
+    final ev = _session.onTick(now);
+    if (ev is ScanAccepted) {
+      _onAccepted(ev.isbn, now, solo: true);
+      return;
     }
+    final box = _session.isReading(now) ? ScanBoxState.reading : ScanBoxState.searching;
+    final show = _session.shouldShowHint(now);
+    if (show == _hint && box == _boxState) return;
+    if (show && !_hint) _log.add('hint_shown');
+    setState(() {
+      _hint = show;
+      _boxState = box;
+    });
   }
 
   void _flash(String text, {Duration d = const Duration(seconds: 2)}) {
@@ -162,13 +198,19 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         _log.add('ambiguous', {'isbns': isbns.map((e) => e.value).toList()});
         _flash('Mais de um código no quadro — enquadre só um livro.');
       case ScanAccepted(:final isbn):
-        _log.add('accepted', {
-          'isbn': isbn.value,
-          'first_detection_ms': _firstDetectionAt!.difference(_startedAt ?? now).inMilliseconds,
-          'accepted_ms': latency,
-        });
-        unawaited(_handleAccepted(isbn, 'camera'));
+        _onAccepted(isbn, now);
     }
+  }
+
+  void _onAccepted(Isbn13 isbn, DateTime now, {bool solo = false}) {
+    final base = _startedAt ?? now;
+    _log.add('accepted', {
+      'isbn': isbn.value,
+      if (solo) 'single_reading': true,
+      'first_detection_ms': _firstDetectionAt?.difference(base).inMilliseconds,
+      'accepted_ms': now.difference(base).inMilliseconds,
+    });
+    unawaited(_handleAccepted(isbn, 'camera'));
   }
 
   Future<void> _handleAccepted(Isbn13 isbn, String source) async {
@@ -250,9 +292,13 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
               ),
             ),
           ),
-          _TopBar(
-            controller: _controller,
-            onClose: () => Navigator.of(context).pop(false),
+          // Positioned: num Stack "expand" um filho solto ocupa a tela toda e a
+          // barra ia parar no meio, por cima do código de barras.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: _TopBar(controller: _controller, onClose: () => Navigator.of(context).pop()),
           ),
           Positioned(
             left: 24,
@@ -267,21 +313,23 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             child: SafeArea(
               top: false,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Row(children: [
-                  const Icon(Icons.zoom_out, color: Colors.white70),
-                  Expanded(
-                    child: Slider(
-                      value: _zoom,
-                      onChanged: (v) {
-                        setState(() => _zoom = v);
-                        unawaited(_controller.setZoomScale(v));
-                      },
-                      onChangeEnd: (v) => _log.add('zoom', {'value': v}),
-                      activeColor: BibliotecaColors.secondary,
+                // Ligado ao zoom real: o automático também move o controle.
+                ValueListenableBuilder<MobileScannerState>(
+                  valueListenable: _controller,
+                  builder: (_, st, _) => Row(children: [
+                    const Icon(Icons.zoom_out, color: Colors.white70),
+                    Expanded(
+                      child: Slider(
+                        value: st.zoomScale.clamp(0.0, 1.0),
+                        onChanged: st.isRunning ? (v) => unawaited(_controller.setZoomScale(v)) : null,
+                        onChangeEnd: (v) => _log.add('zoom', {'value': v}),
+                        activeColor: BibliotecaColors.secondary,
+                        semanticFormatterCallback: (v) => 'Zoom ${(v * 100).round()}%',
+                      ),
                     ),
-                  ),
-                  const Icon(Icons.zoom_in, color: Colors.white70),
-                ]),
+                    const Icon(Icons.zoom_in, color: Colors.white70),
+                  ]),
+                ),
                 const SizedBox(height: 6),
                 FilledButton.icon(
                   onPressed: _manual,

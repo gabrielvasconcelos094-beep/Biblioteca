@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import '../data/app_database.dart';
+import 'reading_events.dart';
 
 /// Estado derivado de um livro (Consulta 6: derivado da leitura mais recente).
 enum BookStatus { wishlist, notStarted, reading, paused, done, gaveUp }
@@ -20,6 +23,7 @@ class Snapshot {
   final List<ReadRow> reads;
   final List<SessionRow> sessions;
   final List<PageMarkRow> marks;
+  final List<LoanRow> loans;
   final List<NoteRow> notes;
   final List<TagRow> tags;
   final List<BookTagRow> bookTags;
@@ -35,6 +39,7 @@ class Snapshot {
     this.reads = const [],
     this.sessions = const [],
     this.marks = const [],
+    this.loans = const [],
     this.notes = const [],
     this.tags = const [],
     this.bookTags = const [],
@@ -49,27 +54,76 @@ class Snapshot {
       _byId[b.id] = b;
     }
     for (final r in reads) {
-      _readsByBook.putIfAbsent(r.bookId, () => []).add(r);
+      (_readsByBook[r.bookId] ??= []).add(r);
     }
     for (final l in _readsByBook.values) {
-      l.sort((a, b) => a.startedAt.compareTo(b.startedAt));
+      // empate no início (duas leituras abertas no mesmo instante): vale a ordem de criação
+      l.sort((a, b) {
+        final c = a.startedAt.compareTo(b.startedAt);
+        return c != 0 ? c : a.id.compareTo(b.id);
+      });
     }
     for (final s in sessions) {
-      _sessionsByBook.putIfAbsent(s.bookId, () => []).add(s);
+      (_sessionsByBook[s.bookId] ??= []).add(s);
+    }
+    for (final m in marks) {
+      (_marksByBook[m.bookId] ??= []).add(m);
     }
     for (final l in locations) {
       _locByBook[l.bookId] = l;
+      (_locByShelf[l.shelfId] ??= []).add(l);
     }
-    for (final m in marks) {
-      _marksByBook.putIfAbsent(m.bookId, () => []).add(m);
+    for (final l in _locByShelf.values) {
+      l.sort((a, b) => a.position.compareTo(b.position));
+    }
+    for (final s in shelves) {
+      _shelfById[s.id] = s;
+      (_shelvesByCase[s.bookcaseId] ??= []).add(s);
+    }
+    for (final b in bookcases) {
+      _caseById[b.id] = b;
+    }
+    for (final t in tags) {
+      _tagById[t.id] = t;
+    }
+    for (final t in bookTags) {
+      (_tagsByBook[t.bookId] ??= {}).add(t.tagId);
+      (_booksByTag[t.tagId] ??= {}).add(t.bookId);
+    }
+    for (final c in collectionBooks) {
+      (_booksByCollection[c.collectionId] ??= {}).add(c.bookId);
+      (_collectionsByBook[c.bookId] ??= {}).add(c.collectionId);
+    }
+    for (final n in notes) {
+      (_notesByBook[n.bookId] ??= []).add(n);
+    }
+    for (final l in loans) {
+      if (l.returnedAt == null) _openLoanByBook[l.bookId] = l;
+      (_loansByBook[l.bookId] ??= []).add(l);
     }
   }
 
+  // Índices: as listas chamam estes métodos uma vez por livro, então nada aqui
+  // pode varrer a biblioteca inteira.
   final Map<int, BookRow> _byId = {};
   final Map<int, List<ReadRow>> _readsByBook = {};
   final Map<int, List<SessionRow>> _sessionsByBook = {};
-  final Map<int, LocationRow> _locByBook = {};
   final Map<int, List<PageMarkRow>> _marksByBook = {};
+  final Map<int, LocationRow> _locByBook = {};
+  final Map<int, List<LocationRow>> _locByShelf = {};
+  final Map<int, ShelfRow> _shelfById = {};
+  final Map<int, List<ShelfRow>> _shelvesByCase = {};
+  final Map<int, BookcaseRow> _caseById = {};
+  final Map<int, TagRow> _tagById = {};
+  final Map<int, Set<int>> _tagsByBook = {};
+  final Map<int, Set<int>> _booksByTag = {};
+  final Map<int, Set<int>> _booksByCollection = {};
+  final Map<int, Set<int>> _collectionsByBook = {};
+  final Map<int, List<NoteRow>> _notesByBook = {};
+  final Map<int, LoanRow> _openLoanByBook = {};
+  final Map<int, List<LoanRow>> _loansByBook = {};
+  final Map<int, List<PageEvent>> _eventsByRead = {};
+  final Map<int, List<String>> _authors = {};
 
   BookRow? book(int id) => _byId[id];
   List<ReadRow> readsOf(int bookId) => _readsByBook[bookId] ?? const [];
@@ -81,6 +135,24 @@ class Snapshot {
   List<SessionRow> sessionsOf(int bookId) => _sessionsByBook[bookId] ?? const [];
   LocationRow? locationOf(int bookId) => _locByBook[bookId];
   List<PageMarkRow> marksOf(int bookId) => _marksByBook[bookId] ?? const [];
+  List<NoteRow> notesOf(int bookId) => _notesByBook[bookId] ?? const [];
+
+  /// Empréstimo em aberto (o livro está com outra pessoa).
+  LoanRow? openLoan(int bookId) => _openLoanByBook[bookId];
+  List<LoanRow> loansOf(int bookId) => _loansByBook[bookId] ?? const [];
+
+  /// Autores já decodificados (a coluna é uma lista JSON).
+  List<String> authorsOf(BookRow b) =>
+      _authors[b.id] ??= List.unmodifiable((jsonDecode(b.authors) as List).cast<String>());
+
+  /// Avanços de páginas de uma leitura (calculados uma vez por cópia).
+  List<PageEvent> eventsOf(ReadRow r) => _eventsByRead[r.id] ??= switch (book(r.bookId)) {
+        null => const [],
+        final b => computeReadEvents(b, r, sessionsOf(r.bookId), marksOf(r.bookId)),
+      };
+
+  /// Todos os avanços de todas as leituras.
+  late final List<PageEvent> allEvents = [for (final r in reads) ...eventsOf(r)];
 
   BookStatus statusOf(BookRow b) {
     final r = latestRead(b.id);
@@ -105,37 +177,25 @@ class Snapshot {
     return (currentPage(b) / total).clamp(0.0, 1.0);
   }
 
-  List<String> tagNamesOf(int bookId) {
-    final ids = bookTags.where((t) => t.bookId == bookId).map((t) => t.tagId).toSet();
-    return tags.where((t) => ids.contains(t.id)).map((t) => t.name).toList()..sort();
-  }
+  List<String> tagNamesOf(int bookId) =>
+      [for (final id in _tagsByBook[bookId] ?? const <int>{}) ?_tagById[id]?.name]..sort();
 
-  List<BookRow> booksInCollection(int collectionId) {
-    final ids = collectionBooks
-        .where((c) => c.collectionId == collectionId)
-        .map((c) => c.bookId)
-        .toSet();
-    return books.where((b) => ids.contains(b.id)).toList();
-  }
+  Set<int> collectionIdsOf(int bookId) => _collectionsByBook[bookId] ?? const {};
 
-  List<BookRow> booksWithTag(int tagId) {
-    final ids = bookTags.where((c) => c.tagId == tagId).map((c) => c.bookId).toSet();
-    return books.where((b) => ids.contains(b.id)).toList();
-  }
+  /// Na mesma ordem de [books] (mais recentes primeiro).
+  List<BookRow> _inOrder(Set<int>? ids) =>
+      ids == null || ids.isEmpty ? const [] : [for (final b in books) if (ids.contains(b.id)) b];
 
-  ShelfRow? shelf(int id) {
-    for (final s in shelves) {
-      if (s.id == id) return s;
-    }
-    return null;
-  }
+  List<BookRow> booksInCollection(int collectionId) => _inOrder(_booksByCollection[collectionId]);
+  List<BookRow> booksWithTag(int tagId) => _inOrder(_booksByTag[tagId]);
 
-  BookcaseRow? bookcase(int id) {
-    for (final s in bookcases) {
-      if (s.id == id) return s;
-    }
-    return null;
-  }
+  ShelfRow? shelf(int id) => _shelfById[id];
+  BookcaseRow? bookcase(int id) => _caseById[id];
+  List<ShelfRow> shelvesOf(int bookcaseId) => _shelvesByCase[bookcaseId] ?? const [];
+
+  /// Posições ocupadas de uma prateleira, em ordem.
+  List<LocationRow> locationsOn(int shelfId) => _locByShelf[shelfId] ?? const [];
+  List<BookRow> booksOnShelf(int shelfId) => [for (final l in locationsOn(shelfId)) ?_byId[l.bookId]];
 
   /// Identificador físico (ex.: `LF-B2-07`) ou null se o livro não tem lugar.
   String? locationCode(int bookId) {
@@ -148,17 +208,17 @@ class Snapshot {
   }
 
   /// Séries: nome → livros ordenados pelo índice.
-  Map<String, List<BookRow>> get series {
+  late final Map<String, List<BookRow>> series = () {
     final m = <String, List<BookRow>>{};
     for (final b in books) {
       final n = b.seriesName?.trim();
-      if (n != null && n.isNotEmpty) m.putIfAbsent(n, () => []).add(b);
+      if (n != null && n.isNotEmpty) (m[n] ??= []).add(b);
     }
     for (final l in m.values) {
       l.sort((a, b) => (a.seriesIndex ?? 1e9).compareTo(b.seriesIndex ?? 1e9));
     }
     return m;
-  }
+  }();
 }
 
 String formatLocationCode(String bookcaseCode, String shelfLabel, int position) =>

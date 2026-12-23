@@ -41,7 +41,7 @@ void main() {
       await _font('MaterialIcons', ['$fonts/MaterialIcons-Regular.otf']);
       dir = Directory.systemTemp.createTempSync('prev');
       db = AppDatabase(NativeDatabase.memory());
-      await BackupService(db, CoverStore(dir, http.Client())).restore(File(json!).readAsStringSync());
+      await BackupService(db, CoverStore(dir, http.Client())).restore(await BackupService.open(File(json!).readAsBytesSync()));
       store = LibraryStore(db);
       await store.start();
     });

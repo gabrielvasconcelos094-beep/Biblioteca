@@ -101,8 +101,8 @@ void main() {
     expect(again.skippedDuplicates, 3);
 
     // E o resultado sai num backup que a Biblioteca restaura.
-    final json = await BackupService(db, covers).export();
-    expect(BackupService.validate(json), 3);
+    final file = await BackupService(db, covers).exportToFile(tmp);
+    expect((await BackupService.open(file.readAsBytesSync())).books, 3);
   });
 
   test('zip que não é do Bookmory dá erro claro', () {

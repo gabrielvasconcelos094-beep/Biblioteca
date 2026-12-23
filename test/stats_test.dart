@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 BookRow book(int id, String lang, int? pages) => BookRow(
       id: id, isbn13: null, title: 'L$id', authors: '[]', languageCode: lang,
-      pageCount: pages, metadataStatus: 'manual', userEditedFields: '[]',
+      pageCount: pages, metadataStatus: 'manual', userEditedFields: '[]', translators: '[]',
       createdAt: DateTime(2026), updatedAt: DateTime(2026), wishlist: false,
       acquisition: 'owned');
 
@@ -28,7 +28,7 @@ void main() {
     final en = l.firstWhere((e) => e.code == 'en').m;
     final pt = l.firstWhere((e) => e.code == 'pt').m;
     expect(en.books, 1);
-    expect(en.pages, 150); // só as páginas das sessões (há sessões)
+    expect(en.pages, 300); // 150 nas sessões + o que faltava registrar na conclusão
     expect(en.hours, closeTo(1.5, 1e-9));
     expect(pt.books, 1);
     expect(pt.pages, 200 + 30); // livro 2 sem sessão: pageCount; livro 3: sessão

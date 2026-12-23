@@ -92,9 +92,9 @@ void main() {
     test('backup leva e traz as metas de cada ano', () async {
       await store.saveYearGoal(const YearGoal(year: 2026, books: 20));
       await store.saveYearGoal(YearGoal(year: 2027, books: 30, motto: 'ler mais', setAt: dec19));
-      final json = await BackupService(db, CoverStore(dir, http.Client())).export();
+      final file = await BackupService(db, CoverStore(dir, http.Client())).exportToFile(dir);
       final db2 = AppDatabase(NativeDatabase.memory());
-      await BackupService(db2, CoverStore(dir, http.Client())).restore(json);
+      await BackupService(db2, CoverStore(dir, http.Client())).restore(await BackupService.open(file.readAsBytesSync()));
       final s2 = LibraryStore(db2);
       await s2.reload();
       expect(s2.yearGoal(2026, now: dec19)!.books, 20);

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../data/app_database.dart';
 import 'goals.dart';
+import 'reading_events.dart';
 import 'snapshot.dart';
 import 'stats.dart';
 
@@ -15,56 +16,12 @@ import 'stats.dart';
 /// - **páginas do plano**: o que falta ler de cada livro no início do plano
 ///   (livro já começado em dezembro entra só com o que restava) + as vagas
 ///   livres (meta maior que a lista), cada uma com a média de páginas;
-/// - **páginas lidas**: avanços datados (sessões do cronômetro e marcações de
-///   página) desde o início do plano. O que não tem data (livro marcado como
-///   lido sem registrar páginas) entra na data de conclusão;
+/// - **páginas lidas**: avanços ([PageEvent]) desde o início do plano. O que
+///   não tem dia conhecido (livro marcado como lido sem registrar páginas) entra
+///   na data de conclusão, mas não em "páginas de hoje"; o que já tinha sido
+///   lido antes de o livro entrar no app é ponto de partida, não progresso;
 /// - **vagas livres** são preenchidas por livros concluídos fora da lista; o que
 ///   passar das vagas é bônus.
-
-/// Um avanço de páginas com data.
-class PageEvent {
-  final DateTime at;
-  final int pages;
-  const PageEvent(this.at, this.pages);
-}
-
-/// Avanços de uma leitura, em ordem: sessões e marcas movem a "página atual";
-/// a diferença entre a posição final e a registrada é colocada na conclusão
-/// (ou no último registro / início da leitura).
-List<PageEvent> readEvents(Snapshot s, BookRow b, ReadRow read) {
-  final raw = <(DateTime, int, bool)>[
-    for (final ses in s.sessionsOf(b.id))
-      if (ses.readId == read.id && ses.endPage > 0) (ses.startedAt.add(Duration(seconds: ses.seconds)), ses.endPage, true),
-    for (final m in s.marksOf(b.id))
-      if (m.readId == read.id) (m.at, m.toPage, false),
-  ]..sort((a, c) => a.$1.compareTo(c.$1));
-  final out = <PageEvent>[];
-  var pos = 0;
-  for (final (at, target, isSession) in raw) {
-    final d = target - pos;
-    if (isSession && d <= 0) continue; // sessão relendo trecho
-    out.add(PageEvent(at, d));
-    pos = target;
-  }
-  final finalPos = read.status == 'done' ? (b.pageCount ?? math.max(pos, read.currentPage)) : read.currentPage;
-  final rest = finalPos - pos;
-  if (rest > 0) {
-    final at = read.status == 'done' && read.finishedAt != null
-        ? read.finishedAt!
-        : (out.isNotEmpty ? out.last.at : read.startedAt);
-    out.add(PageEvent(at, rest));
-  }
-  return out;
-}
-
-/// Páginas de todos os livros lidas por dia no intervalo (para "hoje" e ritmo).
-int pagesBetween(List<PageEvent> ev, DateTime from, DateTime to) {
-  var n = 0;
-  for (final e in ev) {
-    if (!e.at.isBefore(from) && e.at.isBefore(to)) n += e.pages;
-  }
-  return n;
-}
 
 enum EntryState { done, reading, upcoming, gaveUp }
 
@@ -109,7 +66,7 @@ class PlanEntry {
   /// Dias de folga (+) ou de atraso (−) em relação ao prazo, hoje (ou na conclusão).
   int slackDays(DateTime now) {
     final ref = state == EntryState.done && finishedAt != null ? dayOf(finishedAt!) : dayOf(now);
-    return dayOf(dueBy).difference(ref).inDays;
+    return daysBetween(ref, dueBy);
   }
 }
 
@@ -165,7 +122,7 @@ class YearPlan {
   });
 
   DateTime get end => DateTime(year + 1);
-  int get planDays => math.max(1, end.difference(start).inDays);
+  int get planDays => math.max(1, daysBetween(start, end));
   bool get started => !now.isBefore(start);
   bool get over => !now.isBefore(end);
 
@@ -178,7 +135,7 @@ class YearPlan {
   bool get finished => remainingPages == 0 && booksDone >= goal.books;
 
   /// Dias que faltam, contando hoje.
-  int get daysLeft => !started ? planDays : (over ? 0 : end.difference(dayOf(now)).inDays);
+  int get daysLeft => !started ? planDays : (over ? 0 : daysBetween(now, end));
 
   /// Ritmo planejado (páginas por dia, do começo ao fim).
   double get plannedPerDay => totalPages / planDays;
@@ -196,7 +153,7 @@ class YearPlan {
   /// Páginas que "deveriam" estar lidas no começo de hoje (linha reta).
   double get expectedPages {
     if (!started) return 0;
-    final d = math.min(planDays, dayOf(now).difference(start).inDays);
+    final d = math.min(planDays, daysBetween(start, now));
     return totalPages * d / planDays;
   }
 
@@ -212,7 +169,7 @@ class YearPlan {
   /// Previsão de término no ritmo real (`null` = sem ritmo ou já terminou).
   DateTime? get projectedFinish {
     if (remainingPages == 0 || pace <= 0 || !started) return null;
-    return dayOf(now).add(Duration(days: (remainingPages / pace).ceil()));
+    return addDays(now, (remainingPages / pace).ceil());
   }
 
   /// Quanto ler por dia para recuperar o atraso em [days] dias (`null` se em dia).
@@ -276,7 +233,7 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
   final end = DateTime(year + 1);
   final avg = averagePages(s);
   final today = dayOf(now);
-  final tomorrow = today.add(const Duration(days: 1));
+  final tomorrow = addDays(today, 1);
 
   final listIds = [
     for (final id in goal.bookIds)
@@ -295,9 +252,11 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
       entries.add(PlanEntry(book: b, pages: pages, estimated: estimated, baseline: 0, read: 0, state: EntryState.upcoming));
       continue;
     }
-    final ev = readEvents(s, b, read);
-    final before = ev.where((e) => e.at.isBefore(start)).fold<int>(0, (a, e) => a + e.pages);
-    final inPlan = ev.where((e) => !e.at.isBefore(start) && e.at.isBefore(end)).toList();
+    final ev = s.eventsOf(read);
+    // Ponto de partida: lido antes do plano, ou "já tinha lido" ao registrar.
+    bool isBase(PageEvent e) => e.at.isBefore(start) || (!e.dated && (e.since == null || e.since!.isBefore(start)) && read.status != 'done');
+    final before = ev.where(isBase).fold<int>(0, (a, e) => a + e.pages);
+    final inPlan = ev.where((e) => !isBase(e) && e.at.isBefore(end)).toList();
     allEvents.addAll(inPlan);
     final readNow = inPlan.fold<int>(0, (a, e) => a + e.pages);
     final state = switch (read.status) {
@@ -340,8 +299,8 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
   offDone.sort((a, c) => a.$2.finishedAt!.compareTo(c.$2.finishedAt!));
   final filled = math.min(slots, offDone.length);
   var slotPages = 0, slotRead = 0;
-  for (final (b, r) in offDone.take(filled)) {
-    final ev = readEvents(s, b, r).where((e) => !e.at.isBefore(start) && e.at.isBefore(end)).toList();
+  for (final (_, r) in offDone.take(filled)) {
+    final ev = s.eventsOf(r).where((e) => !e.at.isBefore(start) && e.at.isBefore(end)).toList();
     final p = ev.fold<int>(0, (a, e) => a + e.pages);
     allEvents.addAll(ev);
     slotPages += p;
@@ -351,8 +310,8 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
   if (empty > 0) {
     slotPages += empty * avg;
     var partial = 0;
-    for (final (b, r) in offReading) {
-      final ev = readEvents(s, b, r).where((e) => !e.at.isBefore(start) && e.at.isBefore(end)).toList();
+    for (final (_, r) in offReading) {
+      final ev = s.eventsOf(r).where((e) => !e.at.isBefore(start) && e.at.isBefore(end)).toList();
       partial += ev.fold<int>(0, (a, e) => a + e.pages);
       allEvents.addAll(ev);
     }
@@ -361,13 +320,13 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
 
   // Prazos: a lista em ordem, cada livro com fatia proporcional às páginas.
   final total = entries.fold<int>(0, (a, e) => a + e.planPages) + slotPages;
-  final days = math.max(1, end.difference(start).inDays);
+  final days = math.max(1, daysBetween(start, end));
   var cum = 0;
-  DateTime at(int c) => total <= 0 ? end : start.add(Duration(days: (days * c / total).round()));
+  DateTime at(int c) => total <= 0 ? end : addDays(start, (days * c / total).round());
   for (final e in entries) {
     e.startBy = at(cum);
     cum += e.planPages;
-    e.dueBy = at(cum).subtract(const Duration(days: 1));
+    e.dueBy = addDays(at(cum), -1);
   }
 
   // Meses: livros com prazo no mês × concluídos no mês.
@@ -378,7 +337,7 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
   ];
   for (var i = 0; i < empty; i++) {
     cum += perSlot;
-    final d = at(cum).subtract(const Duration(days: 1));
+    final d = addDays(at(cum), -1);
     dueMonths.add(d.year == year ? d.month : 12);
   }
   final months = [
@@ -386,22 +345,23 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
   ];
 
   // Ritmo real: últimos 30 dias (desde o início do plano, se mais recente).
-  final last = !now.isBefore(start)
-      ? (today.subtract(const Duration(days: 29)).isBefore(start) ? start : today.subtract(const Duration(days: 29)))
-      : start;
-  final paceDays = !now.isBefore(start) ? tomorrow.difference(last).inDays : 0;
+  final monthAgo = addDays(today, -29);
+  final last = now.isBefore(start) || monthAgo.isBefore(start) ? start : monthAgo;
+  final paceDays = now.isBefore(start) ? 0 : daysBetween(last, tomorrow);
+  // Sem dia exato só entra no ritmo se com certeza foi lido dentro do período.
+  final paceEvents = [for (final e in allEvents) if (e.surelySince(last)) e];
 
   // Curva acumulada (por dia, do início até hoje).
   final cumulative = <int>[];
   if (!now.isBefore(start)) {
-    final lastDay = now.isBefore(end) ? today : end.subtract(const Duration(days: 1));
+    final lastDay = now.isBefore(end) ? today : addDays(end, -1);
     final perDay = <int, int>{};
     for (final e in allEvents) {
-      final k = dayOf(e.at).difference(start).inDays;
+      final k = daysBetween(start, e.at);
       perDay[k] = (perDay[k] ?? 0) + e.pages;
     }
     var acc = 0;
-    for (var d = 0; d <= lastDay.difference(start).inDays; d++) {
+    for (var d = 0, n = daysBetween(start, lastDay); d <= n; d++) {
       acc += perDay[d] ?? 0;
       cumulative.add(acc);
     }
@@ -421,8 +381,8 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
     slotPages: slotPages,
     slotRead: slotRead,
     booksDone: booksDoneInYear(s, year),
-    pagesToday: pagesBetween(allEvents, today, tomorrow),
-    pagesLast: paceDays > 0 ? pagesBetween(allEvents, last, tomorrow) : 0,
+    pagesToday: math.max(0, pagesBetween(allEvents, today, tomorrow, datedOnly: true)),
+    pagesLast: paceDays > 0 ? math.max(0, pagesBetween(paceEvents, last, tomorrow)) : 0,
     paceDays: paceDays,
     cumulative: cumulative,
     months: months,
@@ -477,7 +437,7 @@ SelectionSummary summarizeSelection(Snapshot s, List<int> ids, int goalBooks, in
     pages += math.max(0, p - already);
   }
   pages += math.max(0, goalBooks - ids.length) * avg;
-  final days = DateTime(year + 1).difference(DateTime(year)).inDays;
+  final days = daysBetween(DateTime(year), DateTime(year + 1));
   final prev = totals(s, DateRange.year(year - 1)).pages;
   return SelectionSummary(
     ids.length,

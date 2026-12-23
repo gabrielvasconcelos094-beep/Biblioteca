@@ -1,7 +1,8 @@
 import '../data/app_database.dart';
+import 'days.dart';
 import 'snapshot.dart';
 
-DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
+export 'days.dart';
 
 /// Intervalo [start, end) — `null` em qualquer ponta = aberto.
 class DateRange {
@@ -13,12 +14,14 @@ class DateRange {
       (start == null || !d.isBefore(start!)) && (end == null || d.isBefore(end!));
   static DateRange year(int y) => DateRange(DateTime(y), DateTime(y + 1));
   static DateRange month(int y, int m) => DateRange(DateTime(y, m), DateTime(y, m + 1));
+  static DateRange day(DateTime d) => DateRange(dayOf(d), addDays(d, 1));
 }
 
 /// Métricas de um grupo (idioma, mês…). Definições:
 /// - **livros**: leituras concluídas (`done`) com `finishedAt` no período;
-/// - **páginas**: páginas das sessões do período; livros concluídos sem nenhuma
-///   sessão contam suas `pageCount` na data de conclusão;
+/// - **páginas**: avanços das leituras no período ([Snapshot.eventsOf]: sessões,
+///   "estou na página…" e o que faltava registrar quando o livro foi concluído),
+///   sem contar duas vezes a mesma página;
 /// - **segundos**: soma das sessões do período.
 class Metrics {
   int books = 0;
@@ -37,26 +40,18 @@ class LangStat {
   const LangStat(this.code, this.m);
 }
 
-/// Contribuição de cada livro no período: (finishedAt de leituras concluídas, sessões).
+/// Contribuição de cada livro no período.
 Metrics bookMetrics(Snapshot s, BookRow b, DateRange r) {
   final m = Metrics();
-  final sessions = s.sessionsOf(b.id);
   for (final read in s.readsOf(b.id)) {
     if (read.status == 'done' && read.finishedAt != null && r.contains(read.finishedAt!)) m.books++;
-  }
-  for (final ses in sessions) {
-    if (r.contains(ses.startedAt)) {
-      m.seconds += ses.seconds;
-      final p = ses.endPage - ses.startPage;
-      if (p > 0) m.pages += p;
+    for (final e in s.eventsOf(read)) {
+      if (r.contains(e.at)) m.pages += e.pages;
     }
   }
-  if (sessions.isEmpty && b.pageCount != null) {
-    for (final read in s.readsOf(b.id)) {
-      if (read.status == 'done' && read.finishedAt != null && r.contains(read.finishedAt!)) {
-        m.pages += b.pageCount!;
-      }
-    }
+  if (m.pages < 0) m.pages = 0; // correção para trás num mês, avanço em outro
+  for (final ses in s.sessionsOf(b.id)) {
+    if (r.contains(ses.startedAt)) m.seconds += ses.seconds;
   }
   return m;
 }
@@ -100,11 +95,14 @@ Map<int, Map<String?, Metrics>> yearlyByLanguage(Snapshot s) {
   };
 }
 
-/// Anos com alguma atividade (sessão ou conclusão), do mais recente ao mais antigo.
+/// Anos com alguma atividade, do mais recente ao mais antigo.
 List<int> activityYears(Snapshot s) {
   final ys = <int>{};
   for (final ses in s.sessions) {
     ys.add(ses.startedAt.year);
+  }
+  for (final e in s.allEvents) {
+    if (e.pages > 0) ys.add(e.at.year);
   }
   for (final r in s.reads) {
     if (r.status == 'done' && r.finishedAt != null) ys.add(r.finishedAt!.year);
@@ -121,11 +119,15 @@ Metrics totals(Snapshot s, DateRange r) {
   return t;
 }
 
-/// Dias com atividade de leitura (sessão ou conclusão).
+/// Dias com leitura: sessão, página registrada naquele dia ou livro concluído.
+/// Quem só anota "estou na página 142" também mantém a sequência.
 Set<DateTime> activeDays(Snapshot s) {
   final d = <DateTime>{};
   for (final ses in s.sessions) {
     d.add(dayOf(ses.startedAt));
+  }
+  for (final e in s.allEvents) {
+    if (e.dated && e.pages > 0) d.add(dayOf(e.at));
   }
   for (final r in s.reads) {
     if (r.status == 'done' && r.finishedAt != null) d.add(dayOf(r.finishedAt!));
@@ -145,17 +147,15 @@ Streak streak(Snapshot s, DateTime now) {
   if (days.isEmpty) return const Streak(0, 0);
   var best = 1, run = 1;
   for (var i = 1; i < days.length; i++) {
-    run = days[i].difference(days[i - 1]).inDays == 1 ? run + 1 : 1;
+    run = daysBetween(days[i - 1], days[i]) == 1 ? run + 1 : 1;
     if (run > best) best = run;
   }
-  final today = dayOf(now);
-  final last = days.last;
-  final gap = today.difference(last).inDays;
+  final gap = daysBetween(days.last, now);
   var cur = 0;
   if (gap <= 1) {
     cur = 1;
     for (var i = days.length - 1; i > 0; i--) {
-      if (days[i].difference(days[i - 1]).inDays == 1) {
+      if (daysBetween(days[i - 1], days[i]) == 1) {
         cur++;
       } else {
         break;
@@ -174,6 +174,19 @@ Map<DateTime, int> secondsPerDay(Snapshot s, DateRange r) {
       m[d] = (m[d] ?? 0) + ses.seconds;
     }
   }
+  return m;
+}
+
+/// Páginas lidas por dia (só as que têm dia conhecido).
+Map<DateTime, int> pagesPerDay(Snapshot s, DateRange r) {
+  final m = <DateTime, int>{};
+  for (final e in s.allEvents) {
+    if (e.dated && r.contains(e.at)) {
+      final d = dayOf(e.at);
+      m[d] = (m[d] ?? 0) + e.pages;
+    }
+  }
+  m.removeWhere((_, v) => v <= 0);
   return m;
 }
 
@@ -214,7 +227,7 @@ Map<double, int> booksByRating(Snapshot s) {
 }
 
 /// Metas: segundos lidos hoje e livros concluídos no ano.
-int secondsToday(Snapshot s, DateTime now) =>
-    secondsPerDay(s, DateRange(dayOf(now), dayOf(now).add(const Duration(days: 1))))[dayOf(now)] ?? 0;
+int secondsToday(Snapshot s, DateTime now) => secondsPerDay(s, DateRange.day(now))[dayOf(now)] ?? 0;
+int pagesToday(Snapshot s, DateTime now) => pagesPerDay(s, DateRange.day(now))[dayOf(now)] ?? 0;
 
 int booksDoneInYear(Snapshot s, int year) => totals(s, DateRange.year(year)).books;

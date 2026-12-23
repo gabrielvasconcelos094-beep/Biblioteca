@@ -75,6 +75,7 @@ class BookRepository {
       (db.update(db.books)..where((b) => b.id.equals(id))).write(
         BooksCompanion(
           coverFile: Value(relativePath),
+          coverColor: const Value(null),
           updatedAt: Value(DateTime.now()),
         ),
       );

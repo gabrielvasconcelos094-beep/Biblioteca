@@ -23,12 +23,69 @@ void main() {
     expect((e as ScanAccepted).isbn.value, _a);
   });
 
-  test('duas leituras fora da janela de 1 s não aceitam', () {
+  test('aparelho lento: uma leitura a cada 1,5 s ainda confirma', () {
+    // Regressão: com a janela de 1 s o contador zerava a cada quadro e a tela
+    // ficava em "Segure firme…" para sempre.
+    final s = ScanSession(now: _t0);
+    expect(s.onFrame(_at(0), [const RawDetection(_a)]), isA<ScanProgress>());
+    expect(s.onFrame(_at(1500), [const RawDetection(_a)]), isA<ScanAccepted>());
+  });
+
+  test('duas leituras fora da janela não se somam', () {
     final s = ScanSession(now: _t0);
     s.onFrame(_at(0), [const RawDetection(_a)]);
-    final e = s.onFrame(_at(1500), [const RawDetection(_a)]);
+    final e = s.onFrame(_at(4100), [const RawDetection(_a)]);
     expect(e, isA<ScanProgress>());
     expect((e as ScanProgress).count, 1);
+  });
+
+  test('leitura única sem contradição conclui sozinha', () {
+    final s = ScanSession(now: _t0);
+    s.onFrame(_at(0), [const RawDetection(_a)]);
+    expect(s.isReading(_at(500)), isTrue);
+    expect(s.onTick(_at(1100)), isNull, reason: 'ainda espera um segundo quadro');
+    final e = s.onTick(_at(1200));
+    expect(e, isA<ScanAccepted>());
+    expect((e as ScanAccepted).isbn.value, _a);
+    expect(s.onTick(_at(1400)), isNull, reason: 'aceita uma vez só');
+    expect(s.isReading(_at(1400)), isFalse);
+  });
+
+  test('leituras diferentes em conflito não concluem por tempo', () {
+    final s = ScanSession(now: _t0);
+    s.onFrame(_at(0), [const RawDetection(_a)]);
+    s.onFrame(_at(300), [const RawDetection(_b)]);
+    expect(s.onTick(_at(1500)), isNull);
+    expect(s.onTick(_at(3000)), isNull);
+    // o conflito expira com a janela: a tela volta a "procurando"
+    expect(s.isReading(_at(4400)), isFalse);
+    expect(s.onTick(_at(4400)), isNull);
+  });
+
+  test('o mesmo código duas vezes no mesmo quadro é uma leitura só', () {
+    final s = ScanSession(now: _t0);
+    final e = s.onFrame(_at(0), [const RawDetection(_a), const RawDetection(_a)]);
+    expect(e, isA<ScanProgress>());
+    expect((e as ScanProgress).count, 1);
+  });
+
+  test('em série: ignora o livro enquanto está no quadro e o aceita se voltar', () {
+    final s = ScanSession(now: _t0);
+    s.onFrame(_at(0), [const RawDetection(_a)]);
+    final acc = s.onFrame(_at(200), [const RawDetection(_a)]) as ScanAccepted;
+    s.hold(acc.isbn, _at(200));
+    for (var t = 400; t <= 6000; t += 400) {
+      expect(s.onFrame(_at(t), [const RawDetection(_a)]), isNull, reason: '$t ms');
+      expect(s.onTick(_at(t + 50)), isNull);
+    }
+    // o próximo livro entra normalmente, mesmo com o anterior ainda visível
+    s.onFrame(_at(6100), [const RawDetection(_a), const RawDetection(_b)]);
+    final next = s.onFrame(_at(6300), [const RawDetection(_a), const RawDetection(_b)]);
+    expect(next, isA<ScanAccepted>());
+    expect((next as ScanAccepted).isbn.value, _b);
+    // saiu do quadro por mais de 2,5 s → volta a contar
+    s.onFrame(_at(9000), [const RawDetection(_a)]);
+    expect(s.onFrame(_at(9200), [const RawDetection(_a)]), isA<ScanAccepted>());
   });
 
   test('valores diferentes alternados não aceitam nenhum antes do consenso', () {
@@ -80,5 +137,12 @@ void main() {
     s.onFrame(_at(8300), [const RawDetection(_a)]); // aceita → zera a base
     expect(s.shouldShowHint(_at(9000)), isFalse);
     expect(s.shouldShowHint(_at(16400)), isTrue);
+  });
+
+  test('o relógio da dica recomeça quando a câmera abre', () {
+    final s = ScanSession(now: _t0);
+    s.restartHint(_at(20000)); // 20 s no pedido de permissão
+    expect(s.shouldShowHint(_at(21000)), isFalse);
+    expect(s.shouldShowHint(_at(28000)), isTrue);
   });
 }
