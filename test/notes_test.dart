@@ -98,6 +98,27 @@ void main() {
     await s.close(t);
   });
 
+  testWidgets('o que se escreve é guardado enquanto se escreve; o que se apagou não volta', (t) async {
+    final s = await Screens.open(t);
+    final book = s.ids['Crime e Castigo']!;
+    await s.show(t, NoteEditPage(bookId: book));
+    await t.enterText(find.byType(TextField).first, 'A neve cobria a rua');
+    await t.pump(const Duration(seconds: 2));
+    await s.settle(t, 3);
+    await s.show(t, const SizedBox()); // o celular apagou: nada avisou o app
+    await s.show(t, NoteEditPage(bookId: book));
+    expect(find.text('A neve cobria a rua'), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+
+    await t.enterText(find.byType(TextField).first, '');
+    await s.show(t, const SizedBox());
+    await s.settle(t, 3);
+    expect(s.store.setting('note_draft'), isNull);
+    await s.show(t, NoteEditPage(bookId: book));
+    expect(find.text('Este texto tinha ficado pela metade.'), findsNothing);
+    await s.close(t);
+  });
+
   testWidgets('foto da página: tocar na primeira e na última palavra', (t) async {
     final s = await Screens.open(t);
     late (String, PhotoText) photo;

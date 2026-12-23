@@ -25,6 +25,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var launch: MethodChannel? = null
+    private val spelling by lazy { Spelling(this) }
     private var pending: String? = null
 
     /** Quem espera a resposta ao pedido de acesso aos arquivos (até o Android 9). */
@@ -104,6 +105,7 @@ class MainActivity : FlutterFragmentActivity() {
                     val path = call.arguments as String
                     background(result) { PageText.read(applicationContext, path) }
                 }
+                "spelling" -> spelling.check(call.argument<String>("language")!!, call.argument<String>("text")!!, result)
                 "saveImage" -> {
                     val path = call.argument<String>("path")!!
                     val name = call.argument<String>("name")!!
@@ -126,6 +128,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         TimerControl.onTap = null
+        spelling.close()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

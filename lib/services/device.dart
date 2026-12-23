@@ -54,6 +54,12 @@ abstract final class Device {
   /// Abre a impressão do Android com um PDF pronto.
   static Future<bool> printPdf(String path, String name) async => await _call<bool>('printPdf', {'path': path, 'name': name}) ?? false;
 
+  /// O que o corretor do aparelho estranha em [text]: início ("at"), tamanho
+  /// ("length") e sugestões ("words") de cada palavra. Nulo se ele não tem o
+  /// idioma [language] ("fr", "pt-BR") ou não respondeu.
+  static Future<List<Object?>?> spelling(String language, String text) =>
+      _call<List<Object?>>('spelling', {'language': language, 'text': text}).timeout(const Duration(seconds: 6), onTimeout: () => null);
+
   /// As palavras de uma foto, lidas no próprio aparelho (sem internet).
   static Future<PhotoText?> readText(String path) async {
     final r = await _call<Map<Object?, Object?>>('readText', path);

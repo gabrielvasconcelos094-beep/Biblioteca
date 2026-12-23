@@ -18,7 +18,8 @@ import 'note_tile.dart';
 import 'photo_text_page.dart';
 
 /// Escrever ou corrigir uma nota. Um texto novo que ficou pela metade (ligação,
-/// app fechado pelo Android enquanto a câmera estava aberta) volta na próxima vez.
+/// bateria no fim, app fechado pelo Android enquanto a câmera estava aberta) volta
+/// na próxima vez.
 class NoteEditPage extends StatefulWidget {
   final int? bookId;
   final NoteRow? note;
@@ -39,6 +40,10 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
   int? _bookId;
   bool _saved = false;
   late String _start; // para saber se algo mudou
+  Timer? _draft;
+
+  /// O rascunho guardado é desta nota.
+  bool _drafted = false;
 
   @override
   void initState() {
@@ -61,6 +66,9 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _draft?.cancel();
+    // Apagou tudo e saiu: não é um texto pela metade.
+    if (_drafted && !_saved && _body.text.trim().isEmpty) unawaited(_store.removeSetting(_draftKey));
     _body.dispose();
     _answer.dispose();
     _page.dispose();
@@ -71,6 +79,14 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) unawaited(_keepDraft());
+  }
+
+  /// O rascunho também se guarda enquanto se escreve: o celular pode apagar no
+  /// meio da frase.
+  void _typed() {
+    setState(() {});
+    _draft?.cancel();
+    _draft = Timer(const Duration(seconds: 2), _keepDraft);
   }
 
   String get _state => jsonEncode([_bookId, _kind, _body.text, _answer.text, _page.text]);
@@ -89,6 +105,7 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
       _body.text = d['t'] as String;
       _answer.text = d['a'] as String;
       if ((d['p'] as String).isNotEmpty) _page.text = d['p'] as String;
+      _drafted = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -115,6 +132,7 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
 
   Future<void> _keepDraft() async {
     if (widget.note != null || _saved || _body.text.trim().isEmpty) return;
+    _drafted = true;
     await _store.putSetting(_draftKey,
         jsonEncode({'b': _bookId, 'k': _kind, 't': _body.text, 'a': _answer.text, 'p': _page.text}));
   }
@@ -158,6 +176,7 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
       _body.selection = TextSelection.collapsed(offset: _body.text.length);
       if (r.page != null) _page.text = '${r.page}';
     });
+    _typed();
   }
 
   Future<void> _leave() async {
@@ -174,24 +193,28 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
     final s = context.watch<LibraryStore>().snap;
     final book = _bookId == null ? null : s.book(_bookId!);
     final question = _kind == 'question';
-    Widget field(TextEditingController c, String hint, {int lines = 5, FocusNode? focus}) => TextField(
-          controller: c,
-          focusNode: focus,
-          minLines: lines,
-          maxLines: null,
-          textCapitalization: TextCapitalization.sentences,
-          onChanged: (_) => setState(() {}),
+    Widget field(TextEditingController c, String hint, {int lines = 5, FocusNode? focus}) => Spelled(
+          text: c,
           // Um trecho está no idioma do livro; o que a pessoa escreve, no dela.
-          spellCheckConfiguration: bookSpelling(_kind == 'quote' ? book?.languageCode : null),
-          style: noteStyle(context, _kind, 18),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintMaxLines: 3,
-            filled: false,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            contentPadding: EdgeInsets.zero,
+          language: _kind == 'quote' ? book?.languageCode : null,
+          builder: (context, spelling) => TextField(
+            controller: c,
+            focusNode: focus,
+            minLines: lines,
+            maxLines: null,
+            textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) => _typed(),
+            spellCheckConfiguration: spelling,
+            style: noteStyle(context, _kind, 18),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintMaxLines: 3,
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+            ),
           ),
         );
 

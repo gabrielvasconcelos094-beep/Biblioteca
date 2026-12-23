@@ -1,5 +1,7 @@
-// A correção de uma palavra das notas: sugestões ao lado dela, na barra de
-// copiar e colar.
+// O corretor das notas: no idioma do livro, também para o texto que a foto de uma
+// página trouxe, com as sugestões ao lado da palavra, na barra de copiar e colar.
+import 'dart:async';
+
 import 'package:biblioteca/core/spelling.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -76,5 +78,100 @@ void main() {
     await type(t, 'disse Bentinhu ontem');
     await touch(t, 'Bentinhu');
     expect(find.text('Apagar'), findsNothing);
+  });
+
+  group('no idioma do livro', () {
+    late List<(String, String)> asked;
+    late TextEditingController note;
+    Completer<void>? hold;
+
+    /// O corretor de um celular com inglês e francês.
+    setUp(() {
+      asked = [];
+      hold = null;
+      note = TextEditingController();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('br.app.biblioteca/device'), (call) async {
+        final language = call.arguments['language'] as String, text = call.arguments['text'] as String;
+        asked.add((language, text));
+        await hold?.future;
+        final odd = {'en': 'genrall', 'fr': 'chatt'}[language];
+        if (odd == null) return null;
+        return [
+          if (text.contains(odd))
+            {'at': text.indexOf(odd), 'length': odd.length, 'words': <String>['${odd}1']},
+        ];
+      });
+    });
+    tearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('br.app.biblioteca/device'), null));
+
+    Future<void> show(WidgetTester t, String? language) async {
+      t.platformDispatcher.nativeSpellCheckServiceDefinedTestValue = true;
+      addTearDown(t.platformDispatcher.clearNativeSpellCheckServiceDefined);
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Spelled(text: note, language: language, builder: (_, spelling) => TextField(controller: note, spellCheckConfiguration: spelling)),
+        ),
+      ));
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump();
+    }
+
+    List<String> marked(WidgetTester t) {
+      final r = t.state<EditableTextState>(find.byType(EditableText)).spellCheckResults;
+      return [for (final x in r?.suggestionSpans ?? const <SuggestionSpan>[]) x.range.textInside(r!.spellCheckedText)];
+    }
+
+    testWidgets('confere a nota antiga e o texto da foto, que não vêm do teclado', (t) async {
+      note.text = 'It was genrall';
+      await show(t, 'en');
+      expect(marked(t), ['genrall']);
+      note.text = 'It was genrall\nthe genrall snow'; // o que a foto acrescenta
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump();
+      expect(asked.last, ('en', note.text));
+      expect(marked(t), ['genrall']);
+    });
+
+    testWidgets('trocar o livro troca o idioma, e o que não tem corretor fica sem marcas', (t) async {
+      note.text = 'le chatt genrall';
+      await show(t, 'fr');
+      expect(marked(t), ['chatt']);
+      await show(t, 'en');
+      expect(marked(t), ['genrall']);
+      await show(t, 'el');
+      expect(marked(t), isEmpty);
+      await show(t, null);
+      expect(asked.last.$1, 'en-US', reason: 'sem idioma, vale o do app');
+    });
+
+    testWidgets('uma pergunta por vez: digitando rápido, só a última espera', (t) async {
+      hold = Completer();
+      await show(t, 'en');
+      for (final x in ['a', 'a g', 'a genrall']) {
+        await t.enterText(find.byType(TextField), x);
+      }
+      expect(asked, [('en', 'a')]);
+      hold!.complete();
+      hold = null;
+      await t.pump();
+      await t.pump();
+      expect(asked, [('en', 'a'), ('en', 'a genrall')]);
+      expect(marked(t), ['genrall']);
+      await t.pump(const Duration(seconds: 7)); // o limite de espera das perguntas
+      expect(asked, hasLength(2), reason: 'não pergunta de novo o que já sabe');
+    });
+
+    testWidgets('corretor desligado no Android: nada acontece', (t) async {
+      note.text = 'genrall';
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Spelled(text: note, language: 'en', builder: (_, spelling) => TextField(controller: note, spellCheckConfiguration: spelling)),
+        ),
+      ));
+      await t.pump(const Duration(seconds: 1));
+      expect(asked, isEmpty);
+    });
   });
 }
