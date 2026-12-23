@@ -19,6 +19,9 @@ abstract final class Device {
     }
   }
 
+  /// Versão instalada: "1.8.0".
+  static Future<String?> version() => _call<String>('version');
+
   /// Mantém a tela acesa durante a leitura cronometrada.
   static Future<void> keepScreenOn(bool on) => _call<void>('keepOn', on);
 

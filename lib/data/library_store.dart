@@ -561,6 +561,73 @@ class LibraryStore extends ChangeNotifier {
           }
         }
       });
+
+  /// Muda o nome de uma tag; se já existe outra com esse nome, as duas se juntam.
+  Future<Undo> renameTag(int id, String name) async {
+    final to = name.trim();
+    final all = await db.select(db.tags).get();
+    final other = all.where((t) => t.name == to).firstOrNull;
+    if (to.isEmpty || other?.id == id) return () async {};
+    if (other == null) {
+      final was = all.firstWhere((t) => t.id == id).name;
+      Future<void> put(String n) => (db.update(db.tags)..where((t) => t.id.equals(id))).write(TagsCompanion(name: Value(n)));
+      await put(to);
+      return () => put(was);
+    }
+    final books = await (db.select(db.bookTags)..where((t) => t.tagId.equals(id))).get();
+    final had = {for (final t in await (db.select(db.bookTags)..where((t) => t.tagId.equals(other.id))).get()) t.bookId};
+    final undo = await deleteTag(id);
+    await addTags([for (final b in books) b.bookId], [to]);
+    return () => db.transaction(() async {
+          for (final b in books.where((b) => !had.contains(b.bookId))) {
+            await (db.delete(db.bookTags)..where((t) => t.tagId.equals(other.id) & t.bookId.equals(b.bookId))).go();
+          }
+          await undo();
+        });
+  }
+
+  Future<Undo> deleteTag(int id) async {
+    final row = await (db.select(db.tags)..where((t) => t.id.equals(id))).getSingleOrNull();
+    final books = await (db.select(db.bookTags)..where((t) => t.tagId.equals(id))).get();
+    await db.transaction(() async {
+      await (db.delete(db.bookTags)..where((t) => t.tagId.equals(id))).go();
+      await (db.delete(db.tags)..where((t) => t.id.equals(id))).go();
+    });
+    return () async {
+      if (row != null) await addTags([for (final b in books) b.bookId], [row.name]);
+    };
+  }
+
+  /// Grava uma série inteira: cada livro com o seu volume. Os que estavam em
+  /// [was] e não estão em [volumes] saem dela.
+  Future<Undo> saveSeries(String name, Map<int, double?> volumes, {String? was}) async {
+    final before = [
+      for (final b in await db.select(db.books).get())
+        if (volumes.containsKey(b.id) || (was != null && b.seriesName?.trim() == was)) b,
+    ];
+    await db.transaction(() async {
+      for (final b in before) {
+        final on = volumes.containsKey(b.id);
+        final edited = BookRepository.decodeList(b.userEditedFields).toSet()..add('seriesName');
+        await (db.update(db.books)..where((x) => x.id.equals(b.id))).write(BooksCompanion(
+          seriesName: Value(on ? name.trim() : null),
+          seriesIndex: Value(on ? volumes[b.id] : null),
+          userEditedFields: Value(jsonEncode(edited.toList()..sort())),
+          updatedAt: Value(DateTime.now()),
+        ));
+      }
+    });
+    return () => db.transaction(() async {
+          for (final b in before) {
+            await (db.update(db.books)..where((x) => x.id.equals(b.id))).write(BooksCompanion(
+              seriesName: Value(b.seriesName),
+              seriesIndex: Value(b.seriesIndex),
+              userEditedFields: Value(b.userEditedFields),
+            ));
+          }
+        });
+  }
+
   Future<void> setBookCollections(int bookId, Set<int> ids) => db.transaction(() async {
         await (db.delete(db.collectionBooks)..where((c) => c.bookId.equals(bookId))).go();
         for (final id in ids) {

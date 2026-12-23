@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/photo.dart';
+import '../../core/spelling.dart';
 import '../../core/theme.dart';
 import '../../core/undo.dart';
 import '../../core/widgets.dart';
@@ -180,6 +181,8 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
           maxLines: null,
           textCapitalization: TextCapitalization.sentences,
           onChanged: (_) => setState(() {}),
+          // Um trecho está no idioma do livro; o que a pessoa escreve, no dela.
+          spellCheckConfiguration: bookSpelling(_kind == 'quote' ? book?.languageCode : null),
           style: noteStyle(context, _kind, 18),
           decoration: InputDecoration(
             hintText: hint,

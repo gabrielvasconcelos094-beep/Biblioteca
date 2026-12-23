@@ -6,7 +6,9 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/library_query.dart';
+import '../../domain/series.dart';
 import '../library/library_view.dart';
+import '../organize/series_page.dart' show SeriesCard;
 
 export '../../core/text.dart' show fold;
 export '../../domain/library_query.dart' show BookFilter;
@@ -22,10 +24,24 @@ class BookListPage extends StatelessWidget {
   const BookListPage({super.key, required this.filter, required this.title, this.autofocusSearch = false, this.picked = const {}});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(title)),
-        body: LibraryView(filter: filter, autofocusSearch: autofocusSearch, picked: picked),
-      );
+  Widget build(BuildContext context) {
+    final s = context.watch<LibraryStore>().snap;
+    final series = s.series[filter.series];
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: LibraryView(
+        filter: filter,
+        autofocusSearch: autofocusSearch,
+        picked: picked,
+        header: series == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                child: SeriesCard(seriesView(s, filter.series!, series), titled: false),
+              ),
+      ),
+    );
+  }
 }
 
 /// Seletor de livro (devolve o escolhido).

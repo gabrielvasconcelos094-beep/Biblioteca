@@ -44,6 +44,7 @@ class MainActivity : FlutterFragmentActivity() {
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     result.success(null)
                 }
+                "version" -> result.success(packageManager.getPackageInfo(packageName, 0).versionName)
                 "beep" -> {
                     beep()
                     result.success(null)

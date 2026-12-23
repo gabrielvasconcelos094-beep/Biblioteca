@@ -7,8 +7,10 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
+import '../../domain/medals.dart';
 import '../../domain/stats.dart';
 import '../../domain/snapshot.dart';
+import '../achievements/medals_page.dart' show NewMedals;
 import '../goals/goals_page.dart' show maybeCelebrateYearGoal;
 
 /// Quando o livro foi terminado. [date] nulo = "não lembro".
@@ -74,6 +76,7 @@ Future<void> markAsRead(BuildContext context, int bookId) async {
 Future<void> finishBook(BuildContext context, int bookId, {DateTime? when}) async {
   final store = context.read<LibraryStore>();
   final messenger = ScaffoldMessenger.of(context);
+  final had = medalStates(store.snap);
   final undo = await store.undoable(bookId, () => store.setStatus(bookId, BookStatus.done, now: when));
   await store.reload();
   if (!context.mounted || !store.congrats) {
@@ -84,7 +87,7 @@ Future<void> finishBook(BuildContext context, int bookId, {DateTime? when}) asyn
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => FinishSheet(bookId: bookId, undo: undo),
+    builder: (_) => FinishSheet(bookId: bookId, undo: undo, medals: newMedals(had, medalStates(store.snap))),
   );
   if (undone != true && context.mounted) await maybeCelebrateYearGoal(context);
 }
@@ -117,7 +120,10 @@ List<String> finishFacts(Snapshot s, BookRow b, ReadRow r, {required DateTime no
 class FinishSheet extends StatefulWidget {
   final int bookId;
   final Undo undo;
-  const FinishSheet({super.key, required this.bookId, required this.undo});
+
+  /// As que esta leitura acaba de dar.
+  final List<MedalState> medals;
+  const FinishSheet({super.key, required this.bookId, required this.undo, this.medals = const []});
   @override
   State<FinishSheet> createState() => _FinishSheetState();
 }
@@ -186,6 +192,7 @@ class _FinishSheetState extends State<FinishSheet> {
               style: context.display(TextStyle(fontSize: 23, fontWeight: FontWeight.w600, color: p.text, height: 1.2))),
           const SizedBox(height: 8),
           Text(facts.join(' '), textAlign: TextAlign.center, style: TextStyle(color: p.muted, height: 1.4)),
+          if (widget.medals.isNotEmpty) ...[const SizedBox(height: 14), NewMedals(widget.medals)],
           const SizedBox(height: 14),
           Center(child: StarRating(value: b.rating, size: 40, onChanged: (v) => store.setRating(b.id, v))),
           const SizedBox(height: 14),

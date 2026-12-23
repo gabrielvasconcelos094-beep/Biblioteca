@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
+import '../settings/files.dart' show shareFile;
 
 import 'diagnostic_log.dart';
 
@@ -33,10 +33,7 @@ class DiagnosticsPage extends StatelessWidget {
             icon: const Icon(Icons.ios_share),
             onPressed: () async {
               final f = await log.export();
-              await SharePlus.instance.share(ShareParams(
-                files: [XFile(f.path)],
-                text: 'Log do leitor ISBN — Biblioteca',
-              ));
+              await shareFile(f, subject: 'Registro do leitor de ISBN');
             },
           ),
         ],

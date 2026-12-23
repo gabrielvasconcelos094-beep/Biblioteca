@@ -1,5 +1,6 @@
 // Todas as telas, abertas sobre a biblioteca de exemplo.
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:biblioteca/features/achievements/medals_page.dart';
 import 'package:biblioteca/features/books/book_edit_page.dart';
@@ -20,6 +21,7 @@ import 'package:biblioteca/features/notes/review_settings.dart';
 import 'package:biblioteca/features/library/library_view.dart';
 import 'package:biblioteca/features/organize/index_page.dart';
 import 'package:biblioteca/features/organize/organize_pages.dart';
+import 'package:biblioteca/features/organize/series_page.dart';
 import 'package:biblioteca/core/prefs.dart';
 import 'package:biblioteca/domain/days.dart';
 import 'package:biblioteca/features/profile/profile_page.dart';
@@ -202,7 +204,13 @@ final tourScreens = <TourScreen>[
       await s.shot(t, 'retrospectiva_$i');
     }
   }),
-  TourScreen('medalhas', (_) => const MedalsPage()),
+  TourScreen('medalhas', (_) => const MedalsPage(), scroll: [620], then: (t, s) async {
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 900));
+    await s.settle(t, 2);
+    await t.tap(find.byType(MedalOnCover).first);
+    await s.settle(t, 4);
+    await s.shot(t, 'medalha');
+  }),
   TourScreen('memorizar', (_) => const Scaffold(body: MemorizePage()), scroll: [500], then: (t, s) async {
     await t.runAsync(() => s.store.setNotesByBook(true));
     await s.settle(t, 4);
@@ -265,11 +273,23 @@ final tourScreens = <TourScreen>[
     await s.shot(t, 'importar_pronto');
   }),
   TourScreen('exportar', (_) => const ExportPage()),
-  TourScreen('sortear', (_) => const RandomDrawPage()),
+  TourScreen('sortear', (_) => RandomDrawPage(random: math.Random(7)), then: (t, s) async {
+    await t.tap(find.text('Sortear um livro'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    await s.shot(t, 'sortear_correndo');
+    await t.pump(const Duration(seconds: 3));
+    await s.settle(t, 3);
+    await s.shot(t, 'sortear_escolhido');
+  }),
   TourScreen('cronometro', (s) => ReadingTimerPage(bookId: s.ids['Crime e Castigo']!)),
   TourScreen('editar', (s) => BookEditPage(bookId: s.ids['Crime e Castigo']!), scroll: [700]),
   TourScreen('nota', (s) => NoteEditPage(bookId: s.ids['Crime e Castigo']!)),
   TourScreen('colecoes', (_) => const CollectionsPage()),
-  TourScreen('series', (_) => const SeriesPage()),
+  TourScreen('series', (_) => const SeriesPage(), then: (t, s) async {
+    await t.tap(find.byTooltip('Editar a série').first);
+    await s.settle(t, 4);
+    await s.shot(t, 'serie_editar');
+  }),
   TourScreen('tags', (_) => const TagsPage()),
 ];

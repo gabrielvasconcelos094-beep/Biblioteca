@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/book_tint.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
+import '../settings/files.dart' show shareText;
 import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
@@ -170,7 +170,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                         IconButton(
                           tooltip: 'Compartilhar',
                           icon: const Icon(Icons.share_outlined, color: Colors.white),
-                          onPressed: () => SharePlus.instance.share(ShareParams(text: _shareText(s, b))),
+                          onPressed: () => shareText(_shareText(s, b)),
                         ),
                         PopupMenuButton<String>(
                           iconColor: Colors.white,

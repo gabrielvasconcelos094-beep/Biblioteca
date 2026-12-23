@@ -2,17 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/prefs.dart';
+import '../../core/text.dart' show plural;
 import '../../core/theme.dart';
+import '../../core/when.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
+import '../../domain/library_query.dart';
+import '../../domain/medals.dart';
+import '../../domain/series.dart';
+import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
-import '../books/book_list_page.dart';
+import '../../services/auto_backup.dart';
+import '../../services/device.dart';
+import '../achievements/medals_page.dart';
+import '../achievements/seal.dart';
 import '../books/calendar_page.dart';
 import '../books/rewind_page.dart';
-import '../achievements/medals_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../goals/goals_page.dart';
+import '../organize/index_page.dart';
 import '../organize/organize_pages.dart';
+import '../organize/series_page.dart';
 import '../settings/backup_page.dart';
 import '../settings/export_page.dart';
 import '../settings/import_page.dart';
@@ -21,87 +31,188 @@ import '../shelves/locator_page.dart';
 import '../shelves/shelves_page.dart';
 import '../stats/stats_page.dart';
 
-/// Aba "Perfil": resumo, atalhos e configurações.
+/// Aba "Perfil": a pessoa em números e a porta para tudo o que não está nas
+/// outras abas, cada linha já contando como vão as coisas.
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
-  void _go(BuildContext c, Widget w) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => w));
-
   @override
   Widget build(BuildContext context) {
-    final s = context.watch<LibraryStore>().snap;
-    final t = totals(s, const DateRange.all());
-    final p = context.pal;
-    Widget tile(IconData i, String t, Widget page, {String? sub}) => ListTile(
-          leading: Icon(i, color: p.primary),
-          title: Text(t),
-          subtitle: sub == null ? null : Text(sub),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _go(context, page),
-        );
+    final store = context.watch<LibraryStore>();
+    final backup = context.watch<AutoBackup?>();
+    final s = store.snap;
+    final now = DateTime.now();
+    final t = totals(s, const DateRange.all()), y = totals(s, DateRange.year(now.year));
+    final goal = store.yearGoal(now.year, now: now), next = store.yearGoal(now.year + 1, now: now);
+    final run = streak(s, now).current;
+    final medals = medalStates(s);
+    final won = [for (final m in medals) if (m.done) m]
+      ..sort((a, b) => (b.won!.at ?? DateTime(1900)).compareTo(a.won!.at ?? DateTime(1900)));
+    final series = seriesViews(s);
+    final underway = series.where((v) => v.started && !v.complete).length;
+    final loose = const BookFilter(unplaced: true).apply(s).length;
+    final owned = s.books.where((b) => s.statusOf(b) != BookStatus.wishlist).length;
+    String? count(int n, String one, String many) => n == 0 ? null : plural(n, one, many);
     return Column(children: [
       CurvedHeader(
-        title: 'Meu perfil',
-        subtitle: 'Ler é uma forma de ficar melhor.',
-        actions: [IconButton(tooltip: 'Configurações', icon: const Icon(Icons.settings), onPressed: () => _go(context, const SettingsPage()))],
-        bottom: Row(children: [
-          _stat(context, '${s.books.length}', 'livros'),
-          _stat(context, '${t.books}', 'lidos'),
-          _stat(context, Fmt.duration(t.seconds), 'lendo'),
-          _stat(context, '${s.notes.length}', 'notas'),
-        ]),
+        title: store.readerName.isEmpty ? 'Meu perfil' : store.readerName,
+        actions: [
+          IconButton(tooltip: 'Configurações', icon: const Icon(Icons.settings), onPressed: () => _go(context, const SettingsPage())),
+        ],
+        bottom: Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _Stat('$owned', owned == 1 ? 'livro' : 'livros'),
+            _Stat('${t.books}', t.books == 1 ? 'lido' : 'lidos'),
+            _Stat(t.seconds == 0 ? '0 h' : Fmt.span(t.seconds), 'lendo'),
+            _Stat('${s.notes.length}', s.notes.length == 1 ? 'nota' : 'notas'),
+          ]),
+        ),
       ),
       Expanded(
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 100), children: [
-          Card(child: Column(children: [
-            tile(Icons.bar_chart, 'Estatísticas', const StatsPage(), sub: 'Geral e por idioma'),
-            tile(Icons.flag_outlined, 'Metas anuais', const GoalsPage(), sub: 'Ritmo do ano e ficha de ${DateTime.now().year + 1}'),
-            tile(Icons.calendar_month_outlined, 'Calendário de leitura', const CalendarPage()),
-            tile(Icons.auto_awesome_outlined, 'Retrospectiva', RewindPage(year: DateTime.now().year)),
-            tile(Icons.military_tech_outlined, 'Medalhas', const MedalsPage()),
-          ])),
-          const SizedBox(height: 10),
-          Card(child: Column(children: [
-            tile(Icons.search, 'Localizador', const LocatorPage(), sub: 'Onde está cada livro'),
-            tile(Icons.shelves, 'Estantes e prateleiras', const ShelvesPage()),
-            tile(Icons.collections_bookmark_outlined, 'Coleções', const CollectionsPage()),
-            tile(Icons.format_list_numbered, 'Séries', const SeriesPage()),
-            tile(Icons.sell_outlined, 'Tags', const TagsPage()),
-            tile(Icons.menu_book, 'Todos os livros', const BookListPage(filter: BookFilter(), title: 'Todos os livros')),
-          ])),
-          const SizedBox(height: 10),
-          Card(child: Column(children: [
-            tile(Icons.backup_outlined, 'Backup e restauração', const BackupPage()),
-            tile(Icons.file_download_outlined, 'Exportar', const ExportPage()),
-            tile(Icons.file_upload_outlined, 'Importar', const ImportPage()),
-          ])),
-          const SizedBox(height: 10),
-          Card(child: Column(children: [
-            tile(Icons.settings_outlined, 'Configurações', const SettingsPage()),
-            tile(Icons.bug_report_outlined, 'Diagnóstico do leitor', const DiagnosticsPage(), sub: 'Registro técnico para testes em aparelho'),
-            ListTile(
-              leading: Icon(Icons.info_outline, color: p.primary),
-              title: const Text('Sobre'),
-              onTap: () => showAboutDialog(
-                context: context,
-                applicationName: 'Biblioteca',
-                applicationVersion: '1.1.0',
-                applicationLegalese: 'Aplicativo independente de organização de leitura. Dados guardados somente neste aparelho.',
-              ),
-            ),
-          ])),
+          _Group('Leitura', [
+            _Line(Icons.bar_chart, 'Estatísticas', const StatsPage(),
+                sub: y.books == 0 && y.pages == 0
+                    ? 'Livros, páginas, horas e idiomas'
+                    : 'Em ${now.year}: ${[if (y.books > 0) plural(y.books, 'livro', 'livros'), '${Fmt.number(y.pages)} páginas'].join(' e ')}'),
+            _Line(Icons.flag_outlined, 'Metas', const GoalsPage(),
+                sub: goal != null
+                    ? '${y.books} de ${goal.books} livros em ${now.year}'
+                    : next != null
+                        ? '${plural(next.books, 'livro', 'livros')} em ${next.year}'
+                        : 'Quantos e quais livros ler no ano'),
+            _Line(Icons.calendar_month_outlined, 'Calendário', const CalendarPage(),
+                sub: run > 1 ? '$run dias seguidos de leitura' : 'O que você leu em cada dia'),
+            _Line(Icons.auto_awesome_outlined, 'Retrospectiva', RewindPage(year: now.year), sub: 'A história de ${now.year}'),
+            _Line(Icons.military_tech_outlined, 'Medalhas', const MedalsPage(),
+                sub: won.isEmpty ? 'A primeira vem com o primeiro livro' : '${won.length} de ${medals.length}',
+                trailing: won.isEmpty ? null : _Seals(won.take(3).toList())),
+          ]),
+          _Group('Acervo', [
+            _Line(Icons.search, 'Localizador', const LocatorPage(),
+                sub: loose > 0 && loose < owned ? plural(loose, 'livro ainda sem lugar', 'livros ainda sem lugar') : 'Onde está cada livro'),
+            _Line(Icons.shelves, 'Estantes', const ShelvesPage(),
+                sub: s.shelves.isEmpty
+                    ? 'Monte as estantes da sua casa'
+                    : '${plural(s.bookcases.length, 'estante', 'estantes')}, ${plural(s.shelves.length, 'prateleira', 'prateleiras')}'),
+            _Line(Icons.format_list_numbered, 'Séries', const SeriesPage(),
+                sub: underway > 0 ? '$underway em andamento' : count(series.length, 'série', 'séries') ?? 'Volumes em ordem e os que faltam'),
+            _Line(Icons.collections_bookmark_outlined, 'Coleções', const CollectionsPage(),
+                sub: count(s.collections.length, 'coleção', 'coleções') ?? 'Livros juntos do seu jeito'),
+            _Line(Icons.sell_outlined, 'Tags', const TagsPage(), sub: count(s.tags.length, 'tag', 'tags') ?? 'Assuntos, indicações e o que mais quiser'),
+            const _Line(Icons.sort_by_alpha, 'Autores, editoras e idiomas', IndexPage(), sub: 'O índice da biblioteca'),
+          ]),
+          _Group('Dados', [
+            _Line(Icons.backup_outlined, 'Cópia de segurança', const BackupPage(),
+                sub: backup?.last == null ? 'Nenhuma ainda' : 'A última foi ${momentName(backup!.last!)}'),
+            const _Line(Icons.file_download_outlined, 'Trazer uma biblioteca', ImportPage(), sub: 'Bookmory, Goodreads, Skoob ou planilha'),
+            const _Line(Icons.file_upload_outlined, 'Exportar', ExportPage(), sub: 'Livros e notas em arquivos abertos'),
+          ]),
+          _Group('Aplicativo', [
+            const _Line(Icons.settings_outlined, 'Configurações', SettingsPage()),
+            const _Line(Icons.bug_report_outlined, 'Diagnóstico do leitor', DiagnosticsPage(), sub: 'O registro técnico da câmera'),
+            _Line(Icons.info_outline, 'Sobre', null, onTap: () => _about(context)),
+          ]),
         ]),
       ),
     ]);
   }
 
-  Widget _stat(BuildContext c, String v, String l) {
-    final fg = c.pal.onPrimary;
-    return Expanded(
-      child: Column(children: [
-        Text(v, style: TextStyle(color: fg, fontSize: 18, fontWeight: FontWeight.w800)),
-        Text(l, style: TextStyle(color: fg.withValues(alpha: .8), fontSize: 11)),
-      ]),
+  Future<void> _about(BuildContext context) async {
+    final v = await Device.version();
+    if (!context.mounted) return;
+    showAboutDialog(
+      context: context,
+      applicationName: 'Biblioteca',
+      applicationVersion: v,
+      applicationLegalese: 'Aplicativo independente de organização de leitura. Os dados ficam só neste aparelho.',
     );
   }
+}
+
+void _go(BuildContext c, Widget w) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => w));
+
+class _Stat extends StatelessWidget {
+  final String value, label;
+  const _Stat(this.value, this.label);
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value,
+                maxLines: 1,
+                style: context.display(const TextStyle(color: Colors.white, fontSize: 25, height: 1.2, fontWeight: FontWeight.w600))),
+          ),
+          Text(label, style: TextStyle(color: Colors.white.withValues(alpha: .88), fontSize: 13.5)),
+        ]),
+      );
+}
+
+class _Group extends StatelessWidget {
+  final String title;
+  final List<Widget> lines;
+  const _Group(this.title, this.lines);
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+            child: Text(title, style: context.display(TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: context.pal.text))),
+          ),
+          SoftCard(padding: const EdgeInsets.symmetric(vertical: 6), child: Column(children: lines)),
+        ]),
+      );
+}
+
+class _Line extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final Widget? page;
+  final String? sub;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  const _Line(this.icon, this.title, this.page, {this.sub, this.trailing, this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return InkWell(
+      onTap: onTap ?? () => _go(context, page!),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 54),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 7, 12, 7),
+          child: Row(children: [
+            Icon(icon, size: 23, color: p.dark ? p.primaryLight : p.primary),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: TextStyle(fontSize: 16, color: p.text)),
+                if (sub != null) Text(sub!, style: TextStyle(fontSize: 13.5, height: 1.3, color: p.muted)),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            ?trailing,
+            Icon(Icons.chevron_right, size: 20, color: p.muted.withValues(alpha: .7)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// As últimas medalhas, uma sobre a outra.
+class _Seals extends StatelessWidget {
+  final List<MedalState> medals;
+  const _Seals(this.medals);
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 34.0 + (medals.length - 1) * 22,
+        height: 34,
+        child: Stack(children: [
+          for (final (i, m) in medals.indexed.toList().reversed) Positioned(left: i * 22, child: MedalSeal.of(m, size: 34)),
+        ]),
+      );
 }

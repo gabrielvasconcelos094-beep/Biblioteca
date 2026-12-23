@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/prefs.dart';
+import '../../core/text.dart' show plural;
 import '../../core/theme.dart';
 import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
+import '../../domain/medals.dart';
 import '../../domain/reading_pace.dart';
 import '../books/finish_sheet.dart';
 import 'timer_state.dart';
@@ -38,6 +40,7 @@ Future<bool> endReadingSession(BuildContext context) async {
       undoSnack(messenger, 'Sessão descartada.', () => store.putSetting('timer', _encoded(t)));
       return true;
     case _Save(:final page, :final seconds, :final finished):
+      final had = medalStates(store.snap);
       final undo = await store.undoable(
           t.bookId,
           () => store.addSession(t.bookId,
@@ -48,7 +51,14 @@ Future<bool> endReadingSession(BuildContext context) async {
         await finishBook(context, t.bookId);
       } else {
         final n = page - t.startPage;
-        undoSnack(messenger, n > 0 ? 'Mais $n ${n == 1 ? 'página' : 'páginas'} em ${Fmt.duration(seconds)}.' : 'Sessão de ${Fmt.duration(seconds)} guardada.', undo);
+        final medals = newMedals(had, medalStates(store.snap));
+        undoSnack(
+            messenger,
+            [
+              n > 0 ? 'Mais ${plural(n, 'página', 'páginas')} em ${Fmt.duration(seconds)}.' : 'Sessão de ${Fmt.duration(seconds)} guardada.',
+              if (medals.isNotEmpty) '${medals.length == 1 ? 'Nova medalha' : 'Novas medalhas'}: ${medals.map((m) => m.medal.title).join(', ')}.',
+            ].join(' '),
+            undo);
       }
       return true;
   }
