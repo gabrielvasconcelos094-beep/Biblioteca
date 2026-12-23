@@ -119,6 +119,27 @@ void main() {
     await s.close(t);
   });
 
+  testWidgets('trocar o livro da nota troca a página sugerida, não a escrita', (t) async {
+    final s = await Screens.open(t);
+    final book = s.ids['Crime e Castigo']!;
+    Finder page(String v) => find.widgetWithText(TextField, v);
+    Future<void> change(String title) async {
+      await tap(t, s, find.byIcon(Icons.expand_more));
+      await t.enterText(find.byType(TextField).last, title);
+      await s.settle(t, 3);
+      await tap(t, s, find.text(title).last);
+    }
+
+    await s.show(t, NoteEditPage(bookId: book, page: 262));
+    expect(page('262'), findsOneWidget);
+    await change('Dom Casmurro'); // já lido
+    expect(page('262'), findsNothing);
+    await t.enterText(find.byType(TextField).last, '31');
+    await change('Crime e Castigo');
+    expect(page('31'), findsOneWidget);
+    await s.close(t);
+  });
+
   testWidgets('foto da página: tocar na primeira e na última palavra', (t) async {
     final s = await Screens.open(t);
     late (String, PhotoText) photo;

@@ -54,7 +54,8 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Trechos, ideias e perguntas; busca, curtir, revisão espaçada | T, E |
 | Texto copiado da página pela câmera | T, E |
 | Trecho em imagem, para enviar ou guardar | T, E |
-| Corretor ortográfico no idioma do livro, com as sugestões ao lado da palavra | T, E |
+| Corretor ortográfico no idioma de cada livro, também no texto que não foi digitado, com as sugestões ao lado da palavra | T, E |
+| Nota pela metade volta na próxima vez, mesmo se o celular apagar | T |
 
 ### Dados e aparelho
 
@@ -63,7 +64,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Cópia automática diária, também em Downloads; restaurar com cópia de segurança antes | T, E |
 | Importar do Bookmory, Goodreads, StoryGraph, planilha ou outra cópia da Biblioteca, com conferência e desfazer | T, E |
 | Exportar os livros em planilha (em português) e as notas em texto, para enviar ou guardar em Downloads | T, E |
-| Lembrete diário na hora marcada, aviso de devolução, aviso de revisão | T, E (o de devolução só em T) |
+| Lembrete diário na hora marcada, aviso de devolução na véspera, aviso de revisão | T, E |
 | Widget, atalhos do ícone | T, E |
 | Bloqueio por senha ou biometria, com escolha de quando pedir de novo | T, E (biometria só em T) |
 | 15 temas, claros e escuros, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |

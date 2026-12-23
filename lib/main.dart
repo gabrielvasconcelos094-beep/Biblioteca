@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:book_lookup/book_lookup.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:path_provider/path_provider.dart';
@@ -11,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import 'core/prefs.dart';
 import 'core/theme.dart';
+import 'core/week.dart';
 import 'data/app_database.dart';
 import 'data/book_repository.dart';
 import 'data/cover_color.dart';
@@ -118,7 +118,7 @@ class BibliotecaApp extends StatelessWidget {
       themeAnimationCurve: Curves.easeOutCubic,
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      localizationsDelegates: appTexts,
       // Por cima de todas as telas: um aviso ou atalho nunca abre algo sem a senha.
       builder: (context, child) => withClock24(context, LockGate(child: child!)),
       home: const MainShell(),

@@ -13,6 +13,7 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/review.dart';
+import '../../domain/snapshot.dart';
 import '../books/book_list_page.dart';
 import 'note_tile.dart';
 import 'photo_text_page.dart';
@@ -40,6 +41,7 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
   int? _bookId;
   bool _saved = false;
   late String _start; // para saber se algo mudou
+  late String _suggested; // a página, enquanto ninguém a mudou
   Timer? _draft;
 
   /// O rascunho guardado é desta nota.
@@ -58,7 +60,7 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
       _answer.text = q?.answer ?? '';
     }
     final page = n == null ? widget.page : n.page;
-    _page.text = (page ?? 0) > 0 ? '$page' : '';
+    _page.text = _suggested = (page ?? 0) > 0 ? '$page' : '';
     _start = _state;
     if (n == null) _restoreDraft();
   }
@@ -165,6 +167,19 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
     undoSnack(messenger, 'Nota apagada.', undo);
   }
 
+  /// Outro livro. A página sugerida era a da leitura do anterior; a que a pessoa
+  /// escreveu, ou a foto trouxe, fica.
+  void _change(BookRow b) {
+    final s = _store.snap;
+    setState(() {
+      if (b.id != _bookId && _page.text == _suggested) {
+        final page = s.statusOf(b) == BookStatus.reading ? s.currentPage(b) : 0;
+        _page.text = _suggested = page > 0 ? '$page' : '';
+      }
+      _bookId = b.id;
+    });
+  }
+
   Future<void> _fromPhoto(ImageSource src) async {
     await _keepDraft(); // o Android pode fechar o app enquanto a câmera está aberta
     if (!mounted) return;
@@ -242,7 +257,7 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
                 ? null
                 : () async {
                     final b = await pickBook(context, title: 'De qual livro?');
-                    if (b != null) setState(() => _bookId = b.id);
+                    if (b != null) _change(b);
                   },
             child: Row(children: [
               if (book != null) CoverImage(book, width: 34, radius: 3) else Icon(Icons.menu_book, color: p.muted),

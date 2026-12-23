@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:biblioteca/core/theme.dart';
+import 'package:biblioteca/core/week.dart';
 import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/data/book_repository.dart';
 import 'package:biblioteca/data/cover_color.dart';
@@ -17,7 +18,6 @@ import 'package:biblioteca/services/notifications.dart';
 import 'package:book_lookup/book_lookup.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -134,7 +134,7 @@ class Screens {
           theme: buildTheme(palette ?? kPalettes.first),
           locale: const Locale('pt', 'BR'),
           supportedLocales: const [Locale('pt', 'BR')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          localizationsDelegates: appTexts,
           debugShowCheckedModeBanner: false,
           builder: (context, child) => withClock24(context, child!),
           home: home,

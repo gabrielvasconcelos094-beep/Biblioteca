@@ -256,6 +256,7 @@ Somente consultas **realmente feitas** constam aqui.
 | Sugestões saem só da própria biblioteca, cada uma com o motivo, um autor por vez | Não inventar gosto nem depender de servidor |
 | Medalhas são calculadas do histórico, não gravadas | Corrigir um registro corrige a medalha |
 | No calendário, a trilha de um livro termina no último dia registrado | Não prolongar uma leitura parada |
+| A semana começa na segunda, no calendário e em todos os seletores de data | É assim no calendário do Bookmory que veio como referência. Os seletores do Flutter começavam no domingo, e o mesmo app tinha duas ordens |
 | Na cerimônia do ano seguinte, os livros vêm antes do número: a quantidade sai da escolha, com a conta de páginas por dia ao lado | "Só escolher a quantidade" foi a crítica de quem usa |
 | Pausar, retomar e terminar também na notificação e no widget; a hora gravada é a do **toque**, não a de quando o app acorda | O Android pode levar minutos para abrir o app em segundo plano |
 | Lembrete diário com alarme exato quando o Android permite, e a opção de não avisar nos dias em que já houve leitura | O agendamento comum atrasava, e aviso repetido vira ruído |
@@ -269,6 +270,7 @@ Somente consultas **realmente feitas** constam aqui.
 | Texto pela câmera: palavras coladas **não** são separadas por espaço medido | Medido na página de teste: o espaço entre palavras justificadas varia demais e a regra estragava mais do que consertava. Em troca, corretor ortográfico no idioma do livro |
 | Corretor com ligação própria ao Android, uma sessão por idioma, que confere também o texto vindo da foto | O do Flutter abre uma sessão só, no idioma das configurações: num celular em português, um trecho em francês ficava sem correção ou inteiro sublinhado. E só conferia o que era digitado, justo o contrário do que o texto de uma foto pede |
 | Sugestões do corretor na barra de copiar e colar, ao lado da palavra; sem sugestão, nada aparece | Visto no emulador: a caixa padrão do Flutter cobria a palavra que se quer corrigir, e o "Excluir" dela não fazia nada quando o teclado não estava naquela palavra |
+| O rascunho de uma nota se guarda dois segundos depois da última letra, além de quando o app sai da frente | Um celular que apaga não avisa o app. Apagar o texto todo e sair descarta o rascunho |
 | Avisos de revisão só 7 dias à frente; com o bloqueio ligado, nem eles nem o lembrete diário mostram título de livro | O aviso aparece na tela bloqueada |
 
 ### Organização
@@ -300,6 +302,7 @@ Somente consultas **realmente feitas** constam aqui.
 | A cor tirada da capa escurece até o texto branco se ler | Uma capa amarela dava um cabeçalho em que o nome do autor sumia |
 | No "Preto total", o cabeçalho é quase preto | Uma faixa azul acesa desmentia o nome |
 | Nos chips, a quantidade vem em tom mais leve que o nome e é dita por extenso | "Sala 23" parecia uma sala de número 23 |
+| O contorno que o Android desenha em volta do que está em foco fica desligado | Com um teclado físico, o foco é o app inteiro, e ele ganhava uma moldura verde |
 | As estrelas aceitam arrastar o dedo, só gravam ao soltar e são um controle de ajustar para o leitor de tela | Antes, tocar nelas para rolar a página mudava a nota, e quem usa o TalkBack não conseguia avaliar |
 
 ### Conferência
