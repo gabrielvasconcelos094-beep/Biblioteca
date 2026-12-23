@@ -269,7 +269,7 @@ ThemeData buildTheme([AppPalette? palette, bool serifTitles = true]) {
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: p.dark ? p.text : const Color(0xFF2B2B2B),
-      contentTextStyle: TextStyle(color: p.dark ? p.background : Colors.white),
+      contentTextStyle: textTheme.bodyMedium!.copyWith(color: p.dark ? p.background : Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     filledButtonTheme: FilledButtonThemeData(

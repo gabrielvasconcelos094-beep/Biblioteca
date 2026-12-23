@@ -204,17 +204,8 @@ class AddBookFlow extends ChangeNotifier {
     }
 
     // 2) cache (payload bruto por provedor, reparseado com as regras atuais)
-    final cached = await repo.freshCache(isbn);
+    final cachedMerged = await _fromCache(isbn);
     if (gen != _generation) return;
-    final fromCache = <ProviderFound>[];
-    for (final e in cached.entries) {
-      final p = providersById[e.key];
-      if (p == null) continue;
-      final r = p.parse(isbn, e.value);
-      if (r is ProviderFound) fromCache.add(r);
-    }
-    final cachedMerged =
-        mergeMetadata(isbn, fromCache, priority: orchestrator.priorityFor(isbn));
     if (cachedMerged != null && cachedMerged.isComplete) {
       _emit(AddBookState(
         phase: AddPhase.result,
@@ -236,6 +227,47 @@ class AddBookFlow extends ChangeNotifier {
     ));
     _lookup(isbn, gen, known: known, cached: cachedMerged != null);
   }
+
+  Future<BookMetadata?> _fromCache(Isbn13 isbn) async {
+    final cached = await repo.freshCache(isbn);
+    return mergeMetadata(
+      isbn,
+      [
+        for (final e in cached.entries)
+          if (providersById[e.key]?.parse(isbn, e.value) case final ProviderFound r) r,
+      ],
+      priority: orchestrator.priorityFor(isbn),
+    );
+  }
+
+  Future<LookupSnapshot> _ask(Isbn13 isbn) async {
+    final last = await orchestrator.lookup(isbn).last;
+    for (final r in last.results.whereType<ProviderFound>()) {
+      await repo.putCache(isbn, r.providerId, r.rawPayload);
+    }
+    return last;
+  }
+
+  /// Consulta sem mexer na folha de cadastro: o que já se sabe, depois as fontes.
+  /// Usada pela leitura em série e pela importação.
+  Future<({BookMetadata? metadata, LookupFailure? failure})> find(Isbn13 isbn) async {
+    final known = await _fromCache(isbn);
+    if (known != null && known.isComplete) return (metadata: known, failure: null);
+    try {
+      final last = await _ask(isbn);
+      final m = last.metadata ?? known;
+      return (metadata: m, failure: m == null ? _failureOf(last.status) : null);
+    } on Object {
+      return (metadata: known, failure: known == null ? LookupFailure.network : null);
+    }
+  }
+
+  static LookupFailure _failureOf(LookupStatus s) => switch (s) {
+        LookupStatus.notFound => LookupFailure.notFound,
+        LookupStatus.failedRateLimited => LookupFailure.rateLimited,
+        LookupStatus.inconclusive => LookupFailure.inconclusive,
+        _ => LookupFailure.network,
+      };
 
   /// Última resposta da consulta em andamento (para quem salva sem esperar).
   Completer<LookupSnapshot>? _ending;
@@ -264,12 +296,7 @@ class AddBookFlow extends ChangeNotifier {
       } else if (snap.done) {
         // 4) falha → o usuário decide (tentar de novo, procurar pelo título,
         // salvar só com ISBN, digitar); enquanto isso o app tenta sozinho.
-        final failure = switch (snap.status) {
-          LookupStatus.notFound => LookupFailure.notFound,
-          LookupStatus.failedRateLimited => LookupFailure.rateLimited,
-          LookupStatus.inconclusive => LookupFailure.inconclusive,
-          _ => LookupFailure.network,
-        };
+        final failure = _failureOf(snap.status);
         final wait = failure == LookupFailure.notFound || _retries >= autoRetry.length ? null : autoRetry[_retries];
         if (wait != null) {
           _retries++;
@@ -423,10 +450,7 @@ class AddBookFlow extends ChangeNotifier {
         await repo.removePending(p.isbn13);
         continue;
       }
-      final last = await orchestrator.lookup(isbn).last;
-      for (final r in last.results.whereType<ProviderFound>()) {
-        await repo.putCache(isbn, r.providerId, r.rawPayload);
-      }
+      final last = await _ask(isbn);
       final m = last.metadata;
       if (m == null) {
         await repo.bumpPending(p.isbn13, last.status.name);
@@ -447,19 +471,10 @@ class AddBookFlow extends ChangeNotifier {
   /// (se não houver capa no cache) nova consulta aos provedores → derivadas do ISBN.
   Future<List<String>> editionCoverUrls(Isbn13 isbn) async {
     if (_state.isbn == isbn && _state.metadata != null) return coverCandidates(isbn, _state.metadata);
-    final cached = await repo.freshCache(isbn);
-    final fromCache = <ProviderFound>[
-      for (final e in cached.entries)
-        if (providersById[e.key]?.parse(isbn, e.value) case final ProviderFound r) r,
-    ];
-    var m = mergeMetadata(isbn, fromCache, priority: orchestrator.priorityFor(isbn));
+    var m = await _fromCache(isbn);
     if (m == null || m.allCoverUrls.isEmpty) {
       try {
-        final last = await orchestrator.lookup(isbn).last;
-        for (final r in last.results.whereType<ProviderFound>()) {
-          await repo.putCache(isbn, r.providerId, r.rawPayload);
-        }
-        m = last.metadata ?? m;
+        m = (await _ask(isbn)).metadata ?? m;
       } on Object {/* sem rede: fica com o que há */}
     }
     return coverCandidates(isbn, m);

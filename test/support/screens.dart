@@ -9,8 +9,10 @@ import 'package:biblioteca/data/book_repository.dart';
 import 'package:biblioteca/data/cover_color.dart';
 import 'package:biblioteca/data/cover_store.dart';
 import 'package:biblioteca/data/library_store.dart';
+import 'package:biblioteca/features/add_book/add_book_flow.dart';
 import 'package:biblioteca/services/backup.dart';
 import 'package:biblioteca/services/notifications.dart';
+import 'package:book_lookup/book_lookup.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -18,12 +20,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
+import 'fake_camera.dart';
 import 'sample_library.dart';
 import 'visual.dart';
 
 bool get visual => Platform.environment['VISUAL'] == '1';
+
+/// Fonte que nunca responde.
+class _Offline implements BookMetadataProvider {
+  const _Offline();
+  @override
+  String get id => 'offline';
+  @override
+  Future<ProviderResult> lookup(Isbn13 isbn) async => const ProviderNetworkError('offline', 'sem rede');
+  @override
+  ProviderResult parse(Isbn13 isbn, String body) => const ProviderNotFound('offline');
+}
 
 class Screens {
   final AppDatabase db;
@@ -31,9 +46,14 @@ class Screens {
   final CoverStore covers;
   final Directory dir;
   final Map<String, int> ids;
-  Screens._(this.db, this.store, this.covers, this.dir, this.ids);
 
-  static Future<Screens> open(WidgetTester t, {bool sample = true, Size size = const Size(1080, 2400), double ratio = 2.75}) async {
+  /// Fontes de dados: sem rede, a não ser que o teste ponha outras.
+  final AddBookFlow flow;
+  final FakeCamera camera;
+  Screens._(this.db, this.store, this.covers, this.dir, this.ids, this.flow, this.camera);
+
+  static Future<Screens> open(WidgetTester t,
+      {bool sample = true, List<BookMetadataProvider> sources = const [_Offline()], Size size = const Size(1080, 2400), double ratio = 2.75}) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = ratio;
     addTearDown(t.view.reset);
@@ -47,9 +67,15 @@ class Screens {
       final ids = sample ? await fillSampleLibrary(db, store, covers: visual ? dir : null) : <String, int>{};
       await store.start();
       if (visual) await CoverColorWorker(store, covers).run();
-      return Screens._(db, store, covers, dir, ids);
+      final flow = AddBookFlow(
+          repo: BookRepository(db),
+          orchestrator: LookupOrchestrator(sources, priority: [for (final p in sources) p.id]),
+          covers: covers,
+          autoRetry: const []);
+      return Screens._(db, store, covers, dir, ids, flow, FakeCamera.install());
     }))!;
     addTearDown(() async {
+      s.flow.dispose();
       s.store.dispose();
       await s.db.close();
       s.dir.deleteSync(recursive: true);
@@ -63,6 +89,7 @@ class Screens {
           Provider<BookRepository>.value(value: BookRepository(db)),
           Provider<CoverStore>.value(value: covers),
           ChangeNotifierProvider<LibraryStore>.value(value: store),
+          ChangeNotifierProvider<AddBookFlow>.value(value: flow),
           Provider<BackupService>.value(value: BackupService(db, covers)),
           Provider<NotificationService>.value(value: NotificationService()),
         ],

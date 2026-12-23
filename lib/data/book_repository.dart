@@ -45,6 +45,25 @@ final class BookDraft {
     this.seriesName,
     this.seriesIndex,
   });
+
+  /// O que uma busca trouxe, com o ISBN do exemplar que a pessoa tem na mão.
+  factory BookDraft.fromResult(BookSearchResult r, {String? isbn13, String? languageCode}) => BookDraft(
+        isbn13: isbn13,
+        title: r.title,
+        subtitle: r.subtitle,
+        authors: r.authors,
+        publisher: r.publisher,
+        publishedYear: r.year,
+        pageCount: r.pageCount,
+        languageCode: r.languageCode ?? languageCode,
+        description: r.description,
+        status: r.extra?.isComplete ?? false ? MetadataStatus.complete : MetadataStatus.partial,
+        originalLanguage: r.extra?.originalLanguage,
+        translators: r.extra?.translators ?? const [],
+        format: r.extra?.format,
+        seriesName: r.extra?.seriesName,
+        seriesIndex: r.extra?.seriesIndex,
+      );
 }
 
 class BookRepository {

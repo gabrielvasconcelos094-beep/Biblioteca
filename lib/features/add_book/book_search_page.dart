@@ -7,7 +7,6 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
-import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/cover_store.dart';
 import '../../data/library_store.dart';
@@ -401,18 +400,7 @@ class _NoIsbnSheetState extends State<_NoIsbnSheet> {
     final r = widget.result;
     final repo = context.read<BookRepository>();
     final covers = context.read<CoverStore>();
-    final id = await repo.insert(BookDraft(
-      isbn13: null,
-      title: r.title,
-      subtitle: r.subtitle,
-      authors: r.authors,
-      publisher: r.publisher,
-      publishedYear: r.year,
-      pageCount: r.pageCount,
-      languageCode: r.languageCode,
-      description: r.description,
-      status: MetadataStatus.partial,
-    ));
+    final id = await repo.insert(BookDraft.fromResult(r));
     if (_cover != null) await repo.setCover(id, await covers.save(id, _cover!));
     if (widget.wishlist && mounted) await context.read<LibraryStore>().setStatus(id, BookStatus.wishlist);
     if (mounted) Navigator.pop(context, id);

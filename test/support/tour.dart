@@ -1,4 +1,6 @@
 // Todas as telas, abertas sobre a biblioteca de exemplo.
+import 'dart:convert';
+
 import 'package:biblioteca/features/achievements/medals_page.dart';
 import 'package:biblioteca/features/books/book_edit_page.dart';
 import 'package:biblioteca/features/books/calendar_page.dart';
@@ -17,6 +19,7 @@ import 'package:biblioteca/features/settings/settings_page.dart';
 import 'package:biblioteca/features/timer/reading_timer_page.dart';
 import 'package:biblioteca/features/books/book_detail_page.dart';
 import 'package:biblioteca/features/books/book_list_page.dart';
+import 'package:biblioteca/features/scanner/shelf_scan_page.dart';
 import 'package:biblioteca/features/shell/main_shell.dart';
 import 'package:biblioteca/features/shelves/locator_page.dart';
 import 'package:biblioteca/features/shelves/shelf_page.dart';
@@ -50,7 +53,31 @@ class TourScreen {
   }
 }
 
+/// Uma prateleira lida pela metade: livros novos, um da biblioteca, um sem dados.
+Future<void> _scanDraft(Screens s) async {
+  final shelf = s.store.snap.shelves.first.id;
+  await s.store.putSetting(
+    'scan.draft.$shelf',
+    jsonEncode([
+      {'isbn': '9788535914849', 'data': {'title': 'Grande Sertão: Veredas', 'authors': ['João Guimarães Rosa'], 'pages': 560, 'lang': 'pt', 'covers': <String>[]}},
+      {'isbn': '9782070360024', 'data': {'title': 'La Chute', 'authors': ['Albert Camus'], 'pages': 152, 'covers': <String>[]}, 'read': true},
+      {'id': s.ids['Dom Casmurro']},
+      {'isbn': '9783518188279'},
+      {'data': {'title': 'Poemas da família', 'authors': <String>[], 'covers': <String>[]}},
+    ]),
+  );
+  await s.store.reload();
+}
+
 final tourScreens = <TourScreen>[
+  TourScreen('leitura_em_serie', (s) => ShelfScanPage(shelfId: s.store.snap.shelves.first.id), before: _scanDraft, then: (t, s) async {
+    await t.tap(find.text('Conferir'));
+    await s.settle(t, 6);
+    await s.shot(t, 'leitura_em_serie_conferir');
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -500));
+    await s.settle(t, 3);
+    await s.shot(t, 'leitura_em_serie_conferir_2');
+  }),
   TourScreen('inicio', (_) => const MainShell(), scroll: [760, 760]),
   TourScreen('livro_lendo', (s) => BookDetailPage(bookId: s.ids['Crime e Castigo']!), scroll: [700, 700]),
   TourScreen('livro_lido', (s) => BookDetailPage(bookId: s.ids['Dom Casmurro']!), scroll: [700]),

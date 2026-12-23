@@ -300,7 +300,11 @@ class _PickNext extends StatelessWidget {
             OverflowBar(spacing: 8, overflowSpacing: 4, children: [
               FilledButton(
                 onPressed: () => store.setStatus(books.first.id, BookStatus.reading),
-                child: Text('Começar ${books.first.title}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                child: Text(
+                    // Sem dados ainda, o título é só o código.
+                    books.first.metadataStatus == MetadataStatus.pending.name ? 'Começar este livro' : 'Começar ${books.first.title}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
               ),
               TextButton(onPressed: () => _open(context, const RandomDrawPage()), child: const Text('Sortear')),
             ]),

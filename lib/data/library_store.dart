@@ -225,6 +225,8 @@ class LibraryStore extends ChangeNotifier {
   /// para que desfazer devolva o livro com a capa.
   Future<Undo> deleteBook(int id) => undoable(id, () => db.transaction(() async {
         await removeLocation(id); // fecha o espaço na prateleira
+        final isbn = (await (db.select(db.books)..where((x) => x.id.equals(id))).getSingleOrNull())?.isbn13;
+        if (isbn != null) await (db.delete(db.pendingLookups)..where((x) => x.isbn13.equals(isbn))).go();
         await (db.delete(db.books)..where((x) => x.id.equals(id))).go();
       }));
 

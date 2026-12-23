@@ -13,6 +13,8 @@ import '../../domain/snapshot.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_picker.dart';
 import '../books/loan_sheet.dart';
+import '../scanner/shelf_scan.dart';
+import '../scanner/shelf_scan_page.dart';
 import 'shelf_picker.dart';
 import 'shelves_page.dart' show CodePlate, shelfNote;
 import 'spines.dart';
@@ -62,6 +64,13 @@ class ShelfPage extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
             child: Wrap(spacing: 8, runSpacing: 4, children: [
+              ActionChip(
+                  avatar: const Icon(Icons.qr_code_scanner, size: 18),
+                  label: Text(switch (ShelfScan.pendingIn(store, shelfId)) {
+                    0 => 'Ler com a câmera',
+                    final n => 'Continuar a leitura ($n)',
+                  }),
+                  onPressed: () => scanShelf(context, shelfId: shelfId)),
               ActionChip(
                   avatar: const Icon(Icons.add, size: 18), label: const Text('Pôr livros'), onPressed: () => putBooksOn(context, shelfId)),
               if (books.length > 1)

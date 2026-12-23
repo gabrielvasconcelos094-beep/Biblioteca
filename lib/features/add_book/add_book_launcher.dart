@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:isbn_core/isbn_core.dart';
+import 'package:provider/provider.dart';
 
+import '../../core/text.dart';
 import '../../core/theme.dart';
+import '../../data/library_store.dart';
 import '../books/book_edit_page.dart';
 import '../scanner/scanner_page.dart';
+import '../scanner/shelf_scan.dart';
+import '../scanner/shelf_scan_page.dart';
 import 'add_book_sheet.dart';
 import 'book_search_page.dart';
 import 'manual_isbn_dialog.dart';
@@ -13,11 +18,15 @@ import 'manual_isbn_dialog.dart';
 Future<void> showAddBookMenu(BuildContext context, {bool wishlist = false}) {
   return showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     builder: (ctx) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const SizedBox(height: 12),
+      child: ListView(shrinkWrap: true, children: [
+        const SizedBox(height: 16),
         Text(wishlist ? 'Adicionar à lista de desejos' : 'Adicionar um livro',
-            style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            textAlign: TextAlign.center,
+            style: ctx.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: ctx.pal.text))),
+        const SizedBox(height: 4),
         ListTile(
           leading: Icon(Icons.travel_explore, color: ctx.pal.primary),
           title: const Text('Buscar por título ou autor'),
@@ -36,6 +45,19 @@ Future<void> showAddBookMenu(BuildContext context, {bool wishlist = false}) {
             scanAndAdd(context, wishlist: wishlist);
           },
         ),
+        if (!wishlist)
+          ListTile(
+            leading: Icon(Icons.shelves, color: ctx.pal.primary),
+            title: const Text('Ler uma prateleira inteira'),
+            subtitle: Text(switch (ShelfScan.pendingIn(ctx.read<LibraryStore>(), null)) {
+              0 => 'Um código atrás do outro, na ordem da estante',
+              final n => 'Continuar: ${plural(n, 'livro lido', 'livros lidos')} por guardar',
+            }),
+            onTap: () {
+              Navigator.pop(ctx);
+              scanShelf(context);
+            },
+          ),
         ListTile(
           leading: Icon(Icons.keyboard, color: ctx.pal.primary),
           title: const Text('Digitar o ISBN'),

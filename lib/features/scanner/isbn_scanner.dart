@@ -286,6 +286,9 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
     if (!_controller.value.isRunning) await _start();
   }
 
+  /// Aviso passageiro sob a moldura.
+  void say(String text) => _flash(text, d: const Duration(seconds: 4));
+
   /// Abre a digitação do ISBN e trata o número como se tivesse sido lido.
   Future<void> typeIsbn() async {
     if (_busy) return;
