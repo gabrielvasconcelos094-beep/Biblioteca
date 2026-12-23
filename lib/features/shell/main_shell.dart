@@ -68,7 +68,14 @@ class _MainShellState extends State<MainShell> {
     final store = context.read<LibraryStore>();
     if (!store.loaded) return;
     final target = _actions!.take()!;
-    final nav = Navigator.of(context)..popUntil((r) => r.isFirst);
+    final nav = Navigator.of(context);
+    Route<dynamic>? top;
+    nav.popUntil((r) {
+      top = r;
+      return true;
+    });
+    if (target == 'scan' && top?.settings.name == kScanRoute) return; // o leitor já está na tela
+    nav.popUntil((r) => r.isFirst);
     void open(Widget page) => nav.push(MaterialPageRoute<void>(builder: (_) => page));
     switch (target) {
       case 'scan':

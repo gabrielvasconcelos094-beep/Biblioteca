@@ -83,9 +83,12 @@ Future<void> showAddBookMenu(BuildContext context, {bool wishlist = false}) {
   );
 }
 
+/// O nome da rota do leitor: um atalho não abre outro por cima.
+const kScanRoute = 'scan';
+
 Future<void> scanAndAdd(BuildContext context, {bool wishlist = false}) async {
-  final r = await Navigator.of(context)
-      .push<AddOutcome>(MaterialPageRoute(builder: (_) => ScannerPage(addAs: wishlist ? AddAs.wishlist : AddAs.shelf)));
+  final r = await Navigator.of(context).push<AddOutcome>(MaterialPageRoute(
+      settings: const RouteSettings(name: kScanRoute), builder: (_) => ScannerPage(addAs: wishlist ? AddAs.wishlist : AddAs.shelf)));
   if (r != null && context.mounted) await followOutcome(context, r);
 }
 

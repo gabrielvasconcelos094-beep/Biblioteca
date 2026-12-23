@@ -1,7 +1,10 @@
 // O leitor de ponta a ponta com uma câmera de mentira: do quadro lido ao livro
 // na biblioteca, pelos mesmos caminhos do plugin.
+import 'dart:async';
+
 import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/domain/shelf_label.dart';
+import 'package:biblioteca/features/scanner/scan_box.dart';
 import 'package:biblioteca/features/scanner/scanner_page.dart';
 import 'package:biblioteca/features/scanner/shelf_scan.dart';
 import 'package:biblioteca/features/scanner/shelf_scan_page.dart';
@@ -82,6 +85,37 @@ void main() {
     // O próximo abre na hora.
     await see(t, s, '9780140328721');
     expect(find.text('Livro Dois'), findsWidgets);
+    await s.close(t);
+  });
+
+  testWidgets('um leitor que se fecha passa a câmera ao seguinte', (t) async {
+    final s = await open(t, const ScannerPage());
+    expect(s.camera.running, isTrue);
+    // O atalho do ícone fecha o que está aberto e abre o leitor na mesma hora.
+    final nav = t.state<NavigatorState>(find.byType(Navigator).first)..popUntil((r) => r.isFirst);
+    unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => const ScannerPage())));
+    await s.settle(t, 8);
+    expect(find.byType(ScannerPage), findsOneWidget);
+    expect(find.text('Não foi possível abrir a câmera'), findsNothing);
+    expect(s.camera.running, isTrue);
+    await see(t, s, '9788535914849');
+    expect(find.text('Livro Um'), findsWidgets);
+    await s.close(t);
+  });
+
+  testWidgets('câmera que não abre: o aviso fica legível e dá para tentar de novo', (t) async {
+    final s = await Screens.open(t);
+    s.camera.failure = MobileScannerErrorCode.genericError;
+    await s.show(t, const ScannerPage());
+    expect(find.text('Não foi possível abrir a câmera'), findsOneWidget);
+    expect(find.byType(ScanBox), findsNothing, reason: 'a moldura não cobre o aviso');
+    expect(find.byType(Slider), findsNothing);
+    expect(find.text('Digitar ISBN'), findsOneWidget);
+    s.camera.failure = null;
+    await t.tap(find.text('Tentar de novo'));
+    await s.settle(t, 4);
+    expect(s.camera.running, isTrue);
+    expect(find.byType(ScanBox), findsOneWidget);
     await s.close(t);
   });
 

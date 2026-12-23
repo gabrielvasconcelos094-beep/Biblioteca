@@ -109,6 +109,10 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
   bool _busy = false; // a tela está tratando um código: ignorar leituras
   DateTime? _greenUntil;
   bool _hint = false;
+  bool _broken = false; // a câmera não abriu: some tudo o que é de mirar
+  bool _waiting = false; // a câmera ainda é de outro leitor
+  int _turn = 0;
+  Timer? _turnTimer;
   bool _toldStill = false; // já avisou que o livro na frente foi lido
   ScanBoxState _boxState = ScanBoxState.searching;
   String? _message;
@@ -138,6 +142,23 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
   /// A dica "não consegui ler" conta a partir da câmera ABERTA: o tempo no
   /// pedido de permissão ou iniciando não é falha de leitura.
   void _onCameraState() {
+    if (_controller.value.isStarting) return;
+    final error = _controller.value.error?.errorCode;
+    // Um leitor que acabou de fechar ainda segura a câmera: espera a vez.
+    _waiting = _turn < 20 &&
+        (error == MobileScannerErrorCode.controllerAlreadyInitialized || error == MobileScannerErrorCode.controllerInitializing);
+    if (_waiting) {
+      _turn++;
+      _turnTimer?.cancel();
+      _turnTimer = Timer(const Duration(milliseconds: 150), _start);
+    }
+    final broken = error != null && !_waiting;
+    if (broken != _broken) {
+      _broken = broken;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    }
     final running = _controller.value.isRunning;
     if (running == _wasRunning) return;
     _wasRunning = running;
@@ -153,6 +174,7 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _tickTimer?.cancel();
     _clearTimer?.cancel();
+    _turnTimer?.cancel();
     _controller.removeListener(_onCameraState);
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     unawaited(_controller.dispose());
@@ -160,6 +182,8 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
   }
 
   Future<void> _start() async {
+    // Quem já saiu da tela não reabre a câmera: ela pode ser do próximo leitor.
+    if (!mounted || !(ModalRoute.of(context)?.isActive ?? true)) return;
     if (_starting || _controller.value.isRunning || _controller.value.isStarting) return;
     _starting = true;
     _startedAt = DateTime.now();
@@ -390,14 +414,20 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
             tapToFocus: true,
             onDetect: _onDetect,
             placeholderBuilder: (_) => const _Loading(),
-            errorBuilder: (_, error) => _CameraError(
-              error: error,
-              onRetry: _start,
-              onManual: typeIsbn,
-            ),
+            errorBuilder: (_, error) => _waiting
+                ? const _Loading()
+                : _CameraError(
+                    error: error,
+                    onRetry: () {
+                      _turn = 0;
+                      return _start();
+                    },
+                  ),
           ),
-          ScanScrim(hole: window),
-          Positioned.fromRect(rect: window, child: ScanBox(state: _boxState)),
+          if (!_broken) ...[
+            ScanScrim(hole: window),
+            Positioned.fromRect(rect: window, child: ScanBox(state: _boxState)),
+          ],
           if (DiagnosticLog.showScannerHud)
           Positioned(
             left: 12,
@@ -422,7 +452,7 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
             right: 0,
             child: _TopBar(title: widget.title, controller: _controller, onClose: widget.onClose ?? () => Navigator.of(context).maybePop()),
           ),
-          Positioned(
+          if (!_broken || _message != null) Positioned(
             left: 24,
             right: 24,
             top: window.bottom + 18,
@@ -436,7 +466,7 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
               top: false,
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 // Ligado ao zoom real: o automático também move o controle.
-                Padding(
+                if (!_broken) Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: ValueListenableBuilder<MobileScannerState>(
                   valueListenable: _controller,
@@ -597,8 +627,7 @@ class _StatusText extends StatelessWidget {
 class _CameraError extends StatelessWidget {
   final MobileScannerException error;
   final Future<void> Function() onRetry;
-  final Future<void> Function() onManual;
-  const _CameraError({required this.error, required this.onRetry, required this.onManual});
+  const _CameraError({required this.error, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -616,19 +645,20 @@ class _CameraError extends StatelessWidget {
             ? 'Você ainda pode cadastrar digitando o ISBN.'
             : 'A câmera pode estar em uso por outro app. Feche-o e tente de novo.\n'
                 '(${error.errorCode.name})';
+    // Escuro como o resto do leitor: os botões de baixo continuam valendo.
     return ColoredBox(
-      color: Theme.of(context).scaffoldBackgroundColor,
+      color: const Color(0xFF1C1A18),
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(28),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.no_photography, size: 56, color: Theme.of(context).colorScheme.primary),
+            const Icon(Icons.no_photography, size: 56, color: Colors.white54),
             const SizedBox(height: 16),
             Text(title,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                style: context.display(const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white))),
             const SizedBox(height: 10),
-            Text(body, textAlign: TextAlign.center),
+            Text(body, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, height: 1.4)),
             const SizedBox(height: 22),
             if (denied)
               FilledButton(
@@ -637,10 +667,12 @@ class _CameraError extends StatelessWidget {
               ),
             if (!unsupported) ...[
               const SizedBox(height: 8),
-              OutlinedButton(onPressed: onRetry, child: const Text('Tentar de novo')),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
+                onPressed: onRetry,
+                child: const Text('Tentar de novo'),
+              ),
             ],
-            const SizedBox(height: 8),
-            TextButton(onPressed: onManual, child: const Text('Digitar ISBN')),
           ]),
         ),
       ),

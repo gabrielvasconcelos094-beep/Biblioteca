@@ -7,12 +7,49 @@ import 'stats.dart';
 ///
 /// Chaves: `goal_yearly_<tipo>_<ano>` — tipos `books`, `pages`, `hours`,
 /// `lang` ("pt:5"), `motto`, `set_at` (ISO), `list` (ids dos livros escolhidos,
-/// em ordem: "45,12,78") e `congrats` (comemoração já feita).
+/// em ordem: "45,12,78"), `days` (dias da semana de leitura: "1,2,3", 1 é
+/// segunda) e `congrats` (comemoração já feita).
 /// A chave antiga `goal_yearly_books` (sem ano) vale só para o ano corrente e é
 /// migrada para `goal_yearly_books_<ano>` na abertura do app.
 const kLegacyGoalKey = 'goal_yearly_books';
 
 String goalKey(String kind, int year) => 'goal_yearly_${kind}_$year';
+
+/// Os dias da semana em que se lê (1 é segunda). Vazio = todos.
+class ReadingDays {
+  final Set<int> week;
+  const ReadingDays([this.week = const {}]);
+
+  bool get everyDay => week.isEmpty || week.length == 7;
+  int get perWeek => everyDay ? 7 : week.length;
+  bool on(DateTime d) => everyDay || week.contains(d.weekday);
+
+  /// Quantos dias de leitura há de [a] até a véspera de [b].
+  int count(DateTime a, DateTime b) {
+    final n = daysBetween(a, b);
+    if (n <= 0) return 0;
+    if (everyDay) return n;
+    var out = n ~/ 7 * week.length;
+    for (var i = 0; i < n % 7; i++) {
+      if (on(addDays(a, i))) out++;
+    }
+    return out;
+  }
+
+  /// O dia de leitura de número [n] a partir de [from] (0 é o primeiro).
+  DateTime nth(DateTime from, int n) {
+    if (everyDay) return addDays(from, n);
+    var d = addDays(from, n ~/ week.length * 7);
+    while (!on(d)) {
+      d = addDays(d, 1);
+    }
+    for (var left = n % week.length; left > 0;) {
+      d = addDays(d, 1);
+      if (on(d)) left--;
+    }
+    return d;
+  }
+}
 
 class YearGoal {
   final int year;
@@ -27,6 +64,9 @@ class YearGoal {
   /// Livros escolhidos para a meta, na ordem de leitura.
   final List<int> bookIds;
 
+  /// Dias da semana em que se pretende ler.
+  final ReadingDays days;
+
   const YearGoal({
     required this.year,
     required this.books,
@@ -37,6 +77,7 @@ class YearGoal {
     this.motto,
     this.setAt,
     this.bookIds = const [],
+    this.days = const ReadingDays(),
   });
 
   YearGoal copyWith({int? books, List<int>? bookIds, DateTime? setAt}) => YearGoal(
@@ -49,6 +90,7 @@ class YearGoal {
     motto: motto,
     setAt: setAt ?? this.setAt,
     bookIds: bookIds ?? this.bookIds,
+    days: days,
   );
 
   /// Valores para gravar; `null` = remover a chave.
@@ -60,11 +102,12 @@ class YearGoal {
     goalKey('motto', year): (motto ?? '').trim().isEmpty ? null : motto!.trim(),
     goalKey('set_at', year): setAt?.toIso8601String(),
     goalKey('list', year): bookIds.isEmpty ? null : bookIds.join(','),
+    goalKey('days', year): days.everyDay ? null : (days.week.toList()..sort()).join(','),
   };
 
   /// Todas as chaves de um ano (para remover a meta).
   static List<String> keysOf(int year) => [
-    for (final k in ['books', 'pages', 'hours', 'lang', 'motto', 'set_at', 'list', 'congrats']) goalKey(k, year),
+    for (final k in ['books', 'pages', 'hours', 'lang', 'motto', 'set_at', 'list', 'days', 'congrats']) goalKey(k, year),
   ];
 }
 
@@ -92,6 +135,10 @@ YearGoal? readGoal(Map<String, String> st, int year, {DateTime? now}) {
     motto: st[goalKey('motto', year)],
     setAt: DateTime.tryParse(st[goalKey('set_at', year)] ?? ''),
     bookIds: parseIdList(st[goalKey('list', year)]),
+    days: ReadingDays({
+      for (final d in parseIdList(st[goalKey('days', year)]))
+        if (d <= 7) d,
+    }),
   );
 }
 
@@ -228,12 +275,15 @@ class PacePlan {
   final int avgPages;
   final int days;
   final int pagesPerHour;
-  const PacePlan(this.goal, this.avgPages, this.days, this.pagesPerHour);
+
+  /// Dias em que se lê (sem os de descanso).
+  final int readingDays;
+  const PacePlan(this.goal, this.avgPages, this.days, this.pagesPerHour, [int? readingDays]) : readingDays = readingDays ?? days;
 
   double get booksPerMonth => goal / 12;
   double get daysPerBook => days / goal;
   int get totalPages => goal * avgPages;
-  int get pagesPerDay => (totalPages / days).ceil();
+  int get pagesPerDay => (totalPages / math.max(1, readingDays)).ceil();
   int get minutesPerDay => (pagesPerDay / pagesPerHour * 60).ceil();
   int get totalHours => (totalPages / pagesPerHour).ceil();
 
@@ -263,11 +313,12 @@ int averagePages(Snapshot s) {
   return (ps.reduce((a, b) => a + b) / ps.length).round();
 }
 
-PacePlan planFor(Snapshot s, int goal, int year, int pagesPerHour) => PacePlan(
+PacePlan planFor(Snapshot s, int goal, int year, int pagesPerHour, [ReadingDays days = const ReadingDays()]) => PacePlan(
   math.max(goal, 1),
   averagePages(s),
   daysBetween(DateTime(year), DateTime(year + 1)),
   pagesPerHour <= 0 ? 40 : pagesPerHour,
+  days.count(DateTime(year), DateTime(year + 1)),
 );
 
 /// Ano cuja meta o app deve convidar a definir agora: em dezembro, o ano

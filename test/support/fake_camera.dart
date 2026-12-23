@@ -46,6 +46,8 @@ class FakeCamera extends MobileScannerPlatform {
   @override
   Future<MobileScannerViewAttributes> start(StartOptions startOptions) async {
     if (failure case final f?) throw MobileScannerException(errorCode: f);
+    // Como no plugin: enquanto um leitor a segura, outro não abre a câmera.
+    if (running) throw const MobileScannerException(errorCode: MobileScannerErrorCode.controllerAlreadyInitialized);
     starts++;
     running = true;
     scheduleMicrotask(() => _zoom.add(zoom));

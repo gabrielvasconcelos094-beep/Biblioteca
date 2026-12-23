@@ -21,7 +21,11 @@ import 'stats.dart';
 ///   na data de conclusão, mas não em "páginas de hoje"; o que já tinha sido
 ///   lido antes de o livro entrar no app é ponto de partida, não progresso;
 /// - **vagas livres** são preenchidas por livros concluídos fora da lista; o que
-///   passar das vagas é bônus.
+///   passar das vagas é bônus;
+/// - **dias** são os de leitura: quem não lê aos domingos não acumula atraso no
+///   domingo;
+/// - **prazos**: os originais ([PlanEntry.dueBy]) repartem o ano na ordem da
+///   lista; os vivos ([PlanEntry.until]) repartem o que falta, a partir de hoje.
 
 enum EntryState { done, reading, upcoming, gaveUp }
 
@@ -40,9 +44,13 @@ class PlanEntry {
   final EntryState state;
   final DateTime? finishedAt;
 
-  /// Prazo sugerido (ordem da lista, páginas proporcionais ao ano).
+  /// Prazo original (ordem da lista, páginas proporcionais ao ano).
   DateTime startBy;
   DateTime dueBy;
+
+  /// De quando a quando ler, contando de hoje, para o ano fechar em dia.
+  /// Nulos se o livro já acabou ou o ano também.
+  DateTime? from, until;
 
   PlanEntry({
     required this.book,
@@ -77,6 +85,9 @@ class MonthPlan {
   const MonthPlan(this.month, this.planned, this.done);
 }
 
+/// Livro concluído fora da lista que ocupou uma vaga.
+typedef SlotBook = ({BookRow book, int pages, DateTime at});
+
 class YearPlan {
   final int year;
   final YearGoal goal;
@@ -89,7 +100,7 @@ class YearPlan {
   /// Vagas livres (meta maior que a lista) e quantas já foram preenchidas por
   /// livros concluídos fora da lista.
   final int freeSlots;
-  final int filledSlots;
+  final List<SlotBook> filled;
   final int bonusBooks;
   final int slotPages; // páginas das vagas (preenchidas + estimadas)
   final int slotRead; // lidas nas vagas
@@ -109,7 +120,7 @@ class YearPlan {
     required this.avgPages,
     required this.pagesPerHour,
     required this.freeSlots,
-    required this.filledSlots,
+    required this.filled,
     required this.bonusBooks,
     required this.slotPages,
     required this.slotRead,
@@ -122,7 +133,12 @@ class YearPlan {
   });
 
   DateTime get end => DateTime(year + 1);
-  int get planDays => math.max(1, daysBetween(start, end));
+  ReadingDays get days => goal.days;
+  int get filledSlots => filled.length;
+  int get emptySlots => freeSlots - filled.length;
+
+  /// Dias de leitura do plano inteiro.
+  int get planDays => math.max(1, days.count(start, end));
   bool get started => !now.isBefore(start);
   bool get over => !now.isBefore(end);
 
@@ -134,8 +150,14 @@ class YearPlan {
   int get abandoned => entries.where((e) => e.state == EntryState.gaveUp).length;
   bool get finished => remainingPages == 0 && booksDone >= goal.books;
 
-  /// Dias que faltam, contando hoje.
-  int get daysLeft => !started ? planDays : (over ? 0 : daysBetween(now, end));
+  /// Dias de leitura que faltam, contando hoje.
+  int get daysLeft => !started ? planDays : (over ? 0 : days.count(now, end));
+
+  /// Hoje é dia de descanso no plano.
+  bool get restToday => started && !over && !days.on(now);
+
+  /// O próximo dia em que o plano espera leitura: hoje, se ainda falta.
+  DateTime get nextDay => !started ? days.nth(start, 0) : days.nth(todayLeft > 0 ? dayOf(now) : addDays(now, 1), 0);
 
   /// Ritmo planejado (páginas por dia, do começo ao fim).
   double get plannedPerDay => totalPages / planDays;
@@ -144,16 +166,16 @@ class YearPlan {
   int get neededPerDay {
     if (!started) return plannedPerDay.ceil();
     if (daysLeft <= 0) return 0;
-    return ((remainingPages + pagesToday) / daysLeft).ceil();
+    return ((remainingPages + (restToday ? 0 : pagesToday)) / daysLeft).ceil();
   }
 
   int get minutesPerDay => (neededPerDay / pagesPerHour * 60).ceil();
-  int get todayLeft => math.max(0, neededPerDay - pagesToday);
+  int get todayLeft => restToday ? 0 : math.max(0, neededPerDay - pagesToday);
 
   /// Páginas que "deveriam" estar lidas no começo de hoje (linha reta).
   double get expectedPages {
     if (!started) return 0;
-    final d = math.min(planDays, daysBetween(start, now));
+    final d = math.min(planDays, days.count(start, now));
     return totalPages * d / planDays;
   }
 
@@ -167,19 +189,71 @@ class YearPlan {
   double get pace => paceDays <= 0 ? 0 : pagesLast / paceDays;
 
   /// Previsão de término no ritmo real (`null` = sem ritmo ou já terminou).
-  DateTime? get projectedFinish {
-    if (remainingPages == 0 || pace <= 0 || !started) return null;
-    return addDays(now, (remainingPages / pace).ceil());
+  DateTime? get projectedFinish => started ? finishAt(pace) : null;
+
+  /// Quando o plano termina lendo [perDay] páginas por dia de leitura.
+  DateTime? finishAt(num perDay) => remainingPages == 0 || perDay <= 0 ? null : days.nth(nextDay, (remainingPages / perDay).ceil() - 1);
+
+  /// Os livros da lista que faltam, na ordem em que vale lê-los: os começados
+  /// primeiro.
+  List<PlanEntry> get queue => [
+    for (final st in [EntryState.reading, EntryState.upcoming])
+      for (final e in entries)
+        if (e.state == st) e,
+  ];
+
+  /// Quantos livros o ano fecha lendo [perDay] páginas por dia de leitura.
+  int booksBy(num perDay) {
+    var pages = perDay * days.count(nextDay, end);
+    var n = booksDone;
+    for (final e in queue) {
+      if (pages < e.remaining) return n;
+      pages -= e.remaining;
+      n++;
+    }
+    if (emptySlots > 0) {
+      final rest = slotPages - slotRead;
+      if (pages < rest) return n + math.max(0, emptySlots - ((rest - pages) / avgPages).ceil());
+      pages -= rest;
+      n += emptySlots;
+    }
+    return n + pages ~/ avgPages;
+  }
+
+  /// Os livros da lista que não cabem no ano lendo [perDay] páginas por dia.
+  List<PlanEntry> leftOver(num perDay) {
+    var pages = perDay * days.count(nextDay, end);
+    final q = queue;
+    for (var i = 0; i < q.length; i++) {
+      if (pages < q[i].remaining) return q.sublist(i);
+      pages -= q[i].remaining;
+    }
+    return const [];
+  }
+
+  /// No ritmo de hoje, o ano acaba antes do plano.
+  bool get short => started && !over && remainingPages > 0 && !(projectedFinish?.isBefore(end) ?? false);
+
+  /// Reparte o que falta entre os livros, de hoje a 31 de dezembro.
+  void _reschedule() {
+    final rest = remainingPages, from = nextDay, n = days.count(from, end);
+    if (rest <= 0 || n <= 0) return;
+    var cum = 0;
+    for (final e in queue) {
+      e.from = days.nth(from, math.min(n - 1, n * cum ~/ rest));
+      cum += e.remaining;
+      e.until = days.nth(from, math.max(0, (n * cum / rest).ceil() - 1));
+    }
   }
 
   /// Quanto ler por dia para recuperar o atraso em [days] dias (`null` se em dia).
-  int? catchUpPerDay([int days = 14]) {
+  int? catchUpPerDay([int span = 14]) {
     if (!started || aheadPages >= 0 || daysLeft <= 0) return null;
-    final d = math.min(days, daysLeft);
+    final d = math.max(1, days.count(now, addDays(now, math.min(span, daysBetween(now, end)))));
     return (plannedPerDay + (-aheadPages) / d).ceil();
   }
 
-  int get catchUpDays => math.min(14, daysLeft);
+  int get catchUpDays => math.min(14, daysBetween(now, end));
 
   /// Atrasado em relação à linha do plano (então o "necessário por dia" só
   /// fecha o ano em 31/12 — não recupera o atraso).
@@ -297,16 +371,17 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
     }
   }
   offDone.sort((a, c) => a.$2.finishedAt!.compareTo(c.$2.finishedAt!));
-  final filled = math.min(slots, offDone.length);
+  final filled = <SlotBook>[];
   var slotPages = 0, slotRead = 0;
-  for (final (_, r) in offDone.take(filled)) {
+  for (final (b, r) in offDone.take(slots)) {
     final ev = s.eventsOf(r).where((e) => !e.at.isBefore(start) && e.at.isBefore(end)).toList();
     final p = ev.fold<int>(0, (a, e) => a + e.pages);
     allEvents.addAll(ev);
     slotPages += p;
     slotRead += p;
+    filled.add((book: b, pages: p, at: r.finishedAt!));
   }
-  final empty = slots - filled;
+  final empty = slots - filled.length;
   if (empty > 0) {
     slotPages += empty * avg;
     var partial = 0;
@@ -320,13 +395,15 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
 
   // Prazos: a lista em ordem, cada livro com fatia proporcional às páginas.
   final total = entries.fold<int>(0, (a, e) => a + e.planPages) + slotPages;
-  final days = math.max(1, daysBetween(start, end));
+  final days = goal.days;
+  final span = math.max(1, days.count(start, end));
   var cum = 0;
-  DateTime at(int c) => total <= 0 ? end : addDays(start, (days * c / total).round());
+  int at(int c) => total <= 0 ? span : (span * c / total).round();
+  DateTime lastDay(int c) => days.nth(start, math.max(0, at(c) - 1));
   for (final e in entries) {
-    e.startBy = at(cum);
+    e.startBy = days.nth(start, at(cum));
     cum += e.planPages;
-    e.dueBy = addDays(at(cum), -1);
+    e.dueBy = lastDay(cum);
   }
 
   // Meses: livros com prazo no mês × concluídos no mês.
@@ -337,7 +414,7 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
   ];
   for (var i = 0; i < empty; i++) {
     cum += perSlot;
-    final d = addDays(at(cum), -1);
+    final d = lastDay(cum);
     dueMonths.add(d.year == year ? d.month : 12);
   }
   final months = [
@@ -347,7 +424,7 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
   // Ritmo real: últimos 30 dias (desde o início do plano, se mais recente).
   final monthAgo = addDays(today, -29);
   final last = now.isBefore(start) || monthAgo.isBefore(start) ? start : monthAgo;
-  final paceDays = now.isBefore(start) ? 0 : daysBetween(last, tomorrow);
+  final paceDays = now.isBefore(start) ? 0 : days.count(last, tomorrow);
   // Sem dia exato só entra no ritmo se com certeza foi lido dentro do período.
   final paceEvents = [for (final e in allEvents) if (e.surelySince(last)) e];
 
@@ -367,7 +444,7 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
     }
   }
 
-  return YearPlan._(
+  final plan = YearPlan._(
     year: year,
     goal: goal,
     now: now,
@@ -376,8 +453,8 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
     avgPages: avg,
     pagesPerHour: pagesPerHour <= 0 ? 40 : pagesPerHour,
     freeSlots: slots,
-    filledSlots: filled,
-    bonusBooks: math.max(0, offDone.length - filled),
+    filled: filled,
+    bonusBooks: math.max(0, offDone.length - filled.length),
     slotPages: slotPages,
     slotRead: slotRead,
     booksDone: booksDoneInYear(s, year),
@@ -387,6 +464,8 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
     cumulative: cumulative,
     months: months,
   );
+  plan._reschedule();
+  return plan;
 }
 
 /// Livros que fazem sentido escolher para o plano de [year]: não lidos, quero
@@ -424,7 +503,7 @@ class SelectionSummary {
   const SelectionSummary(this.books, this.pages, this.estimated, this.perDay, this.hours, this.vsLastYear);
 }
 
-SelectionSummary summarizeSelection(Snapshot s, List<int> ids, int goalBooks, int year, int pagesPerHour) {
+SelectionSummary summarizeSelection(Snapshot s, List<int> ids, int goalBooks, int year, int pagesPerHour, [ReadingDays when = const ReadingDays()]) {
   final avg = averagePages(s);
   var pages = 0, est = 0;
   for (final id in ids) {
@@ -437,7 +516,7 @@ SelectionSummary summarizeSelection(Snapshot s, List<int> ids, int goalBooks, in
     pages += math.max(0, p - already);
   }
   pages += math.max(0, goalBooks - ids.length) * avg;
-  final days = daysBetween(DateTime(year), DateTime(year + 1));
+  final days = math.max(1, when.count(DateTime(year), DateTime(year + 1)));
   final prev = totals(s, DateRange.year(year - 1)).pages;
   return SelectionSummary(
     ids.length,
