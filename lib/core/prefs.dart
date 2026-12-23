@@ -170,6 +170,15 @@ class Fmt {
     return '${s}s';
   }
 
+  /// Tempo em palavras, sem minutos quando já passa de dez horas: "45 min",
+  /// "3 h 20", "111 h".
+  static String span(int seconds) {
+    final m = (seconds / 60).round();
+    if (m < 60) return '$m min';
+    if (m >= 600) return '${(m / 60).round()} h';
+    return m % 60 == 0 ? '${m ~/ 60} h' : '${m ~/ 60} h ${(m % 60).toString().padLeft(2, '0')}';
+  }
+
   static String clock(int seconds) {
     final h = seconds ~/ 3600, m = (seconds % 3600) ~/ 60, s = seconds % 60;
     String t(int v) => v.toString().padLeft(2, '0');

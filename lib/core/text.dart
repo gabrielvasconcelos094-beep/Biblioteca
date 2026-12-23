@@ -43,3 +43,6 @@ String sortTitle(String title, String? language) {
 
 /// "1 livro", "3 livros".
 String plural(int n, String one, String many) => '$n ${n == 1 ? one : many}';
+
+/// Só a primeira letra maiúscula, sem mexer no resto.
+String toSentence(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);

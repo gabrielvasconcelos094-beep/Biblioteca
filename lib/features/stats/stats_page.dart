@@ -1,367 +1,261 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/languages.dart';
-import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
-import 'charts.dart';
+import '../books/rewind_page.dart';
+import 'stats_collection.dart';
+import 'stats_languages.dart';
+import 'stats_reading.dart';
 
-enum Period { year, month, all }
+enum PeriodKind { month, year, all }
 
-/// Estatísticas tradicionais + por idioma, com filtro de período.
+/// O trecho do tempo que as estatísticas mostram.
+class Period {
+  final PeriodKind kind;
+  final int year, month;
+  const Period.year(this.year)
+      : kind = PeriodKind.year,
+        month = 1;
+  const Period.month(this.year, this.month) : kind = PeriodKind.month;
+  const Period.all()
+      : kind = PeriodKind.all,
+        year = 0,
+        month = 1;
+
+  DateRange get range => switch (kind) {
+        PeriodKind.month => DateRange.month(year, month),
+        PeriodKind.year => DateRange.year(year),
+        PeriodKind.all => const DateRange.all(),
+      };
+
+  String get label => switch (kind) {
+        PeriodKind.month => toBeginningOfSentenceCase(DateFormat("MMMM 'de' y", 'pt_BR').format(DateTime(year, month))),
+        PeriodKind.year => '$year',
+        PeriodKind.all => 'Todos os anos',
+      };
+
+  Period? step(int by) => switch (kind) {
+        PeriodKind.year => Period.year(year + by),
+        PeriodKind.month => Period.month(DateTime(year, month + by).year, DateTime(year, month + by).month),
+        PeriodKind.all => null,
+      };
+}
+
+enum _Section { reading, languages, collection }
+
+/// Aba Números: o que se leu, em que idiomas e o que há na biblioteca.
 class StatsPage extends StatefulWidget {
   /// Aberta como aba do app (sem botão de voltar).
   final bool inShell;
-  const StatsPage({super.key, this.inShell = false});
+  final DateTime? now;
+  const StatsPage({super.key, this.inShell = false, this.now});
   @override
   State<StatsPage> createState() => _StatsPageState();
 }
 
 class _StatsPageState extends State<StatsPage> {
-  Period _period = Period.year;
-  int _year = DateTime.now().year;
-  int _month = DateTime.now().month;
-
-  DateRange get _range => switch (_period) {
-        Period.year => DateRange.year(_year),
-        Period.month => DateRange.month(_year, _month),
-        Period.all => const DateRange.all(),
-      };
+  _Section _section = _Section.reading;
+  late DateTime _now = widget.now ?? DateTime.now();
+  late Period _period = Period.year(_now.year);
 
   @override
   Widget build(BuildContext context) {
-    final store = context.watch<LibraryStore>();
-    final s = store.snap;
-    final years = {...activityYears(s), DateTime.now().year}.toList()..sort((a, b) => b.compareTo(a));
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Estatísticas'),
-          bottom: TabBar(
-            labelColor: Theme.of(context).appBarTheme.foregroundColor,
-            unselectedLabelColor: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: .7),
-            indicatorColor: BibliotecaColors.secondary,
-            tabs: const [Tab(text: 'Geral'), Tab(text: 'Por idioma')],
-          ),
+    _now = widget.now ?? DateTime.now();
+    final s = context.watch<LibraryStore>().snap;
+    final p = context.pal;
+    final years = {...activityYears(s), _now.year}.toList()..sort((a, b) => b.compareTo(a));
+
+    final controls = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SegmentedButton<_Section>(
+          showSelectedIcon: false,
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          segments: const [
+            ButtonSegment(value: _Section.reading, label: _Fit('Leitura')),
+            ButtonSegment(value: _Section.languages, label: _Fit('Idiomas')),
+            ButtonSegment(value: _Section.collection, label: _Fit('Acervo')),
+          ],
+          selected: {_section},
+          onSelectionChanged: (v) => setState(() => _section = v.first),
         ),
-        body: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Row(children: [
-              SegmentedButton<Period>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: Period.month, label: Text('Mês')),
-                  ButtonSegment(value: Period.year, label: Text('Ano')),
-                  ButtonSegment(value: Period.all, label: Text('Tudo')),
-                ],
-                selected: {_period},
-                onSelectionChanged: (v) => setState(() => _period = v.first),
+        if (_section != _Section.collection)
+          _PeriodBar(period: _period, years: years, now: _now, onChanged: (v) => setState(() => _period = v)),
+      ]),
+    );
+
+    final body = CustomScrollView(slivers: [
+      if (widget.inShell)
+        SliverToBoxAdapter(
+          child: CurvedHeader(title: 'Números', subtitle: 'O que você leu, em que idiomas e o que tem', actions: [
+            IconButton(
+              tooltip: 'Retrospectiva',
+              icon: const Icon(Icons.auto_awesome_outlined),
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => RewindPage(year: _period.kind == PeriodKind.all ? _now.year : _period.year))),
+            ),
+          ]),
+        ),
+      PinnedHeaderSliver(child: ColoredBox(color: p.background, child: controls)),
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, MediaQuery.paddingOf(context).bottom + 28),
+        sliver: SliverList.list(children: [
+          ...switch (_section) {
+            _Section.reading => readingSection(context, _period, _now),
+            _Section.languages => [LanguagesSection(period: _period, now: _now)],
+            _Section.collection => collectionSection(context, _now),
+          },
+        ]),
+      ),
+    ]);
+
+    if (!widget.inShell) return Scaffold(appBar: AppBar(title: const Text('Números')), body: body);
+    return Column(children: [
+      ColoredBox(color: p.primary, child: SizedBox(height: MediaQuery.paddingOf(context).top, width: double.infinity)),
+      Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: body)),
+    ]);
+  }
+}
+
+class _Fit extends StatelessWidget {
+  final String text;
+  const _Fit(this.text);
+  @override
+  Widget build(BuildContext context) => FittedBox(fit: BoxFit.scaleDown, child: Text(text));
+}
+
+class _PeriodBar extends StatelessWidget {
+  final Period period;
+  final List<int> years;
+  final DateTime now;
+  final ValueChanged<Period> onChanged;
+  const _PeriodBar({required this.period, required this.years, required this.now, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final back = period.step(-1), next = period.step(1);
+    final canBack = back != null && back.year >= years.last;
+    final canNext = next != null && !next.range.start!.isAfter(now);
+    return Row(children: [
+      IconButton(tooltip: 'Período anterior', onPressed: canBack ? () => onChanged(back) : null, icon: const Icon(Icons.chevron_left)),
+      Expanded(
+        child: TextButton(
+          onPressed: () async {
+            final v = await showModalBottomSheet<Period>(
+              context: context,
+              showDragHandle: true,
+              isScrollControlled: true,
+              builder: (_) => _PeriodSheet(period: period, years: years, now: now),
+            );
+            if (v != null) onChanged(v);
+          },
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(
+              child: Text(period.label, style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
+            ),
+            Icon(Icons.expand_more, color: p.muted),
+          ]),
+        ),
+      ),
+      IconButton(tooltip: 'Próximo período', onPressed: canNext ? () => onChanged(next) : null, icon: const Icon(Icons.chevron_right)),
+    ]);
+  }
+}
+
+class _PeriodSheet extends StatefulWidget {
+  final Period period;
+  final List<int> years;
+  final DateTime now;
+  const _PeriodSheet({required this.period, required this.years, required this.now});
+  @override
+  State<_PeriodSheet> createState() => _PeriodSheetState();
+}
+
+class _PeriodSheetState extends State<_PeriodSheet> {
+  late int _year = widget.period.kind == PeriodKind.all ? widget.now.year : widget.period.year;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final now = widget.now;
+    Widget label(String t) =>
+        Padding(padding: const EdgeInsets.fromLTRB(0, 14, 0, 8), child: Text(t, style: TextStyle(color: p.muted, fontSize: 13)));
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Escolha o período', style: context.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: p.text))),
+          label('Ano'),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final y in widget.years)
+              ChoiceChip(label: Text('$y'), selected: y == _year, showCheckmark: false, onSelected: (_) => setState(() => _year = y)),
+          ]),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: () => Navigator.pop(context, Period.year(_year)), child: Text('Ver $_year inteiro')),
+          label('Um mês de $_year'),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (var m = 1; m <= 12; m++)
+              ActionChip(
+                label: Text(toBeginningOfSentenceCase(DateFormat.MMMM('pt_BR').format(DateTime(_year, m)))),
+                onPressed: DateTime(_year, m).isAfter(now) ? null : () => Navigator.pop(context, Period.month(_year, m)),
               ),
-              const SizedBox(width: 8),
-              if (_period != Period.all)
-                DropdownButton<int>(
-                  value: _year,
-                  underline: const SizedBox.shrink(),
-                  items: [for (final y in years) DropdownMenuItem(value: y, child: Text('$y'))],
-                  onChanged: (v) => setState(() => _year = v ?? _year),
-                ),
-              if (_period == Period.month)
-                DropdownButton<int>(
-                  value: _month,
-                  underline: const SizedBox.shrink(),
-                  items: [for (var m = 1; m <= 12; m++) DropdownMenuItem(value: m, child: Text(Fmt.of(store).monthShort(m)))],
-                  onChanged: (v) => setState(() => _month = v ?? _month),
-                ),
-            ]),
-          ),
-          Expanded(
-            child: TabBarView(children: [
-              _GeneralTab(range: _range, year: _year, period: _period),
-              _LanguageTab(range: _range, year: _year, period: _period),
-            ]),
-          ),
+          ]),
+          const SizedBox(height: 14),
+          OutlinedButton(onPressed: () => Navigator.pop(context, const Period.all()), child: const Text('Ver todos os anos')),
         ]),
       ),
     );
   }
 }
 
-Widget statTile(BuildContext context, String value, String label, IconData icon) => Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Card(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-          child: Column(children: [
-            Icon(icon, color: context.pal.primary),
-            const SizedBox(height: 4),
-            Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            Text(label, style: TextStyle(fontSize: 11, color: context.pal.muted)),
-          ]),
-        ),
-      ),
-      ),
-    );
-
-class _GeneralTab extends StatelessWidget {
-  final DateRange range;
-  final int year;
-  final Period period;
-  const _GeneralTab({required this.range, required this.year, required this.period});
-
+/// Cartão de uma pergunta: título, resposta em uma frase e o gráfico.
+class StatCard extends StatelessWidget {
+  final String title;
+  final String? says;
+  final Widget? child;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  const StatCard({super.key, required this.title, this.says, this.child, this.trailing, this.onTap});
   @override
   Widget build(BuildContext context) {
-    final store = context.watch<LibraryStore>();
-    final fmt = Fmt.of(store);
-    final s = store.snap;
-    final t = totals(s, range);
-    final perMonth = [for (var m = 1; m <= 12; m++) totals(s, DateRange.month(year, m))];
-    final st = streak(s, DateTime.now());
-    final rated = s.books.where((b) => b.rating != null && s.statusOf(b) == BookStatus.done).toList();
-    final avg = rated.isEmpty ? null : rated.fold<double>(0, (a, b) => a + b.rating!) / rated.length;
-    final brackets = booksByPageBracket(s);
-    final ratings = booksByRating(s);
-    final spent = s.books.where((b) => b.acquisition == 'purchased' && b.price != null).fold<double>(0, (a, b) => a + b.price!);
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
-      Row(children: [
-        statTile(context, '${t.books}', 'livros lidos', Icons.check_circle_outline),
-        statTile(context, '${t.pages}', 'páginas', Icons.menu_book),
-        statTile(context, t.seconds == 0 ? '0h' : Fmt.duration(t.seconds), 'tempo lendo', Icons.timer_outlined),
-      ]),
-      const SizedBox(height: 8),
-      Row(children: [
-        statTile(context, '${st.current}', 'dias seguidos', Icons.local_fire_department),
-        statTile(context, '${st.best}', 'melhor sequência', Icons.emoji_events_outlined),
-        statTile(context, avg == null ? '—' : avg.toStringAsFixed(1).replaceAll('.', ','), 'nota média', Icons.star_outline),
-      ]),
-      const SectionTitle('Livros concluídos por mês'),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: SimpleBars(values: [for (final m in perMonth) m.books.toDouble()], labels: [for (var m = 1; m <= 12; m++) fmt.monthShort(m).substring(0, 1).toUpperCase()]),
-        ),
-      ),
-      SectionTitle('Horas de leitura por mês ($year)'),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: SimpleBars(
-            values: [for (final m in perMonth) m.hours],
-            labels: [for (var m = 1; m <= 12; m++) fmt.monthShort(m).substring(0, 1).toUpperCase()],
-            color: context.pal.primaryLight,
-            format: (v) => v.toStringAsFixed(1).replaceAll('.', ','),
-          ),
-        ),
-      ),
-      const SectionTitle('Livros lidos por tamanho'),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: SimpleBars(values: [for (final v in brackets.values) v.toDouble()], labels: brackets.keys.toList(), height: 110),
-        ),
-      ),
-      const SectionTitle('Livros por nota'),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: SimpleBars(
-            values: [for (var i = 1; i <= 10; i++) (ratings[i / 2] ?? 0).toDouble()],
-            labels: [for (var i = 1; i <= 10; i++) (i / 2).toString().replaceAll('.0', '')],
-            height: 90,
-            color: BibliotecaColors.secondary,
-          ),
-        ),
-      ),
-      if (spent > 0) ...[
-        const SectionTitle('Compras'),
-        Card(child: ListTile(leading: const Icon(Icons.shopping_bag_outlined), title: Text('R\$ ${spent.toStringAsFixed(2).replaceAll('.', ',')} em livros comprados'))),
-      ],
-    ]);
-  }
-}
-
-enum _Metric { books, pages, hours }
-
-class _LanguageTab extends StatefulWidget {
-  final DateRange range;
-  final int year;
-  final Period period;
-  const _LanguageTab({required this.range, required this.year, required this.period});
-  @override
-  State<_LanguageTab> createState() => _LanguageTabState();
-}
-
-class _LanguageTabState extends State<_LanguageTab> {
-  _Metric _metric = _Metric.books;
-  String? _a;
-  String? _b;
-  bool _cmpInit = false;
-
-  double _v(Metrics m) => switch (_metric) {
-        _Metric.books => m.books.toDouble(),
-        _Metric.pages => m.pages.toDouble(),
-        _Metric.hours => m.hours,
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    final store = context.watch<LibraryStore>();
-    final s = store.snap;
-    final fmt = Fmt.of(store);
-    final stats = languageStats(s, widget.range);
-    if (stats.isEmpty) {
-      return const EmptyState(
-          icon: Icons.translate,
-          text: 'Sem leituras neste período.\nConclua livros ou registre sessões para ver livros, páginas e horas por idioma.');
-    }
-    final totalBooks = stats.fold<int>(0, (a, e) => a + e.m.books);
-    final totalPages = stats.fold<int>(0, (a, e) => a + e.m.pages);
-    final totalSecs = stats.fold<int>(0, (a, e) => a + e.m.seconds);
-    String pct(num v, num t) => t == 0 ? '—' : '${(v / t * 100).toStringAsFixed(0)}%';
-    final monthly = monthlyByLanguage(s, widget.year);
-    final yearly = yearlyByLanguage(s);
-    final yearKeys = yearly.keys.toList()..sort();
-    final codes = stats.map((e) => e.code).toList();
-    if (!_cmpInit) {
-      _a = codes.isNotEmpty ? codes[0] : null;
-      _b = codes.length > 1 ? codes[1] : null;
-      _cmpInit = true;
-    }
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Participação de cada idioma', style: TextStyle(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            ShareBar(parts: [for (final e in stats) (languageColor(e.code, dark: context.pal.dark), e.m.books.toDouble() + (totalBooks == 0 ? e.m.hours : 0))]),
-            const SizedBox(height: 10),
-            Table(
-              columnWidths: const {0: FlexColumnWidth(2.2), 1: FlexColumnWidth(), 2: FlexColumnWidth(), 3: FlexColumnWidth(1.2), 4: FlexColumnWidth(0.8)},
-              children: [
-                TableRow(children: [
-                  for (final h in ['Idioma', 'Livros', 'Págs.', 'Horas', '%'])
-                    Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(h, style: TextStyle(fontSize: 11, color: context.pal.muted, fontWeight: FontWeight.w700))),
-                ]),
-                for (final e in stats)
-                  TableRow(children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 5),
-                      child: Row(children: [
-                        Container(width: 10, height: 10, decoration: BoxDecoration(color: languageColor(e.code, dark: context.pal.dark), shape: BoxShape.circle)),
-                        const SizedBox(width: 6),
-                        Expanded(child: Text(languageLabel(e.code), overflow: TextOverflow.ellipsis)),
-                      ]),
-                    ),
-                    Text('${e.m.books}'),
-                    Text('${e.m.pages}'),
-                    Text(e.m.hours.toStringAsFixed(1).replaceAll('.', ',')),
-                    Text(pct(e.m.books, totalBooks)),
-                  ]),
-                TableRow(children: [
-                  const Padding(padding: EdgeInsets.only(top: 6), child: Text('Total', style: TextStyle(fontWeight: FontWeight.w800))),
-                  Padding(padding: const EdgeInsets.only(top: 6), child: Text('$totalBooks', style: const TextStyle(fontWeight: FontWeight.w800))),
-                  Padding(padding: const EdgeInsets.only(top: 6), child: Text('$totalPages', style: const TextStyle(fontWeight: FontWeight.w800))),
-                  Padding(padding: const EdgeInsets.only(top: 6), child: Text((totalSecs / 3600).toStringAsFixed(1).replaceAll('.', ','), style: const TextStyle(fontWeight: FontWeight.w800))),
-                  const SizedBox.shrink(),
-                ]),
-              ],
-            ),
-          ]),
-        ),
-      ),
-      const SizedBox(height: 10),
-      SegmentedButton<_Metric>(
-        showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(value: _Metric.books, label: Text('Livros')),
-          ButtonSegment(value: _Metric.pages, label: Text('Páginas')),
-          ButtonSegment(value: _Metric.hours, label: Text('Horas')),
-        ],
-        selected: {_metric},
-        onSelectionChanged: (v) => setState(() => _metric = v.first),
-      ),
-      SectionTitle('Distribuição mensal — ${widget.year}'),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: StackedBars(
-            labels: [for (var m = 1; m <= 12; m++) fmt.monthShort(m).substring(0, 1).toUpperCase()],
-            columns: [for (var m = 1; m <= 12; m++) {for (final e in monthly[m]!.entries) e.key: _v(e.value)}],
-          ),
-        ),
-      ),
-      const SectionTitle('Evolução por ano'),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: StackedBars(
-            labels: [for (final y in yearKeys) '$y'],
-            columns: [for (final y in yearKeys) {for (final e in yearly[y]!.entries) e.key: _v(e.value)}],
-          ),
-        ),
-      ),
-      const SizedBox(height: 8),
-      Wrap(spacing: 12, runSpacing: 4, children: [
-        for (final e in stats)
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 10, height: 10, decoration: BoxDecoration(color: languageColor(e.code, dark: context.pal.dark), shape: BoxShape.circle)),
-            const SizedBox(width: 4),
-            Text(languageLabel(e.code), style: const TextStyle(fontSize: 12)),
-          ]),
-      ]),
-      if (codes.length > 1) ...[
-        const SectionTitle('Comparar dois idiomas'),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(children: [
-              Row(children: [
-                Expanded(child: _langPicker(codes, _a, (v) => setState(() => _a = v))),
-                const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Text('×')),
-                Expanded(child: _langPicker(codes, _b, (v) => setState(() => _b = v))),
-              ]),
-              const SizedBox(height: 10),
-              _cmpRow('Livros', stats, (m) => m.books.toDouble(), 0),
-              _cmpRow('Páginas', stats, (m) => m.pages.toDouble(), 0),
-              _cmpRow('Horas', stats, (m) => m.hours, 1),
-            ]),
-          ),
-        ),
-      ],
-    ]);
-  }
-
-  Widget _langPicker(List<String?> codes, String? value, ValueChanged<String?> on) => DropdownButton<String?>(
-        isExpanded: true,
-        value: codes.contains(value) ? value : null,
-        items: [for (final c in codes) DropdownMenuItem(value: c, child: Text(languageLabel(c), overflow: TextOverflow.ellipsis))],
-        onChanged: on,
-      );
-
-  Widget _cmpRow(String label, List<LangStat> stats, double Function(Metrics) f, int dec) {
-    double of(String? c) => stats.where((e) => e.code == c).map((e) => f(e.m)).fold(0.0, (a, b) => a + b);
-    final a = of(_a), b = of(_b);
-    final diff = a - b;
-    String fmt(double v) => v.toStringAsFixed(dec).replaceAll('.', ',');
+    final p = context.pal;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(children: [
-        Expanded(child: Text(fmt(a), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, color: context.pal.text))),
-        Expanded(
-          child: Column(children: [
-            Text(label, style: TextStyle(fontSize: 11, color: context.pal.muted)),
-            Text(diff == 0 ? 'empate' : '${diff > 0 ? '+' : '−'}${fmt(diff.abs())}', style: const TextStyle(fontSize: 11)),
+      padding: const EdgeInsets.only(top: 14),
+      child: SoftCard(
+        onTap: onTap,
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text(title, style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text)))),
+            ?trailing,
           ]),
-        ),
-        Expanded(child: Text(fmt(b), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, color: context.pal.text))),
-      ]),
+          if (says != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(says!, style: TextStyle(color: p.muted, height: 1.35))),
+          if (child != null) ...[const SizedBox(height: 14), child!],
+        ]),
+      ),
     );
   }
 }
+
+/// "Ver" ao lado do título, sem empurrar o texto para baixo.
+class SeeButton extends StatelessWidget {
+  final VoidCallback onPressed;
+  final String label;
+  const SeeButton(this.onPressed, {super.key, this.label = 'Ver'});
+  @override
+  Widget build(BuildContext context) => TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(minimumSize: const Size(52, 34), padding: const EdgeInsets.symmetric(horizontal: 10), visualDensity: VisualDensity.compact, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+        child: Text(label),
+      );
+}
+
+/// Livro já lido alguma vez no período?
+bool readIn(Snapshot s, int bookId, DateRange r) =>
+    s.readsOf(bookId).any((x) => x.status == 'done' && x.finishedAt != null && r.contains(x.finishedAt!));

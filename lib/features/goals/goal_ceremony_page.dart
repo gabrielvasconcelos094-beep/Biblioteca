@@ -1,15 +1,12 @@
-import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
+import '../../core/poster.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
@@ -139,26 +136,8 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
     _go(5);
   }
 
-  Future<void> _share() async {
-    try {
-      final boundary = _ticketKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-      if (boundary == null) return;
-      final image = await boundary.toImage(pixelRatio: 3);
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (data == null) return;
-      final dir = await getTemporaryDirectory();
-      final f = File('${dir.path}/meta-de-leitura-${widget.year}.png');
-      await f.writeAsBytes(data.buffer.asUint8List());
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(f.path, mimeType: 'image/png')],
-          text: 'Minha meta de leitura para ${widget.year}: $_books livros.',
-        ),
-      );
-    } on Exception catch (e) {
-      if (mounted) toast(context, 'Não foi possível compartilhar: $e');
-    }
-  }
+  Future<void> _share() =>
+      sharePoster(context, _ticketKey, 'meta-de-leitura-${widget.year}', text: 'Minha meta de leitura para ${widget.year}: $_books livros.');
 
   @override
   Widget build(BuildContext context) {

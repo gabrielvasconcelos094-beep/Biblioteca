@@ -295,4 +295,3 @@ Future<void> showShelfBook(BuildContext context, int bookId) => showModalBottomS
     );
 
 /// Primeira letra maiúscula.
-String toSentence(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);

@@ -25,7 +25,9 @@ class LibraryView extends StatefulWidget {
   final Widget? header;
   final bool autofocusSearch;
   final Widget? empty;
-  const LibraryView({super.key, this.filter = const BookFilter(), this.header, this.autofocusSearch = false, this.empty});
+  final Map<Facet, Set<String>> picked;
+  const LibraryView(
+      {super.key, this.filter = const BookFilter(), this.header, this.autofocusSearch = false, this.empty, this.picked = const {}});
   @override
   State<LibraryView> createState() => _LibraryViewState();
 }
@@ -33,7 +35,7 @@ class LibraryView extends StatefulWidget {
 class _LibraryViewState extends State<LibraryView> {
   final _q = TextEditingController();
   final _scroll = ScrollController();
-  final Map<Facet, Set<String>> _picked = {};
+  late final Map<Facet, Set<String>> _picked = {for (final e in widget.picked.entries) e.key: {...e.value}};
   final Set<int> _sel = {};
 
   /// Série abre na ordem dela; mudar a ordem ali não muda a da biblioteca.

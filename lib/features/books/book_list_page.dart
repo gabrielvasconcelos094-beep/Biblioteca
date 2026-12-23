@@ -16,12 +16,15 @@ class BookListPage extends StatelessWidget {
   final BookFilter filter;
   final String title;
   final bool autofocusSearch;
-  const BookListPage({super.key, required this.filter, required this.title, this.autofocusSearch = false});
+
+  /// Filtros já marcados ao abrir (dá para tirar).
+  final Map<Facet, Set<String>> picked;
+  const BookListPage({super.key, required this.filter, required this.title, this.autofocusSearch = false, this.picked = const {}});
 
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(title)),
-        body: LibraryView(filter: filter, autofocusSearch: autofocusSearch),
+        body: LibraryView(filter: filter, autofocusSearch: autofocusSearch, picked: picked),
       );
 }
 

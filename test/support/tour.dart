@@ -21,6 +21,7 @@ import 'package:biblioteca/features/shell/main_shell.dart';
 import 'package:biblioteca/features/shelves/locator_page.dart';
 import 'package:biblioteca/features/shelves/shelf_page.dart';
 import 'package:biblioteca/features/shelves/shelves_page.dart';
+import 'package:biblioteca/features/stats/language_page.dart';
 import 'package:biblioteca/features/stats/stats_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,10 +84,56 @@ final tourScreens = <TourScreen>[
     await s.settle(t);
     await s.shot(t, 'localizador_achado');
   }),
-  TourScreen('estatisticas', (_) => const StatsPage(), scroll: [700, 700]),
+  TourScreen('estatisticas', (_) => const StatsPage(), scroll: [800, 800, 800]),
+  TourScreen('estatisticas_mes', (_) => const StatsPage(), then: (t, s) async {
+    await t.tap(find.text('${DateTime.now().year}').first);
+    await s.settle(t);
+    await s.shot(t, 'estatisticas_periodo');
+    final m = find.widgetWithText(ActionChip, 'Dezembro');
+    await t.ensureVisible(m);
+    await s.settle(t, 2);
+    await t.tap(m);
+    await s.settle(t);
+    await s.shot(t, 'estatisticas_mes');
+  }),
+  TourScreen('estatisticas_todos', (_) => const StatsPage(), then: (t, s) async {
+    await t.tap(find.text('${DateTime.now().year}').first);
+    await s.settle(t);
+    final all = find.text('Ver todos os anos');
+    await t.ensureVisible(all);
+    await s.settle(t, 2);
+    await t.tap(all);
+    await s.settle(t);
+    await s.shot(t, 'estatisticas_todos');
+  }),
+  TourScreen('idiomas', (_) => const StatsPage(), before: (s) async {}, then: (t, s) async {
+    await t.tap(find.text('Idiomas'));
+    await s.settle(t);
+    await s.shot(t, 'idiomas');
+    for (var i = 2; i <= 3; i++) {
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -800));
+      await s.settle(t, 3);
+      await s.shot(t, 'idiomas_$i');
+    }
+  }),
+  TourScreen('idioma_frances', (_) => const LanguagePage(code: 'fr'), scroll: [700]),
+  TourScreen('acervo', (_) => const StatsPage(), then: (t, s) async {
+    await t.tap(find.text('Acervo'));
+    await s.settle(t);
+    await s.shot(t, 'acervo');
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -800));
+    await s.settle(t, 3);
+    await s.shot(t, 'acervo_2');
+  }),
   TourScreen('calendario', (_) => const CalendarPage(), scroll: [600]),
   TourScreen('metas', (_) => const GoalsPage(), scroll: [700]),
-  TourScreen('retrospectiva', (_) => RewindPage(year: DateTime.now().year), scroll: [700]),
+  TourScreen('retrospectiva', (_) => RewindPage(year: DateTime.now().year), then: (t, s) async {
+    for (var i = 2; i <= 9; i++) {
+      await t.tapAt(t.getCenter(find.byType(PageView)) + const Offset(100, 0));
+      await s.settle(t, 3);
+      await s.shot(t, 'retrospectiva_$i');
+    }
+  }),
   TourScreen('medalhas', (_) => const MedalsPage()),
   TourScreen('memorizar', (_) => const Scaffold(body: MemorizePage())),
   TourScreen('perfil', (_) => const Scaffold(body: ProfilePage()), scroll: [600]),

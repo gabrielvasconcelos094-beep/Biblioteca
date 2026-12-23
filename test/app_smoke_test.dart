@@ -87,7 +87,7 @@ void main() {
     }
     await t.pumpWidget(app(const StatsPage()));
     await t.pump(const Duration(milliseconds: 400));
-    await t.tap(find.text('Por idioma'));
+    await t.tap(find.text('Idiomas'));
     for (var i = 0; i < 6; i++) {
       await t.pump(const Duration(milliseconds: 200));
     }

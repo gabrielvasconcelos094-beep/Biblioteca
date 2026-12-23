@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -95,6 +97,9 @@ class BookCoverArt extends StatelessWidget {
     final serif = context.display(const TextStyle());
     final trimmed = title.trim();
     final initial = trimmed.isEmpty ? '?' : trimmed.characters.first.toUpperCase();
+    // A palavra mais longa cabe inteira na linha: nada de "Frankenstei/n".
+    final longest = trimmed.split(RegExp(r'\s+')).fold(1, (a, w) => w.length > a ? w.length : a);
+    final titleSize = math.min(width / 7.2, (width * .8 - spine) / (longest * .6)).clamp(6.5, 22.0);
     final art = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -140,7 +145,7 @@ class BookCoverArt extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: serif.copyWith(
                           color: gilt,
-                          fontSize: (width / 7.2).clamp(8.0, 22.0),
+                          fontSize: titleSize,
                           fontWeight: FontWeight.w600,
                           height: 1.15),
                     ),
