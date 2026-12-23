@@ -500,7 +500,7 @@ class _NowPanel extends StatelessWidget {
           ),
         ];
       case BookStatus.done:
-        final days = r == null || r.finishedAt == null || !isKnownDate(r.startedAt) ? 0 : daysBetween(r.startedAt, r.finishedAt!) + 1;
+        final days = r == null || r.finishedAt == null || !startKnown(r) ? 0 : daysBetween(r.startedAt, r.finishedAt!) + 1;
         final secs = s.sessionsOf(id).where((x) => x.readId == r?.id).fold<int>(0, (a, x) => a + x.seconds);
         final n = s.readsOf(id).where((x) => x.status == 'done').length;
         final summary = s.notesOf(id).where((x) => x.kind == 'summary').firstOrNull;

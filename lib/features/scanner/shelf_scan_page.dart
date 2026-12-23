@@ -248,7 +248,7 @@ class _ScanTrayState extends State<ScanTray> {
                       child: Column(children: [
                         ScannedCover(items[i], width: 52),
                         const SizedBox(height: 3),
-                        Text('${i + 1}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                        Text('${i + 1}', textScaler: TextScaler.noScaling, style: const TextStyle(color: Colors.white70, fontSize: 12)),
                       ]),
                     ),
                   ),

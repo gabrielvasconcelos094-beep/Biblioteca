@@ -89,10 +89,11 @@ void main() {
   });
 
   test('dias até terminar ignoram leitura de início desconhecido', () {
-    final s = Snapshot(books: [book(1), book(2), book(3)], reads: [
+    final s = Snapshot(books: [book(1), book(2), book(3), book(4)], reads: [
       done(1, 1, DateTime(2026, 1, 1), DateTime(2026, 1, 10), 0),
       done(2, 2, DateTime(2026, 1, 5, 9), DateTime(2026, 1, 5, 22), 0),
       done(3, 3, DateTime(1900), DateTime(2026, 1, 5), 0),
+      done(4, 4, DateTime(2026, 1, 7, 12), DateTime(2026, 1, 7, 12), 0), // “já li”: só se sabe o fim
     ]);
     expect([for (final x in finishTimes(s, DateRange.year(2026))) (x.book.id, x.days)], [(2, 1), (1, 10)]);
     expect(median([1, 10]), 5.5);

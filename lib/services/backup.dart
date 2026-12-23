@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:archive/archive_io.dart';
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
 
@@ -41,8 +42,11 @@ class BackupService {
     'lock_enabled',
     'lock_biometric',
     'timer',
+    'auto_backup',
     'auto_backup_last',
     'auto_backup_print',
+    'auto_backup_downloads',
+    'backup_sent_last',
   };
 
   Future<Map<String, Object?>> _data() => db.transaction(() async => {
@@ -68,6 +72,12 @@ class BackupService {
             if (!deviceSettings.contains(r.key)) r.toJson(),
         ],
       });
+
+  /// Muda quando qualquer dado muda (para saber se vale fazer outra cópia).
+  Future<String> fingerprint() async {
+    final data = (await _data())..remove('exportedAt');
+    return Isolate.run(() => sha1.convert(utf8.encode(jsonEncode(data))).toString());
+  }
 
   /// Gera o `.zip` em [dir]. O trabalho pesado sai da thread da interface.
   Future<File> exportToFile(Directory dir, {String? name, DateTime? now}) async {

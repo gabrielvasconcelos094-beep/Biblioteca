@@ -1,0 +1,137 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import '../data/app_database.dart';
+import '../data/book_repository.dart';
+import '../data/cover_store.dart';
+import '../features/add_book/add_book_flow.dart';
+
+/// O que o app completa sozinho, em segundo plano: primeiro as capas que um
+/// arquivo importado só apontava (um endereço na internet), depois os dados e as
+/// capas dos livros que entraram sem eles. Uma rodada de cada vez. O que não
+/// terminar fica guardado e continua na próxima abertura ou quando a internet
+/// voltar.
+class CatchUp extends ChangeNotifier {
+  static const _key = 'covers.queue';
+
+  final AppDatabase db;
+  final CoverStore covers;
+  final AddBookFlow flow;
+  late final BookRepository _repo = BookRepository(db);
+  CatchUp(this.db, this.covers, this.flow) {
+    flow.completing.addListener(notifyListeners);
+  }
+
+  Future<void>? _running;
+  bool get running => _running != null;
+
+  int _done = 0, _total = 0;
+  bool _again = false;
+
+  /// Quantos já foram vistos, de quantos; nulo quando não há nada em andamento.
+  ({int done, int total})? get progress {
+    if (_total > 0) return (done: _done, total: _total);
+    final f = flow.completing.value;
+    return f == null ? null : (done: f.$1, total: f.$2);
+  }
+
+  static Future<Map<int, String>> _read(AppDatabase db) async {
+    final v = await (db.select(db.appSettings)..where((s) => s.key.equals(_key))).getSingleOrNull();
+    if (v == null) return {};
+    try {
+      return {for (final e in (jsonDecode(v.value) as Map<String, dynamic>).entries) int.parse(e.key): e.value as String};
+    } on Object {
+      return {}; // ilegível: a busca pelo ISBN ainda pode achar a capa
+    }
+  }
+
+  static Future<void> _write(AppDatabase db, Map<int, String> urls) => urls.isEmpty
+      ? (db.delete(db.appSettings)..where((s) => s.key.equals(_key))).go()
+      : db.into(db.appSettings).insertOnConflictUpdate(
+          AppSettingsCompanion.insert(key: _key, value: jsonEncode({for (final e in urls.entries) '${e.key}': e.value})));
+
+  /// Guarda os endereços para baixar depois (dentro da transação da importação).
+  static Future<void> enqueue(AppDatabase db, Map<int, String> urls) async {
+    if (urls.isNotEmpty) await _write(db, {...await _read(db), ...urls});
+  }
+
+  static Future<void> forget(AppDatabase db, Iterable<int> bookIds) async =>
+      _write(db, (await _read(db))..removeWhere((id, _) => bookIds.contains(id)));
+
+  Future<void> run({bool force = false}) {
+    if (_running != null) {
+      _again |= force; // o que entrou no meio de uma rodada é visto na seguinte
+      return _running!;
+    }
+    return _running = _round(force).whenComplete(() {
+      _running = null;
+      _total = _done = 0;
+      notifyListeners();
+      if (_again) {
+        _again = false;
+        unawaited(run());
+      }
+    });
+  }
+
+  Future<void> _round(bool force) async {
+    await _downloadCovers();
+    await flow.completePending(force: force);
+  }
+
+  Future<void> _downloadCovers() async {
+    final left = await _read(db);
+    if (left.isEmpty) return;
+    final todo = left.entries.toList();
+    _seen
+      ..clear()
+      ..addAll(left.keys);
+    _total = todo.length;
+    _done = 0;
+    notifyListeners();
+    var unreachable = 0;
+    Future<void> worker() async {
+      // Quatro seguidas sem resposta: não há internet, fica para depois.
+      while (todo.isNotEmpty && unreachable < 4) {
+        final e = todo.removeAt(0);
+        var failed = false;
+        final c = await covers.fetch(e.value, onUnreachable: () => failed = true);
+        unreachable = failed ? unreachable + 1 : 0;
+        if (!failed) left.remove(e.key);
+        final row = c == null ? null : await _repo.byId(e.key);
+        if (c != null && row != null && row.coverFile == null && !BookRepository.coverEditedByUser(row)) {
+          await _repo.setCover(row.id, await covers.save(row.id, c));
+          // A consulta pelo ISBN era só pela capa.
+          if (row.isbn13 != null && row.pageCount != null && row.languageCode != null && row.authors != '[]') {
+            await _repo.removePending(row.isbn13!);
+          }
+        }
+        _done++;
+        if (_done % 10 == 0) await _save(left);
+        notifyListeners();
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < 4; i++) worker()]);
+    await _save(left);
+    _total = _done = 0;
+  }
+
+  /// Só tira da fila o que esta rodada resolveu: outra importação pode ter
+  /// acrescentado livros no meio dela.
+  Future<void> _save(Map<int, String> left) => db.transaction(() async {
+        final now = await _read(db);
+        await _write(db, {for (final e in now.entries) if (left.containsKey(e.key) || !_seen.contains(e.key)) e.key: e.value});
+      });
+
+  /// Livros da rodada em andamento.
+  final _seen = <int>{};
+
+  @override
+  void dispose() {
+    flow.completing.removeListener(notifyListeners);
+    super.dispose();
+  }
+}

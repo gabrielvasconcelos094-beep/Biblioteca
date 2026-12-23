@@ -11,6 +11,7 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/book_history.dart';
 import '../../domain/days.dart';
+import '../../domain/snapshot.dart';
 import '../notes/note_edit_page.dart';
 import '../organize/organize_pages.dart';
 import '../shelves/shelf_picker.dart';
@@ -377,7 +378,7 @@ class _DatesSheet extends StatefulWidget {
 }
 
 class _DatesSheetState extends State<_DatesSheet> {
-  late DateTime? _start = isKnownDate(widget.read.startedAt) ? widget.read.startedAt : null;
+  late DateTime? _start = startKnown(widget.read) ? widget.read.startedAt : null;
   late FinishDate _end = FinishDate(widget.read.finishedAt);
   bool get _closed => widget.read.status == 'done' || widget.read.status == 'gaveUp';
 
@@ -419,7 +420,7 @@ class _DatesSheetState extends State<_DatesSheet> {
         const SizedBox(height: 6),
         FilledButton(
           onPressed: () {
-            // Sem início conhecido mas com fim: começa e termina no mesmo dia.
+            // Sem início conhecido, ele repete o fim (ver `startKnown`).
             final start = _start ?? (_end.date ?? kUnknownDate);
             Navigator.pop(context, (start, _closed ? _end.date : null));
           },

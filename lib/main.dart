@@ -19,8 +19,10 @@ import 'data/library_store.dart';
 import 'features/add_book/add_book_flow.dart';
 import 'features/shell/main_shell.dart';
 import 'services/app_http.dart';
+import 'services/auto_backup.dart';
 import 'services/backup.dart';
 import 'services/book_sources.dart';
+import 'services/catch_up.dart';
 import 'services/home_widget.dart';
 import 'services/launch_actions.dart';
 import 'services/lock.dart';
@@ -60,15 +62,18 @@ Future<void> main() async {
   );
 
   // Preenchimento tardio: ao abrir o app e quando a conectividade voltar.
-  unawaited(flow.completePending());
+  final catchUp = CatchUp(db, covers, flow);
+  unawaited(store.forgetMissingCovers().catchError((Object _) => 0).whenComplete(catchUp.run));
   unawaited(store.sweepCovers().catchError((Object _) => 0));
   CoverColorWorker(store, covers).start();
   Connectivity().onConnectivityChanged.listen((r) {
-    if (r.any((e) => e != ConnectivityResult.none)) unawaited(flow.completePending());
+    if (r.any((e) => e != ConnectivityResult.none)) unawaited(catchUp.run());
   });
   // Lembretes, devoluções e o cronômetro na barra acompanham os dados.
   NotificationSync(store, notifications).start();
   HomeWidgetSync(store, covers).start();
+  final backup = BackupService(db, covers);
+  final autoBackup = AutoBackup(store, backup, docs)..start();
   // Notificação, atalho do ícone ou widget que abriu o app.
   final launch = LaunchActions();
   notifications.onOpen = launch.open;
@@ -79,11 +84,13 @@ Future<void> main() async {
       Provider<AppDatabase>.value(value: db),
       Provider<BookRepository>.value(value: repo),
       Provider<CoverStore>.value(value: covers),
-      Provider<BackupService>.value(value: BackupService(db, covers)),
+      Provider<BackupService>.value(value: backup),
+      ChangeNotifierProvider<AutoBackup>.value(value: autoBackup),
       Provider<NotificationService>.value(value: notifications),
       ChangeNotifierProvider<LibraryStore>.value(value: store),
       ChangeNotifierProvider<LaunchActions>.value(value: launch),
       ChangeNotifierProvider<AddBookFlow>.value(value: flow),
+      ChangeNotifierProvider<CatchUp>.value(value: catchUp),
       Provider<BookSearch>.value(value: BookSearch(client, google: google)),
     ],
     child: const LockBackGuard(child: BibliotecaApp()),

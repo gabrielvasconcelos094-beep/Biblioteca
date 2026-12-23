@@ -10,7 +10,9 @@ import 'package:biblioteca/data/cover_color.dart';
 import 'package:biblioteca/data/cover_store.dart';
 import 'package:biblioteca/data/library_store.dart';
 import 'package:biblioteca/features/add_book/add_book_flow.dart';
+import 'package:biblioteca/services/auto_backup.dart';
 import 'package:biblioteca/services/backup.dart';
+import 'package:biblioteca/services/catch_up.dart';
 import 'package:biblioteca/services/notifications.dart';
 import 'package:book_lookup/book_lookup.dart';
 import 'package:drift/native.dart';
@@ -50,6 +52,8 @@ class Screens {
   /// Fontes de dados: sem rede, a não ser que o teste ponha outras.
   final AddBookFlow flow;
   final FakeCamera camera;
+  late final CatchUp catchUp = CatchUp(db, covers, flow);
+  late final AutoBackup autoBackup = AutoBackup(store, BackupService(db, covers), dir);
   Screens._(this.db, this.store, this.covers, this.dir, this.ids, this.flow, this.camera);
 
   static Future<Screens> open(WidgetTester t,
@@ -75,6 +79,7 @@ class Screens {
       return Screens._(db, store, covers, dir, ids, flow, FakeCamera.install());
     }))!;
     addTearDown(() async {
+      s.catchUp.dispose();
       s.flow.dispose();
       s.store.dispose();
       await s.db.close();
@@ -90,7 +95,9 @@ class Screens {
           Provider<CoverStore>.value(value: covers),
           ChangeNotifierProvider<LibraryStore>.value(value: store),
           ChangeNotifierProvider<AddBookFlow>.value(value: flow),
-          Provider<BackupService>.value(value: BackupService(db, covers)),
+          ChangeNotifierProvider<CatchUp>.value(value: catchUp),
+          Provider<BackupService>.value(value: autoBackup.service),
+          ChangeNotifierProvider<AutoBackup>.value(value: autoBackup),
           Provider<NotificationService>.value(value: NotificationService()),
         ],
         child: MaterialApp(

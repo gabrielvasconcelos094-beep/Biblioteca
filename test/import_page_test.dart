@@ -1,0 +1,151 @@
+import 'package:biblioteca/data/app_database.dart';
+import 'package:biblioteca/domain/snapshot.dart';
+import 'package:biblioteca/features/home/home_invites.dart';
+import 'package:biblioteca/features/settings/backup_page.dart';
+import 'package:biblioteca/features/settings/import_page.dart';
+import 'package:biblioteca/services/import/incoming.dart';
+import 'package:book_lookup/book_lookup.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:isbn_core/isbn_core.dart';
+
+import 'support/sample_incoming.dart';
+import 'support/screens.dart';
+
+class _Found implements BookMetadataProvider {
+  int asked = 0;
+  @override
+  String get id => 'fonte';
+  @override
+  Future<ProviderResult> lookup(Isbn13 isbn) async {
+    asked++;
+    return ProviderFound('fonte', BookMetadata(isbn13: isbn, title: 'Achado', authors: const ['Autora'], pageCount: 99, languageCode: 'pt'), '{}');
+  }
+
+  @override
+  ProviderResult parse(Isbn13 isbn, String body) => const ProviderNotFound('fonte');
+}
+
+void main() {
+  testWidgets('confere, traz, mostra o resultado e desfaz', (t) async {
+    final s = await Screens.open(t);
+    final before = s.store.snap.books.length;
+    await s.show(t, ImportReviewPage(sampleIncoming()));
+    expect(find.text('16 livros vieram do Bookmory'), findsOneWidget);
+    expect(find.text('Trazer 9 livros'), findsOneWidget);
+    expect(find.text('Completar os 7 que já estão aqui', skipOffstage: false), findsOneWidget);
+
+    await t.tap(find.text('Trazer 9 livros'));
+    await s.settle(t, 12);
+    expect(find.text('9 livros chegaram'), findsOneWidget);
+    expect(s.store.snap.books, hasLength(before + 9));
+    final wished = s.store.snap.books.firstWhere((b) => b.title == 'Memorial do Convento');
+    expect(s.store.snap.statusOf(wished), BookStatus.wishlist);
+
+    await t.tap(find.text('Desfazer'));
+    await s.settle(t, 3);
+    await t.tap(find.text('Desfazer').last); // confirmação
+    await s.settle(t, 12);
+    expect(s.store.snap.books, hasLength(before));
+    await s.close(t);
+  });
+
+  testWidgets('“quero ler” pode virar livro que já se tem; sem completar, os daqui ficam como estão', (t) async {
+    final s = await Screens.open(t);
+    final had = {for (final b in s.store.snap.books) b.id: b};
+    await s.show(t, ImportReviewPage(sampleIncoming()));
+    final complete = find.byType(SwitchListTile);
+    await t.scrollUntilVisible(complete, 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(complete);
+    await s.settle(t, 2);
+    await t.scrollUntilVisible(find.text('Já tenho: ficam por começar'), 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('Já tenho: ficam por começar'));
+    await s.settle(t, 2);
+    await t.tap(find.text('Trazer 9 livros'));
+    await s.settle(t, 12);
+    final snap = s.store.snap;
+    expect(snap.statusOf(snap.books.firstWhere((b) => b.title == 'Memorial do Convento')), BookStatus.notStarted);
+    for (final e in had.entries) {
+      expect(snap.book(e.key), e.value);
+    }
+    await s.close(t);
+  });
+
+  testWidgets('nada de novo: o botão não promete o que não vai fazer', (t) async {
+    final s = await Screens.open(t);
+    final one = s.store.snap.books.first;
+    await s.show(t, ImportReviewPage(IncomingLibrary(IncomingSource.sheet, [IncomingBook(title: one.title, isbn13: one.isbn13)])));
+    await t.scrollUntilVisible(find.byType(SwitchListTile), 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.byType(SwitchListTile));
+    await s.settle(t, 2);
+    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Nada de novo neste arquivo')).onPressed, isNull);
+    await s.close(t);
+  });
+
+  testWidgets('capas e dados que faltam são buscados depois, uma vez por livro', (t) async {
+    final source = _Found();
+    final s = await Screens.open(t, sample: false, sources: [source]);
+    await s.show(
+        t,
+        const ImportReviewPage(IncomingLibrary(IncomingSource.goodreads, [
+          IncomingBook(title: 'Um', authors: ['A'], isbn13: '9788535914849', language: 'pt', pages: 10),
+          IncomingBook(title: 'Dois', authors: ['B'], isbn13: '9782070360024'),
+          IncomingBook(title: 'Sem código', authors: ['C']),
+        ])));
+    await t.tap(find.text('Trazer 3 livros'));
+    await s.settle(t, 20);
+    expect(source.asked, 2);
+    final two = s.store.snap.books.firstWhere((b) => b.isbn13 == '9782070360024');
+    expect((two.title, two.pageCount), ('Dois', 99)); // o título do arquivo fica
+    expect(await t.runAsync(() => s.db.select(s.db.pendingLookups).get()), isEmpty);
+    await s.close(t);
+  });
+
+  testWidgets('início: livro só com o ISBN aparece e some quando uma fonte responde', (t) async {
+    final s = await Screens.open(t, sample: false, sources: [_Found()]);
+    await t.runAsync(() async {
+      await s.db.into(s.db.books).insert(BooksCompanion.insert(
+          title: 'ISBN 9788535914849', isbn13: const Value('9788535914849'), metadataStatus: 'pending', createdAt: DateTime(2026), updatedAt: DateTime(2026)));
+      await s.db.into(s.db.pendingLookups).insert(PendingLookupsCompanion.insert(isbn13: '9788535914849', nextTryAt: DateTime(2020)));
+      await s.store.reload();
+    });
+    await s.show(t, const Scaffold(body: SingleChildScrollView(child: PendingBanner())));
+    expect(find.text('1 livro só com o ISBN'), findsOneWidget);
+    await t.tap(find.text('Buscar agora'));
+    await s.settle(t, 12);
+    expect(s.store.snap.books.single.title, 'Achado');
+    expect(find.text('1 livro só com o ISBN'), findsNothing);
+    expect(find.text('1 livro completado.'), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+    await s.close(t);
+  });
+
+  testWidgets('backup: faz a cópia, lista e volta a ela', (t) async {
+    final s = await Screens.open(t);
+    final n = s.store.snap.books.length;
+    await s.show(t, const BackupPage());
+    expect(find.text('Ainda não há nenhuma cópia'), findsOneWidget);
+    await t.tap(find.text('Fazer uma cópia agora'));
+    await s.settle(t, 30);
+    expect(find.textContaining('Última cópia: hoje'), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+
+    await t.runAsync(() async {
+      await s.store.deleteBooks([for (final b in s.store.snap.books.take(5)) b.id]);
+      await s.store.reload();
+    });
+    await s.settle(t, 2);
+    final row = find.textContaining('Hoje, às');
+    await t.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(row);
+    await s.settle(t, 20);
+    expect(find.textContaining('Ela tem $n livros; aqui há ${n - 5}.'), findsOneWidget);
+    await t.tap(find.text('Restaurar').last);
+    await s.settle(t, 40);
+    expect(s.store.snap.books, hasLength(n));
+    expect(find.textContaining('antes da última restauração', skipOffstage: false), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+    await s.close(t);
+  });
+}

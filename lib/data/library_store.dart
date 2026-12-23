@@ -253,6 +253,29 @@ class LibraryStore extends ChangeNotifier {
     return cs.deleteOrphans({for (final b in _snap.books) ?b.coverFile}, now: now);
   }
 
+  /// Livros cujo arquivo de capa sumiu (o que volta pela nuvem do Android vem
+  /// sem as imagens): a capa volta a ser procurada pelo ISBN.
+  Future<int> forgetMissingCovers() async {
+    final cs = covers;
+    if (cs == null) return 0;
+    final gone = <BookRow>[];
+    for (final b in _snap.books) {
+      if (b.coverFile != null && !await cs.resolve(b.coverFile!).exists()) gone.add(b);
+    }
+    if (gone.isEmpty) return 0;
+    await db.transaction(() async {
+      for (final b in gone) {
+        final edited = BookRepository.decodeList(b.userEditedFields)..remove(BookRepository.coverField);
+        await (db.update(db.books)..where((x) => x.id.equals(b.id)))
+            .write(BooksCompanion(coverFile: const Value(null), userEditedFields: Value(jsonEncode(edited))));
+        if (b.isbn13 == null) continue;
+        await db.into(db.pendingLookups).insert(PendingLookupsCompanion.insert(isbn13: b.isbn13!, nextTryAt: DateTime.now()),
+            mode: InsertMode.insertOrIgnore);
+      }
+    });
+    return gone.length;
+  }
+
   // ── leituras ────────────────────────────────────────────────────────────
   Future<void> setStatus(int bookId, BookStatus target, {DateTime? now}) async {
     final t = now ?? DateTime.now();

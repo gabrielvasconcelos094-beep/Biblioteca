@@ -434,37 +434,66 @@ class AddBookFlow extends ChangeNotifier {
     _emit(const AddBookState());
   }
 
-  /// Preenchimento tardio dos livros `pending`. Devolve quantos foram completados.
-  Future<int> completePending({bool force = false}) async {
+  bool _disposed = false;
+  Future<int>? _completingNow;
+
+  /// Pendentes já consultados nesta rodada, de quantos; nulo = parado.
+  final completing = ValueNotifier<(int, int)?>(null);
+
+  /// Preenchimento tardio dos livros que entraram sem dados ou sem capa. Devolve
+  /// quantos foram completados. Uma rodada de cada vez: a abertura do app e a
+  /// volta da internet chegam quase juntas.
+  Future<int> completePending({bool force = false}) {
+    final running = _completingNow;
+    if (running != null) return force ? running.then((_) => completePending(force: true)) : running;
+    return _completingNow = _completeAll(force).whenComplete(() {
+      _completingNow = null;
+      if (!_disposed) completing.value = null;
+    });
+  }
+
+  Future<int> _completeAll(bool force) async {
     final due = await repo.duePending(force: force);
-    var done = 0;
-    for (final p in due) {
-      final parsed = parseManual(p.isbn13);
-      if (parsed is! IsbnAccepted) {
-        await repo.removePending(p.isbn13);
-        continue;
+    var done = 0, seen = 0, offline = 0;
+    Future<void> worker() async {
+      // Três seguidos sem nenhuma resposta: não há internet, fica para depois.
+      while (due.isNotEmpty && offline < 3 && !_disposed) {
+        final p = due.removeAt(0);
+        final status = await _completeOne(p);
+        if (_disposed) return;
+        offline = status == LookupStatus.failedNetwork ? offline + 1 : 0;
+        if (status == LookupStatus.complete) done++;
+        completing.value = (++seen, seen + due.length);
       }
-      final isbn = parsed.isbn;
-      final book = await repo.findByIsbn(isbn);
-      if (book == null) {
-        await repo.removePending(p.isbn13);
-        continue;
-      }
-      final last = await _ask(isbn);
-      final m = last.metadata;
-      if (m == null) {
-        await repo.bumpPending(p.isbn13, last.status.name);
-        continue;
-      }
-      await repo.applyLateMetadata(book, m);
-      if (book.coverFile == null && !BookRepository.coverEditedByUser(book)) {
-        final c = await covers.fetchFirst(coverCandidates(isbn, m));
-        if (c != null) await repo.setCover(book.id, await covers.save(book.id, c));
-      }
-      await repo.removePending(p.isbn13);
-      done++;
     }
+
+    if (due.isNotEmpty) completing.value = (0, due.length);
+    await Future.wait([worker(), worker()]);
     return done;
+  }
+
+  /// `complete` = respondido e tirado da fila; `null` = não havia o que fazer.
+  Future<LookupStatus?> _completeOne(PendingRow p) async {
+    final parsed = parseManual(p.isbn13);
+    final book = parsed is IsbnAccepted ? await repo.findByIsbn(parsed.isbn) : null;
+    if (parsed is! IsbnAccepted || book == null) {
+      await repo.removePending(p.isbn13);
+      return null;
+    }
+    final isbn = parsed.isbn;
+    final last = await _ask(isbn);
+    final m = last.metadata;
+    if (m == null) {
+      await repo.bumpPending(p.isbn13, last.status.name);
+      return last.status;
+    }
+    await repo.applyLateMetadata(book, m);
+    if (book.coverFile == null && !BookRepository.coverEditedByUser(book)) {
+      final c = await covers.fetchFirst(coverCandidates(isbn, m));
+      if (c != null) await repo.setCover(book.id, await covers.save(book.id, c));
+    }
+    await repo.removePending(p.isbn13);
+    return LookupStatus.complete;
   }
 
   /// Todas as URLs de capa conhecidas para uma edição: cache de consultas →
@@ -513,6 +542,8 @@ class AddBookFlow extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    completing.dispose();
     _generation++;
     _retryTimer?.cancel();
     _coverJob++; // descarta a busca de capa em andamento

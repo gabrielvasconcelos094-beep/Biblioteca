@@ -13,8 +13,11 @@ import 'package:biblioteca/features/library/library_view.dart';
 import 'package:biblioteca/features/organize/index_page.dart';
 import 'package:biblioteca/features/organize/organize_pages.dart';
 import 'package:biblioteca/core/prefs.dart';
+import 'package:biblioteca/domain/days.dart';
 import 'package:biblioteca/features/profile/profile_page.dart';
-import 'package:biblioteca/features/settings/data_pages.dart';
+import 'package:biblioteca/features/settings/backup_page.dart';
+import 'package:biblioteca/features/settings/export_page.dart';
+import 'package:biblioteca/features/settings/import_page.dart';
 import 'package:biblioteca/features/settings/settings_page.dart';
 import 'package:biblioteca/features/timer/reading_timer_page.dart';
 import 'package:biblioteca/features/books/book_detail_page.dart';
@@ -28,6 +31,7 @@ import 'package:biblioteca/features/stats/language_page.dart';
 import 'package:biblioteca/features/stats/stats_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'sample_incoming.dart';
 import 'screens.dart';
 
 class TourScreen {
@@ -165,8 +169,23 @@ final tourScreens = <TourScreen>[
   TourScreen('memorizar', (_) => const Scaffold(body: MemorizePage())),
   TourScreen('perfil', (_) => const Scaffold(body: ProfilePage()), scroll: [600]),
   TourScreen('config', (_) => const SettingsPage()),
-  TourScreen('backup', (_) => const BackupPage()),
-  TourScreen('importar', (_) => const ImportPage()),
+  TourScreen('backup', (_) => const BackupPage(), before: (s) async {
+    final now = DateTime.now();
+    await s.autoBackup.save(now: addDays(now, -9).add(const Duration(hours: 9, minutes: 12)));
+    await s.store.addTags([s.ids['Dom Casmurro']!], ['clube']);
+    await s.autoBackup.save(now: addDays(now, -1).add(const Duration(hours: 21, minutes: 5)));
+    await s.autoBackup.markSent(addDays(now, -9));
+  }, scroll: [500]),
+  TourScreen('importar', (_) => const ImportPage(), then: (t, s) async {
+    await t.tap(find.text('Goodreads'));
+    await s.settle(t);
+    await s.shot(t, 'importar_como');
+  }),
+  TourScreen('importar_conferir', (_) => ImportReviewPage(sampleIncoming()), scroll: [600], then: (t, s) async {
+    await t.tap(find.textContaining('Trazer '));
+    await s.settle(t, 12);
+    await s.shot(t, 'importar_pronto');
+  }),
   TourScreen('exportar', (_) => const ExportPage()),
   TourScreen('sortear', (_) => const RandomDrawPage()),
   TourScreen('cronometro', (s) => ReadingTimerPage(bookId: s.ids['Crime e Castigo']!)),

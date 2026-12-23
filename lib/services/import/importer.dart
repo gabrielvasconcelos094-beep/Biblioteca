@@ -1,0 +1,337 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+
+import '../../core/text.dart';
+import '../../data/app_database.dart';
+import '../../data/book_repository.dart';
+import '../../data/cover_store.dart';
+import '../../data/library_store.dart';
+import '../../domain/days.dart';
+import '../../domain/goals.dart';
+import '../../domain/snapshot.dart';
+import '../catch_up.dart';
+import 'incoming.dart';
+
+class ImportReport {
+  /// Livros criados e livros daqui que ganharam alguma coisa do arquivo.
+  final List<int> added = [], completed = [];
+  int reads = 0, notes = 0, covers = 0;
+
+  /// Livros com ISBN cujos dados ou capa ainda serão procurados na internet.
+  int toLookUp = 0;
+
+  /// Capas que o arquivo só aponta (endereço na internet).
+  final Map<int, String> coverUrls = {};
+  late final Undo undo;
+}
+
+/// Grava uma [IncomingLibrary] SOMANDO à biblioteca: o livro que já existe
+/// (mesmo ISBN, ou mesmo título e autor quando um dos dois não tem ISBN) não é
+/// repetido, só recebe o que lhe falta. Ou entra tudo, ou nada.
+class LibraryImporter {
+  final LibraryStore store;
+  final CoverStore covers;
+  LibraryImporter(this.store, this.covers);
+
+  AppDatabase get db => store.db;
+
+  static String _sig(String title, List<String> authors) =>
+      '${fold(title).replaceAll(RegExp('[^a-z0-9]'), '')}|${authors.isEmpty ? '' : fold(authors.first).replaceAll(RegExp('[^a-z0-9]'), '')}';
+
+  /// O que a importação fará: os livros novos (sem as repetições do próprio
+  /// arquivo) e os que já estão na biblioteca → id daqui.
+  static ({List<IncomingBook> fresh, Map<IncomingBook, int> known}) plan(Snapshot s, Iterable<IncomingBook> books) {
+    final i = _Index.of(s);
+    final fresh = <IncomingBook>[];
+    final known = <IncomingBook, int>{};
+    for (final b in books) {
+      final id = i.find(b);
+      if (id == null) {
+        fresh.add(b);
+        i.add(b, -fresh.length);
+      } else if (id > 0) {
+        known[b] = id;
+      }
+    }
+    return (fresh: fresh, known: known);
+  }
+
+  Future<ImportReport> run(
+    IncomingLibrary lib, {
+
+    /// Livros já existentes recebem leituras, nota, anotações e dados que faltam.
+    bool complete = true,
+
+    /// Os "quero ler" do arquivo são livros que a pessoa já tem.
+    bool wishedAreOwned = false,
+    void Function(int done)? onProgress,
+  }) async {
+    final rep = ImportReport();
+    final index = _Index.of(store.snap);
+    final known = plan(store.snap, lib.books).known.values.toSet();
+    final hadTags = {for (final t in store.snap.tags) t.id};
+    final hadCollections = {for (final c in store.snap.collections) c.id};
+    final goals = {for (final y in lib.yearGoals.keys) goalKey('books', y): store.setting(goalKey('books', y))};
+
+    final undoKnown = await store.undoableAll(complete ? known : const <int>{}, () => db.transaction(() async {
+          final tagIds = {for (final t in store.snap.tags) fold(t.name): t.id};
+          final collectionIds = {for (final c in store.snap.collections) fold(c.name): c.id};
+          for (final (i, b) in lib.books.indexed) {
+            if (i % 5 == 0) onProgress?.call(i);
+            var id = index.find(b);
+            if (id == null) {
+              id = await _insert(b, wished: b.wished && !wishedAreOwned);
+              index.add(b, id);
+              rep.added.add(id);
+              await _extras(id, b, rep, tagIds, collectionIds);
+            } else if (complete) {
+              final gained = await _complete(id, b) | await _extras(id, b, rep, tagIds, collectionIds);
+              if (gained && !rep.added.contains(id) && !rep.completed.contains(id)) rep.completed.add(id);
+            }
+          }
+          await _place(lib, index, rep);
+          await CatchUp.enqueue(db, rep.coverUrls);
+          for (final e in lib.yearGoals.entries) {
+            await db.into(db.appSettings).insert(AppSettingsCompanion.insert(key: goalKey('books', e.key), value: '${e.value}'),
+                mode: InsertMode.insertOrIgnore); // a meta definida aqui vale mais
+          }
+        }));
+    onProgress?.call(lib.books.length);
+
+    rep.undo = () => db.transaction(() async {
+          await CatchUp.forget(db, rep.coverUrls.keys);
+          for (final id in rep.added) {
+            await store.deleteBook(id);
+          }
+          await undoKnown();
+          await (db.delete(db.tags)..where((t) => t.id.isNotIn(hadTags) & t.id.isNotInQuery(db.selectOnly(db.bookTags)..addColumns([db.bookTags.tagId])))).go();
+          await (db.delete(db.collections)
+                ..where((c) => c.id.isNotIn(hadCollections) & c.id.isNotInQuery(db.selectOnly(db.collectionBooks)..addColumns([db.collectionBooks.collectionId]))))
+              .go();
+          for (final e in goals.entries) {
+            if (e.value == null) await store.removeSetting(e.key);
+          }
+        });
+    await store.reload();
+    return rep;
+  }
+
+  Future<int> _insert(IncomingBook b, {required bool wished}) {
+    final now = DateTime.now();
+    final reading = b.reads.isNotEmpty;
+    return db.into(db.books).insert(BooksCompanion.insert(
+          isbn13: Value(b.isbn13),
+          title: b.title,
+          subtitle: Value(b.subtitle),
+          authors: Value(jsonEncode(b.authors)),
+          translators: Value(jsonEncode(b.translators)),
+          publisher: Value(b.publisher),
+          publishedYear: Value(b.year),
+          pageCount: Value(b.pages),
+          languageCode: Value(b.language),
+          originalLanguage: Value(b.originalLanguage),
+          description: Value(b.description),
+          format: Value(b.format),
+          seriesName: Value(b.series),
+          seriesIndex: Value(b.series == null ? null : b.volume),
+          rating: Value(b.rating),
+          wishlist: Value(wished && !reading),
+          metadataStatus: (b.authors.isEmpty ? MetadataStatus.partial : MetadataStatus.complete).name,
+          createdAt: b.addedAt ?? now,
+          updatedAt: now,
+        ));
+  }
+
+  /// Preenche só o que está em branco (e que a pessoa não deixou em branco de
+  /// propósito).
+  Future<bool> _complete(int id, IncomingBook b) async {
+    final row = await (db.select(db.books)..where((x) => x.id.equals(id))).getSingle();
+    final edited = BookRepository.decodeList(row.userEditedFields).toSet();
+    var gained = false;
+    Value<T> fill<T>(String field, Object? current, T? incoming) {
+      if (incoming == null || current != null || edited.contains(field)) return const Value.absent();
+      gained = true;
+      return Value(incoming);
+    }
+
+    List<String>? some(List<String> l) => l.isEmpty ? null : l;
+    Object? had(String json) => some(BookRepository.decodeList(json));
+    String? list(List<String> l) => l.isEmpty ? null : jsonEncode(l);
+    final placeholder = row.metadataStatus == MetadataStatus.pending.name;
+    final c = BooksCompanion(
+      title: placeholder ? Value(b.title) : const Value.absent(),
+      metadataStatus: placeholder ? Value(MetadataStatus.partial.name) : const Value.absent(),
+      isbn13: b.isbn13 != null && row.isbn13 == null ? Value(b.isbn13) : const Value.absent(),
+      subtitle: fill('subtitle', row.subtitle, b.subtitle),
+      authors: fill('authors', had(row.authors), list(b.authors)),
+      translators: fill('translators', had(row.translators), list(b.translators)),
+      publisher: fill('publisher', row.publisher, b.publisher),
+      publishedYear: fill('publishedYear', row.publishedYear, b.year),
+      pageCount: fill('pageCount', row.pageCount, b.pages),
+      languageCode: fill('languageCode', row.languageCode, b.language),
+      originalLanguage: fill('originalLanguage', row.originalLanguage, b.originalLanguage),
+      description: fill('description', row.description, b.description),
+      format: fill('format', row.format, b.format),
+      seriesName: fill('seriesName', row.seriesName, b.series),
+      seriesIndex: fill('seriesName', row.seriesName, b.volume),
+      rating: fill('rating', row.rating, b.rating),
+      wishlist: row.wishlist && b.reads.isNotEmpty ? const Value(false) : const Value.absent(),
+      updatedAt: Value(DateTime.now()),
+    );
+    if (gained || placeholder || c.isbn13.present || c.wishlist.present) {
+      await (db.update(db.books)..where((x) => x.id.equals(id))).write(c);
+      return true;
+    }
+    return false;
+  }
+
+  Future<bool> _extras(int id, IncomingBook b, ImportReport rep, Map<String, int> tagIds, Map<String, int> collectionIds) async {
+    final row = await (db.select(db.books)..where((x) => x.id.equals(id))).getSingle();
+    var gained = await _reads(row, b, rep);
+
+    final bodies = {for (final n in await (db.select(db.notes)..where((n) => n.bookId.equals(id))).get()) fold(n.body.trim())};
+    for (final n in b.notes) {
+      if (!bodies.add(fold(n.body.trim()))) continue;
+      await db.into(db.notes).insert(NotesCompanion.insert(
+          bookId: id, body: n.body, kind: Value(n.kind), page: Value(n.page), liked: Value(n.liked), createdAt: n.at ?? b.addedAt ?? DateTime.now()));
+      rep.notes++;
+      gained = true;
+    }
+    // `insertOrIgnore` devolve um id mesmo quando ignora: confere antes.
+    final hasTags = {for (final t in await (db.select(db.bookTags)..where((t) => t.bookId.equals(id))).get()) t.tagId};
+    for (final t in b.tags) {
+      final tag = tagIds[fold(t)] ??= await db.into(db.tags).insert(TagsCompanion.insert(name: t));
+      if (!hasTags.add(tag)) continue;
+      await db.into(db.bookTags).insert(BookTagsCompanion.insert(bookId: id, tagId: tag));
+      gained = true;
+    }
+    final inCollections = {for (final c in await (db.select(db.collectionBooks)..where((c) => c.bookId.equals(id))).get()) c.collectionId};
+    for (final n in b.collections) {
+      final c = collectionIds[fold(n)] ??=
+          await db.into(db.collections).insert(CollectionsCompanion.insert(name: n, createdAt: DateTime.now()));
+      if (!inCollections.add(c)) continue;
+      await db.into(db.collectionBooks).insert(CollectionBooksCompanion.insert(collectionId: c, bookId: id));
+      gained = true;
+    }
+
+    var hasCover = row.coverFile != null || BookRepository.coverEditedByUser(row);
+    if (!hasCover && b.cover != null) {
+      final c = CoverStore.inspect(b.cover!, strictRatio: false);
+      if (c != null) {
+        await (db.update(db.books)..where((x) => x.id.equals(id)))
+            .write(BooksCompanion(coverFile: Value(await covers.save(id, c)), coverColor: const Value(null)));
+        rep.covers++;
+        hasCover = gained = true;
+      }
+    }
+    if (!hasCover && b.coverUrl != null) rep.coverUrls[id] = b.coverUrl!;
+
+    // O que falta e pode ser achado pelo ISBN entra na fila de consultas, que
+    // continua de onde parou se o app for fechado.
+    if (row.isbn13 != null && (!hasCover || row.pageCount == null || row.languageCode == null || row.authors == '[]')) {
+      await db.into(db.pendingLookups).insert(
+          PendingLookupsCompanion.insert(isbn13: row.isbn13!, nextTryAt: DateTime.now()),
+          mode: InsertMode.insertOrIgnore);
+      rep.toLookUp++;
+    }
+    return gained;
+  }
+
+  Future<bool> _reads(BookRow row, IncomingBook b, ImportReport rep) async {
+    if (b.reads.isEmpty) return false;
+    final had = await (db.select(db.reads)..where((r) => r.bookId.equals(row.id))).get();
+    if (had.isNotEmpty) {
+      // "Já li, não lembro quando" cede lugar às datas do arquivo.
+      final vague = had.every((r) => r.status == 'done' && r.finishedAt == null && !isKnownDate(r.startedAt)) &&
+          b.reads.any((r) => r.start != null || r.end != null);
+      if (!vague) return false;
+      await (db.delete(db.reads)..where((r) => r.bookId.equals(row.id))).go();
+    }
+    final total = row.pageCount ?? b.pages ?? 0;
+    for (final r in b.reads) {
+      final running = r.status == 'reading' || r.status == 'paused';
+      final first = [?r.pages.firstOrNull?.$1, ?r.timed.firstOrNull?.at]..sort();
+      final start = r.start ?? r.end ?? (running ? (first.firstOrNull ?? b.addedAt ?? DateTime.now()) : first.firstOrNull ?? kUnknownDate);
+      final readId = await db.into(db.reads).insert(ReadsCompanion.insert(
+            bookId: row.id,
+            status: r.status,
+            startedAt: start,
+            finishedAt: Value(running ? null : r.end),
+            currentPage: Value(r.status == 'done' ? total : r.page),
+          ));
+      rep.reads++;
+
+      // Em ordem, para cada avanço saber de que página partiu.
+      final steps = <(DateTime, int?, int)>[
+        for (final (at, page) in r.pages) (at, page, 0),
+        for (final t in r.timed) (t.at, t.page, t.seconds),
+      ]..sort((x, y) => x.$1.compareTo(y.$1));
+      var at = 0;
+      for (final (moment, page, seconds) in steps) {
+        if (seconds > 0) {
+          final ahead = page != null && page > at;
+          await db.into(db.readingSessions).insert(ReadingSessionsCompanion.insert(
+              readId: readId,
+              bookId: row.id,
+              startedAt: moment,
+              seconds: seconds,
+              startPage: Value(ahead ? at : 0),
+              endPage: Value(ahead ? page : 0)));
+        } else if (page != null && page != at) {
+          await db.into(db.pageMarks).insert(PageMarksCompanion.insert(readId: readId, bookId: row.id, at: moment, fromPage: at, toPage: page));
+        }
+        at = page ?? at;
+      }
+    }
+    return true;
+  }
+
+  /// Prateleiras citadas pelo código, quando existem aqui. A ordem do arquivo é
+  /// a ordem na prateleira.
+  Future<void> _place(IncomingLibrary lib, _Index index, ImportReport rep) async {
+    if (lib.books.every((b) => b.shelf == null)) return;
+    final s = store.snap;
+    final shelves = {for (final sh in s.shelves) fold('${s.bookcase(sh.bookcaseId)?.code}-${sh.label}'): sh.id};
+    for (final b in lib.books) {
+      final shelf = b.shelf == null ? null : shelves[fold(b.shelf!)];
+      final id = index.find(b);
+      if (shelf != null && id != null && rep.added.contains(id)) await store.assignLocation(id, shelf);
+    }
+  }
+}
+
+/// Como achar aqui um livro do arquivo.
+class _Index {
+  final byIsbn = <String, int>{};
+
+  /// título e autor → (id, tem ISBN)
+  final bySig = <String, List<(int, bool)>>{};
+
+  _Index();
+  factory _Index.of(Snapshot s) {
+    final i = _Index();
+    for (final b in s.books) {
+      i._put(b.id, b.isbn13, LibraryImporter._sig(b.title, s.authorsOf(b)));
+    }
+    return i;
+  }
+
+  void _put(int id, String? isbn, String sig) {
+    if (isbn != null) byIsbn[isbn] = id;
+    bySig.putIfAbsent(sig, () => []).add((id, isbn != null));
+  }
+
+  void add(IncomingBook b, int id) => _put(id, b.isbn13, LibraryImporter._sig(b.title, b.authors));
+
+  /// Mesmo título e autor só vale quando um dos dois não tem ISBN: edições
+  /// diferentes têm códigos diferentes.
+  int? find(IncomingBook b) {
+    if (b.isbn13 != null && byIsbn[b.isbn13] != null) return byIsbn[b.isbn13];
+    for (final (id, hasIsbn) in bySig[LibraryImporter._sig(b.title, b.authors)] ?? const <(int, bool)>[]) {
+      if (b.isbn13 == null || !hasIsbn) return id;
+    }
+    return null;
+  }
+}

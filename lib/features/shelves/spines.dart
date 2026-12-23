@@ -257,6 +257,53 @@ class _ShelfStripState extends State<ShelfStrip> {
   }
 }
 
+/// Lombadas quaisquer sobre uma tábua, em fila que rola para o lado, sem
+/// prateleira cadastrada (a conferência de uma importação, por exemplo).
+class SpineStrip extends StatelessWidget {
+  final List<BookRow> books;
+  final double height;
+
+  /// Quantos ficaram de fora da fileira.
+  final int more;
+  final void Function(BookRow book)? onTap;
+  const SpineStrip(this.books, {super.key, this.height = 132, this.more = 0, this.onTap});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: height + 11,
+        child: Stack(children: [
+          const Positioned(left: 0, right: 0, bottom: 0, height: 11, child: Plank(height: 11)),
+          Positioned.fill(
+            bottom: 11,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              itemCount: books.length + (more > 0 ? 1 : 0),
+              itemBuilder: (_, i) {
+                if (i == books.length) {
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 12, bottom: 14),
+                    child: Align(
+                      alignment: Alignment.bottomLeft,
+                      child: Text('e mais $more', style: context.display(TextStyle(fontSize: 16, color: context.pal.muted))),
+                    ),
+                  );
+                }
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onTap == null ? null : () => onTap!(books[i]),
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 1.5),
+                    child: Align(alignment: Alignment.bottomCenter, child: BookSpine(books[i], height: height)),
+                  ),
+                );
+              },
+            ),
+          ),
+        ]),
+      );
+}
+
 /// O vão livre da prateleira.
 class _Gap extends StatelessWidget {
   final double height;

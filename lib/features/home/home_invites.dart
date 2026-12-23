@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/text.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../../data/app_database.dart';
+import '../../data/library_store.dart';
 import '../../domain/days.dart';
-import '../add_book/add_book_flow.dart';
+import '../../domain/snapshot.dart';
+import '../../services/catch_up.dart';
 import '../add_book/add_book_launcher.dart';
 import '../goals/goal_widgets.dart';
 import '../goals/goals_page.dart';
-import '../settings/data_pages.dart';
+import '../settings/import_page.dart';
 
 /// Biblioteca vazia: três caminhos para começar, do mais rápido ao mais completo.
 class FirstSteps extends StatelessWidget {
@@ -56,44 +61,71 @@ class FirstSteps extends StatelessWidget {
   }
 }
 
+/// Livros que entraram só com o ISBN e a busca de dados em andamento.
 class PendingBanner extends StatefulWidget {
-  final int count;
-  const PendingBanner({super.key, required this.count});
+  const PendingBanner({super.key});
   @override
   State<PendingBanner> createState() => _PendingBannerState();
 }
 
 class _PendingBannerState extends State<PendingBanner> {
   bool _busy = false;
-  @override
-  Widget build(BuildContext context) => Card(
-        color: BibliotecaColors.secondary.withValues(alpha: .35),
-        child: ListTile(
-          leading: Icon(Icons.cloud_sync, color: Colors.brown.shade700),
-          title: Text(widget.count == 1 ? '1 livro com dados pendentes' : '${widget.count} livros com dados pendentes',
-              style: TextStyle(color: context.pal.text)),
-          subtitle: Text('Foram salvos só com o ISBN.', style: TextStyle(color: context.pal.muted)),
-          trailing: _busy
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : TextButton(
-                  onPressed: () async {
-                    final flow = context.read<AddBookFlow>();
-                    final messenger = ScaffoldMessenger.of(context);
-                    setState(() => _busy = true);
-                    final n = await flow.completePending(force: true);
-                    if (!mounted) return;
-                    setState(() => _busy = false);
-                    messenger.showSnackBar(SnackBar(
-                        content: Text(n > 0
-                            ? '$n livro(s) completado(s).'
-                            : 'Ainda sem resposta dos serviços — tente de novo mais tarde.')));
-                  },
-                  child: const Text('Completar'),
-                ),
-        ),
-      );
-}
 
+  Future<void> _complete(int before) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final store = context.read<LibraryStore>();
+    setState(() => _busy = true);
+    await context.read<CatchUp>().run(force: true);
+    await store.reload();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    final left = _waiting(store.snap);
+    messenger.showSnackBar(SnackBar(
+        content: Text(left < before
+            ? '${plural(before - left, 'livro completado', 'livros completados')}.'
+            : 'Nenhuma fonte respondeu agora. A busca se repete sozinha.')));
+  }
+
+  static int _waiting(Snapshot s) => s.books.where((b) => b.metadataStatus == MetadataStatus.pending.name).length;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final n = _waiting(context.watch<LibraryStore>().snap);
+    final progress = context.watch<CatchUp>().progress;
+    // Uma consulta avulsa não precisa de aviso; uma biblioteca inteira, sim.
+    final many = progress != null && progress.total >= 5;
+    if (n == 0 && !many) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: SoftCard(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(many ? 'Buscando capas e dados' : plural(n, 'livro só com o ISBN', 'livros só com o ISBN'),
+                  style: TextStyle(color: p.text, fontWeight: FontWeight.w600, fontSize: 15.5)),
+              const SizedBox(height: 3),
+              if (many) ...[
+                Text('${progress.done} de ${progress.total}', style: TextStyle(color: p.muted, fontSize: 13.5)),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: LinearProgressIndicator(value: progress.done / progress.total, minHeight: 5, borderRadius: BorderRadius.circular(3)),
+                ),
+              ] else
+                Text('Título, autor e capa entram quando uma fonte responder.', style: TextStyle(color: p.muted, fontSize: 13.5, height: 1.3)),
+            ]),
+          ),
+          if (!many)
+            _busy || progress != null
+                ? const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
+                : TextButton(onPressed: () => _complete(n), child: const Text('Buscar agora')),
+        ]),
+      ),
+    );
+  }
+}
 
 /// Convite sazonal: em dezembro para o ano seguinte, em janeiro para o ano corrente.
 class GoalPromptCard extends StatelessWidget {

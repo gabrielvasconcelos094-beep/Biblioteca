@@ -138,7 +138,8 @@ class CoverStore {
   // ── rede ─────────────────────────────────────────────────────────────────
 
   /// Baixa e valida UMA URL. `null` em 404, timeout, não-imagem ou placeholder.
-  Future<CoverImageData?> fetch(String url, {bool strictRatio = true}) async {
+  /// [onUnreachable] avisa quando o servidor nem respondeu (vale tentar depois).
+  Future<CoverImageData?> fetch(String url, {bool strictRatio = true, void Function()? onUnreachable}) async {
     try {
       final uri = Uri.tryParse(url.trim());
       if (uri == null || !(uri.isScheme('https') || uri.isScheme('http'))) return null;
@@ -151,6 +152,7 @@ class CoverStore {
       if (type.isNotEmpty && !type.startsWith('image/') && !type.contains('octet-stream')) return null;
       return inspect(res.bodyBytes, source: url, strictRatio: strictRatio);
     } on Object {
+      onUnreachable?.call();
       return null;
     }
   }

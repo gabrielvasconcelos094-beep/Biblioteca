@@ -11,7 +11,10 @@ import 'package:biblioteca/features/stats/stats_page.dart';
 import 'package:biblioteca/features/shelves/locator_page.dart';
 import 'package:biblioteca/features/settings/settings_page.dart';
 import 'package:biblioteca/features/books/book_detail_page.dart';
+import 'package:biblioteca/features/add_book/add_book_flow.dart';
 import 'package:biblioteca/services/backup.dart';
+import 'package:biblioteca/services/catch_up.dart';
+import 'package:book_lookup/book_lookup.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -24,6 +27,7 @@ void main() {
   late AppDatabase db;
   late LibraryStore store;
   late Directory dir;
+  late CatchUp catchUp;
 
   setUpAll(() async => initializeDateFormatting('pt_BR'));
 
@@ -33,6 +37,7 @@ void main() {
           Provider<BookRepository>.value(value: BookRepository(db)),
           Provider<CoverStore>.value(value: CoverStore(dir, http.Client())),
           ChangeNotifierProvider<LibraryStore>.value(value: store),
+          ChangeNotifierProvider<CatchUp>.value(value: catchUp),
         ],
         child: MaterialApp(
           theme: buildTheme(),
@@ -48,6 +53,13 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     store = LibraryStore(db);
     final repo = BookRepository(db);
+    catchUp = CatchUp(
+        db,
+        CoverStore(dir, http.Client()),
+        AddBookFlow(
+            repo: repo,
+            orchestrator: LookupOrchestrator([GoogleBooksProvider(http.Client())], priority: const ['google_books']),
+            covers: CoverStore(dir, http.Client())));
     Future<int> mk(String t, String lang, int pages, String isbn) => repo.insert(BookDraft(
         isbn13: isbn, title: t, authors: const ['Autor Teste'], languageCode: lang, pageCount: pages, status: MetadataStatus.manual));
     final a = await mk('Matilda', 'en', 240, '9780140328721');

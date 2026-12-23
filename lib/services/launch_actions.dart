@@ -6,8 +6,8 @@ import 'package:flutter/services.dart';
 /// Pedidos de abertura vindos de fora do app: notificação, atalho do ícone ou
 /// widget da tela inicial. A casca do app atende e limpa.
 ///
-/// Destinos: `scan`, `search`, `locate`, `timer`, `read`, `read:<id>`, `home`,
-/// `book:<id>`.
+/// Destinos: `scan`, `search`, `locate`, `library`, `timer`, `read`, `read:<id>`,
+/// `home`, `book:<id>`.
 class LaunchActions extends ValueNotifier<String?> {
   LaunchActions() : super(null);
 

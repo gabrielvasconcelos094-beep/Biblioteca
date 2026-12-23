@@ -92,12 +92,14 @@ Future<void> finishBook(BuildContext context, int bookId, {DateTime? when}) asyn
 /// Resumo da leitura em frases: duração, tempo e lugar no ano.
 List<String> finishFacts(Snapshot s, BookRow b, ReadRow r, {required DateTime now, int? goal}) {
   final end = r.finishedAt ?? now;
-  final first = [
-    r.startedAt,
+  final known = [
+    if (startKnown(r)) r.startedAt,
     for (final x in s.sessionsOf(b.id))
       if (x.readId == r.id) x.startedAt,
-  ].reduce((a, c) => a.isBefore(c) ? a : c);
-  final days = isKnownDate(first) ? daysBetween(first, end) + 1 : 0;
+    for (final x in s.marksOf(b.id))
+      if (x.readId == r.id && !x.undated) x.at,
+  ]..sort();
+  final days = known.isEmpty ? 0 : daysBetween(known.first, end) + 1;
   final secs = s.sessionsOf(b.id).where((x) => x.readId == r.id).fold<int>(0, (a, x) => a + x.seconds);
   final nth = s.reads
       .where((x) => x.status == 'done' && x.finishedAt?.year == end.year && !x.finishedAt!.isAfter(end))
@@ -140,7 +142,7 @@ class _FinishSheetState extends State<FinishSheet> {
     );
     if (d == null) return;
     final end = d.add(const Duration(hours: 12));
-    await store.updateReadDates(r.id, r.startedAt.isAfter(end) ? d : r.startedAt, end);
+    await store.updateReadDates(r.id, !startKnown(r) ? end : (r.startedAt.isAfter(end) ? d : r.startedAt), end);
   }
 
   Future<void> _done() async {

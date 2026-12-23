@@ -1,0 +1,159 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../../data/app_database.dart' show BookRow;
+import '../../domain/snapshot.dart' show BookStatus;
+
+enum IncomingSource {
+  bookmory('Bookmory'),
+  goodreads('Goodreads'),
+  storygraph('StoryGraph'),
+  biblioteca('Biblioteca'),
+  sheet('planilha');
+
+  final String label;
+  const IncomingSource(this.label);
+}
+
+/// Uma leitura contada pelo outro app. Datas nulas = o arquivo não dizia.
+class IncomingRead {
+  /// `done`, `gaveUp`, `paused` ou `reading`, como em `Reads.status`.
+  final String status;
+  final DateTime? start, end;
+  final int page;
+
+  /// (momento, página em que estava)
+  final List<(DateTime, int)> pages;
+
+  /// Sessões do cronômetro; `page` = onde a sessão terminou, se o arquivo diz.
+  final List<({DateTime at, int seconds, int? page})> timed;
+  const IncomingRead(this.status, {this.start, this.end, this.page = 0, this.pages = const [], this.timed = const []});
+}
+
+class IncomingNote {
+  /// `quote`, `thought`, `summary` ou `question`, como em `Notes.kind`.
+  final String kind;
+  final String body;
+  final int? page;
+  final bool liked;
+  final DateTime? at;
+  const IncomingNote(this.kind, this.body, {this.page, this.liked = false, this.at});
+}
+
+/// Um livro de outro app ou de uma planilha, já interpretado e ainda não gravado.
+class IncomingBook {
+  final String title;
+  final String? subtitle;
+  final List<String> authors, translators;
+  final String? isbn13;
+  final String? language, originalLanguage;
+
+  /// O arquivo não dizia o idioma: veio do grupo do ISBN.
+  final bool languageGuessed;
+  final int? pages;
+  final String? publisher;
+  final int? year;
+
+  /// print | ebook | audio
+  final String? format;
+  final String? description;
+  final String? series;
+  final double? volume;
+  final double? rating;
+  final DateTime? addedAt;
+
+  /// "Quero ler" sem dizer se a pessoa tem o livro.
+  final bool wished;
+  final List<IncomingRead> reads;
+  final List<IncomingNote> notes;
+  final List<String> tags, collections;
+  final Uint8List? cover;
+  final String? coverUrl;
+
+  /// Código da prateleira ("LF-B2").
+  final String? shelf;
+
+  const IncomingBook({
+    required this.title,
+    this.subtitle,
+    this.authors = const [],
+    this.translators = const [],
+    this.isbn13,
+    this.language,
+    this.originalLanguage,
+    this.languageGuessed = false,
+    this.pages,
+    this.publisher,
+    this.year,
+    this.format,
+    this.description,
+    this.series,
+    this.volume,
+    this.rating,
+    this.addedAt,
+    this.wished = false,
+    this.reads = const [],
+    this.notes = const [],
+    this.tags = const [],
+    this.collections = const [],
+    this.cover,
+    this.coverUrl,
+    this.shelf,
+  });
+
+  /// Como o livro aparece antes de ser gravado (lombada, capa gerada).
+  BookRow preview(int i) => BookRow(
+        id: -1 - i,
+        isbn13: isbn13,
+        title: title,
+        subtitle: subtitle,
+        authors: jsonEncode(authors),
+        translators: jsonEncode(translators),
+        publisher: publisher,
+        publishedYear: year,
+        pageCount: pages,
+        languageCode: language,
+        format: format,
+        rating: rating,
+        metadataStatus: 'complete',
+        userEditedFields: '[]',
+        createdAt: addedAt ?? DateTime(2000),
+        updatedAt: addedAt ?? DateTime(2000),
+        wishlist: wished,
+        acquisition: 'owned',
+      );
+
+  BookStatus get status => switch (reads.lastOrNull?.status) {
+        'done' => BookStatus.done,
+        'gaveUp' => BookStatus.gaveUp,
+        'paused' => BookStatus.paused,
+        'reading' => BookStatus.reading,
+        _ => wished ? BookStatus.wishlist : BookStatus.notStarted,
+      };
+}
+
+/// O conteúdo de um arquivo, pronto para ser conferido e gravado.
+class IncomingLibrary {
+  final IncomingSource source;
+  final List<IncomingBook> books;
+
+  /// Ano → livros da meta.
+  final Map<int, int> yearGoals;
+
+  /// O que ficou de fora ou foi entendido de outro jeito, em frases prontas.
+  final List<String> remarks;
+  const IncomingLibrary(this.source, this.books, {this.yearGoals = const {}, this.remarks = const []});
+
+  Map<BookStatus, int> get byStatus {
+    final out = <BookStatus, int>{};
+    for (final b in books) {
+      out[b.status] = (out[b.status] ?? 0) + 1;
+    }
+    return out;
+  }
+
+  int get reads => books.fold(0, (n, b) => n + b.reads.length);
+  int get notes => books.fold(0, (n, b) => n + b.notes.length);
+  Set<String> get tags => {for (final b in books) ...b.tags};
+  Set<String> get collections => {for (final b in books) ...b.collections};
+}

@@ -74,6 +74,8 @@ class _MainShellState extends State<MainShell> {
         scanAndAdd(context);
       case 'search':
         searchAndAdd(context);
+      case 'library':
+        _go(1);
       case 'locate':
         open(const LocatorPage(autofocus: true));
       case 'timer' || 'read':

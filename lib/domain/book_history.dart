@@ -49,8 +49,8 @@ List<HistoryEntry> bookHistory(Snapshot s, int bookId) {
   final reads = s.readsOf(bookId);
   for (var i = 0; i < reads.length; i++) {
     final r = reads[i];
-    final known = isKnownDate(r.startedAt);
-    if (known && !(r.status == 'done' && r.finishedAt == r.startedAt)) out.add((ReadStarted(r.startedAt, r, i + 1), 0));
+    final known = startKnown(r);
+    if (known) out.add((ReadStarted(r.startedAt, r, i + 1), 0));
     if (r.status == 'done' || r.status == 'gaveUp') {
       final end = r.finishedAt;
       out.add((ReadEnded(end, r, known && end != null ? daysBetween(r.startedAt, end) + 1 : 0), 3));

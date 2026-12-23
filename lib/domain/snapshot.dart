@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../data/app_database.dart';
+import 'days.dart';
 import 'reading_events.dart';
 
 /// Estado derivado de um livro (Consulta 6: derivado da leitura mais recente).
@@ -14,6 +15,10 @@ String statusLabel(BookStatus s) => switch (s) {
       BookStatus.done => 'Lido',
       BookStatus.gaveUp => 'Abandonado',
     };
+
+/// Sabe-se quando esta leitura começou? Sem essa informação, `startedAt` guarda a
+/// própria data do fim (é por ele que as leituras se ordenam) ou [kUnknownDate].
+bool startKnown(ReadRow r) => isKnownDate(r.startedAt) && r.startedAt != r.finishedAt;
 
 /// Cópia imutável de todo o banco relevante para a interface. Bibliotecas
 /// pessoais são pequenas (centenas a poucos milhares de livros), então telas

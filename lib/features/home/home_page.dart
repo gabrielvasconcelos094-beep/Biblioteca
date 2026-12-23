@@ -7,7 +7,6 @@ import 'package:provider/provider.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
-import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
 import '../../domain/goals.dart';
 import '../books/book_list_page.dart';
@@ -81,10 +80,6 @@ class _HomePageState extends State<HomePage> {
     final empty = s.books.isEmpty;
 
     final cards = <Widget>[
-      StreamBuilder<int>(
-        stream: context.read<BookRepository>().watchPendingCount(),
-        builder: (_, snap) => (snap.data ?? 0) == 0 ? const SizedBox.shrink() : PendingBanner(count: snap.data!),
-      ),
       if (goalPromptYear(s.settings, now) case final y? when !empty) GoalPromptCard(year: y, now: now),
       if (!empty) ...[
         if (!hidden.contains('streak')) TodayCard(now: now),
@@ -158,6 +153,7 @@ class _HomePageState extends State<HomePage> {
         Padding(
           padding: EdgeInsets.fromLTRB(16, 10, 16, MediaQuery.paddingOf(context).bottom + 88),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const PendingBanner(),
             for (final w in cards) Padding(padding: const EdgeInsets.only(bottom: 14), child: w),
           ]),
         ),

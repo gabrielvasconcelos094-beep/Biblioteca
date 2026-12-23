@@ -7,9 +7,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:biblioteca/data/app_database.dart';
+import 'package:biblioteca/data/book_repository.dart';
 import 'package:biblioteca/data/cover_store.dart';
 import 'package:biblioteca/services/backup.dart';
-import 'package:biblioteca/services/bookmory_import.dart';
+import 'package:biblioteca/data/library_store.dart';
+import 'package:biblioteca/services/import/importer.dart';
+import 'package:biblioteca/services/import/incoming.dart';
+import 'package:biblioteca/services/import/open_file.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -20,19 +24,22 @@ void main() {
     final tmp = Directory.systemTemp.createTempSync('bkm_conv');
     final db = AppDatabase(NativeDatabase.memory());
     final covers = CoverStore(tmp, http.Client());
-    final arc = BookmoryArchive.fromZip(File(env['BOOKMORY_ZIP']!).readAsBytesSync(), tmp);
-    Map<String, dynamic> index = {};
+    final store = LibraryStore(db);
+    await store.start();
+    final lib = await openLibraryFile(File(env['BOOKMORY_ZIP']!).readAsBytesSync(), tmp) as IncomingLibrary;
+    final rep = await LibraryImporter(store, covers).run(lib);
+    // ignore: avoid_print
+    print('livros ${rep.added.length}, leituras ${rep.reads}, notas ${rep.notes}, capas do arquivo ${rep.covers}, '
+        'capas por endereço ${rep.coverUrls.length}, a consultar ${rep.toLookUp}\n${lib.remarks.join('\n')}');
     final cdir = env['BOOKMORY_COVERS'];
-    if (cdir != null && File('$cdir/index.json').existsSync()) index = jsonDecode(File('$cdir/index.json').readAsStringSync());
-    final rep = await BookmoryImporter(db, covers).run(arc, downloadCover: (id, url) async {
-      final f = index[url] == null ? null : File('$cdir/${index[url]}');
-      if (f == null || !f.existsSync() || f.lengthSync() < 1024) return null;
-      final name = 'book_${id}_bookmory.jpg';
-      final out = covers.resolve(name);
-      await out.parent.create(recursive: true);
-      await f.copy(out.path);
-      return name;
-    });
+    if (cdir != null && File('$cdir/index.json').existsSync()) {
+      final index = jsonDecode(File('$cdir/index.json').readAsStringSync()) as Map<String, dynamic>;
+      for (final e in rep.coverUrls.entries) {
+        final f = File('$cdir/${index[e.value] ?? index[e.value.replaceFirst('https://', 'http://')]}');
+        final c = f.existsSync() ? CoverStore.inspect(f.readAsBytesSync()) : null;
+        if (c != null) await BookRepository(db).setCover(e.key, await covers.save(e.key, c));
+      }
+    }
     final out = File(env['BOOKMORY_OUT']!);
     await (await BackupService(db, covers).exportToFile(tmp)).copy(out.path);
     // Conferência: restaura num banco novo, como o app faz, e compara.
@@ -57,14 +64,9 @@ void main() {
     }
     // ignore: avoid_print
     print('RESTAURACAO OK: livros, leituras, sessões, notas, tags, livro-tag, coleção-livro, capas = $b');
+    store.dispose();
     await db2.close();
     tmp2.deleteSync(recursive: true);
-    // ignore: avoid_print
-    print('RELATORIO: $rep');
-    for (final w in rep.warnings) {
-      // ignore: avoid_print
-      print('AVISO: $w');
-    }
     await db.close();
     tmp.deleteSync(recursive: true);
   });

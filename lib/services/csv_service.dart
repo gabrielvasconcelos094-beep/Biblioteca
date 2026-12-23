@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import '../domain/days.dart';
 import '../domain/snapshot.dart';
 
 /// CSV (UTF-8): exportação da biblioteca e leitura de listas de outros apps.
@@ -28,7 +27,7 @@ class CsvService {
       b.writeln([
         k.title, k.subtitle, s.authorsOf(k).join('; '), (jsonDecode(k.translators) as List).join('; '), k.isbn13,
         k.languageCode, k.originalLanguage, k.pageCount, k.publisher, k.publishedYear, k.format,
-        s.statusOf(k).name, k.rating, d(r != null && isKnownDate(r.startedAt) ? r.startedAt : null), d(r?.finishedAt), r?.currentPage, s.locationCode(k.id),
+        s.statusOf(k).name, k.rating, d(r != null && startKnown(r) ? r.startedAt : null), d(r?.finishedAt), r?.currentPage, s.locationCode(k.id),
         k.seriesName, k.seriesIndex, [for (final c in s.collectionIdsOf(k.id)) ?collections[c]].join('; '),
         s.tagNamesOf(k.id).join('; '), //
       ].map((e) => _q(e?.toString())).join(','));
