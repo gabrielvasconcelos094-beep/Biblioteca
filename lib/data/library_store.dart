@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
 import '../domain/days.dart';
+import '../domain/review.dart';
 import '../domain/snapshot.dart';
 import 'app_database.dart';
 import 'book_repository.dart';
@@ -495,6 +496,13 @@ class LibraryStore extends ChangeNotifier {
   Future<void> saveReview(int noteId, {required int level, required DateTime reviewedAt, required DateTime? nextAt}) =>
       (db.update(db.notes)..where((n) => n.id.equals(noteId))).write(NotesCompanion(
           reviewLevel: Value(level), reviewedAt: Value(reviewedAt), nextReviewAt: Value(nextAt)));
+
+  /// Volta a nota inteira a um estado anterior (desfazer uma resposta da revisão).
+  Future<void> restoreNote(NoteRow before) => db.update(db.notes).replace(before);
+
+  /// Tira a nota da revisão ou a põe de volta, do começo.
+  Future<void> setInReview(int noteId, bool on) => (db.update(db.notes)..where((n) => n.id.equals(noteId))).write(NotesCompanion(
+      reviewLevel: Value(on ? 0 : kNeverReview), reviewedAt: const Value(null), nextReviewAt: const Value(null)));
 
   // ── tags e coleções ─────────────────────────────────────────────────────
   Future<void> setBookTags(int bookId, Iterable<String> names) => db.transaction(() async {

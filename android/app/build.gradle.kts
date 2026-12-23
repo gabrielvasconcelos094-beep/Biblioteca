@@ -60,6 +60,8 @@ android {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Texto de uma foto (trechos e ISBN impresso), com o modelo dentro do app.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }
 
 flutter {

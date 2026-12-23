@@ -9,9 +9,11 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/goals.dart';
+import '../../domain/review.dart';
 import '../books/book_list_page.dart';
 import '../books/rewind_page.dart';
 import '../diagnostics/diagnostics_page.dart';
+import '../notes/day_note_card.dart';
 import '../organize/index_page.dart';
 import '../settings/settings_page.dart';
 import '../../domain/stats.dart';
@@ -25,6 +27,7 @@ const kHomeCards = <String, String>{
   'streak': 'Hoje: sequência, minutos e páginas',
   'yearly': 'Livros e meta do ano',
   'later': 'Próximos livros',
+  'quote': 'Um trecho por dia',
   'shelves': 'Onde está…?',
   'calendar': 'Páginas por dia do mês',
   'lists': 'Desejos, emprestados, pausados…',
@@ -85,6 +88,7 @@ class _HomePageState extends State<HomePage> {
         if (!hidden.contains('streak')) TodayCard(now: now),
         if (!hidden.contains('yearly')) YearCard(now: now),
         if (!hidden.contains('later')) NextBooks(now: now),
+        if (!hidden.contains('quote') && noteOfTheDay(s, now) != null) DayNoteCard(now: now),
         if (!hidden.contains('shelves')) const WhereIsCard(),
         if (!hidden.contains('calendar')) MonthCard(now: now),
         if (!hidden.contains('lists')) const ShortLists(),

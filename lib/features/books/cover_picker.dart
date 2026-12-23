@@ -4,17 +4,16 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/photo.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/cover_store.dart';
 import '../../data/library_store.dart';
-import '../../services/lock.dart';
 import '../add_book/add_book_flow.dart';
 
 /// Resultado da escolha: uma capa nova, ou `cover == null` = tirar a capa.
@@ -113,21 +112,7 @@ class _CoverPickerSheetState extends State<CoverPickerSheet> {
   }
 
   Future<void> _fromDevice(ImageSource src) async {
-    final camera = src == ImageSource.camera;
-    XFile? f;
-    try {
-      f = await LockGate.whileExternal(
-          () => ImagePicker().pickImage(source: src, maxWidth: 2400, maxHeight: 2400, imageQuality: 92));
-    } on PlatformException catch (e) {
-      if (mounted) {
-        toast(
-            context,
-            e.code == 'camera_access_denied'
-                ? 'Sem permissão para a câmera. Libere nas configurações do Android.'
-                : 'Não foi possível abrir ${camera ? 'a câmera' : 'a galeria'}.');
-      }
-      return;
-    }
+    final f = await pickPhoto(context, src);
     if (f == null || !mounted) return;
     setState(() => _busy = true);
     final bytes = await f.readAsBytes();

@@ -203,6 +203,27 @@ extension NotificationPrefs on LibraryStore {
   }
 }
 
+/// Revisão das notas (aba Memorizar).
+extension ReviewPrefs on LibraryStore {
+  /// Notas nunca vistas que entram na revisão a cada dia.
+  int get reviewNewPerDay => int.tryParse(setting('review_new') ?? '') ?? 5;
+  Future<void> setReviewNewPerDay(int v) => putSetting('review_new', '$v');
+
+  bool get reviewLikedOnly => (setting('review_liked') ?? '0') == '1';
+  Future<void> setReviewLikedOnly(bool v) => putSetting('review_liked', v ? '1' : '0');
+
+  bool get reviewReminderEnabled => (setting('review_reminder_on') ?? '0') == '1';
+  int get reviewReminderMinutes => int.tryParse(setting('review_reminder_min') ?? '') ?? 8 * 60 + 30;
+  Future<void> setReviewReminder(bool on, int minutes) async {
+    await putSetting('review_reminder_on', on ? '1' : '0');
+    await putSetting('review_reminder_min', '$minutes');
+  }
+
+  /// Agrupar as notas por livro em vez de por data.
+  bool get notesByBook => (setting('notes_by_book') ?? '0') == '1';
+  Future<void> setNotesByBook(bool v) => putSetting('notes_by_book', v ? '1' : '0');
+}
+
 /// Como a pessoa deixou a lista da biblioteca.
 extension LibraryViewPrefs on LibraryStore {
   /// covers | list | spines

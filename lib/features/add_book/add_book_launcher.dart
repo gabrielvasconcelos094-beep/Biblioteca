@@ -61,6 +61,7 @@ Future<void> showAddBookMenu(BuildContext context, {bool wishlist = false}) {
         ListTile(
           leading: Icon(Icons.keyboard, color: ctx.pal.primary),
           title: const Text('Digitar o ISBN'),
+          subtitle: const Text('Ou fotografar o número, em livro sem código de barras'),
           onTap: () {
             Navigator.pop(ctx);
             typeIsbnAndAdd(context, wishlist: wishlist);
@@ -94,7 +95,7 @@ Future<void> searchAndAdd(BuildContext context, {bool wishlist = false}) async {
 }
 
 Future<void> typeIsbnAndAdd(BuildContext context, {bool wishlist = false}) async {
-  final isbn = await showManualIsbnDialog(context);
+  final isbn = await showManualIsbnDialog(context, photo: true);
   if (isbn != null && context.mounted) await addIsbn(context, isbn, wishlist: wishlist);
 }
 

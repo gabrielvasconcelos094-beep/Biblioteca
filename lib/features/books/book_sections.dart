@@ -13,6 +13,8 @@ import '../../domain/book_history.dart';
 import '../../domain/days.dart';
 import '../../domain/snapshot.dart';
 import '../notes/note_edit_page.dart';
+import '../notes/note_page.dart';
+import '../notes/note_tile.dart';
 import '../organize/organize_pages.dart';
 import '../shelves/shelf_picker.dart';
 import '../shelves/spines.dart';
@@ -124,8 +126,12 @@ class NotesSection extends StatefulWidget {
 class _NotesSectionState extends State<NotesSection> {
   bool _all = false;
 
-  void _open([NoteRow? n]) => Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => NoteEditPage(bookId: widget.book.id, note: n)));
+  void _write() {
+    final s = context.read<LibraryStore>().snap;
+    final reading = s.statusOf(widget.book) == BookStatus.reading;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => NoteEditPage(bookId: widget.book.id, page: reading ? s.currentPage(widget.book) : null)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -138,12 +144,12 @@ class _NotesSectionState extends State<NotesSection> {
     final fold = notes.length > 4;
     final shown = _all || !fold ? notes : notes.take(3).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _Heading('Notas', action: 'Nova nota', onAction: _open),
+      _Heading('Notas', action: 'Nova nota', onAction: _write),
       SoftCard(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: notes.isEmpty
             ? InkWell(
-                onTap: _open,
+                onTap: _write,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text('Guarde aqui os trechos e as ideias que quiser lembrar. Eles voltam para revisão na aba Memorizar.',
@@ -151,40 +157,7 @@ class _NotesSectionState extends State<NotesSection> {
                 ),
               )
             : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final n in shown)
-                  InkWell(
-                    onTap: () => _open(n),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 6, 10),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(
-                              n.kind == 'quote' ? '“${n.body}”' : n.body,
-                              maxLines: 5,
-                              overflow: TextOverflow.ellipsis,
-                              style: n.kind == 'quote'
-                                  ? context.display(TextStyle(fontSize: 16, height: 1.42, color: p.text))
-                                  : TextStyle(fontSize: 15, height: 1.4, color: p.text),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              [
-                                if (n.kind == 'summary') 'Seu resumo' else if (n.kind != 'quote') 'Ideia sua',
-                                if (n.page != null) 'página ${n.page}',
-                              ].join(', '),
-                              style: TextStyle(color: p.muted, fontSize: 12.5),
-                            ),
-                          ]),
-                        ),
-                        IconButton(
-                          tooltip: n.liked ? 'Tirar das favoritas' : 'Marcar como favorita',
-                          icon: Icon(n.liked ? Icons.favorite : Icons.favorite_border, size: 20, color: n.liked ? Colors.redAccent : p.muted),
-                          onPressed: () => store.toggleLike(n.id, !n.liked),
-                        ),
-                      ]),
-                    ),
-                  ),
+                for (final n in shown) NoteTile(n, showBook: false, maxLines: 5, onTap: () => openNote(context, n, among: notes)),
                 if (fold)
                   TextButton(
                     onPressed: () => setState(() => _all = !_all),

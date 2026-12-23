@@ -3,6 +3,7 @@ package br.app.biblioteca
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -16,19 +17,28 @@ import java.io.File
 object Downloads {
     private const val FOLDER = "Biblioteca"
 
-    fun copy(context: Context, file: File, name: String): Boolean {
+    fun copy(context: Context, file: File, name: String): Boolean = put(
+        context, file, name, MediaStore.Downloads.EXTERNAL_CONTENT_URI, "application/zip", Environment.DIRECTORY_DOWNLOADS,
+    )
+
+    /** Imagem em Pictures/Biblioteca: aparece na galeria. */
+    fun saveImage(context: Context, file: File, name: String): Boolean = put(
+        context, file, name, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/png", Environment.DIRECTORY_PICTURES,
+    )
+
+    private fun put(context: Context, file: File, name: String, where: Uri, mime: String, dir: String): Boolean {
         if (Build.VERSION.SDK_INT < 29) return false
         val r = context.contentResolver
         val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, name)
-            put(MediaStore.Downloads.MIME_TYPE, "application/zip")
-            put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$FOLDER")
-            put(MediaStore.Downloads.IS_PENDING, 1)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "$dir/$FOLDER")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
+        val uri = r.insert(where, values) ?: return false
         return try {
             r.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
-            r.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+            r.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             true
         } catch (e: Exception) {
             r.delete(uri, null, null)

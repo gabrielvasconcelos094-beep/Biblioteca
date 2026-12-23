@@ -8,7 +8,13 @@ import 'package:biblioteca/features/books/random_draw_page.dart';
 import 'package:biblioteca/features/books/rewind_page.dart';
 import 'package:biblioteca/features/goals/goals_page.dart';
 import 'package:biblioteca/features/notes/memorize_page.dart';
+import 'package:biblioteca/domain/page_text.dart';
 import 'package:biblioteca/features/notes/note_edit_page.dart';
+import 'package:biblioteca/features/notes/note_page.dart';
+import 'package:biblioteca/features/notes/photo_text_page.dart';
+import 'package:biblioteca/features/notes/quote_card_page.dart';
+import 'package:biblioteca/features/notes/review_page.dart';
+import 'package:biblioteca/features/notes/review_settings.dart';
 import 'package:biblioteca/features/library/library_view.dart';
 import 'package:biblioteca/features/organize/index_page.dart';
 import 'package:biblioteca/features/organize/organize_pages.dart';
@@ -32,6 +38,7 @@ import 'package:biblioteca/features/stats/stats_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'sample_incoming.dart';
+import 'sample_page.dart';
 import 'screens.dart';
 
 class TourScreen {
@@ -72,6 +79,17 @@ Future<void> _scanDraft(Screens s) async {
   );
   await s.store.reload();
 }
+
+(String, PhotoText)? _photo;
+
+/// Onde está, na tela, uma palavra da foto de exemplo.
+Offset _onPhoto(WidgetTester t, String word) {
+  final text = _photo!.$2;
+  final box = t.getRect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_MarkPainter'));
+  return box.topLeft + text.words.firstWhere((w) => w.text == word).box.center * (box.width / text.size.width);
+}
+
+int _noteAt(Screens s, String part) => s.store.snap.notes.indexWhere((n) => n.body.contains(part));
 
 final tourScreens = <TourScreen>[
   TourScreen('leitura_em_serie', (s) => ShelfScanPage(shelfId: s.store.snap.shelves.first.id), before: _scanDraft, then: (t, s) async {
@@ -166,7 +184,48 @@ final tourScreens = <TourScreen>[
     }
   }),
   TourScreen('medalhas', (_) => const MedalsPage()),
-  TourScreen('memorizar', (_) => const Scaffold(body: MemorizePage())),
+  TourScreen('memorizar', (_) => const Scaffold(body: MemorizePage()), scroll: [500], then: (t, s) async {
+    await t.runAsync(() => s.store.setNotesByBook(true));
+    await s.settle(t, 4);
+    await s.shot(t, 'memorizar_por_livro');
+  }),
+  TourScreen('nota_ler', (s) => NotePage(ids: [for (final n in s.store.snap.notes) n.id], start: _noteAt(s, 'Casmurro não está'))),
+  TourScreen('revisao', (s) => ReviewPage(ids: [for (final t in ['Casmurro não está', 'Quem conta', 'acostuma']) s.store.snap.notes[_noteAt(s, t)].id]),
+      then: (t, s) async {
+    await t.tap(find.text('Mostrar'));
+    await s.settle(t, 3);
+    await s.shot(t, 'revisao_2');
+    await t.tap(find.text('Lembrei'));
+    await s.settle(t, 6);
+    await t.tap(find.text('Mostrar'));
+    await s.settle(t, 3);
+    await s.shot(t, 'revisao_3');
+    await t.tap(find.text('Lembrei'));
+    await s.settle(t, 6);
+    await s.shot(t, 'revisao_4');
+    await t.tap(find.text('Continuar'));
+    await s.settle(t, 6);
+    await s.shot(t, 'revisao_5');
+  }),
+  TourScreen('imagem', (s) => QuoteCardPage(noteId: s.store.snap.notes[_noteAt(s, 'Casmurro não está')].id), then: (t, s) async {
+    for (final (i, look) in ['Estante', 'Capa', 'Cor do livro'].indexed) {
+      await t.tap(find.text(look));
+      await s.settle(t, 6);
+      await s.shot(t, 'imagem_${i + 2}');
+    }
+    await t.tap(find.byTooltip('Tela cheia'));
+    await s.settle(t, 6);
+    await s.shot(t, 'imagem_5');
+  }),
+  TourScreen('ajustes_revisao', (_) => const ReviewSettingsPage()),
+  TourScreen('foto_texto', (s) => PhotoTextPage(path: _photo!.$1, read: (_) async => _photo!.$2), before: (s) async => _photo = await samplePage(s.dir),
+      then: (t, s) async {
+    await t.tapAt(_onPhoto(t, 'consultes'));
+    await s.settle(t, 2);
+    await t.tapAt(_onPhoto(t, 'consigo.'));
+    await s.settle(t, 3);
+    await s.shot(t, 'foto_texto_2');
+  }),
   TourScreen('perfil', (_) => const Scaffold(body: ProfilePage()), scroll: [600]),
   TourScreen('config', (_) => const SettingsPage()),
   TourScreen('backup', (_) => const BackupPage(), before: (s) async {

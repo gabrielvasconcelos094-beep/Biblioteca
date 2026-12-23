@@ -1,4 +1,8 @@
+import 'dart:ui';
+
 import 'package:flutter/services.dart';
+
+import '../domain/page_text.dart';
 
 /// O lado Android pequeno demais para um plugin (ver MainActivity.kt). Fora do
 /// Android (testes), nada acontece.
@@ -31,6 +35,23 @@ abstract final class Device {
 
   /// Apaga as cópias mais antigas que este app gravou em Downloads/Biblioteca.
   static Future<void> pruneDownloads(String prefix, int keep) => _call<void>('pruneDownloads', {'prefix': prefix, 'keep': keep});
+
+  /// Guarda a imagem em Imagens/Biblioteca, à vista na galeria. Falso até o
+  /// Android 9, onde isso exigiria acesso às fotos da pessoa.
+  static Future<bool> saveImage(String path, String name) async => await _call<bool>('saveImage', {'path': path, 'name': name}) ?? false;
+
+  /// As palavras de uma foto, lidas no próprio aparelho (sem internet).
+  static Future<PhotoText?> readText(String path) async {
+    final r = await _call<Map<Object?, Object?>>('readText', path);
+    if (r == null) return null;
+    final words = (r['words']! as List).cast<String>();
+    final b = r['boxes']! as List<int>;
+    return PhotoText.arranged(Size((r['width']! as int).toDouble(), (r['height']! as int).toDouble()), [
+      for (final (i, w) in words.indexed)
+        PageWord(w, Rect.fromLTRB(b[i * 6].toDouble(), b[i * 6 + 1].toDouble(), b[i * 6 + 2].toDouble(), b[i * 6 + 3].toDouble()),
+            line: b[i * 6 + 4], block: b[i * 6 + 5]),
+    ]);
+  }
 
   /// Dados do widget da tela inicial.
   static Future<void> updateWidget(Map<String, Object?> data) => _call<void>('widget', data);

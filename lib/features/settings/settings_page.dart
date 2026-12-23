@@ -13,6 +13,7 @@ import '../add_book/add_book_flow.dart';
 import '../../services/lock.dart';
 import '../../services/notifications.dart';
 import '../goals/goals_page.dart';
+import '../notes/review_settings.dart';
 import 'themes_page.dart';
 import '../home/home_page.dart';
 
@@ -294,6 +295,12 @@ class NotificationSettings extends StatelessWidget {
           await store.setReturnNotice(v);
           await svc.sync(store);
         },
+      ),
+      ListTile(
+        title: const Text('Revisão das notas'),
+        subtitle: Text(store.reviewReminderEnabled ? 'Aviso ligado' : 'Aviso desligado'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReviewSettingsPage())),
       ),
     ]);
   }

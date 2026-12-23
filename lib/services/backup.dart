@@ -42,6 +42,7 @@ class BackupService {
     'lock_enabled',
     'lock_biometric',
     'timer',
+    'note_draft',
     'auto_backup',
     'auto_backup_last',
     'auto_backup_print',

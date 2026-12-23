@@ -14,6 +14,7 @@ import '../../services/device.dart';
 import '../add_book/manual_isbn_dialog.dart';
 import '../add_book/messages.dart';
 import '../diagnostics/diagnostic_log.dart';
+import 'printed_isbn.dart';
 import 'scan_box.dart';
 
 /// O que o leitor faz depois que a tela tratou um ISBN.
@@ -298,6 +299,15 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
     await _handleAccepted(isbn, 'manual');
   }
 
+  /// Livro sem código de barras: fotografa o número impresso.
+  Future<void> photographIsbn() async {
+    if (_busy) return;
+    final isbn = await during(() => isbnFromPhoto(context));
+    if (isbn == null || !mounted) return;
+    _log.add('printed_isbn', {'isbn': isbn.value});
+    await _handleAccepted(isbn, 'printed');
+  }
+
   /// Para quem abre outra tela por cima (escolher um livro sem código, por
   /// exemplo): a câmera descansa e volta depois.
   Future<T> during<T>(Future<T> Function() other) async {
@@ -408,13 +418,19 @@ class IsbnScannerState extends State<IsbnScanner> with WidgetsBindingObserver {
                 else
                   Padding(
                     padding: const EdgeInsets.only(bottom: 28),
-                    child: Center(
-                      child: FilledButton.icon(
+                    child: Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 8, children: [
+                      FilledButton.icon(
                         onPressed: typeIsbn,
                         icon: const Icon(Icons.keyboard),
                         label: const Text('Digitar ISBN'),
                       ),
-                    ),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: Colors.white24, foregroundColor: Colors.white),
+                        onPressed: photographIsbn,
+                        icon: const Icon(Icons.document_scanner_outlined),
+                        label: const Text('Número impresso'),
+                      ),
+                    ]),
                   ),
               ]),
             ),
@@ -504,8 +520,8 @@ class _StatusText extends StatelessWidget {
     } else if (reading) {
       text = 'Segure firme…';
     } else if (hint) {
-      text = 'Não consegui ler. Ligue a lanterna, afaste e aproxime o livro '
-          'ou toque em “Digitar ISBN”.';
+      text = 'Não consegui ler. Ligue a lanterna, afaste e aproxime o livro. '
+          'Sem código de barras? Digite ou fotografe o número.';
       emphasize = true;
     } else {
       text = idle;

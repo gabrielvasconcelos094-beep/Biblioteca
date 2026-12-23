@@ -16,6 +16,7 @@ import '../add_book/book_search_page.dart';
 import '../books/book_list_page.dart' show pickBook;
 import '../shelves/shelf_picker.dart';
 import 'isbn_scanner.dart';
+import 'printed_isbn.dart';
 import 'shelf_scan.dart';
 
 /// Lê uma prateleira inteira: passe a câmera de livro em livro, na ordem da
@@ -75,6 +76,10 @@ class _ShelfScanPageState extends State<ShelfScanPage> {
                     style: ctx.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: ctx.pal.text))),
               ),
               ListTile(
+                  leading: const Icon(Icons.document_scanner_outlined),
+                  title: const Text('Fotografar o ISBN impresso'),
+                  onTap: () => Navigator.pop(ctx, 3)),
+              ListTile(
                   leading: const Icon(Icons.travel_explore),
                   title: const Text('Procurar pelo título'),
                   onTap: () => Navigator.pop(ctx, 0)),
@@ -100,6 +105,10 @@ class _ShelfScanPageState extends State<ShelfScanPage> {
             final b = await pickBook(context, title: 'Qual livro está na estante?');
             if (b == null) return;
             added = _scan.addOwned(b.id);
+          case 3:
+            final isbn = await isbnFromPhoto(context);
+            if (isbn == null) return;
+            if (_scan.positionOf(isbn) == null) added = _scan.add(isbn);
           case _:
             final t = await askText(context, 'Título do livro', ok: 'Anotar');
             if (t == null) return;

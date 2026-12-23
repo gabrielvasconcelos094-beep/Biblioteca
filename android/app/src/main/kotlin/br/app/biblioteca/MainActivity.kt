@@ -62,6 +62,15 @@ class MainActivity : FlutterFragmentActivity() {
                     val keep = call.argument<Int>("keep")!!
                     background(result) { Downloads.prune(applicationContext, prefix, keep) }
                 }
+                "readText" -> {
+                    val path = call.arguments as String
+                    background(result) { PageText.read(applicationContext, path) }
+                }
+                "saveImage" -> {
+                    val path = call.argument<String>("path")!!
+                    val name = call.argument<String>("name")!!
+                    background(result) { Downloads.saveImage(applicationContext, File(path), name) }
+                }
                 "widget" -> {
                     @Suppress("UNCHECKED_CAST")
                     val data = call.arguments as Map<String, Any?>

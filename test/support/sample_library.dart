@@ -160,6 +160,14 @@ Future<Map<String, int>> fillSampleLibrary(AppDatabase db, LibraryStore store, {
   await store.addNote(cc, 'O homem se acostuma a tudo, e isso talvez seja o que ele tem de pior.', page: 112, now: addDays(n, -6));
   await store.addNote(cc, 'Reparar em como o calor da cidade aparece sempre que ele está prestes a decidir.', kind: 'thought', page: 143, now: addDays(n, -3));
   await store.addNote(ids['Dom Casmurro']!, 'A dúvida é a verdadeira narradora do livro.', kind: 'thought', page: 201, now: addDays(n, -8));
+  // Machado de Assis, 1899: domínio público.
+  final cas = await store.addNote(
+      ids['Dom Casmurro']!, 'Não consultes dicionários. Casmurro não está aqui no sentido que eles lhe dão, mas no que lhe pôs o vulgo de homem calado e metido consigo.',
+      page: 14, now: addDays(n, -12));
+  await store.toggleLike(cas, true);
+  await store.saveReview(cas, level: 3, reviewedAt: addDays(n, -8), nextAt: addDays(n, -1));
+  final ask = await store.addNote(ids['Dom Casmurro']!, 'Quem conta a história, e por que isso importa?\n\nO próprio Bento, já velho. Só temos a versão dele.', kind: 'question', now: addDays(n, -9));
+  await store.saveReview(ask, level: 1, reviewedAt: addDays(n, -2), nextAt: addDays(n, -1));
   await store.addNote(ids['Siddhartha']!, 'Procurar significa ter um objetivo; encontrar significa estar livre.', page: 140, now: addDays(n, -80));
   await store.addNote(ids['La Peste']!, 'On s’aperçoit que la fatigue est une forme de folie.', page: 87, now: addDays(n, -90));
   final notes = await db.select(db.notes).get();

@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../core/prefs.dart';
 import '../data/library_store.dart';
+import '../domain/review.dart';
 import '../domain/snapshot.dart';
 import '../features/timer/timer_state.dart';
 
@@ -15,7 +16,7 @@ import '../features/timer/timer_state.dart';
 class NotificationService {
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<void>? _init;
-  static const _daily = 1, _timer = 2;
+  static const _daily = 1, _timer = 2, _review = 10; // 10 a 16: um por dia da semana à frente
 
   /// Toque numa notificação: recebe o destino ("timer", "book:12"…).
   void Function(String target)? onOpen;
@@ -92,6 +93,20 @@ class NotificationService {
         );
       }
     }
+    for (final (i, n) in reviewNotices(store, now).indexed) {
+      await _plugin.zonedSchedule(
+        id: _review + i,
+        title: n.title,
+        body: n.body,
+        scheduledDate: tz.TZDateTime(tz.local, n.at.year, n.at.month, n.at.day, n.at.hour, n.at.minute),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails('review', 'Revisão das notas',
+              importance: Importance.defaultImportance, styleInformation: BigTextStyleInformation(n.body)),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: 'review',
+      );
+    }
   }
 
   /// Cronômetro na barra: conta sozinho, sem o app aberto.
@@ -160,6 +175,37 @@ List<ReturnNotice> returnNotices(Snapshot s) => [
           ReturnNotice(500000 + l.id, l.bookId, l.dueAt!, '${l.person} combinou de devolver ${s.book(l.bookId)!.title} amanhã.'),
     ];
 
+class ReviewNotice {
+  final DateTime at;
+  final String title, body;
+  const ReviewNotice(this.at, this.title, this.body);
+}
+
+/// Avisos de revisão dos próximos sete dias, cada um com uma nota do dia. Quem
+/// passa uma semana sem abrir o app deixa de ser avisado.
+List<ReviewNotice> reviewNotices(LibraryStore store, DateTime now) {
+  if (!store.reviewReminderEnabled) return const [];
+  final s = store.snap;
+  final m = store.reviewReminderMinutes;
+  final out = <ReviewNotice>[];
+  for (var d = 0; out.length < 7 && d < 8; d++) {
+    final at = DateTime(now.year, now.month, now.day + d, m ~/ 60, m % 60);
+    if (!at.isAfter(now)) continue;
+    final plan = reviewPlan(s, at, newPerDay: store.reviewNewPerDay, likedOnly: store.reviewLikedOnly);
+    if (plan.count == 0) continue;
+    final n = plan.today.first;
+    final title = s.book(n.bookId)?.title ?? '';
+    final text = n.kind == 'question' ? splitQuestion(n.body).question : n.body.trim();
+    out.add(ReviewNotice(
+      at,
+      plan.count == 1 ? 'Uma nota para rever' : '${plan.count} notas para rever',
+      // Com senha no app, o texto das notas não aparece fora dele.
+      store.lockEnabled ? 'Toque para abrir a revisão.' : '${text.length > 220 ? '${text.substring(0, 219)}…' : text}${title.isEmpty ? '' : '\n$title'}',
+    ));
+  }
+  return out;
+}
+
 /// Mantém as notificações em dia com os dados: refaz os agendamentos quando algo
 /// que os afeta muda, e mostra ou esconde o cronômetro.
 class NotificationSync {
@@ -183,6 +229,7 @@ class NotificationSync {
       if (store.reminderEnabled) '${store.reminderMinutes} ${reminderText(store.snap)}',
       if (store.returnNoticeEnabled)
         for (final n in returnNotices(store.snap)) '${n.id} ${n.due} ${n.text}',
+      for (final n in reviewNotices(store, DateTime.now())) '${n.at} ${n.title} ${n.body}',
     ].join('|');
     if (plan != _plan) {
       _plan = plan;

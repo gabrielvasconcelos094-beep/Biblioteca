@@ -10,6 +10,7 @@ import '../books/book_detail_page.dart';
 import '../home/home_page.dart';
 import '../library/library_page.dart';
 import '../notes/memorize_page.dart';
+import '../notes/review_page.dart';
 import '../profile/profile_page.dart';
 import '../shelves/locator_page.dart';
 import '../stats/stats_page.dart';
@@ -76,6 +77,9 @@ class _MainShellState extends State<MainShell> {
         searchAndAdd(context);
       case 'library':
         _go(1);
+      case 'review':
+        _go(2);
+        openReview(context);
       case 'locate':
         open(const LocatorPage(autofocus: true));
       case 'timer' || 'read':
@@ -108,13 +112,19 @@ class _MainShellState extends State<MainShell> {
           for (var i = 0; i < _pages.length; i++)
             _seen.contains(i) ? TickerMode(enabled: i == _tab, child: _pages[i]) : const SizedBox.shrink(),
         ]),
-        floatingActionButton: _tab <= 1
-            ? FloatingActionButton(
-                tooltip: 'Adicionar um livro',
-                onPressed: () => showAddBookMenu(context),
-                child: const Icon(Icons.add, size: 30),
-              )
-            : null,
+        floatingActionButton: switch (_tab) {
+          0 || 1 => FloatingActionButton(
+              tooltip: 'Adicionar um livro',
+              onPressed: () => showAddBookMenu(context),
+              child: const Icon(Icons.add, size: 30),
+            ),
+          2 when context.select<LibraryStore, bool>((s) => s.snap.notes.isNotEmpty) => FloatingActionButton(
+              tooltip: 'Escrever uma nota',
+              onPressed: () => writeNote(context),
+              child: const Icon(Icons.edit_outlined, size: 26),
+            ),
+          _ => null,
+        },
         bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
           const MiniTimer(),
           _NavBar(tab: _tab, items: _items, onTap: _go),
