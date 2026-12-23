@@ -5,29 +5,26 @@ import 'package:flutter/material.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/language_field.dart';
 import '../../core/languages.dart';
-import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/cover_store.dart';
 import '../../data/library_store.dart';
-import '../../domain/days.dart';
 import '../../domain/snapshot.dart';
 import '../books/cover_picker.dart';
 import '../diagnostics/diagnostic_log.dart';
-import '../shelves/location_fields.dart';
 import '../settings/data_sources_page.dart';
 import 'add_book_flow.dart';
 import 'add_outcome.dart';
 import 'book_search_page.dart';
+import 'entry_fields.dart';
 import 'messages.dart';
 
 export 'add_outcome.dart';
-
-/// Situação com que o livro entra na biblioteca.
-enum AddAs { shelf, wishlist, reading, done }
+export 'entry_fields.dart' show AddAs;
 
 /// Folha de cadastro por ISBN: mostra o que as fontes acharam e grava só depois
 /// de o usuário confirmar. `null` = desistiu (ou, com [onAnother], salvou e quer
@@ -413,20 +410,14 @@ class _DraftFormState extends State<_DraftForm> {
   final _publisher = TextEditingController();
   final _year = TextEditingController();
   final _pages = TextEditingController();
-  final _page = TextEditingController();
   String? _lang;
-  LocationChoice _location = const LocationChoice(null);
   bool _langTouched = false;
   final _touched = <String>{};
   late BookMetadata? _fetched = widget.metadata;
   String? _titleError;
   bool _saving = false;
   late bool _editing = widget.manual;
-  late AddAs _as = widget.addAs;
-
-  // Livro que já foi lido: data de término (nula = não lembra).
-  bool _finishKnown = false;
-  DateTime? _finishedAt;
+  late final _entry = EntryChoice(widget.addAs);
 
   // Capa escolhida pelo usuário nesta folha (vence a automática); ou tirada.
   CoverImageData? _pickedCover;
@@ -501,7 +492,7 @@ class _DraftFormState extends State<_DraftForm> {
 
   @override
   void dispose() {
-    for (final c in [..._byField.values, _page]) {
+    for (final c in _byField.values) {
       c.dispose();
     }
     super.dispose();
@@ -553,23 +544,7 @@ class _DraftFormState extends State<_DraftForm> {
     final store = context.read<LibraryStore>();
     final nav = Navigator.of(context);
     final newId = await flow.confirm(draft, cover: _pickedCover, noCover: _coverRemoved);
-    switch (_as) {
-      case AddAs.shelf:
-        break;
-      case AddAs.wishlist:
-        await store.setStatus(newId, BookStatus.wishlist);
-      case AddAs.reading:
-        await store.setStatus(newId, BookStatus.reading);
-        final at = int.tryParse(_page.text.trim()) ?? 0;
-        // Páginas lidas antes de o livro entrar no app: progresso, não "hoje".
-        if (at > 0) await store.setCurrentPage(newId, at, undated: true);
-      case AddAs.done:
-        await store.addPastRead(newId, finishedAt: _finishKnown ? _finishedAt : null);
-    }
-    if (_as != AddAs.wishlist && _location.shelfId != null) {
-      await store.assignLocation(newId, _location.shelfId!, position: _location.position);
-      await store.setLastShelfId(_location.shelfId!);
-    }
+    await _entry.apply(store, newId);
     DiagnosticLog.instance.add('saved', {
       'isbn': widget.isbn.value,
       'mode': draft.status.name,
@@ -683,29 +658,7 @@ class _DraftFormState extends State<_DraftForm> {
             if (askLang) Expanded(child: _language()),
           ]),
       ],
-      Text('Como este livro entra?', style: TextStyle(color: p.muted, fontSize: 13)),
-      const SizedBox(height: 4),
-      Wrap(spacing: 8, runSpacing: 2, children: [
-        for (final (v, label) in const [
-          (AddAs.shelf, 'Na estante'),
-          (AddAs.reading, 'Estou lendo'),
-          (AddAs.done, 'Já li'),
-          (AddAs.wishlist, 'Quero ler'),
-        ])
-          ChoiceChip(label: Text(label), selected: _as == v, onSelected: (_) => setState(() => _as = v)),
-      ]),
-      if (_as == AddAs.reading)
-        Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: TextField(
-            controller: _page,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Já está em que página?', helperText: 'Vazio se vai começar agora'),
-          ),
-        ),
-      if (_as == AddAs.done) _finishChips(),
-      const SizedBox(height: 12),
-      if (_as != AddAs.wishlist) LocationFields(onChanged: (c) => _location = c),
+      EntryFields(choice: _entry),
       const SizedBox(height: 14),
       FilledButton(
         onPressed: _saving ? null : _confirm,
@@ -739,63 +692,14 @@ class _DraftFormState extends State<_DraftForm> {
     ]);
   }
 
-  Widget _finishChips() {
-    final fmt = Fmt.of(context.read<LibraryStore>());
-    final now = DateTime.now();
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        Text('Terminou:', style: TextStyle(color: context.pal.muted, fontSize: 13)),
-        ChoiceChip(
-          label: const Text('Não lembro'),
-          selected: !_finishKnown,
-          onSelected: (_) => setState(() => _finishKnown = false),
-        ),
-        ChoiceChip(
-          label: const Text('Hoje'),
-          selected: _finishKnown && _finishedAt != null && daysBetween(_finishedAt!, now) == 0,
-          onSelected: (_) => setState(() {
-            _finishKnown = true;
-            _finishedAt = now;
-          }),
-        ),
-        ChoiceChip(
-          label: Text(_finishKnown && _finishedAt != null && daysBetween(_finishedAt!, now) != 0 ? fmt.date(_finishedAt!) : 'Em outro dia'),
-          selected: _finishKnown && _finishedAt != null && daysBetween(_finishedAt!, now) != 0,
-          onSelected: (_) async {
-            final d = await showDatePicker(
-                context: context,
-                initialDate: _finishedAt ?? now,
-                firstDate: DateTime(1920),
-                lastDate: now,
-                helpText: 'Data de término');
-            if (d != null) {
-              setState(() {
-                _finishKnown = true;
-                _finishedAt = d.add(const Duration(hours: 12));
-              });
-            }
-          },
-        ),
-      ]),
-    );
-  }
-
   Widget _language() => Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: DropdownButtonFormField<String?>(
-          initialValue: kLanguageNames.containsKey(_lang) ? _lang : null,
-          isExpanded: true,
-          decoration: InputDecoration(
-            labelText: 'Idioma da edição',
-            helperText: _lang == null
-                ? 'Entra nas estatísticas por idioma'
-                : (_langTouched || widget.metadata?.languageCode != null ? null : 'Sugerido pelo ISBN'),
-          ),
-          items: [
-            const DropdownMenuItem(value: null, child: Text('Não informado')),
-            for (final e in kLanguageNames.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
-          ],
+        child: LanguageField(
+          label: 'Idioma da edição',
+          value: _lang,
+          helper: _lang == null
+              ? 'Entra nas estatísticas por idioma'
+              : (_langTouched || widget.metadata?.languageCode != null ? null : 'Sugerido pelo ISBN'),
           onChanged: (v) => setState(() {
             _lang = v;
             _langTouched = true;

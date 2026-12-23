@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/language_field.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
@@ -133,14 +134,11 @@ class BooksSettings extends StatelessWidget {
         subtitle: Text(store.defaultLanguage.isEmpty ? 'Automático (pelo ISBN)' : languageLabel(store.defaultLanguage)),
         trailing: const Icon(Icons.chevron_right),
         onTap: () async {
-          final r = await showDialog<String>(
-            context: context,
-            builder: (ctx) => SimpleDialog(title: const Text('Idioma padrão'), children: [
-              SimpleDialogOption(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Automático (pelo ISBN)')),
-              for (final e in kLanguageNames.entries) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, e.key), child: Text(e.value)),
-            ]),
-          );
-          if (r != null) await store.setDefaultLanguage(r);
+          final r = await pickLanguage(context,
+              current: store.defaultLanguage.isEmpty ? null : store.defaultLanguage,
+              title: 'Idioma padrão no cadastro',
+              none: 'Automático (pelo ISBN)');
+          if (r != null) await store.setDefaultLanguage(r.$1 ?? '');
         },
       ),
       SwitchListTile(

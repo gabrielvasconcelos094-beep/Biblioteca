@@ -61,7 +61,7 @@ class GoalsPage extends StatelessWidget {
             _PlanCard(
               year: t.year,
               title: 'Sem meta para ${t.year}',
-              text: 'Ainda dá tempo: escolha quantos livros quer ler até 31 de dezembro.',
+              text: 'Ainda dá tempo: escolha os livros que cabem até 31 de dezembro.',
               button: 'Definir meta de ${t.year}',
             )
           else
@@ -72,7 +72,7 @@ class GoalsPage extends StatelessWidget {
               _PlanCard(
                 year: t.year + 1,
                 title: '${t.year + 1} está chegando',
-                text: 'Olhe para trás, escolha o número e sele sua ficha de compromisso.',
+                text: 'Escolha os livros, veja quantas páginas por dia eles pedem e sele o seu ano.',
                 button: 'Planejar ${t.year + 1}',
                 highlight: true,
               )

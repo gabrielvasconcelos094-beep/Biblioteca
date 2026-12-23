@@ -2,6 +2,7 @@ import '../core/languages.dart';
 import '../core/text.dart';
 import '../data/app_database.dart';
 import 'days.dart';
+import 'found_data.dart' show formatLabel;
 import 'snapshot.dart';
 
 /// Recorte fixo de uma lista (tela aberta a partir de um autor, série, tag…).
@@ -131,7 +132,7 @@ Iterable<(String, String)> facetValues(Facet f, Snapshot s, BookRow b) sync* {
         if (c != null) yield ('$id', c.name);
       }
     case Facet.format:
-      if (b.format case final x? when x.trim().isNotEmpty) yield (x.trim(), x.trim());
+      if (b.format case final x? when x.trim().isNotEmpty) yield (x.trim(), formatLabel(x));
     case Facet.acquisition:
       yield switch (b.acquisition) {
         'purchased' => ('purchased', 'Comprado'),

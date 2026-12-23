@@ -64,6 +64,25 @@ final class BookDraft {
         seriesName: r.extra?.seriesName,
         seriesIndex: r.extra?.seriesIndex,
       );
+
+  /// O que as fontes trouxeram pelo ISBN.
+  factory BookDraft.fromMetadata(BookMetadata m) => BookDraft(
+        isbn13: m.isbn13.value,
+        title: m.title ?? '',
+        subtitle: m.subtitle,
+        authors: m.authors,
+        publisher: m.publisher,
+        publishedYear: m.publishedYear,
+        pageCount: m.pageCount,
+        languageCode: m.languageCode,
+        description: m.description,
+        status: m.isComplete ? MetadataStatus.complete : MetadataStatus.partial,
+        originalLanguage: m.originalLanguage,
+        translators: m.translators,
+        format: m.format,
+        seriesName: m.seriesName,
+        seriesIndex: m.seriesIndex,
+      );
 }
 
 class BookRepository {
@@ -180,6 +199,39 @@ class BookRepository {
       ),
     );
     return f;
+  }
+
+  /// Põe na ficha os campos [keys] de [d], que a pessoa escolheu um a um (podem
+  /// trocar o que estava lá). Quem só tinha o ISBN deixa de estar pendente assim
+  /// que ganha título.
+  Future<void> applyChosen(BookRow row, BookDraft d, Set<String> keys, {bool hasCover = false}) {
+    Value<T> put<T>(String key, T v) => keys.contains(key) ? Value(v) : const Value.absent();
+    final pending = row.metadataStatus == MetadataStatus.pending.name;
+    final named = !pending || keys.contains('title');
+    final authored = keys.contains('authors') || decodeList(row.authors).isNotEmpty;
+    final status = pending && !named || row.metadataStatus == MetadataStatus.manual.name
+        ? null
+        : authored && (hasCover || row.coverFile != null)
+            ? MetadataStatus.complete
+            : MetadataStatus.partial;
+    return (db.update(db.books)..where((b) => b.id.equals(row.id))).write(BooksCompanion(
+      isbn13: put('isbn13', d.isbn13),
+      title: keys.contains('title') ? Value(d.title) : const Value.absent(),
+      subtitle: put('subtitle', d.subtitle),
+      authors: put('authors', jsonEncode(d.authors)),
+      publisher: put('publisher', d.publisher),
+      publishedYear: put('publishedYear', d.publishedYear),
+      pageCount: put('pageCount', d.pageCount),
+      languageCode: put('languageCode', d.languageCode),
+      description: put('description', d.description),
+      originalLanguage: put('originalLanguage', d.originalLanguage),
+      translators: put('translators', jsonEncode(d.translators)),
+      format: put('format', d.format),
+      seriesName: put('seriesName', d.seriesName),
+      seriesIndex: keys.contains('seriesName') ? Value(d.seriesIndex) : const Value.absent(),
+      metadataStatus: status == null ? const Value.absent() : Value(status.name),
+      updatedAt: Value(DateTime.now()),
+    ));
   }
 
   // ── cache (payload bruto por provedor) ────────────────────────────────

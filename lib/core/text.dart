@@ -44,5 +44,16 @@ String sortTitle(String title, String? language) {
 /// "1 livro", "3 livros".
 String plural(int n, String one, String many) => '$n ${n == 1 ? one : many}';
 
+/// Dinheiro como as pessoas escrevem: "39,90", "39.90", "1.250,00", "1.250".
+double? parseMoney(String s) {
+  final t = s.trim();
+  if (t.contains(',')) return double.tryParse(t.replaceAll('.', '').replaceAll(',', '.'));
+  return double.tryParse(RegExp(r'^\d{1,3}(\.\d{3})+$').hasMatch(t) ? t.replaceAll('.', '') : t);
+}
+
+/// "a", "a e b", "a, b e c".
+String joinWords(List<String> l) =>
+    l.length < 2 ? l.join() : '${l.sublist(0, l.length - 1).join(', ')} e ${l.last}';
+
 /// Só a primeira letra maiúscula, sem mexer no resto.
 String toSentence(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);

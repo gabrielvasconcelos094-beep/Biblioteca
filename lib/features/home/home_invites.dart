@@ -137,10 +137,10 @@ class GoalPromptCard extends StatelessWidget {
     final p = context.pal;
     final days = daysBetween(now, DateTime(year));
     final text = days > 1
-        ? 'Faltam $days dias para $year. Olhe para o seu ano, escolha o número e sele sua ficha de compromisso.'
+        ? 'Faltam $days dias para $year. Escolha os livros, veja quantas páginas por dia eles pedem e sele o seu ano.'
         : days == 1
             ? 'Amanhã começa $year. Que tal selar sua meta hoje?'
-            : '$year começou! Defina quantos livros você quer ler este ano.';
+            : '$year começou! Escolha os livros deste ano e veja quantas páginas por dia eles pedem.';
     return Material(
       borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/prefs.dart';
@@ -6,8 +9,11 @@ import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/undo.dart';
 import '../../core/widgets.dart';
+import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
+import '../../domain/found_data.dart';
 import '../../domain/snapshot.dart';
+import '../../services/catch_up.dart';
 import '../books/finish_sheet.dart';
 import '../goals/goals_page.dart' show maybeCelebrateYearGoal;
 import '../shelves/shelf_picker.dart';
@@ -163,6 +169,31 @@ class BulkBar extends StatelessWidget {
       undoSnack(messenger, '$n na meta de $goalYear.', () => store.saveYearGoal(before));
     }
 
+    /// Pergunta às fontes o que falta; só entra no que está em branco.
+    Future<void> complete() async {
+      final messenger = ScaffoldMessenger.of(context);
+      final repo = context.read<BookRepository>();
+      final catchUp = context.read<CatchUp>();
+      final asks = [
+        for (final id in ids)
+          if (store.snap.book(id) case final b? when b.isbn13 != null && (onlyIsbn(b) || missingData(b).isNotEmpty))
+            if (parseManual(b.isbn13!) case IsbnAccepted(:final isbn)) isbn,
+      ];
+      if (asks.isEmpty) {
+        toast(context, 'Nada a buscar: ou a ficha está completa, ou falta o ISBN.');
+        return;
+      }
+      for (final isbn in asks) {
+        await repo.addPending(isbn);
+      }
+      onClear();
+      unawaited(catchUp.run(force: true));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text('Buscando o que falta em ${plural(asks.length, 'livro', 'livros')}. Só entra o que está em branco.')));
+    }
+
     Future<void> delete() async {
       if (!await confirmDialog(context, 'Excluir $n?', 'As leituras, sessões e notas vão junto. Logo depois ainda dá para desfazer.',
           ok: 'Excluir')) {
@@ -189,20 +220,25 @@ class BulkBar extends StatelessWidget {
       ),
       SizedBox(
         height: 52,
-        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 2, 16, 4), children: [
-          for (final (icon, label, go) in [
-            (Icons.swap_horiz, 'Situação', status),
-            (Icons.place_outlined, 'Lugar', place),
-            (Icons.sell_outlined, 'Tags', tags),
-            (Icons.collections_bookmark_outlined, 'Coleção', collection),
-            if (goalYear != null) (Icons.flag_outlined, 'Meta de $goalYear', goal),
-            (Icons.delete_outline, 'Excluir', delete),
-          ])
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ActionChip(avatar: Icon(icon, size: 18), label: Text(label), onPressed: ids.isEmpty ? null : go),
-            ),
-        ]),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+          child: Row(children: [
+            for (final (icon, label, go) in [
+              (Icons.swap_horiz, 'Situação', status),
+              (Icons.place_outlined, 'Lugar', place),
+              (Icons.sell_outlined, 'Tags', tags),
+              (Icons.collections_bookmark_outlined, 'Coleção', collection),
+              if (goalYear != null) (Icons.flag_outlined, 'Meta de $goalYear', goal),
+              (Icons.travel_explore, 'Buscar dados', complete),
+              (Icons.delete_outline, 'Excluir', delete),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ActionChip(avatar: Icon(icon, size: 18), label: Text(label), onPressed: ids.isEmpty ? null : go),
+              ),
+          ]),
+        ),
       ),
     ]);
   }

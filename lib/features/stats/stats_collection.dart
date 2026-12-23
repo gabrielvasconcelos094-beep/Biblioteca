@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
+import '../../domain/found_data.dart';
 import '../../domain/insights.dart';
 import '../../domain/library_query.dart';
 import '../../domain/snapshot.dart';
@@ -165,7 +166,7 @@ List<Widget> collectionSection(BuildContext context, DateTime now) {
         child: Column(children: [
           for (final e in (formats.entries.toList()..sort((a, b) => b.value.compareTo(a.value))))
             BarRow(
-              label: const {'print': 'Impresso', 'ebook': 'Digital', 'audio': 'Audiolivro'}[e.key] ?? e.key,
+              label: formatLabel(e.key),
               value: plural(e.value, 'livro', 'livros'),
               fraction: e.value / formats.values.reduce(math.max),
             ),

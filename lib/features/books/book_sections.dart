@@ -11,6 +11,7 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/book_history.dart';
 import '../../domain/days.dart';
+import '../../domain/found_data.dart';
 import '../../domain/snapshot.dart';
 import '../notes/note_edit_page.dart';
 import '../notes/note_page.dart';
@@ -21,6 +22,7 @@ import '../shelves/spines.dart';
 import 'book_detail_page.dart';
 import 'book_edit_page.dart';
 import 'book_list_page.dart';
+import 'complete_sheet.dart';
 import 'finish_sheet.dart' show FinishDate;
 import 'history_text.dart';
 import 'loan_sheet.dart';
@@ -401,6 +403,7 @@ class _AboutSectionState extends State<AboutSection> {
     void list(BookFilter filter, String title) =>
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookListPage(filter: filter, title: title)));
     final text = b.description?.trim() ?? '';
+    final missing = missingData(b);
     final original = b.originalLanguage;
     final facts = <(String, String)>[
       ('Idioma', '${languageLabel(b.languageCode)}${original != null && original != b.languageCode ? ', traduzido do ${languageLabel(original).toLowerCase()}' : ''}'),
@@ -408,7 +411,7 @@ class _AboutSectionState extends State<AboutSection> {
       if (b.publisher != null || b.publishedYear != null)
         ('Editora', [?b.publisher, if (b.publishedYear != null) '${b.publishedYear}'].join(', ')),
       if (b.pageCount != null) ('Páginas', '${b.pageCount}'),
-      if (b.format != null) ('Formato', b.format!),
+      if (b.format != null) ('Formato', formatLabel(b.format!)),
       ('Aquisição', _acq(b, fmt)),
       ('Cadastro', fmt.date(b.createdAt)),
     ];
@@ -452,6 +455,14 @@ class _AboutSectionState extends State<AboutSection> {
                   Icon(Icons.copy, size: 16, color: p.muted),
                 ]),
               ),
+            ),
+          if (missing.isNotEmpty && !onlyIsbn(b))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [
+                Expanded(child: Text(missingText(missing), style: TextStyle(color: p.muted, height: 1.3))),
+                TextButton(onPressed: () => completeBook(context, b), child: const Text('Completar')),
+              ]),
             ),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 4, children: [

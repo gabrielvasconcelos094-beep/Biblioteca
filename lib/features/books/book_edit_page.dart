@@ -1,24 +1,33 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/languages.dart';
+import '../../core/book_tint.dart' show inkOn;
+import '../../core/language_field.dart';
 import '../../core/prefs.dart';
+import '../../core/suggest_field.dart';
+import '../../core/text.dart' show parseMoney;
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
-import '../../domain/snapshot.dart';
+import '../../domain/found_data.dart';
+import '../../domain/series.dart' show volumeText;
+import '../../services/catch_up.dart';
 import '../add_book/add_book_flow.dart';
+import '../add_book/entry_fields.dart';
 import 'book_detail_page.dart';
 import 'cover_picker.dart';
 
-/// Cadastro manual (sem ISBN ou sem dados na internet) e edição de dados.
-/// Campos editados entram em `user_edited_fields` (a busca tardia não os sobrescreve).
+/// Cadastro à mão (livro sem ISBN ou que nenhuma fonte tem) e edição da ficha.
+/// O que a pessoa muda entra em `user_edited_fields`: as buscas automáticas não
+/// mexem nesses campos.
 class BookEditPage extends StatefulWidget {
   final int? bookId;
   final bool startAsWishlist;
@@ -27,105 +36,69 @@ class BookEditPage extends StatefulWidget {
   State<BookEditPage> createState() => _BookEditPageState();
 }
 
+/// Nomes já usados na biblioteca, os mais frequentes primeiro.
+List<String> _mostUsed(Iterable<String?> names) {
+  final n = <String, int>{};
+  for (final x in names) {
+    if (x != null && x.trim().isNotEmpty) n[x.trim()] = (n[x.trim()] ?? 0) + 1;
+  }
+  return n.keys.toList()..sort((a, b) => n[b] != n[a] ? n[b]!.compareTo(n[a]!) : a.compareTo(b));
+}
+
 class _BookEditPageState extends State<BookEditPage> {
   final _form = GlobalKey<FormState>();
   final _c = <String, TextEditingController>{};
-  String? _lang;
+  String? _lang, _original, _format;
   String _acq = 'owned';
-  DateTime? _acquiredAt;
-  DateTime? _dueAt;
-  bool _wishlist = false;
+  DateTime? _acquiredAt, _dueAt;
   BookRow? _orig;
   String? _isbnError;
+  bool _saving = false;
+
+  /// Só em livro novo: situação, página, término e lugar.
+  late final _entry = EntryChoice(widget.startAsWishlist ? AddAs.wishlist : AddAs.shelf);
+
   // Capa escolhida nesta tela; só é gravada ao salvar.
   CoverPick? _coverPick;
 
-  Future<void> _chooseCover() async {
-    final flow = context.read<AddBookFlow>();
-    final title = _c['title']!.text.trim();
-    final author = _c['authors']!.text.split(RegExp(r'[,;]')).first.trim();
-    final isbn = switch (_nz('isbn') == null ? null : parseManual(_nz('isbn')!)) {
-      IsbnAccepted(:final isbn) => isbn,
-      _ => null,
-    };
-    final hasCover = _coverPick != null ? !_coverPick!.remove : _orig?.coverFile != null;
-    final pick = await showCoverPicker(
-      context,
-      title: title.isEmpty ? 'Novo livro' : title,
-      edition: isbn == null ? null : () => flow.editionCoverUrls(isbn),
-      others: title.isEmpty ? null : () => flow.otherEditionCovers(title, author.isEmpty ? null : author),
-      hasCover: hasCover,
-    );
-    if (pick != null && mounted) setState(() => _coverPick = pick);
-  }
-
-  Widget _coverRow() {
-    final p = context.pal;
-    final pick = _coverPick;
-    final Widget img;
-    if (pick != null && pick.cover != null) {
-      img = ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: Image.memory(pick.cover!.bytes, width: 72, height: 105, fit: BoxFit.cover),
-      );
-    } else if (pick == null && _orig != null && _orig!.coverFile != null) {
-      img = CoverImage(_orig!, width: 72, radius: 10);
-    } else {
-      img = Container(
-        width: 72,
-        height: 105,
-        decoration: BoxDecoration(color: p.primaryLight, borderRadius: BorderRadius.circular(10)),
-        child: const Icon(Icons.add_a_photo_outlined, color: Colors.white),
-      );
-    }
-    final has = pick != null ? !pick.remove : _orig?.coverFile != null;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: _chooseCover,
-        child: Row(children: [
-          img,
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(has ? 'Trocar capa' : 'Adicionar capa',
-                  style: TextStyle(fontWeight: FontWeight.w700, color: p.primary, fontSize: 15)),
-              const SizedBox(height: 2),
-              Text('Fontes da internet, foto, galeria ou link',
-                  style: TextStyle(color: p.muted, fontSize: 12.5)),
-            ]),
-          ),
-          Icon(Icons.chevron_right, color: p.muted),
-        ]),
-      ),
-    );
-  }
-
-  TextEditingController _ctl(String k, [String v = '']) => _c.putIfAbsent(k, () => TextEditingController(text: v));
+  late final List<String> _people, _publishers, _seriesNames;
 
   @override
   void initState() {
     super.initState();
     final store = context.read<LibraryStore>();
-    final b = widget.bookId == null ? null : store.snap.book(widget.bookId!);
+    final s = store.snap;
+    final b = widget.bookId == null ? null : s.book(widget.bookId!);
     _orig = b;
-    _wishlist = b?.wishlist ?? widget.startAsWishlist;
-    _ctl('title', b?.title ?? '');
-    _ctl('subtitle', b?.subtitle ?? '');
-    _ctl('authors', b == null ? '' : BookRepository.decodeList(b.authors).join(', '));
-    _ctl('publisher', b?.publisher ?? '');
-    _ctl('year', b?.publishedYear?.toString() ?? '');
-    _ctl('pages', b?.pageCount?.toString() ?? '');
-    _ctl('isbn', b?.isbn13 ?? '');
-    _ctl('series', b?.seriesName ?? '');
-    _ctl('seriesIndex', b?.seriesIndex == null ? '' : b!.seriesIndex!.toString().replaceAll(RegExp(r'\.0$'), ''));
-    _ctl('price', b?.price == null ? '' : b!.price!.toStringAsFixed(2));
-    _ctl('description', b?.description ?? '');
-    _lang = b?.languageCode ?? (store.defaultLanguage.isEmpty ? null : store.defaultLanguage);
+    final texts = {
+      'title': b == null || onlyIsbn(b) ? '' : b.title,
+      'subtitle': b?.subtitle ?? '',
+      'authors': b == null ? '' : s.authorsOf(b).join(', '),
+      'translators': b == null ? '' : s.translatorsOf(b).join(', '),
+      'publisher': b?.publisher ?? '',
+      'year': b?.publishedYear?.toString() ?? '',
+      'pages': b?.pageCount?.toString() ?? '',
+      'isbn': b?.isbn13 ?? '',
+      'series': b?.seriesName ?? '',
+      'seriesIndex': b?.seriesIndex == null ? '' : volumeText(b!.seriesIndex!),
+      'price': b?.price == null ? '' : b!.price!.toStringAsFixed(2).replaceAll('.', ','),
+      'description': b?.description ?? '',
+    };
+    for (final e in texts.entries) {
+      _c[e.key] = TextEditingController(text: e.value)..addListener(_touch);
+    }
+    // Num livro que já existe, idioma em branco continua em branco: quem não viu
+    // o campo não o preencheu.
+    _lang = b != null ? b.languageCode : (store.defaultLanguage.isEmpty ? null : store.defaultLanguage);
+    _original = b?.originalLanguage;
+    _format = b?.format;
     _acq = b?.acquisition ?? 'owned';
     _acquiredAt = b?.acquiredAt;
     _dueAt = b?.dueAt;
+    _people = _mostUsed([for (final b in s.books) ...{...s.authorsOf(b), ...s.translatorsOf(b)}]);
+    _publishers = _mostUsed([for (final b in s.books) b.publisher]);
+    _seriesNames = _mostUsed([for (final b in s.books) b.seriesName]);
+    _before = _now;
   }
 
   @override
@@ -136,213 +109,397 @@ class _BookEditPageState extends State<BookEditPage> {
     super.dispose();
   }
 
-  String? _nz(String k) => _c[k]!.text.trim().isEmpty ? null : _c[k]!.text.trim();
+  // ── mudanças por salvar ─────────────────────────────────────────────────
+  late final String _before;
+  bool _dirty = false;
 
-  Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
-    final store = context.read<LibraryStore>();
-    // ISBN opcional; se informado precisa ser válido e não duplicado.
-    String? isbn;
-    final raw = _nz('isbn');
-    if (raw != null) {
-      final r = parseManual(raw);
-      if (r is IsbnRejected) {
-        setState(() => _isbnError = 'ISBN inválido (confira os dígitos)');
-        return;
-      }
-      isbn = (r as IsbnAccepted).isbn.value;
-      final dup = store.snap.books.where((b) => b.isbn13 == isbn && b.id != widget.bookId);
-      if (dup.isNotEmpty) {
-        setState(() => _isbnError = 'Já cadastrado: ${dup.first.title}');
-        return;
-      }
-    }
-    final authors = _c['authors']!.text.split(RegExp(r'[,;]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
-    final price = double.tryParse(_c['price']!.text.trim().replaceAll(',', '.'));
-    final idx = double.tryParse(_c['seriesIndex']!.text.trim().replaceAll(',', '.'));
-    if (_orig == null) {
-      final repo = context.read<BookRepository>();
-      final id = await repo.insert(BookDraft(
-        isbn13: isbn,
-        title: _c['title']!.text.trim(),
-        subtitle: _nz('subtitle'),
-        authors: authors,
-        publisher: _nz('publisher'),
-        publishedYear: int.tryParse(_c['year']!.text.trim()),
-        pageCount: int.tryParse(_c['pages']!.text.trim()),
-        languageCode: _lang,
-        description: _nz('description'),
-        status: MetadataStatus.manual,
-        userEditedFields: const {'title', 'authors', 'languageCode'},
-      ));
-      await store.updateBook(id, BooksCompanion(
-        seriesName: Value(_nz('series')),
-        seriesIndex: Value(idx),
-        acquisition: Value(_acq),
-        price: Value(price),
-        acquiredAt: Value(_acquiredAt),
-        dueAt: Value(_dueAt),
-      ));
-      if (_wishlist) await store.setStatus(id, BookStatus.wishlist);
-      if (_coverPick?.cover != null) await store.setCover(id, _coverPick!.cover);
-      if (!mounted) return;
-      Navigator.pop(context);
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: id)));
-    } else {
-      final o = _orig!;
-      final edited = <String>{
-        if (_c['title']!.text.trim() != o.title) 'title',
-        if ((_nz('subtitle')) != o.subtitle) 'subtitle',
-        if (jsonEncode(authors) != o.authors) 'authors',
-        if (_nz('publisher') != o.publisher) 'publisher',
-        if (int.tryParse(_c['year']!.text.trim()) != o.publishedYear) 'publishedYear',
-        if (int.tryParse(_c['pages']!.text.trim()) != o.pageCount) 'pageCount',
-        if (_lang != o.languageCode) 'languageCode',
-        if (_nz('description') != o.description) 'description',
-      };
-      await store.updateBook(
-        o.id,
-        BooksCompanion(
-          isbn13: Value(isbn),
-          title: Value(_c['title']!.text.trim()),
-          subtitle: Value(_nz('subtitle')),
-          authors: Value(jsonEncode(authors)),
-          publisher: Value(_nz('publisher')),
-          publishedYear: Value(int.tryParse(_c['year']!.text.trim())),
-          pageCount: Value(int.tryParse(_c['pages']!.text.trim())),
-          languageCode: Value(_lang),
-          description: Value(_nz('description')),
-          seriesName: Value(_nz('series')),
-          seriesIndex: Value(idx),
-          acquisition: Value(_acq),
-          price: Value(price),
-          acquiredAt: Value(_acquiredAt),
-          dueAt: Value(_dueAt),
-        ),
-        edited: edited,
-      );
-      if (_coverPick != null) await store.setCover(o.id, _coverPick!.cover);
-      if (!mounted) return;
-      Navigator.pop(context);
-    }
+  String get _now => jsonEncode([
+        for (final c in _c.values) c.text.trim(),
+        _lang, _original, _format, _acq, '$_acquiredAt', '$_dueAt', _coverPick != null, //
+      ]);
+
+  void _touch() {
+    final d = _now != _before;
+    if (d != _dirty) setState(() => _dirty = d);
   }
 
-  Widget _field(String k, String label, {TextInputType? type, bool required = false, int lines = 1, String? error}) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: TextFormField(
-          controller: _ctl(k),
-          keyboardType: type,
-          maxLines: lines,
-          decoration: InputDecoration(labelText: label, errorText: error),
-          onChanged: k == 'isbn' ? (_) => setState(() => _isbnError = null) : null,
-          validator: required ? (v) => (v == null || v.trim().isEmpty) ? 'Obrigatório' : null : null,
+  void _set(VoidCallback change) => setState(() {
+        change();
+        _dirty = _now != _before;
+      });
+
+  Future<void> _leave() async {
+    final ok = await confirmDialog(context, 'Sair sem salvar?', 'O que você mudou nesta ficha se perde.', ok: 'Sair sem salvar');
+    if (!ok || !mounted) return;
+    setState(() => _dirty = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.pop(context);
+    });
+  }
+
+  // ── capa ────────────────────────────────────────────────────────────────
+  Future<void> _chooseCover() async {
+    final flow = context.read<AddBookFlow>();
+    final title = _c['title']!.text.trim();
+    final author = _names('authors').firstOrNull;
+    final isbn = switch (_nz('isbn') == null ? null : parseManual(_nz('isbn')!)) {
+      IsbnAccepted(:final isbn) => isbn,
+      _ => null,
+    };
+    final pick = await showCoverPicker(
+      context,
+      title: title.isEmpty ? 'Novo livro' : title,
+      edition: isbn == null ? null : () => flow.editionCoverUrls(isbn),
+      others: title.isEmpty ? null : () => flow.otherEditionCovers(title, author),
+      hasCover: _coverPick != null ? !_coverPick!.remove : _orig?.coverFile != null,
+    );
+    if (pick != null && mounted) _set(() => _coverPick = pick);
+  }
+
+  Widget _coverSlot() {
+    final p = context.pal;
+    final pick = _coverPick;
+    final Widget img;
+    if (pick?.cover != null) {
+      img = ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.memory(pick!.cover!.bytes, width: 84, height: 124, fit: BoxFit.cover),
+      );
+    } else if (pick == null && _orig?.coverFile != null) {
+      img = CoverImage(_orig!, width: 84, radius: 8);
+    } else {
+      final t = _c['title']!.text.trim();
+      img = ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: BookCoverArt(title: t.isEmpty ? '?' : t, author: _names('authors').firstOrNull, width: 84, height: 124),
+      );
+    }
+    final has = pick != null ? !pick.remove : _orig?.coverFile != null;
+    return Semantics(
+      button: true,
+      label: has ? 'Trocar capa' : 'Adicionar capa',
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: _chooseCover,
+        child: SizedBox(
+          width: 92,
+          height: 132,
+          child: Stack(children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 3))],
+              ),
+              child: img,
+            ),
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(color: p.primary, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                child: Icon(has ? Icons.edit : Icons.add_a_photo_outlined, size: 14, color: inkOn(p.primary)),
+              ),
+            ),
+          ]),
         ),
-      );
-
-  Future<DateTime?> _pick(DateTime? initial) => showDatePicker(
-        context: context,
-        initialDate: initial ?? DateTime.now(),
-        firstDate: DateTime(1970),
-        lastDate: DateTime(2100),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final editing = _orig != null;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(editing ? 'Editar livro' : 'Novo livro'),
-        actions: [TextButton(onPressed: _save, child: Text('Salvar', style: TextStyle(color: Theme.of(context).appBarTheme.foregroundColor)))],
-      ),
-      body: Form(
-        key: _form,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          _coverRow(),
-          _field('title', 'Título *', required: true),
-          _field('subtitle', 'Subtítulo'),
-          _field('authors', 'Autores (separe por vírgula)'),
-          _field('isbn', 'ISBN (opcional)', type: TextInputType.number, error: _isbnError),
-          Row(children: [
-            Expanded(child: _field('pages', 'Páginas', type: TextInputType.number)),
-            const SizedBox(width: 10),
-            Expanded(child: _field('year', 'Ano', type: TextInputType.number)),
-          ]),
-          _field('publisher', 'Editora'),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: DropdownButtonFormField<String?>(
-              initialValue: kLanguageNames.containsKey(_lang) ? _lang : null,
-              decoration: const InputDecoration(labelText: 'Idioma da edição'),
-              items: [
-                const DropdownMenuItem(value: null, child: Text('Não informado')),
-                for (final e in kLanguageNames.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
-              ],
-              onChanged: (v) => setState(() => _lang = v),
-            ),
-          ),
-          Row(children: [
-            Expanded(flex: 3, child: _field('series', 'Série')),
-            const SizedBox(width: 10),
-            Expanded(child: _field('seriesIndex', 'Nº', type: const TextInputType.numberWithOptions(decimal: true))),
-          ]),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Lista de desejos (ainda não li)'),
-            value: _wishlist,
-            onChanged: editing && !(_orig!.wishlist) ? null : (v) => setState(() => _wishlist = v),
-          ),
-          DropdownButtonFormField<String>(
-            initialValue: _acq,
-            decoration: const InputDecoration(labelText: 'Aquisição'),
-            items: const [
-              DropdownMenuItem(value: 'owned', child: Text('Tenho')),
-              DropdownMenuItem(value: 'purchased', child: Text('Comprado')),
-              DropdownMenuItem(value: 'rented', child: Text('Alugado')),
-              DropdownMenuItem(value: 'borrowed', child: Text('Emprestado')),
-            ],
-            onChanged: (v) => setState(() => _acq = v ?? 'owned'),
-          ),
-          const SizedBox(height: 12),
-          if (_acq != 'owned') ...[
-            _field('price', 'Preço (R\$)', type: const TextInputType.numberWithOptions(decimal: true)),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Data da aquisição'),
-              subtitle: Text(_acquiredAt == null ? 'Não informada' : Fmt2.date(context, _acquiredAt!)),
-              trailing: const Icon(Icons.calendar_today),
-              onTap: () async {
-                final d = await _pick(_acquiredAt);
-                if (d != null) setState(() => _acquiredAt = d);
-              },
-            ),
-          ],
-          if (_acq == 'rented' || _acq == 'borrowed')
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Devolver até'),
-              subtitle: Text(_dueAt == null ? 'Sem prazo' : Fmt2.date(context, _dueAt!)),
-              trailing: _dueAt == null
-                  ? const Icon(Icons.event)
-                  : IconButton(icon: const Icon(Icons.clear), onPressed: () => setState(() => _dueAt = null)),
-              onTap: () async {
-                final d = await _pick(_dueAt);
-                if (d != null) setState(() => _dueAt = d);
-              },
-            ),
-          _field('description', 'Sinopse', lines: 4),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: _save, child: Text(editing ? 'Salvar alterações' : 'Cadastrar livro')),
-        ]),
       ),
     );
   }
-}
 
-/// Atalho de formatação de data com as preferências atuais.
-class Fmt2 {
-  static String date(BuildContext c, DateTime d) {
-    final store = c.read<LibraryStore>();
-    return store.dateFormatPatternFormat(d);
+  // ── salvar ──────────────────────────────────────────────────────────────
+  String? _nz(String k) => _c[k]!.text.trim().isEmpty ? null : _c[k]!.text.trim();
+  int? _int(String k) => switch (int.tryParse(_c[k]!.text.trim())) { final n? when n > 0 => n, _ => null };
+  double? get _volume => double.tryParse(_c['seriesIndex']!.text.trim().replaceAll(',', '.'));
+  List<String> _names(String k) => [
+        for (final x in _c[k]!.text.split(RegExp('[,;]')))
+          if (x.trim().isNotEmpty) x.trim(),
+      ];
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final store = context.read<LibraryStore>();
+    // ISBN opcional; se informado precisa ser válido e não duplicado.
+    String? isbn, wrong;
+    if (_nz('isbn') case final raw?) {
+      switch (parseManual(raw)) {
+        case IsbnAccepted(isbn: final x):
+          isbn = x.value;
+          final other = store.snap.books.where((b) => b.isbn13 == isbn && b.id != widget.bookId).firstOrNull;
+          if (other != null) wrong = 'Este ISBN já está em ${other.title}';
+        case IsbnRejected():
+          wrong = 'O número não confere. Veja os dígitos no livro.';
+      }
+    }
+    setState(() => _isbnError = wrong);
+    if (!_form.currentState!.validate() || wrong != null) return;
+    setState(() => _saving = true);
+    final repo = context.read<BookRepository>();
+    final catchUp = context.read<CatchUp?>();
+    final nav = Navigator.of(context);
+    final title = _c['title']!.text.trim();
+    final authors = _names('authors'), translators = _names('translators');
+    final o = _orig;
+    // O que não se aplica ao novo jeito de ter o livro sai junto com a troca;
+    // sem troca, nada some sem ser visto.
+    final moved = _acq != o?.acquisition;
+    final money = BooksCompanion(
+      acquisition: Value(_acq),
+      price: Value(moved && !_priced ? null : parseMoney(_c['price']!.text)),
+      acquiredAt: Value(_acquiredAt),
+      dueAt: Value(moved && !_returns ? null : _dueAt),
+    );
+    final int id;
+    if (o == null) {
+      id = await repo.insert(BookDraft(
+        isbn13: isbn,
+        title: title,
+        subtitle: _nz('subtitle'),
+        authors: authors,
+        publisher: _nz('publisher'),
+        publishedYear: _int('year'),
+        pageCount: _int('pages'),
+        languageCode: _lang,
+        description: _nz('description'),
+        status: MetadataStatus.manual,
+        originalLanguage: _original,
+        translators: translators,
+        format: _format,
+        seriesName: _nz('series'),
+        seriesIndex: _volume,
+        userEditedFields: {
+          'title',
+          if (authors.isNotEmpty) 'authors',
+          if (_lang != null) 'languageCode',
+        },
+      ));
+      if (_entry.as != AddAs.wishlist) await store.updateBook(id, money);
+      if (_coverPick?.cover != null) await store.setCover(id, _coverPick!.cover);
+      await _entry.apply(store, id);
+    } else {
+      id = o.id;
+      final edited = <String>{
+        if (onlyIsbn(o) || title != o.title) 'title',
+        if (_nz('subtitle') != o.subtitle) 'subtitle',
+        if (jsonEncode(authors) != o.authors) 'authors',
+        if (_nz('publisher') != o.publisher) 'publisher',
+        if (_int('year') != o.publishedYear) 'publishedYear',
+        if (_int('pages') != o.pageCount) 'pageCount',
+        if (_lang != o.languageCode) 'languageCode',
+        if (_nz('description') != o.description) 'description',
+        if (_original != o.originalLanguage) 'originalLanguage',
+        if (jsonEncode(translators) != o.translators) 'translators',
+        if (_format != o.format) 'format',
+        if (_nz('series') != o.seriesName) 'seriesName',
+      };
+      await store.updateBook(
+        id,
+        money.copyWith(
+          isbn13: Value(isbn),
+          title: Value(title),
+          subtitle: Value(_nz('subtitle')),
+          authors: Value(jsonEncode(authors)),
+          publisher: Value(_nz('publisher')),
+          publishedYear: Value(_int('year')),
+          pageCount: Value(_int('pages')),
+          languageCode: Value(_lang),
+          description: Value(_nz('description')),
+          originalLanguage: Value(_original),
+          translators: Value(jsonEncode(translators)),
+          format: Value(_format),
+          seriesName: Value(_nz('series')),
+          seriesIndex: Value(_nz('series') == null ? null : _volume),
+          // Quem ganhou título à mão não está mais à espera de um.
+          metadataStatus: onlyIsbn(o) ? Value(MetadataStatus.manual.name) : const Value.absent(),
+        ),
+        edited: edited,
+      );
+      if (_coverPick != null) await store.setCover(id, _coverPick!.cover);
+    }
+    // Com um ISBN novo, as fontes completam sozinhas o que ficou em branco.
+    if (isbn != null && isbn != o?.isbn13) {
+      final row = await repo.byId(id);
+      if (row != null && missingData(row).isNotEmpty) {
+        await repo.addPending((parseManual(isbn) as IsbnAccepted).isbn);
+        unawaited(catchUp?.run(force: true));
+      }
+    }
+    if (!mounted) return;
+    setState(() => _dirty = false);
+    // O aviso de "sair sem salvar" só é desarmado no próximo quadro.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      nav.pop();
+      if (o == null) nav.push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: id)));
+    });
+  }
+
+  // ── campos ──────────────────────────────────────────────────────────────
+  bool get _priced => _acq == 'purchased' || _acq == 'rented';
+  bool get _returns => _acq == 'borrowed' || _acq == 'rented';
+
+  Widget _gap(Widget w) => Padding(padding: const EdgeInsets.only(bottom: 12), child: w);
+
+  Widget _field(String k, String label, {bool required = false, int lines = 1, String? error, String? helper}) => _gap(TextFormField(
+        controller: _c[k],
+        minLines: 1,
+        maxLines: lines,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(labelText: label, errorText: error, helperText: helper),
+        validator: required ? (v) => (v == null || v.trim().isEmpty) ? 'Falta o título' : null : null,
+      ));
+
+  Widget _number(String k, String label, {int? digits, String? allow, String? prefix}) => _gap(TextFormField(
+        controller: _c[k],
+        keyboardType: allow == null ? TextInputType.number : const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [
+          allow == null ? FilteringTextInputFormatter.digitsOnly : FilteringTextInputFormatter.allow(RegExp('[$allow]')),
+          if (digits != null) LengthLimitingTextInputFormatter(digits),
+        ],
+        decoration: InputDecoration(labelText: label, prefixText: prefix),
+      ));
+
+  Widget _suggest(String k, String label, List<String> options, {bool many = false, String? helper}) =>
+      _gap(SuggestField(controller: _c[k]!, label: label, options: options, many: many, helper: helper));
+
+  Widget _head(String t) => Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 12),
+        child: Text(t, style: context.display(TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: context.pal.text))),
+      );
+
+  Widget _date(String label, DateTime? at, String none, void Function(DateTime?) set) => ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(label),
+        subtitle: Text(at == null ? none : context.read<LibraryStore>().dateFormatPatternFormat(at)),
+        trailing: at == null
+            ? const Icon(Icons.event_outlined)
+            : IconButton(tooltip: 'Tirar a data', icon: const Icon(Icons.close), onPressed: () => _set(() => set(null))),
+        onTap: () async {
+          FocusScope.of(context).unfocus();
+          final d = await showDatePicker(
+              context: context, initialDate: at ?? DateTime.now(), firstDate: DateTime(1920), lastDate: DateTime(2100), helpText: label);
+          if (d != null && mounted) _set(() => set(d));
+        },
+      );
+
+  /// Como o livro chegou: comprado, emprestado, alugado.
+  List<Widget> _arrival() => [
+        _head('Como chegou'),
+        Wrap(spacing: 8, runSpacing: 2, children: [
+          for (final (v, label) in const [
+            ('owned', 'Já tenho'),
+            ('purchased', 'Comprei'),
+            ('borrowed', 'Peguei emprestado'),
+            ('rented', 'Aluguei'),
+          ])
+            ChoiceChip(label: Text(label), selected: _acq == v, onSelected: (_) => _set(() => _acq = v)),
+        ]),
+        const SizedBox(height: 12),
+        if (_priced || (_acq == _orig?.acquisition && _orig?.price != null))
+          _number('price', 'Preço', allow: '0-9.,', prefix: 'R\$ '),
+        _date('Desde quando', _acquiredAt, 'Data não informada', (d) => _acquiredAt = d),
+        if (_returns) _date('Devolver até', _dueAt, 'Sem prazo', (d) => _dueAt = d),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final editing = _orig != null;
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) unawaited(_leave());
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(editing ? 'Editar livro' : 'Novo livro'),
+          actions: [
+            TextButton(
+              onPressed: _saving ? null : _save,
+              child: Text('Salvar', style: TextStyle(color: Theme.of(context).appBarTheme.foregroundColor)),
+            ),
+          ],
+        ),
+        body: Form(
+          key: _form,
+          // Todos os campos existem desde o começo: a validação vê o título
+          // mesmo com a lista rolada até o fim.
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                ListenableBuilder(listenable: Listenable.merge([_c['title'], _c['authors']]), builder: (_, _) => _coverSlot()),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(children: [
+                    _field('title', 'Título', required: true, lines: 3),
+                    _field('subtitle', 'Subtítulo', lines: 2),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: 4),
+              _suggest('authors', 'Autores', _people, many: true, helper: 'Separe por vírgula'),
+              _gap(LanguageField(label: 'Idioma da edição', value: _lang, onChanged: (v) => _set(() => _lang = v))),
+              // O que basta para um livro novo entrar; o resto da ficha é opcional.
+              if (!editing) EntryFields(choice: _entry, onChanged: () => setState(() {})),
+              _head('Edição'),
+              _gap(TextFormField(
+                controller: _c['isbn'],
+                keyboardType: TextInputType.text,
+                textCapitalization: TextCapitalization.characters,
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9xX -]'))],
+                onChanged: (_) {
+                  if (_isbnError != null) setState(() => _isbnError = null);
+                },
+                decoration: InputDecoration(labelText: 'ISBN', errorText: _isbnError, helperText: editing ? null : 'Se o livro tiver'),
+              )),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: _number('pages', 'Páginas', digits: 5)),
+                const SizedBox(width: 10),
+                Expanded(child: _number('year', 'Ano', digits: 4)),
+              ]),
+              _suggest('publisher', 'Editora', _publishers),
+              Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                for (final e in kFormatLabels.entries)
+                  ChoiceChip(
+                    label: Text(e.value),
+                    selected: _format == e.key,
+                    onSelected: (on) => _set(() => _format = on ? e.key : null),
+                  ),
+              ]),
+              const SizedBox(height: 8),
+              _head('Tradução'),
+              _gap(LanguageField(
+                label: 'Idioma original',
+                value: _original,
+                helper: _original != null && _original == _lang ? 'Lido no original' : null,
+                onChanged: (v) => _set(() => _original = v),
+              )),
+              _suggest('translators', 'Quem traduziu', _people, many: true),
+              _head('Série'),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(flex: 2, child: _suggest('series', 'Nome da série', _seriesNames)),
+                const SizedBox(width: 10),
+                Expanded(child: _number('seriesIndex', 'Volume', allow: '0-9.,')),
+              ]),
+              if (editing || _entry.as != AddAs.wishlist) ..._arrival(),
+              _head('Sinopse'),
+              _field('description', 'Texto da contracapa', lines: 10),
+              const SizedBox(height: 18),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                child: Text(editing ? 'Salvar' : 'Adicionar à biblioteca'),
+              ),
+              if (editing && _orig!.wishlist)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text('Este livro está na sua lista de desejos. Ao começar a ler, ele passa para a biblioteca.',
+                      style: TextStyle(color: p.muted, fontSize: 13, height: 1.35)),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 }

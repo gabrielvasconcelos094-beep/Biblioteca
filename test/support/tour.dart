@@ -50,6 +50,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:isbn_core/isbn_core.dart' show IsbnAccepted, parseManual;
 import 'sample_incoming.dart';
 import 'sample_page.dart';
 import 'screens.dart';
@@ -129,6 +130,19 @@ List<BookMetadataProvider> _sources() => [
       FakeSource.gives('bnf', const ProviderNetworkError('bnf', 'tempo esgotado')),
       FakeSource.found('k10plus'),
     ];
+
+/// Um livro que entrou só com o ISBN.
+Future<void> _onlyIsbn(Screens s) async {
+  await s.flow.saveWithIsbnOnly((parseManual('9788535914849') as IsbnAccepted).isbn);
+  await s.store.reload();
+}
+
+/// Fonte que tem a ficha inteira do livro.
+final _full = FakeSource('mercado_editorial', (id, i) async => ProviderFound(id,
+    BookMetadata.from(id, i,
+        title: 'Grande Sertão: Veredas', authors: const ['João Guimarães Rosa'], publisher: 'Companhia das Letras',
+        publishedYear: 2019, pageCount: 560, languageCode: 'pt', format: 'print',
+        description: 'Riobaldo, jagunço aposentado, conta a sua vida a um visitante: as guerras do sertão, o pacto e Diadorim.'), ''));
 
 int _noteAt(Screens s, String part) => s.store.snap.notes.indexWhere((n) => n.body.contains(part));
 
@@ -404,7 +418,42 @@ final tourScreens = <TourScreen>[
     await s.shot(t, 'sortear_escolhido');
   }),
   TourScreen('cronometro', (s) => ReadingTimerPage(bookId: s.ids['Crime e Castigo']!)),
-  TourScreen('editar', (s) => BookEditPage(bookId: s.ids['Crime e Castigo']!), scroll: [700]),
+  TourScreen('editar', (s) => BookEditPage(bookId: s.ids['Crime e Castigo']!), scroll: [700], then: (t, s) async {
+    await _reach(t, find.text('Idioma original'));
+    await t.tap(find.text('Idioma original'));
+    await s.settle(t, 4);
+    await s.shot(t, 'idioma_escolher');
+  }),
+  TourScreen('livro_novo', (_) => const BookEditPage(), then: (t, s) async {
+    await t.enterText(find.widgetWithText(TextFormField, 'Título'), 'Esaú e Jacó');
+    await t.tap(find.widgetWithText(TextFormField, 'Autores'));
+    await t.enterText(find.widgetWithText(TextFormField, 'Autores'), 'mach');
+    await s.settle(t, 3);
+    await s.shot(t, 'livro_novo_sugestao');
+    await _reach(t, find.widgetWithText(ChoiceChip, 'Já li'));
+    await t.tap(find.widgetWithText(ChoiceChip, 'Já li'));
+    await s.settle(t, 3);
+    await s.shot(t, 'livro_novo_fim');
+  }),
+  TourScreen('so_isbn', (s) => BookDetailPage(bookId: s.store.snap.books.firstWhere((b) => b.isbn13 == '9788535914849').id),
+      before: _onlyIsbn, sources: () => [_full], then: (t, s) async {
+    await t.tap(find.text('Buscar agora'));
+    await s.settle(t, 8);
+    await s.shot(t, 'completar');
+  }),
+  TourScreen('completar_nada', (s) => BookDetailPage(bookId: s.store.snap.books.firstWhere((b) => b.isbn13 == '9788535914849').id),
+      before: _onlyIsbn, then: (t, s) async {
+    await t.tap(find.text('Buscar agora'));
+    await s.settle(t, 8);
+    await s.shot(t, 'completar_sem_resposta');
+  }),
+  TourScreen('organizar', (s) => BookDetailPage(bookId: s.ids['Dom Casmurro']!), then: (t, s) async {
+    final edit = find.byWidgetPredicate((w) => w is ActionChip && w.avatar is Icon && (w.avatar! as Icon).icon == Icons.add);
+    await _reach(t, edit);
+    await t.tap(edit);
+    await s.settle(t, 4);
+    await s.shot(t, 'organizar_folha');
+  }),
   TourScreen('nota', (s) => NoteEditPage(bookId: s.ids['Crime e Castigo']!)),
   TourScreen('colecoes', (_) => const CollectionsPage()),
   TourScreen('series', (_) => const SeriesPage(), then: (t, s) async {

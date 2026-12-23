@@ -67,7 +67,10 @@ class BookSearchPage extends StatefulWidget {
 
   /// Código já lido no exemplar: a escolha só empresta os dados do livro.
   final Isbn13? forIsbn;
-  const BookSearchPage({super.key, this.initial = '', this.forIsbn});
+
+  /// O livro já está na biblioteca: a escolha completa a ficha dele.
+  final bool forBook;
+  const BookSearchPage({super.key, this.initial = '', this.forIsbn, this.forBook = false});
   @override
   State<BookSearchPage> createState() => _BookSearchPageState();
 }
@@ -81,6 +84,9 @@ class _BookSearchPageState extends State<BookSearchPage> {
   bool _loading = false;
   String _searched = '';
   int _gen = 0;
+
+  /// A escolha só empresta os dados para um livro que já existe.
+  bool get _lending => widget.forBook || widget.forIsbn != null;
 
   @override
   void initState() {
@@ -163,10 +169,11 @@ class _BookSearchPageState extends State<BookSearchPage> {
             ),
           ),
         ),
-        if (widget.forIsbn != null)
+        if (_lending)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('Escolha a edição igual à sua. O código que você leu (${widget.forIsbn}) é mantido.',
+            child: Text(
+                'Escolha a edição igual à sua. ${widget.forIsbn == null ? 'Você confere antes de mudar a ficha.' : 'O ${widget.forBook ? 'ISBN da ficha' : 'código que você leu'} (${widget.forIsbn}) é mantido.'}',
                 style: TextStyle(color: p.muted, fontSize: 13)),
           ),
         SizedBox(height: 3, child: _loading ? const LinearProgressIndicator() : null),
@@ -174,7 +181,7 @@ class _BookSearchPageState extends State<BookSearchPage> {
           child: results == null
               ? _Hint(loading: _loading)
               : results.isEmpty
-                  ? _Empty(query: _searched, last: _last, onRetry: () => _run(_searched), forIsbn: widget.forIsbn != null)
+                  ? _Empty(query: _searched, last: _last, onRetry: () => _run(_searched), forIsbn: _lending)
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                       itemCount: results.length + 1,
@@ -185,7 +192,7 @@ class _BookSearchPageState extends State<BookSearchPage> {
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
                               '${_answered(_last)}Não achou a edição certa? '
-                              'Tente com o nome do autor${widget.forIsbn == null ? ' ou cadastre à mão' : ''}.',
+                              'Tente com o nome do autor${_lending ? '' : ' ou cadastre à mão'}.',
                               style: TextStyle(color: p.muted, fontSize: 12.5),
                             ),
                           );

@@ -26,6 +26,12 @@ const _marcToIso1 = <String, String>{
   'gle': 'ga', 'yid': 'yi', 'epo': 'eo', 'ben': 'bn', 'urd': 'ur', 'san': 'sa', 'swa': 'sw',
   'afr': 'af', 'alb': 'sq', 'sqi': 'sq', 'mac': 'mk', 'mkd': 'mk', 'geo': 'ka', 'kat': 'ka',
   'arm': 'hy', 'hye': 'hy', 'tib': 'bo', 'bod': 'bo', 'may': 'ms', 'msa': 'ms',
+  'bos': 'bs', 'bel': 'be', 'gla': 'gd', 'wel': 'cy', 'cym': 'cy', 'bre': 'br', 'oci': 'oc',
+  'ltz': 'lb', 'aze': 'az', 'kaz': 'kk', 'uzb': 'uz', 'mon': 'mn', 'kur': 'ku', 'pus': 'ps',
+  'pan': 'pa', 'guj': 'gu', 'mar': 'mr', 'tam': 'ta', 'tel': 'te', 'kan': 'kn', 'mal': 'ml',
+  'nep': 'ne', 'sin': 'si', 'bur': 'my', 'mya': 'my', 'khm': 'km', 'lao': 'lo', 'tgl': 'tl',
+  'amh': 'am', 'som': 'so', 'hau': 'ha', 'ibo': 'ig', 'yor': 'yo', 'zul': 'zu', 'xho': 'xh',
+  'grn': 'gn', 'que': 'qu', 'aym': 'ay',
   // formas antigas contam como o idioma moderno
   'enm': 'en', 'ang': 'en', 'frm': 'fr', 'fro': 'fr', 'gmh': 'de', 'goh': 'de', //
 };

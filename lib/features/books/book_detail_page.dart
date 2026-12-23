@@ -13,6 +13,7 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/days.dart';
+import '../../domain/found_data.dart';
 import '../../domain/reading_pace.dart';
 import '../../domain/reading_plan.dart';
 import '../../domain/snapshot.dart';
@@ -21,6 +22,7 @@ import '../timer/reading_timer_page.dart';
 import 'book_edit_page.dart';
 import 'book_list_page.dart';
 import 'book_sections.dart';
+import 'complete_sheet.dart';
 import 'cover_picker.dart';
 import 'finish_sheet.dart';
 import 'loan_sheet.dart';
@@ -84,6 +86,8 @@ class _BookDetailPageState extends State<BookDetailPage> {
     switch (v) {
       case 'edit':
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookEditPage(bookId: b.id)));
+      case 'complete':
+        await completeBook(context, b);
       case 'cover':
         await changeBookCover(context, b);
       case 'lend':
@@ -126,6 +130,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (onlyIsbn(b)) ...[_OnlyIsbn(book: b), const SizedBox(height: 14)],
                           _NowPanel(book: b, status: status),
                           if (status != BookStatus.wishlist) ...[const SizedBox(height: 14), PlaceSection(book: b)],
                           _PlanMembership(book: b, status: status),
@@ -179,6 +184,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                           onSelected: (v) => _menu(v, b),
                           itemBuilder: (_) => [
                             const PopupMenuItem(value: 'edit', child: Text('Editar dados')),
+                            const PopupMenuItem(value: 'complete', child: Text('Buscar dados nas fontes')),
                             PopupMenuItem(value: 'cover', child: Text(b.coverFile == null ? 'Adicionar capa' : 'Trocar capa')),
                             if (status != BookStatus.wishlist && s.openLoan(b.id) == null)
                               const PopupMenuItem(value: 'lend', child: Text('Emprestar para alguém')),
@@ -335,6 +341,31 @@ class _Header extends StatelessWidget {
 }
 
 String _num(double v) => v % 1 == 0 ? '${v.toInt()}' : v.toStringAsFixed(1).replaceAll('.', ',');
+
+/// Livro que entrou só com o ISBN: completar a ficha vem antes de tudo.
+class _OnlyIsbn extends StatelessWidget {
+  final BookRow book;
+  const _OnlyIsbn({required this.book});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return SoftCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Só o ISBN é conhecido', style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
+        const SizedBox(height: 4),
+        Text('Título, autor e capa entram sozinhos quando uma fonte responder.', style: TextStyle(color: p.muted, height: 1.35)),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          FilledButton(onPressed: () => completeBook(context, book), child: const Text('Buscar agora')),
+          TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookEditPage(bookId: book.id))),
+            child: const Text('Preencher à mão'),
+          ),
+        ]),
+      ]),
+    );
+  }
+}
 
 /// Autor ou série no cabeçalho: leva à lista correspondente.
 class _Link extends StatelessWidget {

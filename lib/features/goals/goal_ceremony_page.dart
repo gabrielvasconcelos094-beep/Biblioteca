@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/language_field.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
 import '../../core/poster.dart';
@@ -594,11 +595,6 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
   Widget _extras() {
     final store = context.read<LibraryStore>();
     final plan = planFor(store.snap, _books, widget.year, store.pagesPerHour, _days);
-    final langs = {
-      for (final b in store.snap.books)
-        if (b.languageCode != null) b.languageCode!,
-      ...kLanguageNames.keys,
-    }.toList();
     return _scroll([
       Text('Quer ir além dos livros?', style: _h1),
       const SizedBox(height: 8),
@@ -630,14 +626,15 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
         value: '$_langBooks em ${languageLabel(_lang).toLowerCase()}',
         onMinus: _langBooks > 1 ? () => setState(() => _langBooks--) : null,
         onPlus: _langBooks < _books ? () => setState(() => _langBooks++) : null,
-        extra: DropdownButton<String>(
-          value: _lang,
-          dropdownColor: context.pal.primaryDark,
-          iconEnabledColor: Colors.white,
-          underline: const SizedBox.shrink(),
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.white, fontSize: 15),
-          items: [for (final l in langs) DropdownMenuItem(value: l, child: Text(languageLabel(l)))],
-          onChanged: (v) => setState(() => _lang = v ?? _lang),
+        extra: TextButton.icon(
+          onPressed: () async {
+            final r = await pickLanguage(context, current: _lang, title: 'Ler mais em qual idioma?', none: null);
+            if (r?.$1 case final l? when mounted) setState(() => _lang = l);
+          },
+          style: TextButton.styleFrom(foregroundColor: Colors.white),
+          icon: const Icon(Icons.expand_more),
+          iconAlignment: IconAlignment.end,
+          label: Text(languageLabel(_lang)),
         ),
       ),
       _ExtraTile(
