@@ -9,7 +9,6 @@ import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
-import '../../domain/days.dart';
 import '../../domain/goals.dart';
 import '../../domain/reading_plan.dart';
 import '../../domain/stats.dart';
@@ -20,7 +19,7 @@ import '../goals/plan_page.dart';
 void _open(BuildContext c, Widget page) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => page));
 
 /// O dia: semana em pontos, minutos contra a meta diária e páginas contra o que
-/// o roteiro do ano pede.
+/// o plano do ano pede.
 class TodayCard extends StatelessWidget {
   final DateTime now;
   const TodayCard({super.key, required this.now});
@@ -38,7 +37,7 @@ class TodayCard extends StatelessWidget {
     final pages = pagesToday(s, now);
     final yg = store.yearGoal(now.year, now: now);
     final plan = yg == null ? null : buildPlan(s, yg, now, pagesPerHour: store.pagesPerHour);
-    final need = plan == null || !plan.started || plan.finished ? 0 : plan.neededPerDay;
+    final need = plan == null || !plan.started || plan.finished || plan.restToday ? 0 : plan.neededPerDay;
     const names = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
     const full = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
     final accent = p.dark ? p.primaryLight : p.primary;

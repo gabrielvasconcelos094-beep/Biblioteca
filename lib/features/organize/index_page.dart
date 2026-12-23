@@ -8,7 +8,6 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
-import '../../domain/library_query.dart';
 import '../../domain/snapshot.dart';
 import '../books/book_list_page.dart';
 

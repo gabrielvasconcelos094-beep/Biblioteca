@@ -1,7 +1,5 @@
 // Capa na folha de cadastro e na tela "Capa do livro": a capa achada aparece
 // no quadro, dá para trocar por outra edição e o que se vê é o que é gravado.
-// Capturas só com VISUAL=1:
-//   VISUAL=1 flutter test --update-goldens test/cover_widget_test.dart
 import 'dart:convert';
 import 'dart:io';
 
@@ -26,7 +24,6 @@ import 'package:image/image.dart' as img;
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
-import 'support/visual.dart';
 
 final isbn = (parseManual('9788535914849') as IsbnAccepted).isbn;
 const amzUrl = 'https://m.media-amazon.com/images/P/8535914846.01.L.jpg';
@@ -40,13 +37,11 @@ Uint8List fakeCover(String title, img.Color bg, img.Color band, {int w = 320, in
   return Uint8List.fromList(img.encodeJpg(im, quality: 90));
 }
 
-
 extension on String {
   List<int> toUtf8() => utf8.encode(this);
 }
 
 void main() {
-  final visual = Platform.environment['VISUAL'] == '1';
   final amazon = fakeCover('O CORTICO', img.ColorRgb8(196, 84, 52), img.ColorRgb8(40, 30, 28));
   final other1 = fakeCover('O Cortico', img.ColorRgb8(30, 92, 110), img.ColorRgb8(230, 180, 60), w: 300, h: 460);
   final other2 = fakeCover('CORTICO', img.ColorRgb8(236, 226, 205), img.ColorRgb8(120, 30, 40), w: 128, h: 196);
@@ -57,11 +52,6 @@ void main() {
   late Directory dir;
   late CoverStore covers;
   late AddBookFlow flow;
-
-  setUpAll(() async {
-    if (!visual) return;
-    await loadVisualFonts();
-  });
 
   setUp(() async {
     dir = Directory.systemTemp.createTempSync('bib_cover');
@@ -138,20 +128,6 @@ void main() {
     }
   }
 
-  Future<void> decodeCovers(WidgetTester t) async {
-    final ctx = t.element(find.byType(Scaffold).first);
-    // decodifica as MESMAS instâncias que a tela usa (MemoryImage compara por identidade)
-    final providers = [
-      for (final w in t.widgetList<Image>(find.byType(Image)))
-        if (w.image is MemoryImage) w.image,
-    ];
-    await t.runAsync(() async {
-      for (final p in providers) {
-        await precacheImage(p, ctx);
-      }
-    });
-  }
-
   Finder shows(Uint8List bytes) => find.byWidgetPredicate(
       (w) => w is Image && w.image is MemoryImage && identical((w.image as MemoryImage).bytes, bytes) ||
           w is Image && w.image is MemoryImage && listEquals((w.image as MemoryImage).bytes, bytes));
@@ -164,18 +140,12 @@ void main() {
 
   testWidgets('capa achada aparece, troca por outra edição e grava a escolhida', (t) async {
     phone(t);
-    if (visual) debugDisableShadows = false;
     await t.pumpWidget(app());
     await t.tap(find.text('Adicionar'));
     await settle(t);
     expect(find.text('Como este livro entra?'), findsOneWidget);
     expect(shows(amazon), findsOneWidget);
     expect(flow.autoCover?.bytes, amazon);
-    if (visual) {
-      await decodeCovers(t);
-      await t.pump(const Duration(milliseconds: 100));
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/capa_1_cadastro.png'));
-    }
 
     await t.tap(find.bySemanticsLabel('Trocar capa'));
     await settle(t);
@@ -187,11 +157,6 @@ void main() {
     expect(find.text('Colar link de imagem'), findsOneWidget);
     expect(find.text('Tirar a capa'), findsOneWidget);
     expect(find.text('128×196 · pequena'), findsOneWidget);
-    if (visual) {
-      await decodeCovers(t);
-      await t.pump(const Duration(milliseconds: 100));
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/capa_2_escolha.png'));
-    }
 
     await t.tap(find.text('300×460'));
     await settle(t);
@@ -214,7 +179,6 @@ void main() {
     expect(await t.runAsync(() => covers.resolve(row.coverFile!).readAsBytes()), other1);
     expect(BookRepository.coverEditedByUser(row), isFalse, reason: 'capa da internet não trava buscas futuras');
 
-    if (visual) debugDisableShadows = true;
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
   });

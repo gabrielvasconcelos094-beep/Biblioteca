@@ -311,11 +311,14 @@ Future<void> _findVolume(BuildContext context, SeriesView v, int from, {int? to}
   );
   if (how == null || !context.mounted) return;
   final author = v.books.map((b) => store.snap.authorsOf(b).firstOrNull).whereType<String>().firstOrNull;
-  final id = switch (how) {
-    0 => (await searchAndAddBook(context, initial: [v.name, ?author].join(' '), addAs: AddAs.wishlist))?.bookId,
-    1 => (await Navigator.of(context).push<AddOutcome>(MaterialPageRoute(builder: (_) => const ScannerPage())))?.bookId,
-    _ => (await pickBook(context, title: 'Qual é o volume ${volumeText(n)}?', where: (b) => b.seriesName?.trim() != v.name))?.id,
-  };
+  final int? id;
+  if (how == 0) {
+    id = (await searchAndAddBook(context, initial: [v.name, ?author].join(' '), addAs: AddAs.wishlist))?.bookId;
+  } else if (how == 1) {
+    id = (await Navigator.of(context).push<AddOutcome>(MaterialPageRoute(builder: (_) => const ScannerPage())))?.bookId;
+  } else {
+    id = (await pickBook(context, title: 'Qual é o volume ${volumeText(n)}?', where: (b) => b.seriesName?.trim() != v.name))?.id;
+  }
   if (id == null || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
   final undo = await store.saveSeries(v.name, {id: n});

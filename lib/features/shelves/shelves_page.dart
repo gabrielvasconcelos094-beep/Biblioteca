@@ -7,7 +7,6 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
-import '../../domain/library_query.dart';
 import '../../domain/snapshot.dart';
 import '../books/book_list_page.dart';
 import 'labels_page.dart';
@@ -73,7 +72,7 @@ class ShelvesPage extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
                     child: Row(children: [
                       Expanded(
-                        child: Text('${plural(loose.length, 'livro ainda sem lugar', 'livros ainda sem lugar')}',
+                        child: Text(plural(loose.length, 'livro ainda sem lugar', 'livros ainda sem lugar'),
                             style: TextStyle(color: p.text)),
                       ),
                       TextButton(

@@ -1,6 +1,6 @@
 // Capturas de telas com a biblioteca de exemplo. Uso (só com VISUAL=1):
 //   final s = await Screens.open(t);  await s.show(t, Pagina());  await s.shot(t, 'nome');
-// Vão para $VISUAL_DIR (padrão: test/goldens).
+// Vão para $VISUAL_DIR (padrão: build/telas).
 import 'dart:io';
 
 import 'package:biblioteca/core/theme.dart';
@@ -142,7 +142,7 @@ class Screens {
     await t.pump(const Duration(milliseconds: 60));
     final out = Platform.environment['VISUAL_DIR'];
     await expectLater(
-        find.byType(MaterialApp), matchesGoldenFile(out == null ? '../goldens/$name.png' : Uri.file('$out/$name.png')));
+        find.byType(MaterialApp), matchesGoldenFile(Uri.file('${out ?? '${Directory.current.path}/build/telas'}/$name.png')));
   }
 
   /// Desmonta tudo (encerra temporizadores) antes do fim do teste.

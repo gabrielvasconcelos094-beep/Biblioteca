@@ -47,10 +47,12 @@ Future<void> showOrganizeBookDialog(BuildContext context, int bookId) async {
                     icon: const Icon(Icons.add),
                     onPressed: () {
                       final t = newTag.text.trim();
-                      if (t.isNotEmpty) set(() {
+                      if (t.isNotEmpty) {
+                        set(() {
                         tags.add(t);
                         newTag.clear();
                       });
+                      }
                     },
                   ),
                 ),

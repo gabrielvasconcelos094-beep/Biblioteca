@@ -77,6 +77,30 @@ extension Prefs on LibraryStore {
     await saveYearGoal(g.copyWith(bookIds: ids, books: ids.length > g.books ? ids.length : g.books));
   }
 
+  /// Fecha o ano com [books] livros: os ids em [later] saem da lista deste ano
+  /// e vão para a do seguinte, mesmo que ele ainda não tenha meta.
+  Future<Undo> closeYearWith(int year, int books, List<int> later) async {
+    await reload(); // lê o valor gravado, não o snapshot da tela
+    final g = yearGoal(year);
+    if (g == null) return () async {};
+    final keys = [kLegacyGoalKey, for (final y in [year, year + 1]) for (final k in ['books', 'list']) goalKey(k, y)];
+    final before = {for (final k in keys) k: snap.settings[k]};
+    final next = yearGoal(year + 1);
+    final list = <int>{...parseIdList(before[goalKey('list', year + 1)]), ...later}.toList();
+    await db.transaction(() async {
+      await saveYearGoal(g.copyWith(books: books, bookIds: [for (final id in g.bookIds) if (!later.contains(id)) id]));
+      if (later.isEmpty) return;
+      next == null
+          ? await putSetting(goalKey('list', year + 1), list.join(','))
+          : await saveYearGoal(next.copyWith(bookIds: list, books: list.length > next.books ? list.length : next.books));
+    });
+    return () => db.transaction(() async {
+          for (final MapEntry(:key, :value) in before.entries) {
+            value == null ? await removeSetting(key) : await putSetting(key, value);
+          }
+        });
+  }
+
   Future<void> addToYearGoalList(int year, int bookId) async {
     await reload(); // lê o valor gravado, não o snapshot da tela
     final g = yearGoal(year);

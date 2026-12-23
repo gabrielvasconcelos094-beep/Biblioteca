@@ -80,10 +80,17 @@ class PlanEntry {
 
 class MonthPlan {
   final int month;
-  final int planned; // livros com prazo no mês
-  final int done; // livros concluídos no mês (todos)
-  const MonthPlan(this.month, this.planned, this.done);
+
+  /// Livros que ainda faltam e que o plano fecha neste mês.
+  final int ahead;
+
+  /// Livros concluídos no mês (todos).
+  final int done;
+  const MonthPlan(this.month, this.ahead, this.done);
 }
+
+/// Um trecho da leitura de hoje: de uma página a outra de um livro.
+typedef DayStep = ({PlanEntry entry, int from, int to});
 
 /// Livro concluído fora da lista que ocupou uma vaga.
 typedef SlotBook = ({BookRow book, int pages, DateTime at});
@@ -109,7 +116,7 @@ class YearPlan {
   final int pagesLast; // páginas no período do ritmo
   final int paceDays; // dias do período do ritmo
   final List<int> cumulative; // páginas acumuladas por dia desde o início (até hoje)
-  final List<MonthPlan> months;
+  final List<int> _doneByMonth;
 
   YearPlan._({
     required this.year,
@@ -129,8 +136,8 @@ class YearPlan {
     required this.pagesLast,
     required this.paceDays,
     required this.cumulative,
-    required this.months,
-  });
+    required List<int> doneByMonth,
+  }) : _doneByMonth = doneByMonth;
 
   DateTime get end => DateTime(year + 1);
   ReadingDays get days => goal.days;
@@ -189,7 +196,7 @@ class YearPlan {
   double get pace => paceDays <= 0 ? 0 : pagesLast / paceDays;
 
   /// Previsão de término no ritmo real (`null` = sem ritmo ou já terminou).
-  DateTime? get projectedFinish => started ? finishAt(pace) : null;
+  DateTime? get projectedFinish => finishAt(pace);
 
   /// Quando o plano termina lendo [perDay] páginas por dia de leitura.
   DateTime? finishAt(num perDay) => remainingPages == 0 || perDay <= 0 ? null : days.nth(nextDay, (remainingPages / perDay).ceil() - 1);
@@ -231,19 +238,56 @@ class YearPlan {
     return const [];
   }
 
-  /// No ritmo de hoje, o ano acaba antes do plano.
-  bool get short => started && !over && remainingPages > 0 && !(projectedFinish?.isBefore(end) ?? false);
+  /// No ritmo de hoje, o ano acaba antes do plano (precisa de uma semana de
+  /// leitura para dizer).
+  bool get short => started && !over && paceDays >= 7 && remainingPages > 0 && !(projectedFinish?.isBefore(end) ?? false);
+
+  /// O que ler hoje, livro a livro, até cumprir [todayLeft].
+  List<DayStep> get todaySteps {
+    var left = todayLeft;
+    final out = <DayStep>[];
+    for (final e in queue) {
+      final n = math.min(left, e.remaining);
+      if (n <= 0) continue;
+      out.add((entry: e, from: e.currentPage, to: e.currentPage + n));
+      left -= n;
+    }
+    return out;
+  }
+
+  /// Páginas por dia que o plano pede a partir do próximo dia de leitura,
+  /// depois de hoje.
+  int get neededNext {
+    final n = days.count(addDays(now, 1), end);
+    return n <= 0 ? 0 : (remainingPages / n).ceil();
+  }
+
+  /// Quando cada vaga ainda livre deve estar preenchida.
+  final List<DateTime> slotUntil = [];
 
   /// Reparte o que falta entre os livros, de hoje a 31 de dezembro.
   void _reschedule() {
     final rest = remainingPages, from = nextDay, n = days.count(from, end);
     if (rest <= 0 || n <= 0) return;
-    var cum = 0;
+    var cum = 0.0;
+    DateTime last() => days.nth(from, ((n * cum / rest).ceil() - 1).clamp(0, n - 1));
     for (final e in queue) {
       e.from = days.nth(from, math.min(n - 1, n * cum ~/ rest));
       cum += e.remaining;
-      e.until = days.nth(from, math.max(0, (n * cum / rest).ceil() - 1));
+      e.until = last();
     }
+    for (var i = 0; i < emptySlots; i++) {
+      cum += (slotPages - slotRead) / emptySlots;
+      slotUntil.add(last());
+    }
+  }
+
+  /// Mês a mês: o que já foi lido e o que ainda vem.
+  List<MonthPlan> get months {
+    final due = [for (final e in queue) ?e.until, ...slotUntil];
+    return [
+      for (var m = 1; m <= 12; m++) MonthPlan(m, due.where((d) => d.month == m).length, _doneByMonth[m - 1]),
+    ];
   }
 
   /// Quanto ler por dia para recuperar o atraso em [days] dias (`null` se em dia).
@@ -261,11 +305,12 @@ class YearPlan {
 
   /// Frase curta de hoje, sem prometer "ritmo" quando se está atrasado.
   String get todayShort {
-    if (!started) return '$neededPerDay págs/dia a partir de 1º de janeiro';
+    String pages(int n) => n == 1 ? '1 página' : '$n páginas';
+    if (!started) return '${pages(neededPerDay)} por dia a partir de 1º de janeiro';
     if (finished) return 'Plano concluído!';
-    if (todayLeft > 0) {
-      return behind ? 'Hoje: $todayLeft págs para fechar o ano em 31/12' : 'Hoje: $todayLeft págs para ficar no ritmo';
-    }
+    if (over) return 'O ano terminou';
+    if (restToday) return 'Hoje é dia de descanso';
+    if (todayLeft > 0) return 'Hoje, ${pages(todayLeft)} para ${behind ? 'fechar o ano' : 'ficar no ritmo'}';
     return behind ? 'Mínimo de hoje feito' : 'Meta de hoje cumprida';
   }
 
@@ -406,27 +451,13 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
     e.dueBy = lastDay(cum);
   }
 
-  // Meses: livros com prazo no mês × concluídos no mês.
-  final perSlot = empty > 0 ? avg : 0;
-  final dueMonths = <int>[
-    for (final e in entries)
-      if (e.state != EntryState.gaveUp) e.dueBy.year == year ? e.dueBy.month : 12,
-  ];
-  for (var i = 0; i < empty; i++) {
-    cum += perSlot;
-    final d = lastDay(cum);
-    dueMonths.add(d.year == year ? d.month : 12);
-  }
-  final months = [
-    for (var m = 1; m <= 12; m++) MonthPlan(m, dueMonths.where((x) => x == m).length, totals(s, DateRange.month(year, m)).books),
-  ];
-
   // Ritmo real: últimos 30 dias (desde o início do plano, se mais recente).
-  final monthAgo = addDays(today, -29);
-  final last = now.isBefore(start) || monthAgo.isBefore(start) ? start : monthAgo;
-  final paceDays = now.isBefore(start) ? 0 : days.count(last, tomorrow);
+  // Antes de o plano começar, o ritmo é o de agora, com qualquer livro.
+  final monthAgo = addDays(today, -29), ahead = now.isBefore(start);
+  final last = !ahead && monthAgo.isBefore(start) ? start : monthAgo;
+  final paceDays = days.count(last, tomorrow);
   // Sem dia exato só entra no ritmo se com certeza foi lido dentro do período.
-  final paceEvents = [for (final e in allEvents) if (e.surelySince(last)) e];
+  final paceEvents = [for (final e in ahead ? s.allEvents : allEvents) if (e.surelySince(last)) e];
 
   // Curva acumulada (por dia, do início até hoje).
   final cumulative = <int>[];
@@ -462,7 +493,7 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
     pagesLast: paceDays > 0 ? math.max(0, pagesBetween(paceEvents, last, tomorrow)) : 0,
     paceDays: paceDays,
     cumulative: cumulative,
-    months: months,
+    doneByMonth: [for (var m = 1; m <= 12; m++) totals(s, DateRange.month(year, m)).books],
   );
   plan._reschedule();
   return plan;

@@ -5,28 +5,38 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/prefs.dart';
+import '../../core/text.dart';
 import '../../core/theme.dart';
+import '../../core/undo.dart';
+import '../../core/when.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/goals.dart';
+import '../../domain/plan_ideas.dart';
 import '../../domain/reading_plan.dart';
 import '../../domain/snapshot.dart';
 import '../add_book/add_outcome.dart';
 import '../add_book/book_search_page.dart';
 import '../scanner/scanner_page.dart';
 import 'goal_widgets.dart';
+import 'year_shelf.dart';
 
 final _n = NumberFormat.decimalPattern('pt_BR');
 String fmtN(num v) => _n.format(v);
 String fmtDay(DateTime d) => DateFormat('dd/MM').format(d);
 
-/// Resumo vivo + roteiro (ordem dos livros escolhidos). Fundo escuro (cerimônia).
-class PlanListEditor extends StatelessWidget {
+/// A lista da meta: a prateleira que ela forma, os livros em ordem (com as datas
+/// de cada um) e sugestões da própria biblioteca. Fundo escuro (cerimônia).
+class PlanListEditor extends StatefulWidget {
   final int year;
   final List<int> ids;
   final int goalBooks;
   final DateTime now;
+  final ReadingDays days;
+
+  /// Idioma da meta extra, para as sugestões.
+  final String? lang;
   final ValueChanged<List<int>> onChanged;
   const PlanListEditor({
     super.key,
@@ -34,98 +44,115 @@ class PlanListEditor extends StatelessWidget {
     required this.ids,
     required this.goalBooks,
     required this.now,
+    this.days = const ReadingDays(),
+    this.lang,
     required this.onChanged,
   });
+  @override
+  State<PlanListEditor> createState() => _PlanListEditorState();
+}
 
-  Future<void> _pick(BuildContext context) async {
+class _PlanListEditorState extends State<PlanListEditor> {
+  bool _more = false;
+
+  Future<void> _pick() async {
     final r = await Navigator.of(context).push<List<int>>(
-      MaterialPageRoute(
-        builder: (_) => PlanPickerPage(year: year, initial: ids),
-      ),
+      MaterialPageRoute(builder: (_) => PlanPickerPage(year: widget.year, initial: widget.ids)),
     );
-    if (r != null) onChanged(r);
+    if (r != null) widget.onChanged(r);
   }
 
-  Future<void> _scan(BuildContext context) async {
+  Future<void> _scan() async {
     final id = (await Navigator.of(context).push<AddOutcome>(MaterialPageRoute(builder: (_) => const ScannerPage())))?.bookId;
-    if (id == null || ids.contains(id)) return;
-    if (context.mounted) await context.read<LibraryStore>().reload();
-    onChanged([...ids, id]);
+    await _add(id);
   }
 
-  Future<void> _search(BuildContext context) async {
-    final id = (await searchAndAddBook(context))?.bookId;
-    if (id == null || ids.contains(id)) return;
-    if (context.mounted) await context.read<LibraryStore>().reload();
-    onChanged([...ids, id]);
+  Future<void> _search() async => _add((await searchAndAddBook(context))?.bookId);
+
+  Future<void> _add(int? id) async {
+    if (id == null || widget.ids.contains(id) || !mounted) return;
+    await context.read<LibraryStore>().reload();
+    widget.onChanged([...widget.ids, id]);
+  }
+
+  /// Troca a lista de uma vez, com volta.
+  void _replace(List<int> ids, String said) {
+    final before = widget.ids;
+    widget.onChanged(ids);
+    showUndo(context, said, () async => widget.onChanged(before));
   }
 
   @override
   Widget build(BuildContext context) {
     final store = context.watch<LibraryStore>();
     final s = store.snap;
+    final year = widget.year;
     final live = [
-      for (final id in ids)
+      for (final id in widget.ids)
         if (s.book(id) != null) id,
     ];
-    final books = math.max(goalBooks, live.length);
-    final sum = summarizeSelection(s, live, books, year, store.pagesPerHour);
+    final books = math.max(widget.goalBooks, live.length);
+    final sum = summarizeSelection(s, live, books, year, store.pagesPerHour, widget.days);
     final plan = buildPlan(
       s,
-      YearGoal(year: year, books: books, bookIds: live),
-      now,
+      YearGoal(year: year, books: books, bookIds: live, days: widget.days),
+      widget.now,
       pagesPerHour: store.pagesPerHour,
     );
     final free = books - live.length;
+    final ideas = planIdeas(s, year: year, chosen: live, now: widget.now, lang: widget.lang);
+    final behind = [
+      for (final b in leftBehind(s, year, now: widget.now))
+        if (!live.contains(b.id)) b.id,
+    ];
+    final shown = ideas.take(_more ? ideas.length : 4).toList();
+    const small = TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.35);
+    final head = context.display(const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w600));
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           decoration: BoxDecoration(color: Colors.white.withValues(alpha: .09), borderRadius: BorderRadius.circular(18)),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    '${live.length}',
-                    style: const TextStyle(color: GoalColors.gold, fontSize: 40, fontWeight: FontWeight.w900, height: 1),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      live.length == 1 ? 'livro escolhido de $books' : 'livros escolhidos de $books',
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '${live.length}',
+                      style: context.display(const TextStyle(color: GoalColors.gold, fontSize: 40, fontWeight: FontWeight.w600, height: 1)),
+                    ),
+                    TextSpan(
+                      text: live.length == 1 ? ' livro escolhido de $books' : ' livros escolhidos de $books',
                       style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
-                '${fmtN(sum.pages)} páginas · ≈ ${sum.perDay} por dia · ≈ ${fmtN(sum.hours)} h no ano',
-                style: const TextStyle(color: Colors.white, fontSize: 14),
+                '${plural(sum.perDay, 'página', 'páginas')} ${widget.days.everyDay ? 'por dia' : 'em cada dia de leitura'}, ${fmtN(sum.pages)} no ano.',
+                style: const TextStyle(color: Colors.white, height: 1.35),
               ),
+              const SizedBox(height: 14),
+              YearShelf(plan, onDark: true, markers: false),
               if (free > 0)
                 Padding(
-                  padding: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    free == 1
-                        ? '1 vaga livre para o que aparecer pelo caminho (≈ ${plan.avgPages} págs).'
-                        : '$free vagas livres para o que aparecer pelo caminho (≈ ${plan.avgPages} págs cada).',
-                    style: const TextStyle(color: Colors.white60, fontSize: 12.5),
+                    '${plural(free, 'vaga livre', 'vagas livres')} para o que aparecer pelo caminho, ${free == 1 ? 'contada' : 'contadas'} com ${plan.avgPages} páginas${free == 1 ? '' : ' cada'}.',
+                    style: small,
                   ),
                 ),
               if (sum.estimated > 0)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    sum.estimated == 1
-                        ? '1 livro sem nº de páginas: usando a média (${plan.avgPages}).'
-                        : '${sum.estimated} livros sem nº de páginas: usando a média (${plan.avgPages}).',
-                    style: const TextStyle(color: Colors.white60, fontSize: 12.5),
+                    '${sum.estimated == 1 ? '1 livro está sem número de páginas e conta' : '${sum.estimated} livros estão sem número de páginas e contam'} com a sua média, ${plan.avgPages}.',
+                    style: small,
                   ),
                 ),
               if (sum.vsLastYear != null) ...[const SizedBox(height: 10), _Realism(ratio: sum.vsLastYear!, prevYear: year - 1)],
@@ -133,41 +160,40 @@ class PlanListEditor extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        _DarkButton(
-          icon: Icons.playlist_add_check,
-          label: 'Escolher da biblioteca',
-          filled: true,
-          onTap: () => _pick(context),
-        ),
+        _DarkButton(icon: Icons.playlist_add_check, label: 'Escolher da biblioteca', filled: true, onTap: _pick),
         const SizedBox(height: 10),
         Row(
           children: [
-            Expanded(
-              child: _DarkButton(icon: Icons.travel_explore, label: 'Buscar pelo nome', onTap: () => _search(context)),
-            ),
+            Expanded(child: _DarkButton(icon: Icons.travel_explore, label: 'Buscar pelo nome', onTap: _search)),
             const SizedBox(width: 10),
-            Expanded(
-              child: _DarkButton(icon: Icons.qr_code_scanner, label: 'Ler ISBN', onTap: () => _scan(context)),
-            ),
+            Expanded(child: _DarkButton(icon: Icons.qr_code_scanner, label: 'Ler ISBN', onTap: _scan)),
           ],
         ),
-        const SizedBox(height: 16),
-        if (live.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white24),
-            ),
-            child: const Text(
-              'Nenhum livro escolhido ainda. Você pode montar a lista agora ou depois — '
-              'sem lista, o plano conta qualquer livro que você terminar.',
-              style: TextStyle(color: Colors.white70, height: 1.4),
-            ),
-          )
-        else ...[
-          const Text('Seu roteiro · arraste para mudar a ordem', style: TextStyle(color: Colors.white60, fontSize: 13)),
-          const SizedBox(height: 8),
+        if (live.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(child: Text('Sua lista', style: head)),
+              if (live.length > 2)
+                PopupMenuButton<PlanOrder>(
+                  tooltip: 'Ordenar a lista',
+                  onSelected: (o) => _replace(orderPlan(s, live, o), '${o.label}.'),
+                  itemBuilder: (_) => [for (final o in PlanOrder.values) PopupMenuItem(value: o, child: Text(o.label))],
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.swap_vert, color: GoalColors.gold, size: 20),
+                        SizedBox(width: 6),
+                        Text('Ordenar', style: TextStyle(color: GoalColors.gold, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (live.length > 1) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Arraste para mudar a ordem. As datas acompanham.', style: small)),
           ReorderableListView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -177,7 +203,7 @@ class PlanListEditor extends StatelessWidget {
               final l = [...live];
               final x = l.removeAt(a);
               l.insert(b > a ? b - 1 : b, x);
-              onChanged(l);
+              widget.onChanged(l);
             },
             children: [
               for (var i = 0; i < plan.entries.length; i++)
@@ -185,10 +211,50 @@ class PlanListEditor extends StatelessWidget {
                   key: ValueKey(plan.entries[i].book.id),
                   index: i,
                   e: plan.entries[i],
-                  onRemove: () => onChanged([
+                  onRemove: () => widget.onChanged([
                     for (final id in live)
                       if (id != plan.entries[i].book.id) id,
                   ]),
+                ),
+            ],
+          ),
+        ],
+        if (ideas.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Text('Sugestões da sua biblioteca', style: head),
+          if (live.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 2),
+              child: Text('Sem lista também funciona: o plano conta qualquer livro que você terminar.', style: small),
+            ),
+          const SizedBox(height: 8),
+          if (behind.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _DarkButton(
+                icon: Icons.redo,
+                label: behind.length == 1 ? 'Trazer o que ficou de ${year - 1}' : 'Trazer os ${behind.length} que ficaram de ${year - 1}',
+                onTap: () => _replace([...live, ...behind], '${plural(behind.length, 'livro entrou', 'livros entraram')} na lista.'),
+              ),
+            ),
+          for (final x in shown) _IdeaRow(idea: x, onAdd: () => widget.onChanged([...live, x.book.id])),
+          Wrap(
+            spacing: 8,
+            children: [
+              if (!_more && ideas.length > shown.length)
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: GoalColors.gold),
+                  onPressed: () => setState(() => _more = true),
+                  child: const Text('Mais sugestões'),
+                ),
+              if (free > 1 && ideas.length > 1)
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: GoalColors.gold),
+                  onPressed: () {
+                    final add = [for (final x in ideas.take(free)) x.book.id];
+                    _replace([...live, ...add], '${plural(add.length, 'livro entrou', 'livros entraram')} na lista.');
+                  },
+                  child: Text(ideas.length < free ? 'Pôr todas na lista' : 'Completar as $free vagas'),
                 ),
             ],
           ),
@@ -198,6 +264,47 @@ class PlanListEditor extends StatelessWidget {
   }
 }
 
+/// Uma sugestão: o livro e por que ele cabe na meta.
+class _IdeaRow extends StatelessWidget {
+  final PlanIdea idea;
+  final VoidCallback onAdd;
+  const _IdeaRow({required this.idea, required this.onAdd});
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onAdd,
+    borderRadius: BorderRadius.circular(12),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          CoverImage(idea.book, width: 36, radius: 4),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  idea.book.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, height: 1.25),
+                ),
+                Text(idea.why, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.3)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          IconButton(
+            tooltip: 'Pôr na lista',
+            onPressed: onAdd,
+            icon: const Icon(Icons.add_circle_outline, color: GoalColors.gold),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _Realism extends StatelessWidget {
   final double ratio;
   final int prevYear;
@@ -205,10 +312,10 @@ class _Realism extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icon, color, text) = ratio <= 1.1
-        ? (Icons.check_circle_outline, const Color(0xFF9BE3C3), 'Cabe no seu ritmo: ${_x(ratio)} das páginas de $prevYear.')
+        ? (Icons.check_circle_outline, const Color(0xFF9BE3C3), 'Cabe no seu ritmo: ${_x(ratio)} $prevYear.')
         : ratio <= 1.6
-        ? (Icons.trending_up, GoalColors.gold, 'Um bom desafio: ${_x(ratio)} as páginas de $prevYear.')
-        : (Icons.warning_amber_rounded, const Color(0xFFFFB199), 'Ambicioso: ${_x(ratio)} as páginas de $prevYear.');
+        ? (Icons.trending_up, GoalColors.gold, 'Um bom desafio: ${_x(ratio)} $prevYear.')
+        : (Icons.warning_amber_rounded, const Color(0xFFFFB199), 'Ambicioso: ${_x(ratio)} $prevYear.');
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -217,14 +324,19 @@ class _Realism extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600),
+            style: TextStyle(color: color, fontSize: 13.5, height: 1.3, fontWeight: FontWeight.w600),
           ),
         ),
       ],
     );
   }
 
-  static String _x(double r) => r < 1 ? '${(r * 100).round()}%' : '${r.toStringAsFixed(1).replaceAll('.', ',')}×';
+  static String _x(double r) {
+    final d = ((r - 1) * 100).round();
+    if (d.abs() <= 2) return 'as mesmas páginas de';
+    if (d < 0) return '${-d}% menos páginas que em';
+    return r < 2 ? '$d% mais páginas que em' : '${r.toStringAsFixed(1).replaceAll('.', ',').replaceAll(',0', '')} vezes as páginas de';
+  }
 }
 
 class _DarkButton extends StatelessWidget {
@@ -259,10 +371,10 @@ class _RouteRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sub = switch (e.state) {
-      EntryState.reading => 'pág. ${e.currentPage} de ${e.pages} · até ${fmtDay(e.dueBy)}',
-      EntryState.done => 'lido',
-      EntryState.gaveUp => 'abandonado',
-      EntryState.upcoming => '${e.estimated ? '≈ ' : ''}${e.pages} págs · até ${fmtDay(e.dueBy)}',
+      EntryState.reading => 'Na página ${e.currentPage} de ${e.pages}${e.until == null ? '' : ', até ${dayMonth(e.until!)}'}',
+      EntryState.done => 'Lido',
+      EntryState.gaveUp => 'Largado na página ${e.currentPage}',
+      EntryState.upcoming => '${e.estimated ? 'Sem número de páginas' : '${e.pages} páginas'}${e.from == null ? '' : ', ${spanOfDays(e.from!, e.until!)}'}',
     };
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -296,7 +408,7 @@ class _RouteRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                 ),
-                Text(sub, style: const TextStyle(color: Colors.white60, fontSize: 12.5)),
+                Text(sub, style: const TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.3)),
               ],
             ),
           ),
@@ -346,9 +458,8 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
     };
     if (!ok) return false;
     if (_collection != null && !s.collectionBooks.any((c) => c.collectionId == _collection && c.bookId == b.id)) return false;
-    final q = _q.text.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    return b.title.toLowerCase().contains(q) || b.authors.toLowerCase().contains(q);
+    final q = fold(_q.text.trim());
+    return q.isEmpty || fold(b.title).contains(q) || s.authorsOf(b).any((a) => fold(a).contains(q));
   }
 
   Future<void> _scan() async {
@@ -376,7 +487,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
     final store = context.watch<LibraryStore>();
     final s = store.snap;
     final list = planCandidates(s, includeRead: _f == _Filter.read).where((b) => _match(s, b)).toList();
-    final sum = summarizeSelection(s, _sel, _sel.length, widget.year, store.pagesPerHour);
+    final sum = summarizeSelection(s, _sel, _sel.length, widget.year, store.pagesPerHour, store.yearGoal(widget.year)?.days ?? const ReadingDays());
     Widget chip(String label, _Filter f) => Padding(
       padding: const EdgeInsets.only(right: 8),
       child: _Pill(label: label, on: _f == f, onTap: () => setState(() => _f = f)),
@@ -394,6 +505,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
         ],
       ),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -506,11 +618,10 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
                         ),
                         subtitle: Text(
                           [
-                            if ((b.pageCount ?? 0) > 0) '${b.pageCount} págs' else 'sem nº de páginas',
-                            statusLabel(st).toLowerCase(),
-                            if (st == BookStatus.reading || st == BookStatus.paused) 'pág. ${s.currentPage(b)}',
-                          ].join(' · '),
-                          style: const TextStyle(color: Colors.white60, fontSize: 12.5),
+                            if ((b.pageCount ?? 0) > 0) '${b.pageCount} páginas' else 'Sem número de páginas',
+                            if (st == BookStatus.reading || st == BookStatus.paused) 'na página ${s.currentPage(b)}' else statusLabel(st).toLowerCase(),
+                          ].join(', '),
+                          style: const TextStyle(color: Colors.white70, fontSize: 13.5),
                         ),
                         trailing: AnimatedContainer(
                           duration: const Duration(milliseconds: 160),
@@ -551,7 +662,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
                           style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
                         ),
                         Text(
-                          '${fmtN(sum.pages)} págs · ≈ ${sum.perDay}/dia',
+                          '${fmtN(sum.pages)} páginas, ${sum.perDay} por dia',
                           style: const TextStyle(color: Colors.white70, fontSize: 13),
                         ),
                       ],
@@ -577,7 +688,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
   }
 }
 
-/// Tela "Editar roteiro" (fora da cerimônia): mesma lista, com salvar.
+/// A lista da meta fora da cerimônia: o mesmo editor, com salvar.
 class PlanEditPage extends StatefulWidget {
   final int year;
   final DateTime? now;
@@ -589,6 +700,8 @@ class PlanEditPage extends StatefulWidget {
 class _PlanEditPageState extends State<PlanEditPage> {
   late List<int> _ids;
   late int _books;
+  late ReadingDays _days;
+  String? _lang;
   bool _dirty = false;
 
   @override
@@ -597,6 +710,8 @@ class _PlanEditPageState extends State<PlanEditPage> {
     final g = context.read<LibraryStore>().yearGoal(widget.year, now: widget.now);
     _ids = [...?g?.bookIds];
     _books = g?.books ?? 12;
+    _days = g?.days ?? const ReadingDays();
+    _lang = g?.langCode;
   }
 
   Future<void> _save() async {
@@ -631,7 +746,7 @@ class _PlanEditPageState extends State<PlanEditPage> {
           backgroundColor: p.primaryDark,
           foregroundColor: Colors.white,
           shape: const RoundedRectangleBorder(),
-          title: Text('Roteiro de ${widget.year}'),
+          title: Text('Lista de ${widget.year}'),
         ),
         body: Column(
           children: [
@@ -644,10 +759,15 @@ class _PlanEditPageState extends State<PlanEditPage> {
                     ids: _ids,
                     goalBooks: _books,
                     now: widget.now ?? DateTime.now(),
-                    onChanged: (l) => setState(() {
-                      _ids = l;
-                      _dirty = true;
-                    }),
+                    days: _days,
+                    lang: _lang,
+                    onChanged: (l) {
+                      if (!mounted) return; // "Desfazer" depois de sair
+                      setState(() {
+                        _ids = l;
+                        _dirty = true;
+                      });
+                    },
                   ),
                 ],
               ),
@@ -664,7 +784,7 @@ class _PlanEditPageState extends State<PlanEditPage> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(27)),
                   ),
                   onPressed: _save,
-                  child: const Text('Salvar roteiro'),
+                  child: const Text('Salvar a lista'),
                 ),
               ),
             ),

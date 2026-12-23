@@ -5,25 +5,36 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/prefs.dart';
+import '../../core/text.dart';
 import '../../core/theme.dart';
+import '../../core/when.dart';
 import '../../core/widgets.dart';
+import '../../data/app_database.dart';
 import '../../data/library_store.dart';
+import '../../domain/days.dart';
+import '../../domain/reading_pace.dart';
 import '../../domain/reading_plan.dart';
+import '../../domain/snapshot.dart';
 import '../books/book_detail_page.dart';
+import '../books/page_sheet.dart';
+import '../shelves/shelves_page.dart' show CodePlate;
+import '../timer/reading_timer_page.dart';
 import 'goal_widgets.dart';
 import 'goals_page.dart';
+import 'plan_chart.dart';
+import 'plan_forecast.dart';
 import 'plan_widgets.dart';
-
-const _green = Color(0xFF2E9E6B);
-const _red = Color(0xFFD0543F);
+import 'year_shelf.dart';
 
 Future<void> openReadingPlan(BuildContext context, int year, {DateTime? now}) => Navigator.of(context).push(
-  MaterialPageRoute<void>(
-    builder: (_) => ReadingPlanPage(year: year, now: now),
-  ),
+  MaterialPageRoute<void>(builder: (_) => ReadingPlanPage(year: year, now: now)),
 );
 
-/// Painel do plano de leitura de um ano.
+void _openBook(BuildContext context, int id) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: id)));
+
+/// O plano de leitura de um ano: o que ler hoje, o ano numa prateleira, até onde
+/// o ritmo leva e a ordem dos livros com datas que acompanham a leitura.
 class ReadingPlanPage extends StatelessWidget {
   final int year;
   final DateTime? now;
@@ -47,40 +58,39 @@ class ReadingPlanPage extends StatelessWidget {
       appBar: AppBar(
         title: Text('Plano de $year'),
         actions: [
-          IconButton(
-            tooltip: 'Editar roteiro',
-            icon: const Icon(Icons.playlist_play),
-            onPressed: () => openPlanEditor(context, year, now: now),
-          ),
-          IconButton(
-            tooltip: 'Ajustar meta',
-            icon: const Icon(Icons.tune),
-            onPressed: () => openGoalCeremony(context, year, editing: true),
-          ),
+          if (!plan.over) ...[
+            IconButton(
+              tooltip: 'Editar a lista',
+              icon: const Icon(Icons.playlist_play),
+              onPressed: () => openPlanEditor(context, year, now: now),
+            ),
+            IconButton(
+              tooltip: 'Ajustar a meta',
+              icon: const Icon(Icons.tune),
+              onPressed: () => openGoalCeremony(context, year, editing: true),
+            ),
+          ],
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        padding: EdgeInsets.fromLTRB(16, 14, 16, 32 + MediaQuery.paddingOf(context).bottom),
         children: [
-          _TodayHero(plan: plan),
-          const SizedBox(height: 12),
-          if (plan.started && !plan.finished) _StatusStrip(plan: plan),
-          if (plan.catchUpPerDay() != null) ...[const SizedBox(height: 10), _CatchUp(plan: plan)],
-          const SizedBox(height: 12),
-          _StatsGrid(plan: plan),
-          const SizedBox(height: 16),
-          if (plan.started) ...[_BurnUpCard(plan: plan), const SizedBox(height: 16)],
-          _Route(plan: plan, now: now),
-          const SizedBox(height: 16),
-          _Months(plan: plan),
+          _Today(plan),
           const SizedBox(height: 14),
+          _TheYear(plan),
+          if (!plan.over && plan.remainingPages > 0) ...[const SizedBox(height: 14), ForecastCard(plan)],
+          if (plan.started) ...[const SizedBox(height: 14), PlanChart(plan)],
+          const SizedBox(height: 22),
+          _Route(plan: plan, now: now),
+          const SizedBox(height: 14),
+          _Months(plan),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+            padding: const EdgeInsets.fromLTRB(6, 16, 6, 0),
             child: Text(
-              'As páginas contam pelas sessões do cronômetro e por cada atualização de página. '
-              'Livros marcados como lidos sem atualizar as páginas entram inteiros no dia da conclusão.'
-              '${plan.estimatedCount > 0 ? ' ${plan.estimatedCount == 1 ? '1 livro está' : '${plan.estimatedCount} livros estão'} sem nº de páginas: usamos a média de ${plan.avgPages}.' : ''}',
-              style: TextStyle(color: context.pal.muted, fontSize: 12, height: 1.4),
+              'As páginas vêm do cronômetro e de cada página que você marca. '
+              'Um livro marcado como lido sem páginas registradas entra inteiro no dia em que terminou.'
+              '${plan.estimatedCount > 0 ? ' ${plan.estimatedCount == 1 ? 'Um livro está' : '${plan.estimatedCount} livros estão'} sem número de páginas e ${plan.estimatedCount == 1 ? 'conta' : 'contam'} com a sua média, ${plan.avgPages}.' : ''}',
+              style: TextStyle(color: context.pal.muted, fontSize: 13, height: 1.4),
             ),
           ),
         ],
@@ -89,742 +99,484 @@ class ReadingPlanPage extends StatelessWidget {
   }
 }
 
-class _TodayHero extends StatelessWidget {
+/// O que fazer hoje, e o botão para começar.
+class _Today extends StatelessWidget {
   final YearPlan plan;
-  const _TodayHero({required this.plan});
+  const _Today(this.plan);
+
+  static const _white = TextStyle(color: Colors.white, height: 1.35);
+  static const _soft = TextStyle(color: Colors.white70, height: 1.35);
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final c = plan.current;
-    late final Widget body;
+    final store = context.watch<LibraryStore>();
+    final s = store.snap;
+    final steps = plan.todaySteps;
+    // Sem lista, "Ler agora" abre o que se leu por último.
+    final reading = s.withStatus(BookStatus.reading);
+    final book = plan.current?.book ?? (reading.isEmpty ? null : lastRead(s, reading));
+
+    String time(int pages, [BookRow? b]) {
+      final secs = b == null ? (pages / plan.pagesPerHour * 3600).round() : speedFor(s, b, fallback: plan.pagesPerHour).secondsFor(pages);
+      return 'cerca de ${Fmt.span(secs).replaceAll(' ', '\u00A0')}';
+    }
+
+    // Pedir seis vezes o ritmo de sempre não ajuda: aponta para a previsão.
+    final times = plan.pace <= 0 ? 0 : (plan.neededPerDay / plan.pace).round();
+    Widget big(String n, String unit) => Text.rich(
+      TextSpan(children: [
+        TextSpan(text: n, style: context.display(const TextStyle(fontSize: 58, fontWeight: FontWeight.w600, color: Colors.white, height: 1.05))),
+        TextSpan(text: ' $unit', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white)),
+      ]),
+    );
+    Widget done(String title) => Row(children: [
+      const Icon(Icons.check_circle_rounded, color: GoalColors.gold, size: 40),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Text(title, style: context.display(const TextStyle(fontSize: 25, fontWeight: FontWeight.w600, color: Colors.white, height: 1.15))),
+      ),
+    ]);
+    Widget line(String t, {bool strong = false}) => Padding(padding: const EdgeInsets.only(top: 4), child: Text(t, style: strong ? _white : _soft));
+
+    final List<Widget> body;
+    var act = false; // mostra os botões de ler
     if (!plan.started) {
-      body = _HeroLayout(
-        kicker: 'Começa em 1º de janeiro',
-        big: '${plan.neededPerDay}',
-        unit: plan.neededPerDay == 1 ? 'página por dia' : 'páginas por dia',
-        lines: [
-          '≈ ${plan.minutesPerDay} min de leitura por dia',
-          '${fmtN(plan.totalPages)} páginas em ${plan.goal.books} livros',
-          if (c != null) 'Primeiro da lista: ${c.book.title}',
-        ],
-        ring: null,
-      );
+      final wait = daysBetween(plan.now, plan.start);
+      body = [
+        Text('Começa em 1º de janeiro, ${wait == 1 ? 'amanhã' : 'daqui a $wait dias'}', style: _soft),
+        big('${plan.neededPerDay}', plan.neededPerDay == 1 ? 'página por dia' : 'páginas por dia'),
+        line('${toSentence(time(plan.neededPerDay))} de leitura${plan.days.everyDay ? '' : ', ${plural(plan.days.perWeek, 'dia', 'dias')} por semana'}.', strong: true),
+        if (plan.queue.firstOrNull case final e?) ...[const SizedBox(height: 14), _StepRow(e, 'O primeiro da lista')],
+      ];
     } else if (plan.finished) {
-      body = _HeroLayout(
-        kicker: 'Plano de ${plan.year}',
-        big: '✓',
-        unit: 'plano concluído!',
-        lines: [
-          '${plan.booksDone} livros e ${fmtN(plan.readPages)} páginas.',
-          if (plan.bonusBooks > 0) '+ ${plan.bonusBooks} além do plano.',
+      body = [
+        done('Plano concluído!'),
+        line('${plural(plan.booksDone, 'livro', 'livros')} e ${fmtN(plan.readPages)} páginas em ${plan.year}.', strong: true),
+        if (plan.bonusBooks > 0) line('${plan.bonusBooks == 1 ? 'Um deles foi' : '${plan.bonusBooks} deles foram'} além da meta.'),
+      ];
+    } else if (plan.over) {
+      body = [
+        Text('${plan.year} terminou', style: _soft),
+        big('${plan.booksDone}', 'de ${plural(plan.goal.books, 'livro', 'livros')}'),
+        line('${fmtN(plan.readPages)} de ${fmtN(plan.totalPages)} páginas lidas.', strong: true),
+      ];
+    } else if (plan.restToday) {
+      act = true;
+      body = [
+        Text('Hoje é dia de descanso', style: context.display(const TextStyle(fontSize: 25, fontWeight: FontWeight.w600, color: Colors.white))),
+        if (plan.pagesToday > 0) line('${plural(plan.pagesToday, 'página lida', 'páginas lidas')} mesmo assim: viram folga.', strong: true),
+        line(_next(), strong: plan.pagesToday == 0),
+      ];
+    } else if (plan.todayLeft > 0) {
+      act = true;
+      body = [
+        const Text('Hoje', style: _soft),
+        big('${plan.todayLeft}', plan.todayLeft == 1 ? 'página' : 'páginas'),
+        line(
+          '${plan.behind ? 'Para fechar o ano em 31 de dezembro' : 'Para ficar no ritmo'}, ${time(plan.todayLeft, steps.length == 1 ? steps.first.entry.book : null)}.',
+          strong: true,
+        ),
+        if (plan.pagesToday > 0) ...[
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: (plan.pagesToday / plan.neededPerDay).clamp(0.0, 1.0),
+              minHeight: 7,
+              backgroundColor: Colors.white24,
+              color: GoalColors.gold,
+            ),
+          ),
+          line('${plan.pagesToday == 1 ? 'Já foi 1' : 'Já foram ${plan.pagesToday}'} de ${plan.neededPerDay}.'),
         ],
-        ring: 1,
-      );
+        const SizedBox(height: 14),
+        for (final x in steps.take(3)) _StepRow(x.entry, _pages(x)),
+        if (steps.length > 3) line('E mais ${plural(steps.length - 3, 'livro', 'livros')}.'),
+        if (plan.short && times >= 3) line('É $times vezes o seu ritmo. A previsão, logo abaixo, mostra outro jeito de fechar o ano.'),
+        if (steps.isEmpty) line('Sem lista, vale qualquer livro.'),
+      ];
     } else {
-      final left = plan.todayLeft;
-      final target = plan.targetPage;
-      body = _HeroLayout(
-        kicker: 'Hoje',
-        big: left > 0 ? '$left' : '✓',
-        unit: left > 0
-            ? (plan.behind
-                  ? (left == 1 ? 'página para fechar o ano em 31/12' : 'páginas para fechar o ano em 31/12')
-                  : (left == 1 ? 'página para ficar no ritmo' : 'páginas para ficar no ritmo'))
-            : (plan.behind ? 'mínimo de hoje feito' : 'meta de hoje cumprida!'),
-        lines: [
-          if (c != null && target != null)
-            target >= c.pages
-                ? 'Termine ${c.book.title}${plan.entries.indexOf(c) + 1 < plan.entries.length ? ' e comece o próximo' : ''}.'
-                : 'Em ${c.book.title}, chegue à página $target.',
-          'Lidas hoje: ${plan.pagesToday} de ${plan.neededPerDay} · ≈ ${plan.minutesPerDay} min/dia',
-          if (plan.behind && plan.catchUpPerDay() != null)
-            'Para sair do atraso: ${plan.catchUpPerDay()} págs/dia por ${plan.catchUpDays == 14 ? '2 semanas' : '${plan.catchUpDays} dias'}.'
-          else if (left == 0 && plan.pagesToday > plan.neededPerDay)
-            '${plan.pagesToday - plan.neededPerDay} páginas além — isso vira folga.',
-        ],
-        ring: plan.neededPerDay <= 0 ? 1 : (plan.pagesToday / plan.neededPerDay).clamp(0.0, 1.0),
-      );
+      act = true;
+      final extra = plan.pagesToday - plan.neededPerDay;
+      body = [
+        done(plan.behind ? 'Mínimo de hoje feito' : 'Meta de hoje cumprida'),
+        line(
+          '${plural(plan.pagesToday, 'página lida', 'páginas lidas')}${extra > 0 ? ', $extra a mais: ${plan.behind ? 'o atraso diminui' : 'viram folga'}' : ''}.',
+          strong: true,
+        ),
+        line(_next()),
+      ];
     }
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 18, 20),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
       decoration: BoxDecoration(
         gradient: LinearGradient(colors: [p.primary, p.primaryDark], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 12, offset: Offset(0, 5))],
+        borderRadius: BorderRadius.circular(22),
       ),
-      child: body,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ...body,
+        if (act && book != null) ...[
+          const SizedBox(height: 14),
+          Wrap(spacing: 10, runSpacing: 8, children: [
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: GoalColors.gold, foregroundColor: const Color(0xFF2A2210)),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => ReadingTimerPage(bookId: book.id, autostart: true)),
+              ),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: Text(plan.restToday && plan.pagesToday == 0 ? 'Ler mesmo assim' : plan.todayLeft == 0 ? 'Ler mais' : 'Ler agora'),
+            ),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
+              onPressed: () => showPageSheet(context, book.id),
+              child: const Text('Marcar página'),
+            ),
+          ]),
+        ],
+      ]),
     );
+  }
+
+  /// "Amanhã bastam 46 páginas." ou "Na segunda-feira, 46 páginas."
+  String _next() {
+    final d = plan.days.nth(addDays(plan.now, 1), 0);
+    if (!d.isBefore(plan.end)) return 'Hoje é o último dia do plano.';
+    final n = plural(plan.neededNext, 'página', 'páginas');
+    if (daysBetween(plan.now, d) == 1) return 'Amanhã, $n.';
+    return '${d.weekday >= 6 ? 'No' : 'Na'} ${weekdayNames[d.weekday - 1]}, $n.';
+  }
+
+  static String _pages(DayStep x) {
+    final e = x.entry;
+    if (x.to >= e.pages) return x.from <= 0 ? 'Inteiro, ${plural(e.pages, 'página', 'páginas')}' : 'Da página ${x.from} até o fim, na ${e.pages}';
+    return x.from <= 0 ? 'Até a página ${x.to}' : 'Da página ${x.from} à ${x.to}';
   }
 }
 
-class _HeroLayout extends StatelessWidget {
-  final String kicker, big, unit;
-  final List<String> lines;
-  final double? ring;
-  const _HeroLayout({required this.kicker, required this.big, required this.unit, required this.lines, required this.ring});
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        kicker.toUpperCase(),
-        style: const TextStyle(color: GoalColors.gold, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.4),
-      ),
-      const SizedBox(height: 4),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (big == '✓')
-                  const Icon(Icons.check_circle_rounded, color: GoalColors.gold, size: 66)
-                else
-                  Text(
-                    big,
-                    style: const TextStyle(color: Colors.white, fontSize: 64, fontWeight: FontWeight.w900, height: 1.05),
-                  ),
-                Text(
-                  unit,
-                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-          ),
-          if (ring != null)
-            SizedBox(
-              width: 74,
-              height: 74,
-              child: CircularProgressIndicator(
-                value: ring,
-                strokeWidth: 8,
-                strokeCap: StrokeCap.round,
-                backgroundColor: Colors.white24,
-                color: ring! >= 1 ? GoalColors.gold : Colors.white,
-              ),
-            ),
-        ],
-      ),
-      const SizedBox(height: 10),
-      for (final l in lines)
-        Padding(
-          padding: const EdgeInsets.only(top: 3),
-          child: Text(l, style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.3)),
-        ),
-    ],
-  );
-}
-
-class _StatusStrip extends StatelessWidget {
-  final YearPlan plan;
-  const _StatusStrip({required this.plan});
+/// Capa, título, as páginas de hoje e, se o livro ainda está na estante, onde.
+class _StepRow extends StatelessWidget {
+  final PlanEntry e;
+  final String text;
+  const _StepRow(this.e, this.text);
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
-    final a = plan.aheadPages;
-    final color = plan.aheadDays >= 1 ? _green : (plan.aheadDays <= -1 ? _red : p.primary);
-    final icon = plan.aheadDays >= 1 ? Icons.trending_up : (plan.aheadDays <= -1 ? Icons.trending_down : Icons.trending_flat);
-    final detail = a == 0
-        ? 'exatamente na linha do plano'
-        : '${a > 0 ? '+' : '−'}${fmtN(a.abs())} ${a.abs() == 1 ? 'página' : 'páginas'} em relação à linha do plano';
-    return SoftCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: color.withValues(alpha: .12), shape: BoxShape.circle),
-            child: Icon(icon, color: color),
-          ),
+    final s = context.watch<LibraryStore>().snap;
+    final code = e.state == EntryState.upcoming ? s.locationCode(e.book.id) : null;
+    return InkWell(
+      onTap: () => _openBook(context, e.book.id),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(children: [
+          CoverImage(e.book, width: 42, radius: 4),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  plan.statusLabel,
-                  style: TextStyle(color: color, fontSize: 17, fontWeight: FontWeight.w800),
-                ),
-                Text(detail, style: TextStyle(color: p.muted, fontSize: 13)),
-              ],
-            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(e.book.title,
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, height: 1.25)),
+              Text(text, style: _Today._soft),
+            ]),
           ),
-        ],
+          if (code != null) ...[const SizedBox(width: 10), CodePlate(code, size: 12)],
+        ]),
       ),
     );
   }
 }
 
-class _CatchUp extends StatelessWidget {
+/// Como vai o ano, numa frase e numa prateleira.
+class _TheYear extends StatelessWidget {
   final YearPlan plan;
-  const _CatchUp({required this.plan});
+  const _TheYear(this.plan);
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final n = plan.catchUpPerDay()!;
-    final d = plan.catchUpDays;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: GoalColors.gold.withValues(alpha: .16),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: GoalColors.gold.withValues(alpha: .6)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.bolt, color: p.text),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                style: TextStyle(color: p.text, height: 1.4),
-                children: [
-                  const TextSpan(
-                    text: 'Para voltar ao ritmo: ',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  TextSpan(text: 'leia $n págs/dia por ${d == 14 ? '2 semanas' : '$d dias'}. '),
-                  TextSpan(
-                    text: 'Ou mantenha ${plan.neededPerDay} págs/dia até 31/12 e termine no limite.',
-                    style: TextStyle(color: p.muted),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatsGrid extends StatelessWidget {
-  final YearPlan plan;
-  const _StatsGrid({required this.plan});
-  @override
-  Widget build(BuildContext context) {
-    final pace = plan.pace;
-    final proj = plan.projectedFinish;
-    final late = proj != null && !proj.isBefore(plan.end);
-    final shortBy = late ? (plan.remainingPages - pace * plan.daysLeft).ceil() : 0;
-    final tiles = <Widget>[
-      _Stat(
-        label: 'Páginas',
-        value: '${fmtN(plan.readPages)} / ${fmtN(plan.totalPages)}',
-        sub: '${plan.totalPages == 0 ? 0 : (plan.readPages / plan.totalPages * 100).round()}% do plano',
-        progress: plan.totalPages == 0 ? 0 : plan.readPages / plan.totalPages,
-      ),
-      _Stat(
-        label: 'Livros',
-        value: '${plan.booksDone} de ${plan.goal.books}',
-        sub: [
-          if (plan.entries.isNotEmpty) '${plan.listDone} da lista',
-          if (plan.filledSlots > 0) '${plan.filledSlots} livre${plan.filledSlots == 1 ? '' : 's'}',
-          if (plan.bonusBooks > 0) '+${plan.bonusBooks} bônus',
-        ].join(' · '),
-        progress: plan.goal.books == 0 ? 0 : plan.booksDone / plan.goal.books,
-      ),
-      _Stat(
-        label: plan.started ? 'Preciso ler' : 'Ritmo do plano',
-        value: '${plan.neededPerDay} págs/dia',
-        sub: '≈ ${plan.minutesPerDay} min por dia',
-      ),
-      _Stat(
-        label: 'Seu ritmo',
-        value: plan.paceDays == 0 ? '—' : '${pace.toStringAsFixed(1).replaceAll('.', ',')} págs/dia',
-        sub: plan.paceDays == 0 ? 'começa a contar em janeiro' : 'últimos ${plan.paceDays} dias',
-      ),
-      _Stat(
-        label: 'Previsão de término',
-        value: !plan.started
-            ? '—'
-            : plan.finished
-            ? 'Concluído'
-            : proj == null
-            ? 'Sem ritmo'
-            : late
-            ? 'Não fecha'
-            : DateFormat('dd/MM').format(proj),
-        sub: !plan.started
-            ? 'depois das primeiras páginas'
-            : proj == null
-            ? 'leia um pouco para estimar'
-            : late
-            ? 'faltariam ${fmtN(shortBy)} págs em 31/12'
-            : 'no seu ritmo atual',
-        color: late ? _red : (proj != null ? _green : null),
-      ),
-      _Stat(label: 'Dias restantes', value: '${plan.daysLeft}', sub: plan.started ? 'contando hoje' : 'em ${plan.year}'),
-    ];
-    return LayoutBuilder(
-      builder: (_, c) {
-        final w = (c.maxWidth - 10) / 2;
-        return Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [for (final t in tiles) SizedBox(width: w, child: t)],
-        );
-      },
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  final String label, value, sub;
-  final double? progress;
-  final Color? color;
-  const _Stat({required this.label, required this.value, required this.sub, this.progress, this.color});
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
+    final live = plan.started && !plan.over && !plan.finished;
+    final a = plan.aheadPages;
+    final title = !plan.started
+        ? plural(plan.goal.books, 'livro', 'livros')
+        : live
+        ? plan.statusLabel
+        : 'O ano em livros';
+    final sub = !plan.started
+        ? '${fmtN(plan.totalPages)} páginas${plan.emptySlots > 0 ? ', com ${plural(plan.emptySlots, 'vaga livre', 'vagas livres')}' : ''}'
+        : live
+        ? (a == 0 ? 'Exatamente na linha do plano' : '${plural2(a.abs(), 'página', 'páginas')} ${a > 0 ? 'à frente' : 'atrás'} do plano')
+        : null;
     return SoftCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: TextStyle(color: p.muted, fontSize: 12.5)),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: TextStyle(color: color ?? p.text, fontSize: 20, fontWeight: FontWeight.w800),
-            ),
-          ),
-          if (progress != null) ...[
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
-                value: progress!.clamp(0.0, 1.0),
-                minHeight: 5,
-                backgroundColor: p.primary.withValues(alpha: .12),
-                color: p.primary,
-              ),
-            ),
-          ],
-          const SizedBox(height: 4),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(title,
+            style: context.display(TextStyle(fontSize: 24, fontWeight: FontWeight.w600, height: 1.15, color: live ? paceColor(p, plan.aheadDays) : p.text))),
+        if (sub != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(sub, style: TextStyle(color: p.muted))),
+        const SizedBox(height: 14),
+        YearShelf(plan),
+        if (plan.started) ...[
+          const SizedBox(height: 10),
           Text(
-            sub,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: p.muted, fontSize: 12),
+            '${plan.booksDone} de ${plural(plan.goal.books, 'livro', 'livros')} e ${fmtN(plan.readPages)} de ${fmtN(plan.totalPages)} páginas.',
+            style: TextStyle(color: p.text),
           ),
         ],
-      ),
+      ]),
     );
   }
 }
 
-class _BurnUpCard extends StatelessWidget {
-  final YearPlan plan;
-  const _BurnUpCard({required this.plan});
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    return SoftCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Previsto × lido',
-            style: TextStyle(color: p.text, fontSize: 17, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 14,
-            runSpacing: 4,
-            children: [
-              _Legend(color: p.primary, label: 'páginas lidas'),
-              _Legend(color: p.muted, label: 'linha do plano', dashed: true),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 170,
-            child: CustomPaint(
-              size: Size.infinite,
-              painter: _BurnUpPainter(plan: plan, line: p.primary, muted: p.muted, grid: p.primary.withValues(alpha: .08)),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(DateFormat("d 'de' MMM", 'pt_BR').format(plan.start), style: TextStyle(color: p.muted, fontSize: 11)),
-              Text('31 de dez', style: TextStyle(color: p.muted, fontSize: 11)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
+/// Como [plural], com ponto de milhar.
+String plural2(int n, String one, String many) => '${fmtN(n)} ${n == 1 ? one : many}';
 
-class _Legend extends StatelessWidget {
-  final Color color;
-  final String label;
-  final bool dashed;
-  const _Legend({required this.color, required this.label, this.dashed = false});
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        width: 16,
-        height: 3,
-        decoration: BoxDecoration(color: dashed ? color.withValues(alpha: .6) : color, borderRadius: BorderRadius.circular(2)),
-      ),
-      const SizedBox(width: 6),
-      Text(label, style: TextStyle(color: context.pal.muted, fontSize: 12)),
-    ],
-  );
-}
-
-class _BurnUpPainter extends CustomPainter {
-  final YearPlan plan;
-  final Color line, muted, grid;
-  _BurnUpPainter({required this.plan, required this.line, required this.muted, required this.grid});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final days = plan.planDays;
-    final top = math.max(plan.totalPages, plan.cumulative.isEmpty ? 0 : plan.cumulative.last).toDouble();
-    if (top <= 0) return;
-    double x(num d) => size.width * d / days;
-    double y(num v) => size.height - size.height * v / top;
-    final g = Paint()
-      ..color = grid
-      ..strokeWidth = 1;
-    for (var i = 1; i < 4; i++) {
-      canvas.drawLine(Offset(0, size.height * i / 4), Offset(size.width, size.height * i / 4), g);
-    }
-    // linha do plano (tracejada)
-    final dash = Paint()
-      ..color = muted.withValues(alpha: .7)
-      ..strokeWidth = 2;
-    const steps = 48;
-    for (var i = 0; i < steps; i += 2) {
-      canvas.drawLine(
-        Offset(x(days * i / steps), y(plan.totalPages * i / steps)),
-        Offset(x(days * (i + 1) / steps), y(plan.totalPages * (i + 1) / steps)),
-        dash,
-      );
-    }
-    if (plan.cumulative.isEmpty) return;
-    final path = Path()..moveTo(0, size.height);
-    for (var d = 0; d < plan.cumulative.length; d++) {
-      path.lineTo(x(d + 1), y(plan.cumulative[d]));
-    }
-    final area = Path.from(path)
-      ..lineTo(x(plan.cumulative.length), size.height)
-      ..close();
-    canvas.drawPath(
-      area,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [line.withValues(alpha: .35), line.withValues(alpha: .02)],
-        ).createShader(Offset.zero & size),
-    );
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = line
-        ..strokeWidth = 3
-        ..style = PaintingStyle.stroke
-        ..strokeJoin = StrokeJoin.round,
-    );
-    final end = Offset(x(plan.cumulative.length), y(plan.cumulative.last));
-    canvas.drawCircle(end, 6, Paint()..color = Colors.white);
-    canvas.drawCircle(end, 4, Paint()..color = line);
-  }
-
-  @override
-  bool shouldRepaint(covariant _BurnUpPainter old) => old.plan != plan;
-}
-
+/// A ordem dos livros, com as datas que acompanham a leitura.
 class _Route extends StatelessWidget {
   final YearPlan plan;
   final DateTime? now;
   const _Route({required this.plan, this.now});
+
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final current = plan.current;
-    final free = plan.freeSlots - plan.filledSlots;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Text(
-                  'Seu roteiro',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.text),
-                ),
-              ),
-            ),
+    final queue = plan.queue;
+    final done = [
+      for (final e in plan.entries)
+        if (e.state == EntryState.done) (book: e.book, at: e.finishedAt),
+      for (final f in plan.filled) (book: f.book, at: f.at as DateTime?),
+    ]..sort((a, b) => (b.at ?? plan.start).compareTo(a.at ?? plan.start));
+    final gone = [for (final e in plan.entries) if (e.state == EntryState.gaveUp) e];
+    // Com um livro por mês o cabeçalho só repetiria a data da linha.
+    final months = {for (final e in queue) ?e.from?.month};
+    final grouped = months.length > 1 && queue.length >= months.length * 1.5;
+    final next = queue.where((e) => e.state == EntryState.upcoming).firstOrNull;
+    final fmt = DateFormat.MMMM('pt_BR');
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 6),
+        child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text('A lista', style: context.display(TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: p.text))),
+          if (!plan.over)
             TextButton.icon(
               onPressed: () => openPlanEditor(context, plan.year, now: now),
               icon: const Icon(Icons.edit_outlined, size: 18),
-              label: Text(plan.entries.isEmpty ? 'Montar lista' : 'Editar'),
+              label: Text(plan.entries.isEmpty ? 'Escolher os livros' : 'Editar a lista'),
             ),
+        ]),
+      ),
+      SoftCard(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (plan.entries.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text(
+                'Sem lista, o plano conta qualquer livro que você terminar. Com os livros escolhidos, cada um ganha as suas datas e o plano diz até que página ir hoje.',
+                style: TextStyle(color: p.muted, height: 1.4),
+              ),
+            ),
+          for (final (i, e) in queue.indexed) ...[
+            if (grouped && e.from != null && (i == 0 || queue[i - 1].from?.month != e.from!.month))
+              Padding(
+                padding: EdgeInsets.fromLTRB(16, i == 0 ? 6 : 14, 16, 2),
+                child: Text(toSentence(fmt.format(e.from!)), style: context.display(TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.muted))),
+              ),
+            _QueueRow(plan: plan, e: e, next: identical(e, next)),
           ],
+          if (plan.emptySlots > 0 && !plan.over)
+            _Note(
+              icon: Icons.add,
+              title: plural(plan.emptySlots, 'vaga livre', 'vagas livres'),
+              text: 'Para qualquer livro, ${plan.emptySlots == 1 ? 'contada' : 'contadas'} com ${plan.avgPages} páginas${plan.emptySlots == 1 ? '' : ' cada'}.',
+              onTap: () => openPlanEditor(context, plan.year, now: now),
+            ),
+          for (final e in gone) _Note(icon: Icons.bookmark_remove_outlined, title: e.book.title, text: 'Largado. A vaga ficou livre.', onTap: () => _openBook(context, e.book.id)),
+        ]),
+      ),
+      if (done.isNotEmpty) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+          child: Text(plural(done.length, 'livro lido', 'livros lidos'), style: context.display(TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: p.text))),
         ),
-        SoftCard(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(
-            children: [
-              if (plan.entries.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Text(
-                    'Sem lista: o plano conta qualquer livro que você terminar. Escolha os livros para ganhar prazos e a página-alvo de cada dia.',
-                    style: TextStyle(color: p.muted, height: 1.4),
-                  ),
-                ),
-              for (final e in plan.entries) _EntryRow(e: e, plan: plan, highlight: identical(e, current)),
-              if (plan.filledSlots > 0)
-                _SlotRow(
-                  icon: Icons.auto_awesome,
-                  text: plan.filledSlots == 1
-                      ? '1 vaga preenchida por um livro fora da lista'
-                      : '${plan.filledSlots} vagas preenchidas por livros fora da lista',
-                ),
-              if (free > 0)
-                _SlotRow(
-                  icon: Icons.add_circle_outline,
-                  text: free == 1
-                      ? '1 vaga livre (≈ ${plan.avgPages} págs) — vale qualquer livro'
-                      : '$free vagas livres (≈ ${plan.avgPages} págs cada) — vale qualquer livro',
-                ),
-              if (plan.bonusBooks > 0)
-                _SlotRow(
-                  icon: Icons.star_outline,
-                  text: plan.bonusBooks == 1 ? '1 livro bônus, além da meta' : '${plan.bonusBooks} livros bônus, além da meta',
-                ),
-            ],
+        SizedBox(
+          height: 96 + MediaQuery.textScalerOf(context).scale(13) * 1.5,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: done.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (_, i) => Semantics(
+              button: true,
+              label: '${done[i].book.title}${done[i].at == null ? '' : ', terminado ${onDay(done[i].at!, now: plan.now)}'}',
+              excludeSemantics: true,
+              child: GestureDetector(
+                onTap: () => _openBook(context, done[i].book.id),
+                child: Column(children: [
+                  CoverImage(done[i].book, width: 60, height: 90, radius: 5),
+                  const SizedBox(height: 4),
+                  Text(done[i].at == null ? '' : fmtDay(done[i].at!), style: TextStyle(color: p.muted, fontSize: 13, height: 1.2)),
+                ]),
+              ),
+            ),
           ),
         ),
+        if (plan.bonusBooks > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+            child: Text('E ${plural(plan.bonusBooks, 'livro', 'livros')} além da meta.', style: TextStyle(color: p.muted)),
+          ),
       ],
-    );
+    ]);
   }
 }
 
-class _EntryRow extends StatelessWidget {
-  final PlanEntry e;
+class _QueueRow extends StatelessWidget {
   final YearPlan plan;
-  final bool highlight;
-  const _EntryRow({required this.e, required this.plan, required this.highlight});
+  final PlanEntry e;
+  final bool next; // o próximo a sair da estante
+  const _QueueRow({required this.plan, required this.e, required this.next});
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final slack = e.slackDays(plan.now);
-    final (String text, String? chip, Color? chipColor) = switch (e.state) {
-      EntryState.done => (
-        'Lido em ${fmtDay(e.finishedAt ?? plan.now)}',
-        slack >= 0 ? (slack == 0 ? 'no prazo' : '$slack d antes') : '${-slack} d depois',
-        slack >= 0 ? _green : _red,
-      ),
-      EntryState.reading => (
-        'Pág. ${e.currentPage} de ${e.pages} · prazo ${fmtDay(e.dueBy)}',
-        !plan.started ? null : (slack >= 0 ? 'no prazo' : '${-slack} d de atraso'),
-        slack >= 0 ? _green : _red,
-      ),
-      EntryState.upcoming => ('${e.estimated ? '≈ ' : ''}${e.pages} págs · começar até ${fmtDay(e.startBy)}', null, null),
-      EntryState.gaveUp => ('Abandonado — abriu uma vaga livre', null, null),
+    final s = context.watch<LibraryStore>().snap;
+    final pages = plural(e.pages, 'página', 'páginas');
+    final text = switch (e.state) {
+      EntryState.reading => 'Na página ${e.currentPage} de ${e.pages}${e.until == null ? '' : ', para terminar até ${dayMonth(e.until!)}'}',
+      _ => '${e.estimated ? 'Sem número de páginas' : pages}${e.from == null ? '' : ', ${spanOfDays(e.from!, e.until!)}'}',
     };
+    final loan = s.openLoan(e.book.id);
+    final wish = s.statusOf(e.book) == BookStatus.wishlist;
+    final code = next && loan == null ? s.locationCode(e.book.id) : null;
     return InkWell(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: e.book.id))),
-      child: Container(
-        color: highlight ? p.primary.withValues(alpha: .07) : null,
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-        child: Row(
-          children: [
-            Opacity(opacity: e.state == EntryState.gaveUp ? .45 : 1, child: CoverImage(e.book, width: 40, radius: 5)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (e.state == EntryState.done)
-                        const Padding(
-                          padding: EdgeInsets.only(right: 4),
-                          child: Icon(Icons.check_circle, color: _green, size: 16),
-                        ),
-                      if (highlight)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 4),
-                          child: Icon(Icons.play_circle_fill, color: p.primary, size: 16),
-                        ),
-                      Expanded(
-                        child: Text(
-                          e.book.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: p.text,
-                            fontWeight: FontWeight.w700,
-                            decoration: e.state == EntryState.gaveUp ? TextDecoration.lineThrough : null,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(text, style: TextStyle(color: p.muted, fontSize: 12.5)),
-                  if (e.state == EntryState.reading) ...[
-                    const SizedBox(height: 5),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      child: LinearProgressIndicator(
-                        value: e.progress,
-                        minHeight: 4,
-                        backgroundColor: p.primary.withValues(alpha: .12),
-                        color: p.primary,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (chip != null) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: chipColor!.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
-                child: Text(
-                  chip,
-                  style: TextStyle(color: chipColor, fontSize: 11.5, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SlotRow extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  const _SlotRow({required this.icon, required this.text});
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      child: Row(
-        children: [
-          SizedBox(width: 40, child: Icon(icon, color: p.primary)),
+      onTap: () => _openBook(context, e.book.id),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+        child: Row(children: [
+          CoverImage(e.book, width: 42, radius: 4),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(text, style: TextStyle(color: p.text, fontSize: 13.5)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(e.book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w700, height: 1.25)),
+              const SizedBox(height: 1),
+              Text(text, style: TextStyle(color: p.muted, fontSize: 13.5, height: 1.3)),
+              if (wish || loan != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Row(children: [
+                    Icon(wish ? Icons.shopping_bag_outlined : Icons.outbox_outlined, size: 15, color: p.text),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        loan != null ? 'Está com ${loan.person}' : 'Falta comprar${e.from == null ? '' : ' até ${dayMonth(e.from!)}'}',
+                        style: TextStyle(color: p.text, fontSize: 13.5, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ]),
+                ),
+              if (e.state == EntryState.reading) ...[
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: e.progress,
+                    minHeight: 4,
+                    backgroundColor: p.muted.withValues(alpha: .2),
+                    color: p.dark ? p.primaryLight : p.primary,
+                  ),
+                ),
+              ],
+            ]),
           ),
-        ],
+          if (code != null) ...[const SizedBox(width: 10), CodePlate(code, size: 12)],
+        ]),
       ),
     );
   }
 }
 
-class _Months extends StatelessWidget {
-  final YearPlan plan;
-  const _Months({required this.plan});
+class _Note extends StatelessWidget {
+  final IconData icon;
+  final String title, text;
+  final VoidCallback onTap;
+  const _Note({required this.icon, required this.title, required this.text, required this.onTap});
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final fmt = Fmt.of(context.read<LibraryStore>());
-    final top = plan.months.fold<int>(1, (a, m) => math.max(a, math.max(m.planned, m.done)));
-    final cur = plan.now.year == plan.year ? plan.now.month : 0;
-    return SoftCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Mês a mês',
-            style: TextStyle(color: p.text, fontSize: 17, fontWeight: FontWeight.w700),
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+        child: Row(children: [
+          SizedBox(width: 42, child: Icon(icon, color: p.muted)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
+              Text(text, style: TextStyle(color: p.muted, fontSize: 13.5, height: 1.3)),
+            ]),
           ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 14,
-            runSpacing: 4,
-            children: [
-              _Legend(color: p.primary.withValues(alpha: .25), label: 'livros com prazo no mês'),
-              _Legend(color: p.primary, label: 'livros lidos'),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 100,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (final m in plan.months)
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        SizedBox(
-                          height: 14,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(m.done > 0 ? '${m.done}' : '', style: TextStyle(color: p.muted, fontSize: 9.5)),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        SizedBox(
-                          height: 60,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              _bar(p.primary.withValues(alpha: .25), m.planned / top),
-                              const SizedBox(width: 2),
-                              _bar(p.primary, m.done / top),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        SizedBox(
-                          height: 16,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              fmt.monthShort(m.month).substring(0, 1).toUpperCase(),
-                              style: TextStyle(
-                                color: m.month == cur ? p.primary : p.muted,
-                                fontSize: 11,
-                                fontWeight: m.month == cur ? FontWeight.w900 : FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
+        ]),
       ),
     );
   }
+}
 
-  Widget _bar(Color c, double f) => Container(
-    width: 7,
-    height: math.max(2, 60 * f.clamp(0.0, 1.0)),
-    decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
-  );
+/// O ano mês a mês: os livros lidos e, por cima, os que ainda vêm.
+class _Months extends StatelessWidget {
+  final YearPlan plan;
+  const _Months(this.plan);
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final months = plan.months;
+    final top = months.fold<int>(1, (a, m) => math.max(a, m.ahead + m.done));
+    final cur = plan.now.year == plan.year ? plan.now.month : 0;
+    final accent = p.dark ? p.primaryLight : p.primary;
+    final ghost = Border.all(color: p.muted, width: 1.2);
+    const cap = BorderRadius.vertical(top: Radius.circular(4));
+    double h(int n) => 72 * n / top;
+    Widget key(Widget mark, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
+      mark,
+      const SizedBox(width: 7),
+      Text(label, style: TextStyle(color: p.muted, fontSize: 13)),
+    ]);
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Livros por mês', style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
+        const SizedBox(height: 14),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          for (final m in months)
+            Expanded(
+              child: Semantics(
+                label:
+                    '${DateFormat.MMMM('pt_BR').format(DateTime(plan.year, m.month))}: ${plural(m.done, 'lido', 'lidos')}${m.ahead > 0 ? ', ${m.ahead} por ler' : ''}',
+                excludeSemantics: true,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(m.done + m.ahead > 0 ? '${m.done + m.ahead}' : '',
+                      textScaler: TextScaler.noScaling, style: TextStyle(color: p.muted, fontSize: 11.5, height: 1.3)),
+                  const SizedBox(height: 2),
+                  if (m.ahead > 0) Container(width: 15, height: h(m.ahead), decoration: BoxDecoration(border: ghost, borderRadius: cap)),
+                  if (m.ahead > 0 && m.done > 0) const SizedBox(height: 2),
+                  if (m.done > 0)
+                    Container(width: 15, height: h(m.done), decoration: BoxDecoration(color: accent, borderRadius: m.ahead > 0 ? null : cap))
+                  else if (m.ahead == 0)
+                    Container(width: 15, height: 2, color: p.hairline),
+                  const SizedBox(height: 5),
+                  Text(
+                    'JFMAMJJASOND'[m.month - 1],
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(fontSize: 11.5, height: 1.1, color: m.month == cur ? p.text : p.muted, fontWeight: m.month == cur ? FontWeight.w800 : FontWeight.w500),
+                  ),
+                ]),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 12),
+        Wrap(spacing: 16, runSpacing: 6, children: [
+          key(Container(width: 10, height: 12, decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(2))), 'lidos'),
+          if (months.any((m) => m.ahead > 0))
+            key(Container(width: 10, height: 12, decoration: BoxDecoration(border: ghost, borderRadius: BorderRadius.circular(2))), 'por ler'),
+        ]),
+      ]),
+    );
+  }
 }

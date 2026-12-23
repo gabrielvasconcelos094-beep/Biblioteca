@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:biblioteca/core/theme.dart';
 import 'package:biblioteca/features/achievements/medals_page.dart';
 import 'package:biblioteca/features/books/book_edit_page.dart';
 import 'package:biblioteca/features/books/calendar_page.dart';
@@ -53,14 +54,17 @@ class TourScreen {
   final String name;
   final Widget Function(Screens s) page;
   final List<double> scroll;
+
+  /// Tema da captura (o padrão, se nulo).
+  final String? theme;
   final Future<void> Function(Screens s)? before;
   final Future<void> Function(WidgetTester t, Screens s)? then;
-  const TourScreen(this.name, this.page, {this.scroll = const [], this.before, this.then});
+  const TourScreen(this.name, this.page, {this.scroll = const [], this.theme, this.before, this.then});
 
   Future<void> visit(WidgetTester t, Screens s) async {
     final b = before;
     if (b != null) await t.runAsync(() => b(s));
-    await s.show(t, page(s));
+    await s.show(t, page(s), palette: theme == null ? null : paletteById(theme!));
     await s.shot(t, name);
     for (var i = 0; i < scroll.length; i++) {
       await t.drag(find.byType(Scrollable).first, Offset(0, -scroll[i]));
@@ -70,6 +74,16 @@ class TourScreen {
     await then?.call(t, s);
     await s.close(t);
   }
+}
+
+/// Rola a página até [f] aparecer (com letra grande, os botões descem).
+Future<void> _reach(WidgetTester t, Finder f) async {
+  for (var i = 0; i < 15 && f.evaluate().isEmpty; i++) {
+    await t.dragFrom(const Offset(30, 500), const Offset(0, -260));
+    await t.pump(const Duration(milliseconds: 400));
+  }
+  await t.ensureVisible(f);
+  await t.pump(const Duration(milliseconds: 400));
 }
 
 /// Uma prateleira lida pela metade: livros novos, um da biblioteca, um sem dados.
@@ -256,7 +270,25 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 3);
     await s.shot(t, 'foto_texto_2');
   }),
-  TourScreen('plano', (_) => ReadingPlanPage(year: DateTime.now().year), scroll: [640, 640]),
+  TourScreen('plano', (_) => ReadingPlanPage(year: DateTime.now().year), scroll: [640, 640, 700]),
+  TourScreen('plano_escuro', (_) => ReadingPlanPage(year: DateTime.now().year), theme: 'night', scroll: [640, 640, 700]),
+  // Um dia de descanso, com as páginas da semana em dia.
+  TourScreen('plano_descanso', (_) => ReadingPlanPage(year: 2027, now: DateTime(2027, 1, 3, 10)), before: (s) async {
+    final ids = [for (final t in ['Grande Sertão: Veredas', 'Der Prozess', 'Pride and Prejudice', 'Cem Anos de Solidão']) ?s.ids[t]];
+    await s.store.putSetting('goal_yearly_books_2027', '4');
+    await s.store.putSetting('goal_yearly_list_2027', ids.join(','));
+    await s.store.putSetting('goal_yearly_days_2027', '1,2,3,4,5');
+  }, scroll: [500]),
+  TourScreen('metas_seguinte', (_) => const GoalsPage(), before: (s) async {
+    final y = DateTime.now().year + 1;
+    final ids = [for (final t in ['Grande Sertão: Veredas', 'Der Prozess', 'Pride and Prejudice', 'Cem Anos de Solidão', 'Ensaio sobre a Cegueira', 'Les Fleurs du mal']) ?s.ids[t]];
+    await s.store.putSetting('goal_yearly_books_$y', '20');
+    await s.store.putSetting('goal_yearly_list_$y', ids.join(','));
+    await s.store.putSetting('goal_yearly_days_$y', '1,2,3,4,5');
+    await s.store.putSetting('goal_yearly_lang_$y', 'de:4');
+    await s.store.putSetting('goal_yearly_motto_$y', 'Ler o que já está na estante');
+    await s.store.putSetting('goal_yearly_set_at_$y', '${DateTime.now().year}-12-20T10:00:00');
+  }, scroll: [520]),
   TourScreen('plano_proximo', (_) => ReadingPlanPage(year: DateTime.now().year + 1), before: (s) async {
     final ids = [for (final t in ['Grande Sertão: Veredas', 'Der Prozess', 'Pride and Prejudice', 'Cem Anos de Solidão']) ?s.ids[t]];
     await s.store.putSetting('goal_yearly_books_${DateTime.now().year + 1}', '12');
@@ -269,18 +301,30 @@ final tourScreens = <TourScreen>[
     await t.tap(find.text('Continuar'));
     await s.settle(t, 5);
     await s.shot(t, 'meta_3');
+    await _reach(t, find.text('Escolher da biblioteca'));
     await t.tap(find.text('Escolher da biblioteca'));
     await s.settle(t, 5);
+    // A busca acha o livro onde quer que ele esteja: a lista só monta o que aparece.
+    final field = find.widgetWithText(TextField, 'Buscar por título ou autor');
     for (final b in ['Grande Sertão: Veredas', 'Der Prozess', 'Pride and Prejudice']) {
-      await t.ensureVisible(find.text(b).first);
-      await t.tap(find.text(b).first);
+      await t.enterText(field, b);
+      await t.pump(const Duration(milliseconds: 100));
+      await t.tap(find.descendant(of: find.byType(ListView), matching: find.text(b)).last);
       await t.pump(const Duration(milliseconds: 100));
     }
+    await t.enterText(field, '');
     await s.settle(t, 3);
     await s.shot(t, 'meta_3_escolher');
     await t.tap(find.text('Usar estes livros'));
     await s.settle(t, 5);
     await s.shot(t, 'meta_3_lista');
+    // A lista reordenável não rola sozinha: quem rola é a página.
+    await t.dragFrom(const Offset(30, 600), const Offset(0, -560));
+    await s.settle(t, 3);
+    await s.shot(t, 'meta_3_ideias');
+    await t.dragFrom(const Offset(30, 600), const Offset(0, -560));
+    await s.settle(t, 3);
+    await s.shot(t, 'meta_3_ideias2');
     await t.tap(find.text('Continuar'));
     await s.settle(t, 5);
     await s.shot(t, 'meta_4');

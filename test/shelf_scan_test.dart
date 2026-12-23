@@ -1,6 +1,5 @@
 // Leitura de uma prateleira inteira: ordem, dados em segundo plano, rascunho,
 // conferência e desfazer.
-import 'dart:async';
 import 'dart:io';
 
 import 'package:biblioteca/data/app_database.dart';

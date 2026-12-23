@@ -5,7 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/prefs.dart';
+import '../../core/text.dart';
 import '../../core/theme.dart';
+import '../../data/library_store.dart';
+import '../../domain/goals.dart';
+import '../../domain/reading_plan.dart';
 
 /// Cores da cerimônia (derivadas do tema verde-azulado e do amarelo do marcador).
 abstract final class GoalColors {
@@ -16,6 +21,13 @@ abstract final class GoalColors {
   static const stamp = Color(0xFFB8432F); // tinta do carimbo
   static const gold = BibliotecaColors.secondary;
 }
+
+/// Verde na frente do plano, vermelho atrás: nunca sozinho, sempre com o texto.
+Color paceColor(AppPalette p, int days) => days == 0
+    ? p.text
+    : days > 0
+    ? (p.dark ? const Color(0xFF7FD1A6) : const Color(0xFF257A54))
+    : (p.dark ? const Color(0xFFF0927F) : const Color(0xFFB8432F));
 
 /// Confete desenhado à mão (sem pacote). Dispara ao montar e some sozinho.
 /// Respeita "remover animações" do sistema.
@@ -329,12 +341,13 @@ class CountUp extends StatelessWidget {
   }
 }
 
-/// A ficha de compromisso: uma ficha de biblioteca pautada, datilografada.
-/// [stamped] mostra o carimbo "META ano" (animado ao aparecer).
+/// A ficha de compromisso: uma ficha de biblioteca pautada, datilografada, com
+/// os primeiros livros da lista. [stamped] mostra o carimbo "META ano".
 class GoalTicket extends StatelessWidget {
   final int year;
   final int books;
   final List<String> lines; // compromissos extras e ritmo
+  final List<String> titles; // os livros escolhidos, em ordem
   final String? motto;
   final String? reader;
   final String? sealedOn;
@@ -344,6 +357,7 @@ class GoalTicket extends StatelessWidget {
     required this.year,
     required this.books,
     this.lines = const [],
+    this.titles = const [],
     this.motto,
     this.reader,
     this.sealedOn,
@@ -351,19 +365,24 @@ class GoalTicket extends StatelessWidget {
   });
 
   static const _mono = TextStyle(fontFamily: 'monospace', color: GoalColors.ink, height: 1.0);
+  static const _shown = 5;
 
   @override
   Widget build(BuildContext context) {
-    const lineH = 30.0;
-    // A ficha tem 5 linhas de pauta; a frase ocupa duas. "Período" sai primeiro
-    // quando falta espaço (o ano já está no cabeçalho).
+    const lineH = 30.0, top = 92.0;
     final hasMotto = motto != null && motto!.trim().isNotEmpty;
-    final used = 1 + lines.length + (hasMotto ? 2 : 0);
+    final list = titles.take(titles.length > _shown ? _shown - 1 : _shown).toList();
+    final more = titles.length - list.length;
     final rows = <Widget>[
-      _row('Leitor(a)', reader?.trim().isNotEmpty == true ? reader!.trim() : '____________'),
-      if (used + 1 <= 5) _row('Período', '01/01/$year a 31/12/$year'),
+      _row('Nome', reader?.trim().isNotEmpty == true ? reader!.trim() : '____________'),
+      _row('Período', '01/01/$year a 31/12/$year'),
       for (final l in lines) _row('', l),
+      for (final (i, t) in list.indexed) _row('${i + 1}', t, dot: true),
+      if (more > 0) _row('', 'e mais ${more == 1 ? '1 livro' : '$more livros'}'),
     ];
+    // A frase ocupa duas linhas; a ficha nunca tem menos de cinco.
+    final used = math.max(5, rows.length + (hasMotto ? 2 : 0));
+    final height = top + used * lineH + 58;
     final mottoRow = hasMotto
         ? SizedBox(
             height: lineH * 2,
@@ -387,114 +406,115 @@ class GoalTicket extends StatelessWidget {
           )
         : null;
     return AspectRatio(
-      aspectRatio: 340 / 300,
-      child: Builder(
-        builder: (_) {
-          return Container(
-            decoration: BoxDecoration(
-              color: GoalColors.paper,
-              borderRadius: BorderRadius.circular(6),
-              boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 18, offset: Offset(0, 8))],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: FittedBox(
-              fit: BoxFit.contain,
-              alignment: Alignment.topLeft,
-              child: SizedBox(
-                width: 340,
-                height: 300,
-                child: Stack(
-                  children: [
-                    // pauta
-                    Positioned.fill(
-                      child: CustomPaint(painter: _RulePainter(lineH: lineH, top: 92)),
+      aspectRatio: 340 / height,
+      child: Container(
+        decoration: BoxDecoration(
+          color: GoalColors.paper,
+          borderRadius: BorderRadius.circular(6),
+          boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 18, offset: Offset(0, 8))],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: FittedBox(
+          fit: BoxFit.contain,
+          alignment: Alignment.topLeft,
+          child: MediaQuery.withNoTextScaling(
+            child: SizedBox(
+              width: 340,
+              height: height,
+              child: Stack(
+                children: [
+                  // pauta
+                  Positioned.fill(child: CustomPaint(painter: _RulePainter(lineH: lineH, top: top))),
+                  // furo da ficha
+                  Positioned(
+                    bottom: 12,
+                    left: 160,
+                    child: Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black.withValues(alpha: .55)),
                     ),
-                    // furo da ficha
-                    Positioned(
-                      bottom: 10,
-                      left: 160,
-                      child: Container(
-                        width: 20,
-                        height: 20,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black.withValues(alpha: .55)),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(46, 14, 16, 0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                'META DE LEITURA',
-                                style: _mono.copyWith(fontSize: 11, letterSpacing: 1.5, fontWeight: FontWeight.w700),
-                              ),
-                              const Spacer(),
-                              Text('$year', style: _mono.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              Text(
-                                '$books',
-                                style: const TextStyle(
-                                  fontSize: 54,
-                                  height: 1,
-                                  fontWeight: FontWeight.w900,
-                                  color: GoalColors.ink,
-                                  letterSpacing: -1,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Text(books == 1 ? 'livro' : 'livros', style: _mono.copyWith(fontSize: 18)),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          for (final r in rows)
-                            SizedBox(
-                              height: lineH,
-                              child: Align(alignment: Alignment.bottomLeft, child: r),
+                  ),
+                  Positioned(
+                    left: 46,
+                    right: 16,
+                    top: 14,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text('META DE LEITURA', style: _mono.copyWith(fontSize: 11, letterSpacing: 1.5, fontWeight: FontWeight.w700)),
+                            const Spacer(),
+                            Text('$year', style: _mono.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(
+                              '$books',
+                              style: context.display(const TextStyle(fontSize: 54, height: 1, fontWeight: FontWeight.w700, color: GoalColors.ink)),
                             ),
-                          ?mottoRow,
-                        ],
-                      ),
+                            const SizedBox(width: 10),
+                            Text(books == 1 ? 'livro' : 'livros', style: _mono.copyWith(fontSize: 18)),
+                          ],
+                        ),
+                      ],
                     ),
-                    if (stamped)
-                      Positioned(
-                        right: 14,
-                        top: 70,
-                        child: _Stamp(year: year, date: sealedOn),
-                      ),
-                  ],
-                ),
+                  ),
+                  // Cada linha se apoia na pauta logo abaixo dela.
+                  Positioned(
+                    left: 46,
+                    right: 16,
+                    top: top,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final r in rows)
+                          SizedBox(
+                            height: lineH,
+                            child: Align(alignment: Alignment.bottomLeft, child: r),
+                          ),
+                        ?mottoRow,
+                      ],
+                    ),
+                  ),
+                  if (stamped)
+                    Positioned(
+                      right: 14,
+                      top: 42,
+                      child: _Stamp(year: year, date: sealedOn),
+                    ),
+                ],
               ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
 
-  Widget _row(String label, String value) => Padding(
+  Widget _row(String label, String value, {bool dot = false}) => Padding(
     padding: const EdgeInsets.only(bottom: 5),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         if (label.isNotEmpty) ...[
-          Text('$label:', style: _mono.copyWith(fontSize: 10, color: GoalColors.ink.withValues(alpha: .6))),
+          Text(dot ? '$label.' : '$label:', style: _mono.copyWith(fontSize: dot ? 13 : 10, color: GoalColors.ink.withValues(alpha: .6))),
           const SizedBox(width: 6),
         ],
         Expanded(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.bottomLeft,
-            child: Text(value, maxLines: 1, style: _mono.copyWith(fontSize: 13)),
-          ),
+          child: dot
+              ? Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: _mono.copyWith(fontSize: 13))
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.bottomLeft,
+                  child: Text(value, maxLines: 1, style: _mono.copyWith(fontSize: 13)),
+                ),
         ),
       ],
     ),
@@ -525,7 +545,7 @@ class _RulePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter old) => false;
 }
 
-/// Carimbo "META ano · SELADA" que cai sobre a ficha.
+/// Carimbo "META ano, SELADA" que cai sobre a ficha.
 class _Stamp extends StatelessWidget {
   final int year;
   final String? date;
@@ -582,7 +602,16 @@ class _Stamp extends StatelessWidget {
 
 /// Extras em forma curta para caber numa linha da ficha.
 String ticketExtras({int? pages, int? hours, String? langLabel, int? langBooks}) => [
-  if (pages != null) '${NumberFormat.decimalPattern('pt_BR').format(pages)} pág',
-  if (hours != null) '$hours h',
+  if (pages != null) '${NumberFormat.decimalPattern('pt_BR').format(pages)} páginas',
+  if (hours != null) '$hours horas',
   if (langLabel != null && langBooks != null) '$langBooks em ${langLabel.toLowerCase()}',
-].join(' · ');
+].join(', ');
+
+/// O ritmo e os extras da ficha.
+List<String> ticketLines(LibraryStore store, List<int> list, int books, int year, ReadingDays days, String extras) {
+  final perDay = summarizeSelection(store.snap, list, books, year, store.pagesPerHour, days).perDay;
+  return [
+    '${plural(perDay, 'página', 'páginas')} por dia${days.everyDay ? '' : ', ${plural(days.perWeek, 'dia', 'dias')} por semana'}',
+    if (extras.isNotEmpty) 'Além: $extras',
+  ];
+}

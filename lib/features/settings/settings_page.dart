@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/languages.dart';
@@ -72,20 +73,20 @@ class AppearanceSettings extends StatelessWidget {
           title: const Text('Temas', style: TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text(store.themeFollowSystem
               ? 'Automático: ${paletteById(store.themeId).dark ? kPalettes.first.name : pal.name} de dia, ${paletteById(store.darkThemeId).name} à noite'
-              : '${pal.name} · ${kPalettes.length} temas, claros e escuros'),
+              : '${pal.name}, um de ${kPalettes.length} temas claros e escuros'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ThemesPage())),
         );
       }),
       const Divider(),
       const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 6), child: Text('Formato de data', style: TextStyle(fontWeight: FontWeight.w800))),
-      for (final f in const ['dd/MM/yyyy', 'MM/dd/yyyy', 'yyyy-MM-dd'])
-        RadioListTile<String>(
-          value: f,
-          groupValue: store.dateFormatPattern,
-          onChanged: (v) => store.setDateFormat(v!),
-          title: Text(Fmt(f, true).date(now)),
-        ),
+      RadioGroup<String>(
+        groupValue: store.dateFormatPattern,
+        onChanged: (v) => store.setDateFormat(v!),
+        child: Column(children: [
+          for (final f in const ['dd/MM/yyyy', 'MM/dd/yyyy', 'yyyy-MM-dd']) RadioListTile<String>(value: f, title: Text(Fmt(f, true).date(now))),
+        ]),
+      ),
       SwitchListTile(
         title: const Text('Relógio de 24 horas'),
         subtitle: Text(Fmt(store.dateFormatPattern, store.time24h).time(now)),
@@ -323,49 +324,22 @@ class _LockSettingsState extends State<LockSettings> {
     });
   }
 
-  Future<String?> _askPin(String title) {
-    final c = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(controller: c, autofocus: true, obscureText: true, keyboardType: TextInputType.number, maxLength: 8, decoration: const InputDecoration(helperText: '4 a 8 dígitos')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => c.text.length >= 4 ? Navigator.pop(ctx, c.text) : null, child: const Text('OK')),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final store = context.watch<LibraryStore>();
     final lock = LockService(store);
+    Future<bool> confirm() async => await showDialog<String>(context: context, builder: (_) => PinDialog(verify: lock.verify)) != null;
+    Future<String?> choose() => showDialog<String>(context: context, builder: (_) => const PinDialog());
     return _page('Bloqueio', [
       SwitchListTile(
         title: const Text('Proteger com senha'),
         subtitle: const Text('Pede a senha ao abrir o app e ao voltar de outro app'),
         value: store.lockEnabled,
-        onChanged: (v) async {
-          if (v) {
-            final a = await _askPin('Nova senha');
-            if (a == null || !mounted) return;
-            final b = await _askPin('Repita a senha');
-            if (!mounted) return;
-            if (a != b) {
-              toast(context, 'As senhas não conferem.');
-              return;
-            }
-            await lock.setPin(a);
-          } else {
-            final cur = await _askPin('Senha atual');
-            if (cur == null || !mounted) return;
-            if (!lock.verify(cur)) {
-              toast(context, 'Senha incorreta.');
-              return;
-            }
-            await lock.disable();
+        onChanged: (on) async {
+          if (!on) {
+            if (await confirm()) await lock.disable();
+          } else if (await choose() case final pin?) {
+            await lock.setPin(pin);
           }
         },
       ),
@@ -374,16 +348,12 @@ class _LockSettingsState extends State<LockSettings> {
           title: const Text('Alterar senha'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () async {
-            final cur = await _askPin('Senha atual');
-            if (cur == null || !mounted) return;
-            if (!lock.verify(cur)) {
-              toast(context, 'Senha incorreta.');
-              return;
-            }
-            final a = await _askPin('Nova senha');
-            if (a == null) return;
-            await lock.setPin(a);
-            if (mounted) toast(context, 'Senha alterada.');
+            final messenger = ScaffoldMessenger.of(context);
+            if (!await confirm()) return;
+            final pin = await choose();
+            if (pin == null) return;
+            await lock.setPin(pin);
+            messenger.showSnackBar(const SnackBar(content: Text('Senha alterada.')));
           },
         ),
         SwitchListTile(
@@ -400,10 +370,77 @@ class _LockSettingsState extends State<LockSettings> {
       ],
       const Padding(
         padding: EdgeInsets.all(16),
-        child: Text('Se esquecer a senha, só é possível recuperar os dados com um backup (a senha não é incluída no backup).', style: TextStyle(fontSize: 12)),
+        child: Text('Não há como recuperar uma senha esquecida: nesse caso, reinstale o app e restaure um backup. O backup não guarda a senha.', style: TextStyle(fontSize: 13, height: 1.35)),
       ),
     ]);
   }
+}
+
+/// Pede a senha atual ([verify]) ou uma nova, digitada duas vezes. Os erros
+/// aparecem aqui mesmo, sem fechar.
+class PinDialog extends StatefulWidget {
+  final bool Function(String pin)? verify;
+  const PinDialog({super.key, this.verify});
+  @override
+  State<PinDialog> createState() => _PinDialogState();
+}
+
+class _PinDialogState extends State<PinDialog> {
+  final _pin = TextEditingController(), _again = TextEditingController();
+  final _second = FocusNode();
+  String? _error;
+
+  bool get _isNew => widget.verify == null;
+  bool get _ready => _pin.text.length >= 4 && (!_isNew || _again.text.length >= 4);
+
+  @override
+  void dispose() {
+    _pin.dispose();
+    _again.dispose();
+    _second.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    if (!_ready) return;
+    final wrong = _isNew ? (_pin.text == _again.text ? null : 'As duas não são iguais') : (widget.verify!(_pin.text) ? null : 'Senha incorreta');
+    if (wrong == null) return Navigator.pop(context, _pin.text);
+    setState(() {
+      _error = wrong;
+      (_isNew ? _again : _pin).clear();
+    });
+  }
+
+  Widget _field(TextEditingController c, String label, {FocusNode? focus, String? help, bool last = false}) => TextField(
+    controller: c,
+    focusNode: focus,
+    autofocus: focus == null,
+    obscureText: true,
+    keyboardType: TextInputType.number,
+    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    maxLength: 8,
+    textInputAction: last ? TextInputAction.done : TextInputAction.next,
+    onChanged: (_) => setState(() => _error = null),
+    onSubmitted: (_) => last ? _done() : _second.requestFocus(),
+    decoration: InputDecoration(labelText: label, helperText: help, errorText: last ? _error : null, counterText: ''),
+  );
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_isNew ? 'Nova senha' : 'Senha atual'),
+    scrollable: true,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _field(_pin, _isNew ? 'Senha' : 'Digite a senha', help: _isNew ? 'De 4 a 8 números' : null, last: !_isNew),
+        if (_isNew) ...[const SizedBox(height: 12), _field(_again, 'A mesma senha, de novo', focus: _second, last: true)],
+      ],
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+      FilledButton(onPressed: _ready ? _done : null, child: Text(_isNew ? 'Salvar a senha' : 'Continuar')),
+    ],
+  );
 }
 
 class CongratsSettings extends StatelessWidget {

@@ -1,8 +1,6 @@
 // Busca por título/autor: digitar o nome, escolher o resultado e cadastrar
 // (com ISBN pela folha normal; sem ISBN pela confirmação própria). Também a
 // seleção de livros da meta sem leitor de código.
-// Capturas só com VISUAL=1:
-//   VISUAL=1 flutter test --update-goldens test/book_search_widget_test.dart
 import 'dart:convert';
 import 'dart:io';
 
@@ -18,7 +16,6 @@ import 'package:biblioteca/features/goals/plan_widgets.dart';
 import 'package:book_lookup/book_lookup.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -26,15 +23,10 @@ import 'package:http/testing.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
-import 'support/visual.dart';
-
-
 http.Response _json(Object o) =>
     http.Response.bytes(utf8.encode(jsonEncode(o)), 200, headers: {'content-type': 'application/json'});
 
 void main() {
-  final visual = Platform.environment['VISUAL'] == '1';
-
   late AppDatabase db;
   late BookRepository repo;
   late LibraryStore store;
@@ -43,11 +35,6 @@ void main() {
   late AddBookFlow flow;
   late BookSearch search;
   final queries = <String>[];
-
-  setUpAll(() async {
-    if (!visual) return;
-    await loadVisualFonts();
-  });
 
   setUp(() async {
     queries.clear();
@@ -136,15 +123,6 @@ void main() {
     }
   }
 
-  Future<void> shadows(Future<void> Function() f) async {
-    debugDisableShadows = false;
-    try {
-      await f();
-    } finally {
-      debugDisableShadows = true;
-    }
-  }
-
   void phone(WidgetTester t) {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.75;
@@ -176,9 +154,6 @@ void main() {
     expect(find.text('O Cortiço'), findsOneWidget);
     expect(find.text('Casa de Pensão'), findsOneWidget);
     expect(find.text('Sem ISBN nesta fonte'), findsOneWidget);
-    if (visual) {
-      await shadows(() => expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/busca_1_resultados.png')));
-    }
 
     await t.tap(find.text('O Cortiço'));
     await settle(t);
@@ -240,9 +215,6 @@ void main() {
     await t.tap(find.text('Meta'));
     await settle(t, 2);
     expect(find.textContaining('Busque o livro pelo nome'), findsOneWidget);
-    if (visual) {
-      await shadows(() => expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/busca_2_meta_vazia.png')));
-    }
     await t.tap(find.text('Buscar na internet').last);
     await settle(t, 2);
     await t.enterText(find.byType(TextField).last, 'casa de pensao');
@@ -258,7 +230,7 @@ void main() {
     expect(find.text('Casa de Pensão'), findsOneWidget);
     expect(find.text('1 livro'), findsOneWidget);
     final id = (await t.runAsync(() => repo.allBooks()))!.single.id;
-    await t.tap(find.text('Pronto'));
+    await t.tap(find.text('Usar estes livros'));
     await settle(t, 2);
     expect(picked, [id]);
   });

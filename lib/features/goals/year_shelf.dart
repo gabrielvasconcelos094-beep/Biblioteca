@@ -5,10 +5,11 @@ import 'package:flutter/material.dart';
 import '../../core/book_tint.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
+import '../../core/when.dart';
 import '../../data/app_database.dart';
 import '../../domain/reading_plan.dart';
 import '../shelves/spines.dart' show woodOf;
-import 'goal_widgets.dart' show GoalColors;
+import 'goal_widgets.dart' show GoalColors, paceColor;
 
 /// Um pedaço da prateleira: um livro (ou uma vaga), do tamanho das páginas dele.
 class _Piece {
@@ -29,7 +30,10 @@ class YearShelf extends StatefulWidget {
 
   /// Sobre o fundo escuro da cerimônia.
   final bool onDark;
-  const YearShelf(this.plan, {super.key, this.onDark = false});
+
+  /// Mostra "hoje", a fita e a distância entre as duas.
+  final bool markers;
+  const YearShelf(this.plan, {super.key, this.onDark = false, this.markers = true});
 
   @override
   State<YearShelf> createState() => _YearShelfState();
@@ -44,7 +48,8 @@ class _YearShelfState extends State<YearShelf> {
       for (final e in plan.entries)
         if (e.state == EntryState.done)
           _Piece(book: e.book, pages: e.planPages + 0.0, read: e.planPages + 0.0, entry: e, done: e.finishedAt),
-      for (final f in plan.filled) _Piece(book: f.book, pages: f.pages + 0.0, read: f.pages + 0.0, done: f.at),
+      // Livro sem páginas conhecidas ainda merece uma lombada, fina.
+      for (final f in plan.filled) _Piece(book: f.book, pages: math.max(f.pages + 0.0, plan.avgPages * .3), read: math.max(f.pages + 0.0, plan.avgPages * .3), done: f.at),
     ]..sort((a, b) => (a.done ?? plan.start).compareTo(b.done ?? plan.start));
     var loose = (plan.slotRead - plan.filled.fold<int>(0, (a, f) => a + f.pages)).toDouble();
     return [
@@ -65,7 +70,7 @@ class _YearShelfState extends State<YearShelf> {
     final e = x.entry;
     if (x.book == null) return 'Vaga para qualquer livro, contada com ${widget.plan.avgPages} páginas';
     if (e?.state == EntryState.gaveUp) return 'Largado na página ${e!.currentPage}';
-    if (x.done != null || e?.state == EntryState.done) return x.done == null ? 'Lido' : 'Lido até ${dayMonth(x.done!)}';
+    if (x.done != null || e?.state == EntryState.done) return x.done == null ? 'Lido' : 'Terminado ${onDay(x.done!, now: widget.plan.now)}';
     if (e?.from == null) return plural(x.pages.round(), 'página', 'páginas');
     final span = e!.state == EntryState.reading ? 'para terminar até ${dayMonth(e.until!)}' : spanOfDays(e.from!, e.until!);
     return e.state == EntryState.reading ? 'Na página ${e.currentPage} de ${e.pages}, $span' : '${plural(x.pages.round(), 'página', 'páginas')}, $span';
@@ -80,6 +85,7 @@ class _YearShelfState extends State<YearShelf> {
     final pieces = _pieces();
     final total = pieces.fold<double>(0, (a, x) => a + x.pages);
     if (total <= 0) return const SizedBox.shrink();
+    final marks = widget.markers && plan.started;
     final held = _held != null && _held! < pieces.length ? pieces[_held!] : null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (context, box) {
@@ -103,17 +109,18 @@ class _YearShelfState extends State<YearShelf> {
             onHorizontalDragStart: (d) => hold(d.localPosition.dx),
             onHorizontalDragUpdate: (d) => hold(d.localPosition.dx),
             child: CustomPaint(
-              size: Size(box.maxWidth, 158),
+              size: Size(box.maxWidth, marks ? 158 : 126),
               painter: _YearShelfPainter(
                 plan: plan,
                 pieces: pieces,
                 total: total,
                 held: _held,
+                marks: marks,
                 wood: woodOf(p),
                 text: text,
                 muted: muted,
-                good: widget.onDark ? const Color(0xFF9BE3C3) : (p.dark ? const Color(0xFF7FD1A6) : const Color(0xFF257A54)),
-                bad: widget.onDark ? const Color(0xFFFFB199) : (p.dark ? const Color(0xFFF0927F) : const Color(0xFFB8432F)),
+                good: widget.onDark ? const Color(0xFF9BE3C3) : paceColor(p, 1),
+                bad: widget.onDark ? const Color(0xFFFFB199) : paceColor(p, -1),
                 title: context.display(const TextStyle(fontWeight: FontWeight.w600, height: 1)),
                 font: DefaultTextStyle.of(context).style.fontFamily,
               ),
@@ -154,21 +161,12 @@ class _YearShelfState extends State<YearShelf> {
   }
 }
 
-/// "28 de dezembro".
-String dayMonth(DateTime d) => '${d.day == 1 ? '1º' : d.day} de ${_months[d.month - 1]}';
-const _months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-
-/// "em 3 de março", "de 3 a 20 de março", "de 28 de março a 9 de abril".
-String spanOfDays(DateTime a, DateTime b) {
-  if (!b.isAfter(a)) return 'em ${dayMonth(a)}';
-  return a.month == b.month ? 'de ${a.day == 1 ? '1º' : a.day} a ${dayMonth(b)}' : 'de ${dayMonth(a)} a ${dayMonth(b)}';
-}
-
 class _YearShelfPainter extends CustomPainter {
   final YearPlan plan;
   final List<_Piece> pieces;
   final double total;
   final int? held;
+  final bool marks;
   final Color wood, text, muted, good, bad;
   final TextStyle title;
   final String? font;
@@ -177,6 +175,7 @@ class _YearShelfPainter extends CustomPainter {
     required this.pieces,
     required this.total,
     required this.held,
+    required this.marks,
     required this.wood,
     required this.text,
     required this.muted,
@@ -186,7 +185,8 @@ class _YearShelfPainter extends CustomPainter {
     required this.font,
   });
 
-  static const _top = 18.0, _board = 112.0, _thick = 7.0; // a tábua começa em _board
+  static const _top = 18.0, _thick = 7.0;
+  double get _board => marks ? 112 : 98; // onde começa a tábua
 
   double _height(_Piece x) {
     final id = x.book?.id ?? 0;
@@ -223,7 +223,17 @@ class _YearShelfPainter extends CustomPainter {
           canvas.drawRRect(shape, Paint()..color = muted.withValues(alpha: .35));
           canvas.restore();
         }
-        _dashed(canvas, shape, muted.withValues(alpha: i == held ? 1 : .6));
+        // Estreita, a vaga tracejada vira chuvisco: um vulto claro diz o mesmo.
+        if (r.width < 24) {
+          canvas
+            ..drawRRect(shape, Paint()..color = muted.withValues(alpha: i == held ? .4 : .16))
+            ..drawRRect(shape, Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = .8
+              ..color = muted.withValues(alpha: i == held ? 1 : .5));
+        } else {
+          _dashed(canvas, shape, muted.withValues(alpha: i == held ? 1 : .6));
+        }
         continue;
       }
       final base = bookColor(x.book!);
@@ -252,17 +262,23 @@ class _YearShelfPainter extends CustomPainter {
           ..strokeWidth = i == held ? 2 : .8
           ..color = i == held ? BibliotecaColors.secondary : base.withValues(alpha: .7),
       );
-      if (r.width >= 13) {
-        final ink = part >= .5 ? inkOn(base) : text.withValues(alpha: .85);
+      if (r.width < 13) continue;
+      // Meio lido, o título muda de tinta onde a lombada muda de cor.
+      final edge = r.left + r.width * part;
+      for (final (ink, from, to) in [(inkOn(base), r.left, edge), (text.withValues(alpha: .85), edge, r.right)]) {
+        if (to - from < .5) continue;
         final t = TextPainter(
-          text: TextSpan(text: x.book!.title, style: title.copyWith(fontSize: (r.width * .5).clamp(8.0, 11.0), color: ink)),
+          text: TextSpan(text: x.book!.title, style: title.copyWith(fontSize: (r.width * .5).clamp(8.0, 11.0), height: r.width >= 28 ? 1.15 : 1, color: ink)),
           textDirection: TextDirection.ltr,
-          maxLines: 1,
+          textAlign: TextAlign.center,
+          maxLines: r.width >= 46 ? 3 : (r.width >= 28 ? 2 : 1),
           ellipsis: '…',
-        )..layout(maxWidth: r.height - 12);
-        canvas.save();
-        canvas.translate(r.center.dx, r.center.dy);
-        canvas.rotate(-math.pi / 2);
+        )..layout(maxWidth: r.height - 10);
+        canvas
+          ..save()
+          ..clipRect(Rect.fromLTRB(from, r.top, to, r.bottom))
+          ..translate(r.center.dx, r.center.dy)
+          ..rotate(-math.pi / 2);
         t.paint(canvas, Offset(-t.width / 2, -t.height / 2));
         canvas.restore();
         t.dispose();
@@ -294,7 +310,7 @@ class _YearShelfPainter extends CustomPainter {
           color: here ? text : muted, weight: here ? FontWeight.w800 : FontWeight.w500, width: w);
     }
 
-    if (!begun) return;
+    if (!marks) return;
     final read = (w * plan.readPages / total).clamp(0.0, w);
     if (!plan.over) {
       final today = atDay(plan.now).clamp(0.0, w);

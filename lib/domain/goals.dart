@@ -80,7 +80,7 @@ class YearGoal {
     this.days = const ReadingDays(),
   });
 
-  YearGoal copyWith({int? books, List<int>? bookIds, DateTime? setAt}) => YearGoal(
+  YearGoal copyWith({int? books, List<int>? bookIds, DateTime? setAt, ReadingDays? days}) => YearGoal(
     year: year,
     books: books ?? this.books,
     pages: pages,
@@ -90,7 +90,7 @@ class YearGoal {
     motto: motto,
     setAt: setAt ?? this.setAt,
     bookIds: bookIds ?? this.bookIds,
-    days: days,
+    days: days ?? this.days,
   );
 
   /// Valores para gravar; `null` = remover a chave.
@@ -245,7 +245,7 @@ List<GoalSuggestion> suggestGoals(Snapshot s, Map<String, String> st, int target
 
   if (prevGoal != null) add('Repetir a meta', 'a mesma de $prev', prevGoal);
   if (pace != null) {
-    add(f >= 1 ? 'O que você leu' : 'No seu ritmo', f >= 1 ? '$prevDone livros em $prev' : '≈ $pace até o fim de $prev', pace);
+    add(f >= 1 ? 'O que você leu' : 'No seu ritmo', f >= 1 ? '$prevDone livros em $prev' : 'cerca de $pace até o fim de $prev', pace);
   }
   if (avg != null) add('Sua média', 'dos últimos ${past.length} anos', avg);
   final base = [prevGoal ?? 0, pace ?? 0, avg ?? 0].reduce(math.max);

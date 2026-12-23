@@ -171,7 +171,7 @@ class _FinishSheetState extends State<FinishSheet> {
     final facts = finishFacts(s, b, r, now: now, goal: goal?.books);
     final next = [
       for (final id in goal?.bookIds ?? const <int>[])
-        if (s.book(id) case final x? when s.statusOf(x) == BookStatus.notStarted || s.statusOf(x) == BookStatus.wishlist) x,
+        ?s.book(id),
     ].firstOrNull;
     return Padding(
       padding: EdgeInsets.fromLTRB(24, 24, 24, MediaQuery.viewInsetsOf(context).bottom + 20),
@@ -222,7 +222,7 @@ class _FinishSheetState extends State<FinishSheet> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Próximo do roteiro', style: TextStyle(color: p.muted, fontSize: 13)),
+                      Text('O próximo da lista', style: TextStyle(color: p.muted, fontSize: 13)),
                       Text(next.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
                     ]),
                   ),

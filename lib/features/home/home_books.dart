@@ -50,7 +50,7 @@ class HomeTitle extends StatelessWidget {
       );
 }
 
-/// Livros a escolher em seguida: primeiro os da meta, na ordem do roteiro,
+/// Livros a escolher em seguida: primeiro os da meta, na ordem da lista,
 /// depois os outros que esperam na estante.
 List<BookRow> nextBooks(LibraryStore store, DateTime now) {
   final s = store.snap;
@@ -315,7 +315,7 @@ class _PickNext extends StatelessWidget {
   }
 }
 
-/// "Próximos livros": capas de verdade, na ordem do roteiro.
+/// "Próximos livros": capas de verdade, na ordem da lista.
 class NextBooks extends StatelessWidget {
   final DateTime now;
   const NextBooks({super.key, required this.now});

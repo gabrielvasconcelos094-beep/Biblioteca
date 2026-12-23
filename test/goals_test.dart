@@ -11,7 +11,10 @@ import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/features/goals/goal_ceremony_page.dart';
 import 'package:biblioteca/features/goals/goal_widgets.dart';
 import 'package:biblioteca/features/goals/goals_page.dart';
+import 'package:biblioteca/features/goals/plan_forecast.dart';
 import 'package:biblioteca/features/goals/plan_page.dart';
+import 'package:biblioteca/features/goals/plan_widgets.dart';
+import 'package:biblioteca/features/goals/year_shelf.dart';
 import 'package:biblioteca/services/backup.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -201,7 +204,8 @@ void main() {
       });
       await t.pumpWidget(app(GoalCeremonyPage(year: 2027, now: dec19)));
       await t.pump(const Duration(milliseconds: 500));
-      expect(find.text('Faltaram 2 para a meta de 12.'), findsOneWidget);
+      expect(find.text('Faltam 2 para a meta de 12.'), findsOneWidget, reason: 'o ano ainda não acabou');
+      expect(find.byType(YearShelf), findsOneWidget, reason: 'os livros do ano que termina');
 
       await t.tap(find.text('Planejar 2027'));
       await t.pump(const Duration(milliseconds: 600));
@@ -212,6 +216,20 @@ void main() {
       await t.tap(find.byTooltip('Mais um')); // 16
       await t.pump(const Duration(milliseconds: 300));
       expect(find.text('16'), findsWidgets);
+      // dias de leitura: sem sábado e domingo, cada dia pede mais
+      final every = find.textContaining('por dia, cerca de');
+      final page = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+      await t.scrollUntilVisible(every, 200, scrollable: page);
+      final week = find.byType(ReadingDaysPicker);
+      await t.scrollUntilVisible(week, 100, scrollable: page);
+      await t.pump(const Duration(seconds: 1)); // a rolagem para antes do toque
+      for (final d in [6, 7]) {
+        final r = t.getRect(week);
+        await t.tapAt(Offset(r.left + r.width * (d - .5) / 7, r.center.dy));
+        await t.pump(const Duration(milliseconds: 300));
+      }
+      expect(every, findsNothing);
+      expect(find.textContaining('em cada dia de leitura, cerca de'), findsOneWidget);
       await t.tap(find.text('Continuar'));
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));
@@ -229,8 +247,9 @@ void main() {
       await t.tap(find.text('Usar estes livros'));
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));
-      expect(find.text('livros escolhidos de 16'), findsOneWidget);
+      expect(find.text('2 livros escolhidos de 16', findRichText: true), findsOneWidget);
       expect(find.textContaining('14 vagas livres'), findsOneWidget);
+      expect(find.textContaining('310 páginas, de 1º de janeiro a'), findsOneWidget, reason: 'cada livro com as suas datas');
       await t.tap(find.text('Continuar'));
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));
@@ -269,6 +288,7 @@ void main() {
       expect(goal.langBooks, 4);
       expect(goal.motto, 'ler mais clássicos');
       expect(goal.setAt, dec19);
+      expect(goal.days.week, {1, 2, 3, 4, 5});
       expect(goal.bookIds, [hobbit, torto]);
       expect(store.readerName, 'Gabriel');
       expect(store.yearGoal(2026, now: dec19)!.books, 12, reason: '2026 intacta');
@@ -294,7 +314,8 @@ void main() {
             langCode: 'en',
             langBooks: 3,
             motto: 'clássicos',
-            setAt: dec19,
+            setAt: DateTime(2026, 12, 2, 9),
+            days: const ReadingDays({1, 3, 5}),
             bookIds: [await book('Primeiro'), await book('Segundo')],
           ),
         );
@@ -329,6 +350,8 @@ void main() {
       expect(goal.langBooks, 3);
       expect(goal.motto, 'clássicos');
       expect(goal.bookIds, listBefore, reason: 'a lista sobrevive à edição');
+      expect(goal.setAt, DateTime(2026, 12, 2, 9), reason: 'ajustar não recomeça o plano nem apaga o atraso');
+      expect(goal.days.week, {1, 3, 5});
       expect(store.readerName, 'Gabriel');
       await t.pump(const Duration(seconds: 4));
       expect(t.takeException(), isNull);
@@ -336,7 +359,7 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('painel do plano: hoje, adiantado, previsão e roteiro', (t) async {
+    testWidgets('painel do plano: hoje, adiantado, previsão e a lista', (t) async {
       t.view.physicalSize = const Size(1080, 2400);
       t.view.devicePixelRatio = 2.75;
       addTearDown(t.view.reset);
@@ -352,14 +375,13 @@ void main() {
       await t.pump(const Duration(milliseconds: 500));
       // 730 págs, 120 lidas, linha reta 118 → 2 págs à frente (1 dia)
       expect(find.text('1 dia de vantagem'), findsOneWidget);
-      expect(find.text('+2 páginas em relação à linha do plano'), findsOneWidget);
-      expect(find.text('Em Alfa, chegue à página 122.'), findsOneWidget);
-      expect(find.text('120 / 730'), findsOneWidget);
-      expect(find.text('2 págs/dia'), findsOneWidget);
-      await t.drag(find.byType(ListView), const Offset(0, -900));
-      await t.pump(const Duration(milliseconds: 300));
-      expect(find.text('Pág. 120 de 365 · prazo 02/07'), findsOneWidget);
-      expect(find.text('365 págs · começar até 03/07'), findsOneWidget);
+      expect(find.text('2 páginas à frente do plano'), findsOneWidget);
+      expect(find.text('2 páginas', findRichText: true), findsOneWidget, reason: 'o que falta ler hoje');
+      expect(find.text('Da página 120 à 122'), findsOneWidget);
+      expect(find.text('0 de 2 livros e 120 de 730 páginas.'), findsOneWidget);
+      final list = find.byType(Scrollable).first;
+      await t.scrollUntilVisible(find.text('Na página 120 de 365, para terminar até 1º de julho'), 300, scrollable: list);
+      await t.scrollUntilVisible(find.text('365 páginas, de 1º de julho a 31 de dezembro'), 100, scrollable: list);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 1));
@@ -378,18 +400,110 @@ void main() {
       await t.pumpWidget(app(ReadingPlanPage(year: 2027, now: mar1)));
       await t.pump(const Duration(milliseconds: 500));
       expect(find.text('59 dias de atraso'), findsOneWidget);
-      expect(find.text('páginas para fechar o ano em 31/12'), findsOneWidget);
+      expect(find.textContaining('Para fechar o ano em 31 de dezembro, cerca de'), findsOneWidget);
       expect(find.textContaining('ficar no ritmo'), findsNothing);
-      expect(find.text('Para sair do atraso: 11 págs/dia por 2 semanas.'), findsOneWidget);
-      expect(find.text('Em Xis, chegue à página 3.'), findsOneWidget);
+      expect(find.text('Até a página 3'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Zerar o atraso em 2 semanas: 11'), 200, scrollable: find.byType(Scrollable).first);
       expect(t.takeException(), isNull);
       await t.pumpWidget(app(GoalsPage(key: UniqueKey(), now: mar1)));
       await t.pump(const Duration(milliseconds: 500));
-      expect(find.textContaining('Hoje: 3 págs para fechar o ano em 31/12'), findsOneWidget);
+      expect(find.textContaining('Hoje, 3 páginas para fechar o ano'), findsOneWidget);
       expect(find.textContaining('ficar no ritmo'), findsNothing);
       expect(find.text('59 dias de atraso'), findsOneWidget, reason: 'cartão da meta usa o plano');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('previsão: fechar o ano com o que cabe leva o resto para o ano seguinte', (t) async {
+      t.view.physicalSize = const Size(1080, 2400);
+      t.view.devicePixelRatio = 2.75;
+      addTearDown(t.view.reset);
+      final mar1 = DateTime(2027, 3, 1, 10);
+      late List<int> ids;
+      await t.runAsync(() async {
+        ids = [for (final x in ['Um', 'Dois', 'Três', 'Quatro']) await book(x, pages: 400)];
+        // 3 páginas por dia nos últimos 30 dias
+        await store.setCurrentPage(ids[0], 90, now: DateTime(2027, 2, 27));
+        await store.saveYearGoal(YearGoal(year: 2027, books: 4, bookIds: ids, setAt: DateTime(2026, 12, 19)));
+        await store.reload();
+      });
+      await t.pumpWidget(app(ReadingPlanPage(year: 2027, now: mar1)));
+      await t.pump(const Duration(milliseconds: 500));
+      final page = find.byType(Scrollable).first;
+      // 1510 páginas a 3 por dia: 918 até dezembro → Um (310) e Dois (400) cabem
+      await t.scrollUntilVisible(find.text('Fechar 2027 com 2 livros'), 200, scrollable: page);
+      expect(find.text('Seu ritmo: 3'), findsOneWidget);
+      expect(find.textContaining('Até 31 de dezembro cabem 2 de 4 livros. Ficam para depois Três e Quatro.'), findsOneWidget);
+      await t.ensureVisible(find.text('Fechar 2027 com 2 livros'));
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.text('Fechar 2027 com 2 livros'));
+      for (var i = 0; i < 6; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+        await t.pump(const Duration(milliseconds: 200));
+      }
+      await t.runAsync(() => store.reload());
+      await t.pump(const Duration(milliseconds: 300));
+      expect(store.yearGoal(2027, now: mar1)!.books, 2);
+      expect(store.yearGoal(2027, now: mar1)!.bookIds, ids.take(2));
+      expect(parseIdList(store.snap.settings[goalKey('list', 2028)]), ids.sublist(2));
+      expect(find.text('Meta de 2 livros. Os outros 2 foram para a lista de 2028.'), findsOneWidget);
+      await t.tap(find.text('Desfazer'));
+      for (var i = 0; i < 6; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+        await t.pump(const Duration(milliseconds: 200));
+      }
+      await t.runAsync(() => store.reload());
+      expect(store.yearGoal(2027, now: mar1)!.bookIds, ids);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 8));
+    });
+
+    testWidgets('lista: sugestões com motivo, completar as vagas, ordenar e desfazer', (t) async {
+      t.view.physicalSize = const Size(1080, 2400);
+      t.view.devicePixelRatio = 2.75;
+      addTearDown(t.view.reset);
+      late int going;
+      await t.runAsync(() async {
+        going = await book('Começado', pages: 300);
+        await store.setCurrentPage(going, 100, now: DateTime(2026, 12, 1));
+        await book('Curto', pages: 90);
+        await book('Longo', pages: 800);
+        await store.saveYearGoal(YearGoal(year: 2027, books: 3, setAt: dec19));
+        await store.reload();
+      });
+      await t.pumpWidget(app(PlanEditPage(year: 2027, now: dec19)));
+      await t.pump(const Duration(milliseconds: 500));
+      final page = find.byType(Scrollable).first;
+      await t.scrollUntilVisible(find.text('Já começado, faltam 200 páginas'), 200, scrollable: page);
+      await t.scrollUntilVisible(find.text('Completar as 3 vagas'), 100, scrollable: page);
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.text('Completar as 3 vagas'));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.text('3 livros entraram na lista.'), findsOneWidget);
+      expect(find.text('Sugestões da sua biblioteca'), findsNothing, reason: 'não sobrou nada a sugerir');
+
+      await t.scrollUntilVisible(find.text('Ordenar'), -100, scrollable: page);
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.text('Ordenar'));
+      await t.pump(); // o menu começa a abrir
+      await t.pump(const Duration(milliseconds: 500));
+      await t.tap(find.text('Dos longos aos curtos'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 800));
+      double y(String x) => t.getTopLeft(find.text(x).last).dy;
+      expect(y('Começado') < y('Longo') && y('Longo') < y('Curto'), isTrue, reason: 'o começado fica na frente');
+      await t.tap(find.text('Salvar a lista'));
+      for (var i = 0; i < 6; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+        await t.pump(const Duration(milliseconds: 200));
+      }
+      await t.runAsync(() => store.reload());
+      expect([for (final id in store.yearGoal(2027, now: dec19)!.bookIds) store.snap.book(id)!.title], ['Começado', 'Longo', 'Curto']);
+      expect(store.yearGoal(2027, now: dec19)!.setAt, dec19, reason: 'mexer na lista não recomeça o plano');
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 8));
     });
 
     testWidgets('Metas anuais mostra ritmo, ficha do próximo ano e histórico', (t) async {
@@ -408,9 +522,9 @@ void main() {
       await t.pump(const Duration(milliseconds: 500));
       expect(find.text('Meta de 2026'), findsOneWidget);
       expect(find.text('Sua ficha de 2027'), findsOneWidget);
-      await t.scrollUntilVisible(find.text('11 de 10 — meta batida'), 400, scrollable: find.byType(Scrollable).first);
+      await t.scrollUntilVisible(find.text('11 de 10 livros, meta batida'), 400, scrollable: find.byType(Scrollable).first);
       await t.pump(const Duration(milliseconds: 300));
-      expect(find.text('11 de 10 — meta batida'), findsOneWidget);
+      expect(find.text('11 de 10 livros, meta batida'), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 1));

@@ -235,7 +235,7 @@ IncomingLibrary readBookmory(BookmoryArchive a) {
     books,
     yearGoals: {
       for (final e in a.store('yearly_goal').entries)
-        if (int.tryParse(e.key) case final y? when number(e.value['goal']) > 0) y: number(e.value['goal']).round(),
+        ?int.tryParse(e.key): number(e.value['goal']).round(),
     },
     remarks: remarks,
   );
@@ -255,7 +255,7 @@ IncomingRead _read(Map<String, dynamic> r, int bookPages, DateTime? Function(Obj
   // dizem de quantas páginas foi a sessão (e a velocidade de leitura).
   final logs = {
     for (final l in (r['page_log_list'] as List? ?? const []).whereType<Map<String, dynamic>>())
-      if (ms(l['created_at']) case final at?) at: page(l['page']),
+      ?ms(l['created_at']): page(l['page']),
   };
   final timed = <({DateTime at, int seconds, int? page})>[];
   for (final t in (r['read_timer_list'] as List? ?? const []).whereType<Map<String, dynamic>>()) {

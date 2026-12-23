@@ -401,7 +401,7 @@ class RingProgress extends StatelessWidget {
               color: color ?? context.pal.primary,
             ),
           ),
-          if (child != null) child!,
+          ?child,
         ]),
       );
 }

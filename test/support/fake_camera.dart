@@ -5,11 +5,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 // ignore: implementation_imports
-import 'package:mobile_scanner/src/mobile_scanner_platform_interface.dart';
 // ignore: implementation_imports
-import 'package:mobile_scanner/src/mobile_scanner_view_attributes.dart';
 // ignore: implementation_imports
-import 'package:mobile_scanner/src/objects/start_options.dart';
 
 class FakeCamera extends MobileScannerPlatform {
   final _codes = StreamController<BarcodeCapture?>.broadcast();

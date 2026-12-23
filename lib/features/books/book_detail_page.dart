@@ -8,6 +8,7 @@ import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../settings/files.dart' show shareText;
 import '../../core/undo.dart';
+import '../../core/when.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
@@ -591,9 +592,9 @@ class _PlanMembership extends StatelessWidget {
             ? '$posº da lista'
             : e.state == EntryState.done
             ? '$posº da lista, já lido'
-            : '$posº da lista, para terminar até ${fmtDay(e.dueBy)}';
+            : '$posº da lista, para terminar até ${dayMonth(e.until ?? e.dueBy)}';
       } else {
-        sub = 'Pôr no roteiro de $y';
+        sub = 'Pôr na lista de $y';
       }
       rows.add(
         SwitchListTile(
