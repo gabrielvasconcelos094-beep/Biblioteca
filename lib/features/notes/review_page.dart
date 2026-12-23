@@ -330,6 +330,7 @@ class _Gaps extends StatelessWidget {
                 button: true,
                 label: 'palavra escondida',
                 excludeSemantics: true,
+                onTap: () => onPeek(i),
                 child: GestureDetector(
                   onTap: () => onPeek(i),
                   child: DecoratedBox(

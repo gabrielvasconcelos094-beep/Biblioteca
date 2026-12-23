@@ -98,10 +98,6 @@ class BookRepository {
   Future<BookRow?> byId(int id) =>
       (db.select(db.books)..where((b) => b.id.equals(id))).getSingleOrNull();
 
-  Stream<List<BookRow>> watchAll() => (db.select(db.books)
-        ..orderBy([(b) => OrderingTerm.desc(b.createdAt)]))
-      .watch();
-
   Future<int> insert(BookDraft d, {DateTime? now}) {
     final t = now ?? DateTime.now();
     return db.into(db.books).insert(BooksCompanion.insert(
@@ -294,9 +290,4 @@ class BookRepository {
     if (!force) q.where((p) => p.nextTryAt.isSmallerOrEqualValue(t));
     return q.get();
   }
-
-  Stream<int> watchPendingCount() => (db.selectOnly(db.pendingLookups)
-        ..addColumns([db.pendingLookups.isbn13.count()]))
-      .watchSingle()
-      .map((r) => r.read(db.pendingLookups.isbn13.count()) ?? 0);
 }

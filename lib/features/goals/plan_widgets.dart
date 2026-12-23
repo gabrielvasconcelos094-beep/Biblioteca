@@ -511,6 +511,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: TextField(
+              textAlignVertical: TextAlignVertical.center,
               controller: _q,
               onChanged: (_) => setState(() {}),
               style: const TextStyle(color: Colors.white),

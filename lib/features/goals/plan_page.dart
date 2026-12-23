@@ -406,6 +406,7 @@ class _Route extends StatelessWidget {
               button: true,
               label: '${done[i].book.title}${done[i].at == null ? '' : ', terminado ${onDay(done[i].at!, now: plan.now)}'}',
               excludeSemantics: true,
+              onTap: () => _openBook(context, done[i].book.id),
               child: GestureDetector(
                 onTap: () => _openBook(context, done[i].book.id),
                 child: Column(children: [

@@ -103,6 +103,7 @@ class _ThemeCard extends StatelessWidget {
       selected: selected,
       label: 'Tema ${palette.name}',
       excludeSemantics: true,
+      onTap: onTap,
       child: GestureDetector(
         onTap: onTap,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -158,98 +159,101 @@ class ThemePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = palette;
-    return Theme(
-      data: buildTheme(p, serif),
-      child: Builder(builder: (context) {
-        Widget line(double w, Color c, [double h = 4]) =>
-            Container(width: w, height: h, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2)));
-        Widget book(String title, double progress) => Container(
-              margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(10)),
-              child: Row(children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
-                  child: BookCoverArt(title: title, width: 26, height: 38),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(title,
-                        maxLines: 1,
-                        overflow: TextOverflow.clip,
-                        style: context.display(TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: p.text))),
-                    const SizedBox(height: 3),
-                    line(46, p.muted.withValues(alpha: .55), 3),
-                    const SizedBox(height: 6),
-                    Stack(children: [
-                      line(80, p.muted.withValues(alpha: .2)),
-                      line(80 * progress, p.primary),
+    // É um desenho: o leitor de tela não precisa dos livros de mentira.
+    return ExcludeSemantics(
+      child: Theme(
+        data: buildTheme(p, serif),
+        child: Builder(builder: (context) {
+          Widget line(double w, Color c, [double h = 4]) =>
+              Container(width: w, height: h, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2)));
+          Widget book(String title, double progress) => Container(
+                margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(10)),
+                child: Row(children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: BookCoverArt(title: title, width: 26, height: 38),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(title,
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
+                          style: context.display(TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: p.text))),
+                      const SizedBox(height: 3),
+                      line(46, p.muted.withValues(alpha: .55), 3),
+                      const SizedBox(height: 6),
+                      Stack(children: [
+                        line(80, p.muted.withValues(alpha: .2)),
+                        line(80 * progress, p.primary),
+                      ]),
                     ]),
+                  ),
+                ]),
+              );
+          return SizedBox(
+            width: 160,
+            height: 250,
+            child: ColoredBox(
+              color: p.background,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                ClipPath(
+                  clipper: const HeaderShape(),
+                  child: Container(
+                    color: p.header,
+                    padding: const EdgeInsets.fromLTRB(12, 14, 12, 26),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Lendo agora',
+                          style: context.display(TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w600, color: p.onPrimary, height: 1.1))),
+                      const SizedBox(height: 4),
+                      line(64, p.onPrimary.withValues(alpha: .6), 3),
+                    ]),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                book('Dom Casmurro', .62),
+                book('Vidas Secas', .25),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 2, 10, 0),
+                  child: Row(children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(color: p.primary, borderRadius: BorderRadius.circular(12)),
+                      child: Text('Ler agora',
+                          style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: p.onPrimary)),
+                    ),
+                    const Spacer(),
+                    for (var i = 0; i < 4; i++)
+                      Icon(i < 3 ? Icons.star : Icons.star_border, size: 10, color: p.secondary),
+                  ]),
+                ),
+                const Spacer(),
+                Container(
+                  margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: p.dark ? p.card : Color.lerp(p.card, p.background, .35),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                    Container(
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(color: p.primary, shape: BoxShape.circle),
+                      child: Icon(Icons.auto_stories, size: 10, color: p.onPrimary),
+                    ),
+                    for (final ic in const [Icons.lightbulb_outline, Icons.emoji_events_outlined, Icons.person_outline])
+                      Icon(ic, size: 11, color: p.muted),
                   ]),
                 ),
               ]),
-            );
-        return SizedBox(
-          width: 160,
-          height: 250,
-          child: ColoredBox(
-            color: p.background,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              ClipPath(
-                clipper: const HeaderShape(),
-                child: Container(
-                  color: p.header,
-                  padding: const EdgeInsets.fromLTRB(12, 14, 12, 26),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Lendo agora',
-                        style: context.display(TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w600, color: p.onPrimary, height: 1.1))),
-                    const SizedBox(height: 4),
-                    line(64, p.onPrimary.withValues(alpha: .6), 3),
-                  ]),
-                ),
-              ),
-              const SizedBox(height: 4),
-              book('Dom Casmurro', .62),
-              book('Vidas Secas', .25),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 2, 10, 0),
-                child: Row(children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(color: p.primary, borderRadius: BorderRadius.circular(12)),
-                    child: Text('Ler agora',
-                        style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: p.onPrimary)),
-                  ),
-                  const Spacer(),
-                  for (var i = 0; i < 4; i++)
-                    Icon(i < 3 ? Icons.star : Icons.star_border, size: 10, color: p.secondary),
-                ]),
-              ),
-              const Spacer(),
-              Container(
-                margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-                height: 26,
-                decoration: BoxDecoration(
-                  color: p.dark ? p.card : Color.lerp(p.card, p.background, .35),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                  Container(
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(color: p.primary, shape: BoxShape.circle),
-                    child: Icon(Icons.auto_stories, size: 10, color: p.onPrimary),
-                  ),
-                  for (final ic in const [Icons.lightbulb_outline, Icons.emoji_events_outlined, Icons.person_outline])
-                    Icon(ic, size: 11, color: p.muted),
-                ]),
-              ),
-            ]),
-          ),
-        );
-      }),
+            ),
+          );
+        }),
+      ),
     );
   }
 }

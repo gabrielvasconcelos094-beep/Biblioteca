@@ -129,7 +129,7 @@ void main() {
   testWidgets('lista: filtros, busca pelo autor e apagar com desfazer', (t) async {
     final s = await Screens.open(t);
     await s.show(t, const Scaffold(body: MemorizePage()));
-    await tap(t, s, find.text('Favoritas 2'));
+    await tap(t, s, find.text('Favoritas  2'));
     expect(find.byType(NoteTile), findsNWidgets(2));
     await tap(t, s, find.text('Todas'));
     await tap(t, s, find.byTooltip('Buscar nas notas'));

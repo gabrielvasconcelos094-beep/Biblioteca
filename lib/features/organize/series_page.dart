@@ -183,6 +183,7 @@ class _SeriesStripState extends State<SeriesStrip> {
                 button: true,
                 label: x.from == x.to ? 'Falta o volume $name' : 'Faltam os volumes $name',
                 excludeSemantics: true,
+                onTap: () => _findVolume(context, widget.view, x.from, to: x.to),
                 child: InkWell(
                   onTap: () => _findVolume(context, widget.view, x.from, to: x.to),
                   borderRadius: BorderRadius.circular(6),
@@ -205,6 +206,7 @@ class _SeriesStripState extends State<SeriesStrip> {
               button: true,
               label: '${b.title}, ${statusLabel(status).toLowerCase()}',
               excludeSemantics: true,
+              onTap: () => _open(context, BookDetailPage(bookId: b.id)),
               child: InkWell(
                 onTap: () => _open(context, BookDetailPage(bookId: b.id)),
                 child: Column(children: [
@@ -317,7 +319,7 @@ Future<void> _findVolume(BuildContext context, SeriesView v, int from, {int? to}
           (2, Icons.menu_book_outlined, 'Já está na biblioteca', 'Escolher o livro e pôr nesta série'),
         ])
           ListTile(
-            leading: Icon(icon, color: ctx.pal.primary),
+            leading: Icon(icon),
             title: Text(title),
             subtitle: Text(sub),
             onTap: () => Navigator.pop(ctx, i),

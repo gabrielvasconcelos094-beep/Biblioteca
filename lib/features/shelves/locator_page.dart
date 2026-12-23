@@ -84,6 +84,7 @@ class _LocatorPageState extends State<LocatorPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: TextField(
+            textAlignVertical: TextAlignVertical.center,
             controller: _q,
             autofocus: widget.autofocus,
             textInputAction: TextInputAction.search,
@@ -207,7 +208,7 @@ class _Overview extends StatelessWidget {
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final bc in s.bookcases)
             ActionChip(
-              label: Text('${bc.name}  ${s.shelvesOf(bc.id).fold<int>(0, (a, x) => a + s.locationsOn(x.id).length)}'),
+              label: CountLabel(bc.name, s.shelvesOf(bc.id).fold<int>(0, (a, x) => a + s.locationsOn(x.id).length)),
               onPressed: () => _open(context, BookcasePage(bookcaseId: bc.id)),
             ),
         ]),

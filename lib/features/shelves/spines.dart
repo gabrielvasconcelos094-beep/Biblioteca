@@ -219,6 +219,7 @@ class _ShelfStripState extends State<ShelfStrip> {
                   button: widget.onTap != null,
                   label: '${b.title}, posição ${i + 1}',
                   excludeSemantics: true,
+                  onTap: widget.onTap == null ? null : () => widget.onTap!(b),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: widget.onTap == null ? null : () => widget.onTap!(b),
@@ -319,6 +320,7 @@ class _Gap extends StatelessWidget {
         button: true,
         label: 'Pôr livros nesta prateleira',
         excludeSemantics: true,
+        onTap: onTap,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(4),
@@ -359,6 +361,8 @@ class SpineRow extends StatelessWidget {
                 selected: selected.contains(b.id),
                 label: b.title,
                 excludeSemantics: true,
+                onTap: onTap == null ? null : () => onTap!(b),
+                onLongPress: onLongPress == null ? null : () => onLongPress!(b),
                 child: GestureDetector(
                   onTap: onTap == null ? null : () => onTap!(b),
                   onLongPress: onLongPress == null ? null : () => onLongPress!(b),

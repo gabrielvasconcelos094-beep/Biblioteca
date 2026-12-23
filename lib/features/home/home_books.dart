@@ -127,7 +127,7 @@ class _ReadingPagerState extends State<ReadingPager> {
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(4),
-                  color: i == at ? context.pal.primary : context.pal.muted.withValues(alpha: .4),
+                  color: i == at ? context.pal.mark : context.pal.muted.withValues(alpha: .4),
                 ),
               ),
           ]),
@@ -341,6 +341,7 @@ class NextBooks extends StatelessWidget {
                 button: true,
                 label: b.title,
                 excludeSemantics: true,
+                onTap: () => _open(context, BookDetailPage(bookId: b.id)),
                 child: InkWell(
                   onTap: () => _open(context, BookDetailPage(bookId: b.id)),
                   child: SizedBox(

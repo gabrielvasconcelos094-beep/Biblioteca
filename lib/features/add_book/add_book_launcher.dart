@@ -28,7 +28,7 @@ Future<void> showAddBookMenu(BuildContext context, {bool wishlist = false}) {
             style: ctx.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: ctx.pal.text))),
         const SizedBox(height: 4),
         ListTile(
-          leading: Icon(Icons.travel_explore, color: ctx.pal.primary),
+          leading: Icon(Icons.travel_explore),
           title: const Text('Buscar por título ou autor'),
           subtitle: const Text('Sem código: procure pelo nome do livro'),
           onTap: () {
@@ -37,7 +37,7 @@ Future<void> showAddBookMenu(BuildContext context, {bool wishlist = false}) {
           },
         ),
         ListTile(
-          leading: Icon(Icons.qr_code_scanner, color: ctx.pal.primary),
+          leading: Icon(Icons.qr_code_scanner),
           title: const Text('Ler código de barras (ISBN)'),
           subtitle: const Text('Aponte a câmera para o código do livro'),
           onTap: () {
@@ -47,7 +47,7 @@ Future<void> showAddBookMenu(BuildContext context, {bool wishlist = false}) {
         ),
         if (!wishlist)
           ListTile(
-            leading: Icon(Icons.shelves, color: ctx.pal.primary),
+            leading: Icon(Icons.shelves),
             title: const Text('Ler uma prateleira inteira'),
             subtitle: Text(switch (ShelfScan.pendingIn(ctx.read<LibraryStore>(), null)) {
               0 => 'Um código atrás do outro, na ordem da estante',
@@ -59,7 +59,7 @@ Future<void> showAddBookMenu(BuildContext context, {bool wishlist = false}) {
             },
           ),
         ListTile(
-          leading: Icon(Icons.keyboard, color: ctx.pal.primary),
+          leading: Icon(Icons.keyboard),
           title: const Text('Digitar o ISBN'),
           subtitle: const Text('Ou fotografar o número, em livro sem código de barras'),
           onTap: () {
@@ -68,7 +68,7 @@ Future<void> showAddBookMenu(BuildContext context, {bool wishlist = false}) {
           },
         ),
         ListTile(
-          leading: Icon(Icons.edit_outlined, color: ctx.pal.primary),
+          leading: Icon(Icons.edit_outlined),
           title: const Text('Cadastrar manualmente'),
           subtitle: const Text('Livro sem ISBN ou sem dados na internet'),
           onTap: () {

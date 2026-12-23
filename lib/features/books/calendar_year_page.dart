@@ -65,6 +65,7 @@ class _CalendarYearPageState extends State<CalendarYearPage> {
                     button: true,
                     label: '${DateFormat('MMMM', 'pt_BR').format(month)}, ${plural(done, 'livro terminado', 'livros terminados')}',
                     excludeSemantics: true,
+                    onTap: () => Navigator.of(context).pop(month),
                     child: SoftCard(
                       onTap: () => Navigator.of(context).pop(month),
                       padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),

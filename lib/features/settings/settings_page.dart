@@ -83,7 +83,10 @@ class AppearanceSettings extends StatelessWidget {
         );
       }),
       const Divider(),
-      const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 6), child: Text('Formato de data', style: TextStyle(fontWeight: FontWeight.w800))),
+      const Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 6), child: Text('Formato de data', style: TextStyle(fontWeight: FontWeight.w800))),
+      ),
       RadioGroup<String>(
         groupValue: store.dateFormatPattern,
         onChanged: (v) => store.setDateFormat(v!),

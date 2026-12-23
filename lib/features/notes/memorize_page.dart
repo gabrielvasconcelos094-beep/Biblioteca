@@ -143,6 +143,7 @@ class _MemorizePageState extends State<MemorizePage> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: TextField(
+              textAlignVertical: TextAlignVertical.center,
               controller: _q,
               autofocus: true,
               onChanged: (_) => setState(() {}),
@@ -166,7 +167,7 @@ class _MemorizePageState extends State<MemorizePage> {
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
                       showCheckmark: false,
-                      label: Text(id.isEmpty ? label : '$label $n'),
+                      label: id.isEmpty ? Text(label) : CountLabel(label, n, one: 'nota', many: 'notas'),
                       selected: _only == id,
                       onSelected: (_) => setState(() => _only = id),
                     ),

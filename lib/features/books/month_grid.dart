@@ -129,6 +129,7 @@ class _Day extends StatelessWidget {
         if (done.isNotEmpty) 'terminou ${done.map((b) => b.title).join(' e ')}',
       ].join(', '),
       excludeSemantics: true,
+      onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.all(2.5),
         child: Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [

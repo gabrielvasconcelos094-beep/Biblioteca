@@ -156,6 +156,7 @@ class _LibraryViewState extends State<LibraryView> {
             child: SizedBox(
               height: 48,
               child: TextField(
+                textAlignVertical: TextAlignVertical.center,
                 controller: _q,
                 autofocus: widget.autofocusSearch,
                 textInputAction: TextInputAction.search,
@@ -204,7 +205,7 @@ class _LibraryViewState extends State<LibraryView> {
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: FilterChip(
-                  label: Text('${o.label} ${o.count}'),
+                  label: CountLabel(o.label, o.count),
                   selected: _picked[Facet.status]?.contains(o.key) ?? false,
                   showCheckmark: false,
                   onSelected: (_) => _toggle(Facet.status, o.key),
@@ -370,8 +371,10 @@ class BookCell extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: '${b.title}, ${s.authorsOf(b).join(', ')}. ${bookBrief(s, b)}',
+      label: '${[b.title, ...s.authorsOf(b)].join(', ')}. ${bookBrief(s, b)}',
       excludeSemantics: true,
+      onTap: onTap,
+      onLongPress: onLongPress,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,

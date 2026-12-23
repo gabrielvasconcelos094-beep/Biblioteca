@@ -247,6 +247,7 @@ class _Header extends StatelessWidget {
             Semantics(
               button: true,
               excludeSemantics: true,
+              onTap: () => changeBookCover(context, b),
               label: b.coverFile == null ? 'Adicionar capa' : 'Trocar capa',
               child: GestureDetector(
                 onTap: () => changeBookCover(context, b),
@@ -321,11 +322,7 @@ class _Header extends StatelessWidget {
                       ),
                     ),
                   const SizedBox(height: 8),
-                  if (rated)
-                    Semantics(
-                      label: b.rating == null ? 'Sem nota' : 'Nota ${_num(b.rating!)} de 5',
-                      child: StarRating(value: b.rating, size: 30, onChanged: (v) => store.setRating(b.id, v)),
-                    ),
+                  if (rated) StarRating(value: b.rating, size: 30, onChanged: (v) => store.setRating(b.id, v)),
                   if (facts.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),

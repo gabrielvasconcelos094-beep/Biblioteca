@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/library_query.dart';
@@ -105,7 +106,7 @@ class _OptionsState extends State<_Options> {
     return Wrap(spacing: 8, runSpacing: 2, children: [
       for (final x in shown)
         FilterChip(
-          label: Text('${x.label} ${x.count}'),
+          label: CountLabel(x.label, x.count),
           selected: widget.picked.contains(x.key),
           showCheckmark: false,
           onSelected: (_) => widget.onTap(x.key),

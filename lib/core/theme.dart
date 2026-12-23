@@ -74,6 +74,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
   static final _known = Expando<_Inks>();
   _Inks get _inks => _known[this] ??= _Inks(this);
 
+  /// Fundo do chip escolhido.
+  Color get chosen => Color.lerp(card, primary, dark ? .55 : .24)!;
+
   /// A cor do tema em barras, traços e preenchimentos sobre o papel.
   Color get mark => dark ? primaryLight : primary;
 
@@ -404,7 +407,7 @@ ThemeData buildTheme([AppPalette? palette, bool serifTitles = true]) {
     ),
     chipTheme: ChipThemeData(
       backgroundColor: p.card,
-      selectedColor: Color.lerp(p.card, p.primary, p.dark ? .55 : .24),
+      selectedColor: p.chosen,
       side: BorderSide(color: p.hairline),
       shape: const StadiumBorder(),
       labelStyle: textTheme.labelLarge!.copyWith(color: p.text, fontSize: 13.5, fontWeight: FontWeight.w500),

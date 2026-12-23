@@ -2,6 +2,7 @@
 // pegam a cor do livro.
 import 'package:biblioteca/core/book_tint.dart';
 import 'package:biblioteca/core/theme.dart';
+import 'package:biblioteca/core/widgets.dart' show CountLabel;
 import 'package:biblioteca/data/app_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,10 @@ void main() {
         reads('atenção no $where', p.warn, on, 4.5);
       }
       reads('barras no cartão', p.mark, p.card, 3);
+      for (final (where, on) in [('chip', p.card), ('chip escolhido', p.chosen)]) {
+        reads('nome no $where', p.text, on, 4.5);
+        reads('quantidade no $where', Color.alphaBlend(p.text.withValues(alpha: CountLabel.ink), on), on, 4.5);
+      }
       for (final (where, on) in [('cor do tema', p.primary), ('cabeçalho', p.header), ('cor funda', p.primaryDark)]) {
         reads('branco na $where', p.onPrimary, on, 4.5);
         reads('apoio na $where', p.soft, on, 4.5);

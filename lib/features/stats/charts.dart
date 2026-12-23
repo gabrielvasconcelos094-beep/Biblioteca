@@ -251,6 +251,7 @@ class BookPiles extends StatelessWidget {
                 selected: i == selected,
                 label: '${x.name}: ${x.books.length == 1 ? '1 livro' : '${x.books.length} livros'}, ${number(x.pages)} páginas',
                 excludeSemantics: true,
+                onTap: () => onSelect(i),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => onSelect(i),

@@ -286,6 +286,7 @@ class _ScanTrayState extends State<ScanTray> {
                     button: true,
                     label: '${i + 1}. ${scannedTitle(context.read<LibraryStore>(), items[i])}',
                     excludeSemantics: true,
+                    onTap: () => widget.onTap(items[i]),
                     child: GestureDetector(
                       onTap: () => widget.onTap(items[i]),
                       child: Column(children: [

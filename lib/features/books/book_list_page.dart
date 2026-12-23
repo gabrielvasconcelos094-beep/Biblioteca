@@ -85,6 +85,7 @@ class _BookPickerState extends State<_BookPicker> {
             Text(widget.title, style: context.display(TextStyle(fontWeight: FontWeight.w600, fontSize: 20, color: context.pal.text))),
             const SizedBox(height: 10),
             TextField(
+              textAlignVertical: TextAlignVertical.center,
               controller: _q,
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(hintText: 'Título ou autor', prefixIcon: Icon(Icons.search)),

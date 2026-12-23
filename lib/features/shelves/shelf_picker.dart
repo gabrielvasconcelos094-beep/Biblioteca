@@ -52,7 +52,7 @@ class _ShelfPicker extends StatelessWidget {
       final n = s.locationsOn(sh.id).length;
       return ChoiceChip(
         selected: sh.id == current,
-        label: Text(n == 0 ? sh.label : '${sh.label}  ($n)'),
+        label: n == 0 ? Text(sh.label) : CountLabel(sh.label, n),
         tooltip: '${shelfName(s, sh)}: $n ${n == 1 ? 'livro' : 'livros'}',
         onSelected: (_) => Navigator.pop(context, ShelfPick(sh.id)),
       );

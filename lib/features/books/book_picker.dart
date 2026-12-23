@@ -90,6 +90,7 @@ class _MultiPickerState extends State<_MultiPicker> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: TextField(
+            textAlignVertical: TextAlignVertical.center,
             controller: _q,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(

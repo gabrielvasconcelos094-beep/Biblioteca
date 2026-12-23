@@ -182,6 +182,7 @@ class _BookSearchPageState extends State<BookSearchPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
           child: TextField(
+            textAlignVertical: TextAlignVertical.center,
             controller: _q,
             autofocus: widget.initial.isEmpty,
             textInputAction: TextInputAction.search,

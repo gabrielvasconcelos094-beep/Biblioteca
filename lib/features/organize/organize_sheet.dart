@@ -145,6 +145,7 @@ class _OrganizeSheetState extends State<_OrganizeSheet> {
                   ]),
                 ),
               TextField(
+                textAlignVertical: TextAlignVertical.center,
                 controller: _new,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _addTyped(),

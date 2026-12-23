@@ -174,6 +174,7 @@ class _NavBar extends StatelessWidget {
                   button: true,
                   selected: i == tab,
                   excludeSemantics: true,
+                  onTap: () => onTap(i),
                   child: InkResponse(
                     onTap: () => onTap(i),
                     radius: 44,

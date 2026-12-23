@@ -9,6 +9,7 @@ import '../data/app_database.dart';
 import '../data/book_repository.dart';
 import '../data/cover_store.dart';
 import '../domain/snapshot.dart';
+import 'text.dart';
 import 'theme.dart';
 
 /// Capa do livro (arquivo local) ou uma encadernação gerada com o título.
@@ -176,23 +177,25 @@ class BookCoverArt extends StatelessWidget {
   }
 }
 
-class SectionTitle extends StatelessWidget {
-  final String title;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-  const SectionTitle(this.title, {super.key, this.trailing, this.onTap});
+/// Um nome e quantos livros há nele, para os chips. O número vem em tom mais
+/// leve, para "Sala 23" não parecer uma sala de número 23, e é dito por extenso
+/// a quem usa o leitor de tela.
+class CountLabel extends StatelessWidget {
+  final String name;
+  final int count;
+  final String one, many;
+  const CountLabel(this.name, this.count, {super.key, this.one = 'livro', this.many = 'livros'});
+
+  /// Quanto da cor do texto fica no número.
+  static const ink = .78;
+
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-          child: Row(children: [
-            Expanded(
-                child: Text(title,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-            if (trailing != null) trailing! else if (onTap != null) const Icon(Icons.chevron_right),
-          ]),
-        ),
+  Widget build(BuildContext context) => Text.rich(
+        TextSpan(text: name, children: [
+          TextSpan(
+              text: '  ${thousands(count)}', style: TextStyle(color: context.pal.text.withValues(alpha: ink), fontWeight: FontWeight.w400)),
+        ]),
+        semanticsLabel: '$name, ${plural(count, one, many)}',
       );
 }
 
@@ -427,32 +430,6 @@ Future<String?> askText(BuildContext context, String title, {String initial = ''
 
 void toast(BuildContext context, String msg) =>
     ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(msg)));
-
-/// Anel de progresso (metas).
-class RingProgress extends StatelessWidget {
-  final double value; // 0..1
-  final double size;
-  final Widget? child;
-  final Color? color;
-  const RingProgress({super.key, required this.value, this.size = 84, this.child, this.color});
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: size,
-        height: size,
-        child: Stack(alignment: Alignment.center, children: [
-          SizedBox.expand(
-            child: CircularProgressIndicator(
-              value: value.clamp(0.0, 1.0),
-              strokeWidth: size / 9,
-              strokeCap: StrokeCap.round,
-              backgroundColor: context.pal.muted.withValues(alpha: .18),
-              color: color ?? context.pal.primary,
-            ),
-          ),
-          ?child,
-        ]),
-      );
-}
 
 /// Título de seção com "marca-texto" (faixa translúcida atrás da metade de baixo).
 class HighlightTitle extends StatelessWidget {

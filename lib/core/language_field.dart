@@ -73,6 +73,7 @@ class _LanguageSheetState extends State<_LanguageSheet> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: TextField(
+              textAlignVertical: TextAlignVertical.center,
               controller: _q,
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) {

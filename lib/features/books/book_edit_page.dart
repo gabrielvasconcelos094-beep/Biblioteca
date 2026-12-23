@@ -179,6 +179,7 @@ class _BookEditPageState extends State<BookEditPage> {
       button: true,
       label: has ? 'Trocar capa' : 'Adicionar capa',
       excludeSemantics: true,
+      onTap: _chooseCover,
       child: GestureDetector(
         onTap: _chooseCover,
         child: SizedBox(
