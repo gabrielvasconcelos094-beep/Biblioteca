@@ -116,9 +116,9 @@ class _PlanListEditorState extends State<PlanListEditor> {
         const SizedBox(height: 10),
         Row(
           children: [
-            Expanded(child: _DarkButton(icon: Icons.travel_explore, label: 'Buscar pelo nome', onTap: _search)),
+            Expanded(flex: 4, child: _DarkButton(icon: Icons.travel_explore, label: 'Buscar pelo nome', onTap: _search)),
             const SizedBox(width: 10),
-            Expanded(child: _DarkButton(icon: Icons.qr_code_scanner, label: 'Ler ISBN', onTap: _scan)),
+            Expanded(flex: 3, child: _DarkButton(icon: Icons.qr_code_scanner, label: 'Ler ISBN', onTap: _scan)),
           ],
         ),
         const SizedBox(height: 14),
@@ -358,7 +358,8 @@ class _DarkButton extends StatelessWidget {
       ),
       onPressed: onTap,
       icon: Icon(icon, size: 20),
-      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      // Em tela estreita o texto encolhe um pouco, em vez de perder o fim.
+      label: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
     ),
   );
 }
@@ -658,11 +659,11 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          _sel.length == 1 ? '1 livro' : '${_sel.length} livros',
+                          _sel.isEmpty ? 'Nenhum livro' : plural(_sel.length, 'livro', 'livros'),
                           style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
                         ),
                         Text(
-                          '${fmtN(sum.pages)} páginas, ${sum.perDay} por dia',
+                          _sel.isEmpty ? 'Toque nos que quer ler' : '${fmtN(sum.pages)} páginas, ${sum.perDay} por dia',
                           style: const TextStyle(color: Colors.white70, fontSize: 13),
                         ),
                       ],
@@ -672,11 +673,14 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
                     style: FilledButton.styleFrom(
                       backgroundColor: GoalColors.gold,
                       foregroundColor: GoalColors.ink,
+                      disabledBackgroundColor: Colors.white.withValues(alpha: .12),
+                      disabledForegroundColor: Colors.white60,
                       minimumSize: const Size(120, 48),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                     ),
-                    onPressed: () => Navigator.of(context).pop(_sel),
-                    child: const Text('Usar estes livros'),
+                    // Com a lista já vazia não há o que usar; tirar todos vale.
+                    onPressed: _sel.isEmpty && widget.initial.isEmpty ? null : () => Navigator.of(context).pop(_sel),
+                    child: Text(_sel.isEmpty && widget.initial.isNotEmpty ? 'Esvaziar a lista' : 'Usar estes livros'),
                   ),
                 ],
               ),

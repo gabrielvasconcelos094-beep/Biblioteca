@@ -239,17 +239,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
   Widget _scroll(List<Widget> children, {Widget? bottom}) => Column(
     children: [
       Expanded(
-        // O que continua abaixo se apaga antes do botão, em vez de parecer cortado.
-        child: ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (r) => LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: const [Colors.black, Colors.black, Colors.transparent],
-            stops: [0, bottom == null ? 1 : (1 - 28 / math.max(r.height, 56)), 1],
-          ).createShader(r),
-          child: ListView(padding: const EdgeInsets.fromLTRB(24, 18, 24, 32), children: children),
-        ),
+        child: _FadeBelow(child: ListView(padding: const EdgeInsets.fromLTRB(24, 18, 24, 24), children: children)),
       ),
       if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(24, 4, 24, 20), child: bottom),
     ],
@@ -913,4 +903,53 @@ class _ExtraTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Rolagem que se apaga embaixo enquanto há mais para ver: sobre o botão do
+/// passo, o que continua não parece cortado.
+class _FadeBelow extends StatefulWidget {
+  final Widget child;
+  const _FadeBelow({required this.child});
+  @override
+  State<_FadeBelow> createState() => _FadeBelowState();
+}
+
+class _FadeBelowState extends State<_FadeBelow> {
+  static const _height = 28.0;
+
+  /// Quanto ainda há abaixo, até [_height]: chegando ao fim, a faixa some aos poucos.
+  final _below = ValueNotifier(0.0);
+
+  bool _measure(ScrollMetrics m) {
+    if (m.axis == Axis.vertical) _below.value = m.extentAfter.clamp(0, _height);
+    return false;
+  }
+
+  @override
+  void dispose() {
+    _below.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<ScrollMetricsNotification>(
+    onNotification: (n) => n.depth == 0 && _measure(n.metrics),
+    child: NotificationListener<ScrollUpdateNotification>(
+      onNotification: (n) => n.depth == 0 && _measure(n.metrics),
+      child: ValueListenableBuilder(
+        valueListenable: _below,
+        child: widget.child,
+        builder: (_, below, child) => ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (r) => LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.black, Colors.black, Colors.black.withValues(alpha: 1 - below / _height)],
+            stops: [0, 1 - _height / math.max(r.height, _height * 2), 1],
+          ).createShader(r),
+          child: child,
+        ),
+      ),
+    ),
+  );
 }
