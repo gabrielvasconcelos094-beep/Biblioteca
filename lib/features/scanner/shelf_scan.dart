@@ -316,12 +316,14 @@ class ShelfScan extends ChangeNotifier {
     final scanned = [...items];
     final others = [for (final b in restOf(shelfId)) b.id];
     final created = <int, ScannedBook>{};
+    // Um momento só para a prateleira toda: em "mais recentes", ela fica junta.
+    final at = DateTime.now();
     final undo = await store.undoableAll([for (final b in scanned) ?b.bookId, ...others], () => store.db.transaction(() async {
           final order = <int>[];
           for (final b in scanned) {
             var id = b.bookId;
             if (id == null) {
-              id = await _insert(b);
+              id = await _insert(b, at);
               created[id] = b;
               if (b.read) await store.addPastRead(id);
             } else if (store.snap.book(id)?.wishlist ?? false) {
@@ -346,14 +348,14 @@ class ShelfScan extends ChangeNotifier {
     );
   }
 
-  Future<int> _insert(ScannedBook b) async {
+  Future<int> _insert(ScannedBook b, DateTime at) async {
     final d = b.data;
     if (d == null) {
-      final id = await flow.repo.insert(BookDraft(isbn13: b.isbn!.value, title: 'ISBN ${b.isbn!.value}', status: MetadataStatus.pending));
+      final id = await flow.repo.insert(BookDraft(isbn13: b.isbn!.value, title: 'ISBN ${b.isbn!.value}', status: MetadataStatus.pending), now: at);
       await flow.repo.addPending(b.isbn!);
       return id;
     }
-    return flow.repo.insert(BookDraft.fromResult(d, isbn13: b.isbn?.value, languageCode: languageOf(b)));
+    return flow.repo.insert(BookDraft.fromResult(d, isbn13: b.isbn?.value, languageCode: languageOf(b)), now: at);
   }
 
   Future<void> _storeCovers(Map<int, ScannedBook> books) async {

@@ -129,6 +129,9 @@ void main() {
     expect(snap.books.firstWhere((x) => x.title == 'Três').languageCode, 'fr', reason: 'dica do grupo do ISBN, mostrada na conferência');
     expect(await db.select(db.pendingLookups).get(), hasLength(1));
     expect(ShelfScan.pendingIn(store, shelf), 0);
+    // Guardados juntos, têm o mesmo momento: em "mais recentes", a prateleira não
+    // se espalha.
+    expect(snap.books.map((b) => b.createdAt).toSet(), hasLength(1));
 
     await r.undo();
     await store.reload();

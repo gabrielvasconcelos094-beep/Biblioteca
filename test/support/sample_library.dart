@@ -90,7 +90,7 @@ Future<Map<String, int>> fillSampleLibrary(AppDatabase db, LibraryStore store, {
       seriesName: b.series,
       seriesIndex: b.index,
       status: MetadataStatus.complete,
-    ));
+    ), now: n);
     ids[b.title] = id;
     if (covers != null && i % 7 != 5) {
       final f = await drawCover(covers, id, b.title, b.author, i);
