@@ -54,8 +54,8 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Cinco favoritos do ano, escolhidos e ordenados à mão; valem na retrospectiva, na ficha do ano e na cerimônia da meta (sem escolha, valem as notas) | T, E |
 | Nome de quem lê, pedido na primeira abertura; aparece no Início, no perfil, na ficha da meta e na retrospectiva | T, E |
 | Mapa-múndi de toque, ranking de países e linha do tempo das obras, com página para preencher as origens que faltam | T |
-| Continente de cada país, identificado pelo app; ranking por continente; no mapa, autores, nota média e anos de cada país | T, E |
-| Notas: mais e menos bem avaliados, médias por país, continente, época, idioma e autor, com o tamanho da amostra | T, E |
+| Continente de cada país, identificado pelo app; ranking por continente; no mapa, autores, nota média e anos de cada país | T |
+| Notas: mais e menos bem avaliados, médias por país, continente, época, idioma e autor, com o tamanho da amostra | T |
 | "Pretendo reler" e "Nunca mais", guardados como etiquetas, com o retrato de quem você quer reencontrar | T, E |
 | Números por leitura, idioma e acervo; livros, páginas, horas e ritmo em cada língua | T, E |
 
@@ -75,7 +75,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 |---|---|
 | Cópia automática diária, também em Downloads; restaurar com cópia de segurança antes | T, E |
 | Importar do Bookmory, Goodreads, StoryGraph, planilha ou outra cópia do Biblio, com conferência e desfazer | T, E |
-| Catálogo e relatório de leitura do ano em PDF | T, E |
+| Catálogo e relatório de leitura do ano em PDF | T |
 | Exportar os livros em planilha (em português) e as notas em texto, para enviar ou guardar em Downloads | T, E |
 | Lembrete diário na hora marcada, aviso de devolução na véspera, aviso de revisão | T, E |
 | Widget, atalhos do ícone | T, E |
