@@ -126,6 +126,7 @@ class _EndSheetState extends State<_EndSheet> {
     final b = s.book(widget.timer.bookId);
     if (b == null) return const SizedBox.shrink();
     final p = context.pal;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final from = widget.timer.startPage;
     final total = b.pageCount;
     final over = _place.over;
@@ -138,102 +139,107 @@ class _EndSheetState extends State<_EndSheet> {
     final guessOk = speed.basis != SpeedBasis.setting && guess > from + 1 && (total == null || guess < total);
     final perHour = _seconds >= 60 && n > 0 ? (n * 3600 / _seconds).round() : null;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 18, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
-      child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            CoverImage(b, width: 46),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Até onde você leu?',
-                    style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text, height: 1.2))),
-                Text(_fromPercent != null ? 'Você começou em $_fromPercent%' : 'Você começou na página $from', style: TextStyle(color: p.muted)),
+      padding: EdgeInsets.fromLTRB(20, 18, 20, keyboard + (keyboard > 0 ? 8 : 20)),
+      // O botão de guardar fica sempre à vista, também com o teclado aberto.
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                CoverImage(b, width: 46),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Até onde você leu?',
+                        style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text, height: 1.2))),
+                    Text(_fromPercent != null ? 'Você começou em $_fromPercent%' : 'Você começou na página $from', style: TextStyle(color: p.muted)),
+                  ]),
+                ),
               ]),
-            ),
-          ]),
-          const SizedBox(height: 14),
-          PlaceInput(
-            inputKey: const ValueKey('end-page'),
-            from: from,
-            fromPercent: _fromPercent,
-            total: total,
-            percent: _inPercent,
-            autofocus: !_forgotten,
-            guess: guessOk ? guess : null,
-            onChanged: (v) => setState(() => _place = v),
-            says: (v) => v.percent != null
-                ? [
-                    if (total != null) 'perto da página ${v.page} de $total',
-                    '${Fmt.duration(_seconds)} de leitura',
-                  ].join(', ')
-                : n < 0
-                    ? 'Antes da página em que começou'
-                    : [
-                        if (n > 0) '$n ${n == 1 ? 'página' : 'páginas'} em ${Fmt.duration(_seconds)}' else '${Fmt.duration(_seconds)} de leitura',
-                        if (perHour != null) '$perHour por hora',
-                      ].join(', '),
-          ),
-          const SizedBox(height: 4),
-          CommentBox(bookId: b.id, controller: _comment),
-          const SizedBox(height: 4),
-          if (_editTime) ...[
-            Text(
-              _forgotten
-                  ? 'O cronômetro ficou ligado por ${Fmt.duration(widget.timer.accumulated)} sem pausa. Quanto disso foi leitura?'
-                  : 'Tempo de leitura',
-              style: TextStyle(color: _forgotten ? p.text : p.muted, height: 1.35),
-            ),
-            const SizedBox(height: 6),
-            Wrap(spacing: 8, runSpacing: 2, children: [
-              for (final m in const [15, 30, 45, 60, 90, 120])
-                if (m * 60 < widget.timer.accumulated)
+              const SizedBox(height: 14),
+              PlaceInput(
+                inputKey: const ValueKey('end-page'),
+                from: from,
+                fromPercent: _fromPercent,
+                total: total,
+                percent: _inPercent,
+                autofocus: !_forgotten,
+                guess: guessOk ? guess : null,
+                onChanged: (v) => setState(() => _place = v),
+                says: (v) => v.percent != null
+                    ? [
+                        if (total != null) 'perto da página ${v.page} de $total',
+                        '${Fmt.duration(_seconds)} de leitura',
+                      ].join(', ')
+                    : n < 0
+                        ? 'Antes da página em que começou'
+                        : [
+                            if (n > 0) '$n ${n == 1 ? 'página' : 'páginas'} em ${Fmt.duration(_seconds)}' else '${Fmt.duration(_seconds)} de leitura',
+                            if (perHour != null) '$perHour por hora',
+                          ].join(', '),
+              ),
+              const SizedBox(height: 4),
+              CommentBox(bookId: b.id, controller: _comment),
+              const SizedBox(height: 4),
+              if (_editTime) ...[
+                Text(
+                  _forgotten
+                      ? 'O cronômetro ficou ligado por ${Fmt.duration(widget.timer.accumulated)} sem pausa. Quanto disso foi leitura?'
+                      : 'Tempo de leitura',
+                  style: TextStyle(color: _forgotten ? p.text : p.muted, height: 1.35),
+                ),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 2, children: [
+                  for (final m in const [15, 30, 45, 60, 90, 120])
+                    if (m * 60 < widget.timer.accumulated)
+                      ChoiceChip(
+                        label: Text(Fmt.duration(m * 60)),
+                        selected: _seconds == m * 60,
+                        onSelected: (_) => setState(() => _seconds = m * 60),
+                      ),
                   ChoiceChip(
-                    label: Text(Fmt.duration(m * 60)),
-                    selected: _seconds == m * 60,
-                    onSelected: (_) => setState(() => _seconds = m * 60),
+                    label: Text('Tudo (${Fmt.duration(widget.timer.accumulated)})'),
+                    selected: _seconds == widget.timer.accumulated,
+                    onSelected: (_) => setState(() => _seconds = widget.timer.accumulated),
                   ),
-              ChoiceChip(
-                label: Text('Tudo (${Fmt.duration(widget.timer.accumulated)})'),
-                selected: _seconds == widget.timer.accumulated,
-                onSelected: (_) => setState(() => _seconds = widget.timer.accumulated),
-              ),
-              ActionChip(
-                label: const Text('Outro tempo'),
-                onPressed: () async {
-                  final m = await askNumber(context, 'Minutos de leitura',
-                      initial: _seconds ~/ 60, max: widget.timer.accumulated ~/ 60 + 1, suffix: 'min');
-                  if (m != null && m > 0) setState(() => _seconds = m * 60);
-                },
-              ),
+                  ActionChip(
+                    label: const Text('Outro tempo'),
+                    onPressed: () async {
+                      final m = await askNumber(context, 'Minutos de leitura',
+                          initial: _seconds ~/ 60, max: widget.timer.accumulated ~/ 60 + 1, suffix: 'min');
+                      if (m != null && m > 0) setState(() => _seconds = m * 60);
+                    },
+                  ),
             ]),
           ] else
             Align(
               alignment: Alignment.center,
               child: TextButton(onPressed: () => setState(() => _editTime = true), child: const Text('Corrigir o tempo')),
             ),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: over || back
-                ? null
-                : () => Navigator.pop(
-                    context,
-                    _Save(n < 0 ? from : _place.page, _seconds,
-                        finished: _place.atEnd(total), percent: _percent, comment: words())),
-            child: const Text('Guardar sessão'),
+            ]),
           ),
-          Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
-            TextButton(
-              onPressed: () => Navigator.pop(
+        ),
+        const SizedBox(height: 10),
+        FilledButton(
+          onPressed: over || back
+              ? null
+              : () => Navigator.pop(
                   context,
-                  _Save(total ?? (n > 0 ? _place.page : from), _seconds,
-                      finished: true, percent: _place.percent == null ? null : 100, comment: words())),
-              child: const Text('Terminei o livro'),
-            ),
-            TextButton(onPressed: () => Navigator.pop(context, _Discard()), child: const Text('Descartar')),
-          ]),
+                  _Save(n < 0 ? from : _place.page, _seconds,
+                      finished: _place.atEnd(total), percent: _percent, comment: words())),
+          child: const Text('Guardar sessão'),
+        ),
+        if (keyboard == 0) Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+          TextButton(
+            onPressed: () => Navigator.pop(
+                context,
+                _Save(total ?? (n > 0 ? _place.page : from), _seconds,
+                    finished: true, percent: _place.percent == null ? null : 100, comment: words())),
+            child: const Text('Terminei o livro'),
+          ),
+          TextButton(onPressed: () => Navigator.pop(context, _Discard()), child: const Text('Descartar')),
         ]),
-      ),
+      ]),
     );
   }
 }

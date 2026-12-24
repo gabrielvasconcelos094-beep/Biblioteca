@@ -163,86 +163,92 @@ class _PageSheetState extends State<PageSheet> {
   Widget build(BuildContext context) {
     final p = context.pal;
     final fmt = Fmt.of(context.read<LibraryStore>());
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final now = DateTime.now();
     final yesterdayOk = _lastRecord == null || daysBetween(_lastRecord!, now) >= 1;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 18, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
-      child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            CoverImage(_book, width: 46),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Até onde você leu?',
-                    style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text, height: 1.2))),
-                Text(_book.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted)),
+      padding: EdgeInsets.fromLTRB(20, 18, 20, keyboard + (keyboard > 0 ? 8 : 20)),
+      // O botão de guardar fica sempre à vista, também com o teclado aberto.
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                CoverImage(_book, width: 46),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Até onde você leu?',
+                        style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text, height: 1.2))),
+                    Text(_book.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted)),
+                  ]),
+                ),
               ]),
-            ),
-          ]),
-          const SizedBox(height: 16),
-          PlaceInput(
-            inputKey: const ValueKey('page-input'),
-            from: _from,
-            fromPercent: _fromPercent,
-            total: _total,
-            percent: _inPercent,
-            onChanged: (v) => setState(() => _place = v),
-            onSubmitted: _save,
+              const SizedBox(height: 16),
+              PlaceInput(
+                inputKey: const ValueKey('page-input'),
+                from: _from,
+                fromPercent: _fromPercent,
+                total: _total,
+                percent: _inPercent,
+                onChanged: (v) => setState(() => _place = v),
+                onSubmitted: _save,
+              ),
+              if (_book.pageCount == null)
+                _place.percent != null
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text('Sem o número de páginas do livro, este avanço não entra nas contas de páginas.',
+                            textAlign: TextAlign.center, style: TextStyle(color: p.muted, fontSize: 13)),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: TextField(
+                          controller: _totalC,
+                          keyboardType: TextInputType.number,
+                          onChanged: (v) => setState(() {
+                            final n = int.tryParse(v.trim());
+                            _total = n != null && n > 0 ? n : null;
+                          }),
+                          decoration: const InputDecoration(
+                              labelText: 'Quantas páginas o livro tem?', helperText: 'Falta esta informação para calcular o progresso'),
+                        ),
+                      ),
+              const SizedBox(height: 4),
+              CommentBox(bookId: widget.bookId, controller: _comment),
+              const SizedBox(height: 8),
+              Text('Quando você leu?', style: TextStyle(color: p.muted, fontSize: 13)),
+              const SizedBox(height: 4),
+              Wrap(spacing: 8, runSpacing: 2, children: [
+                ChoiceChip(label: const Text('Hoje'), selected: _when == _When.today, onSelected: (_) => setState(() => _when = _When.today)),
+                if (yesterdayOk)
+                  ChoiceChip(
+                      label: const Text('Ontem'),
+                      selected: _when == _When.yesterday,
+                      onSelected: (_) => setState(() => _when = _When.yesterday)),
+                ChoiceChip(
+                    label: Text(_when == _When.other && _day != null ? fmt.date(_day!) : 'Outro dia'),
+                    selected: _when == _When.other,
+                    onSelected: (_) => _pickDay()),
+                ChoiceChip(
+                    label: const Text('Aos poucos, antes'),
+                    tooltip: 'Conta no progresso do livro, mas não nas páginas de hoje',
+                    selected: _when == _When.before,
+                    onSelected: (_) => setState(() => _when = _When.before)),
+              ]),
+              if (_when == _When.before)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text('Conta no progresso do livro, mas não como leitura de um dia só.',
+                      style: TextStyle(color: p.muted, fontSize: 13)),
+                ),
+            ]),
           ),
-          if (_book.pageCount == null)
-            _place.percent != null
-                ? Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text('Sem o número de páginas do livro, este avanço não entra nas contas de páginas.',
-                        textAlign: TextAlign.center, style: TextStyle(color: p.muted, fontSize: 13)),
-                  )
-                : Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: TextField(
-                      controller: _totalC,
-                      keyboardType: TextInputType.number,
-                      onChanged: (v) => setState(() {
-                        final n = int.tryParse(v.trim());
-                        _total = n != null && n > 0 ? n : null;
-                      }),
-                      decoration: const InputDecoration(
-                          labelText: 'Quantas páginas o livro tem?', helperText: 'Falta esta informação para calcular o progresso'),
-                    ),
-                  ),
-          const SizedBox(height: 4),
-          CommentBox(bookId: widget.bookId, controller: _comment),
-          const SizedBox(height: 8),
-          Text('Quando você leu?', style: TextStyle(color: p.muted, fontSize: 13)),
-          const SizedBox(height: 4),
-          Wrap(spacing: 8, runSpacing: 2, children: [
-            ChoiceChip(label: const Text('Hoje'), selected: _when == _When.today, onSelected: (_) => setState(() => _when = _When.today)),
-            if (yesterdayOk)
-              ChoiceChip(
-                  label: const Text('Ontem'),
-                  selected: _when == _When.yesterday,
-                  onSelected: (_) => setState(() => _when = _When.yesterday)),
-            ChoiceChip(
-                label: Text(_when == _When.other && _day != null ? fmt.date(_day!) : 'Outro dia'),
-                selected: _when == _When.other,
-                onSelected: (_) => _pickDay()),
-            ChoiceChip(
-                label: const Text('Aos poucos, antes'),
-                tooltip: 'Conta no progresso do livro, mas não nas páginas de hoje',
-                selected: _when == _When.before,
-                onSelected: (_) => setState(() => _when = _When.before)),
-          ]),
-          if (_when == _When.before)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text('Conta no progresso do livro, mas não como leitura de um dia só.',
-                  style: TextStyle(color: p.muted, fontSize: 13)),
-            ),
-          const SizedBox(height: 16),
-          FilledButton(onPressed: _over ? null : _save, child: const Text('Salvar progresso')),
-          TextButton(onPressed: () => _save(finished: true), child: const Text('Terminei o livro')),
-        ]),
-      ),
+        ),
+        const SizedBox(height: 10),
+        FilledButton(onPressed: _over ? null : _save, child: const Text('Salvar progresso')),
+        if (keyboard == 0) TextButton(onPressed: () => _save(finished: true), child: const Text('Terminei o livro')),
+      ]),
     );
   }
 }

@@ -171,7 +171,7 @@ class _FillOriginsState extends State<FillOrigins> {
             padding: const EdgeInsets.only(top: 12),
             child: OutlinedButton(
               onPressed: () => _fillAll('País preenchido', {for (final e in known.entries) e.key: (e.value, null)}),
-              child: Text('Usar o país já informado do autor em ${known.length} livros', textAlign: TextAlign.center),
+              child: Text('Usar o país do autor em ${known.length} livros', textAlign: TextAlign.center),
             ),
           ),
         if (done < _ids.length)

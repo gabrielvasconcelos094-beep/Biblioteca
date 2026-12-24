@@ -224,7 +224,7 @@ void main() {
     final (s, ids) = await machado(t);
     await t.tap(find.text('Completar 5 livros sem país ou ano'));
     await s.settle(t, 6);
-    await t.tap(find.text('Usar o país já informado do autor em 3 livros'));
+    await t.tap(find.text('Usar o país do autor em 3 livros'));
     await s.settle(t, 8);
     final machados = ['Quincas Borba', 'Esaú e Jacó', 'Memorial de Aires'];
     expect({for (final x in machados) s.store.snap.book(ids[x]!)!.originCountry}, {'BR'});
