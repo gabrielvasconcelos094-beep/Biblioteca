@@ -8,6 +8,7 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/days.dart';
+import '../../domain/snapshot.dart';
 
 /// Registra à mão uma sessão que não passou pelo cronômetro, em [day] ou agora.
 Future<void> addManualSession(BuildContext context, int bookId, {DateTime? day}) async {
@@ -46,7 +47,9 @@ class _SessionSheetState extends State<_SessionSheet> {
   void initState() {
     super.initState();
     final s = context.read<LibraryStore>().snap;
-    _from = TextEditingController(text: '${s.currentPage(s.book(widget.bookId)!)}');
+    final b = s.book(widget.bookId)!;
+    // De um livro já lido, a página atual é a última: não é dela que se parte.
+    _from = TextEditingController(text: '${s.statusOf(b) == BookStatus.done ? 0 : s.currentPage(b)}');
   }
 
   @override

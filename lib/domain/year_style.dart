@@ -1,5 +1,6 @@
 import '../core/languages.dart';
 import '../core/text.dart' show plural;
+import '../data/app_database.dart';
 import 'goals.dart';
 import 'insights.dart';
 import 'origins.dart';
@@ -156,7 +157,10 @@ List<YearStyle> yearStyles(Snapshot s, int year, List<Finished> done, {required 
   final now = {for (final b in books) b.id};
   for (final e in s.series.entries) {
     final here = e.value.where((b) => now.contains(b.id)).length;
-    if (here < 3 || !seriesView(s, e.key, e.value).complete) continue;
+    // Completa no fim daquele ano, e não hoje: reler ou comprar um volume depois não
+    // muda o que já se fez.
+    bool readBy(BookRow b) => s.readsOf(b.id).any((r) => r.status == 'done' && (r.finishedAt == null || r.finishedAt!.year <= year));
+    if (here < 3 || seriesView(s, e.key, e.value).missing > 0 || !e.value.every(readBy)) continue;
     say(_climb(here, const [(3, 52), (5, 68), (8, 80)]), 'saga', 'de saga', 'A série ${e.key} foi lida até o fim, com $here volumes neste ano.');
   }
   final again = {
@@ -179,7 +183,8 @@ List<YearStyle> yearStyles(Snapshot s, int year, List<Finished> done, {required 
   }
   final before = <String>{}, earlier = <int>{};
   for (final r in s.reads) {
-    if (r.status != 'done' || r.finishedAt == null || r.finishedAt!.year >= year) continue;
+    // sem data também é "antes": já se leu, só não se lembra quando
+    if (r.status != 'done' || (r.finishedAt != null && r.finishedAt!.year >= year)) continue;
     if (s.book(r.bookId) case final b? when earlier.add(b.id)) before.addAll(s.authorsOf(b));
   }
   if (earlier.length >= 10 && n >= 8) {
@@ -195,7 +200,7 @@ List<YearStyle> yearStyles(Snapshot s, int year, List<Finished> done, {required 
   if (rated.length >= 8) {
     final top = rated.where((b) => b.rating! >= 5).length;
     if (top <= rated.length * .1) {
-      say(30, 'exigente', 'exigente', top == 0 ? 'Nenhum dos ${rated.length} livros avaliados levou a nota máxima.' : 'De ${rated.length} livros avaliados, só 1 levou a nota máxima.');
+      say(30, 'exigente', 'exigente', top == 0 ? 'Nenhum dos ${rated.length} livros avaliados levou a nota máxima.' : 'De ${rated.length} livros avaliados, só ${top == 1 ? '1 levou' : '$top levaram'} a nota máxima.');
     }
   }
   final hours = secondsByHour(s, DateRange.year(year));

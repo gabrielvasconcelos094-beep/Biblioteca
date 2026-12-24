@@ -346,7 +346,7 @@ class _Route extends StatelessWidget {
     final done = [
       for (final e in plan.entries)
         if (e.state == EntryState.done) (book: e.book, at: e.finishedAt),
-      for (final f in plan.filled) (book: f.book, at: f.at as DateTime?),
+      for (final f in plan.filled) (book: f.book, at: f.at),
     ]..sort((a, b) => (b.at ?? plan.start).compareTo(a.at ?? plan.start));
     final gone = [for (final e in plan.entries) if (e.state == EntryState.gaveUp) e];
     // Com um livro por mês o cabeçalho só repetiria a data da linha.

@@ -321,6 +321,7 @@ class LibraryStore extends ChangeNotifier {
           if (target == BookStatus.done && book.pageCount != null) page = book.pageCount!;
           await (db.update(db.reads)..where((r) => r.id.equals(id))).write(ReadsCompanion(
             status: Value(status),
+            startedAt: last?.id == id ? Value(startFor(last!.startedAt, t)) : const Value.absent(),
             finishedAt: Value(t),
             currentPage: Value(page),
           ));
@@ -370,16 +371,33 @@ class LibraryStore extends ChangeNotifier {
         if (total != null && p >= total) await setStatus(bookId, BookStatus.done, now: now);
       });
 
+  /// Conclui a leitura em andamento quando do fim só se sabe o ano ([yearOnly]) ou
+  /// nem isso ([at] nulo). Sem leitura em andamento, registra uma leitura passada.
+  Future<void> finishRead(int bookId, {DateTime? at, bool yearOnly = false}) => db.transaction(() async {
+        final reads = await (db.select(db.reads)..where((r) => r.bookId.equals(bookId))).get();
+        if (!reads.any((r) => r.status == 'reading' || r.status == 'paused')) {
+          return addPastRead(bookId, finishedAt: at, yearOnly: yearOnly);
+        }
+        final open = await _latestRead(bookId);
+        await setStatus(bookId, BookStatus.done, now: at);
+        if (at == null || yearOnly) await updateReadDates(open.id, at == null ? open.startedAt : startFor(open.startedAt, at), at, yearOnly: yearOnly);
+      });
+
   /// Leitura feita fora do app (livro cadastrado já lido). [finishedAt] nulo =
   /// "não lembro quando": conta nos totais, mas em nenhum mês ou ano. Com
   /// [yearOnly], conta no ano de [finishedAt], mas em nenhum mês ou dia.
   Future<void> addPastRead(int bookId, {DateTime? finishedAt, bool yearOnly = false}) => db.transaction(() async {
         final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
         if (book == null) return;
+        // As leituras se ordenam pelo início: esta não pode passar à frente da que
+        // está em andamento.
+        final reads = await (db.select(db.reads)..where((r) => r.bookId.equals(bookId))).get();
+        final hides = finishedAt != null &&
+            reads.any((r) => (r.status == 'reading' || r.status == 'paused') && !r.startedAt.isAfter(finishedAt));
         await db.into(db.reads).insert(ReadsCompanion.insert(
               bookId: bookId,
               status: 'done',
-              startedAt: finishedAt ?? kUnknownDate,
+              startedAt: hides ? kUnknownDate : finishedAt ?? kUnknownDate,
               finishedAt: Value(finishedAt),
               currentPage: Value(book.pageCount ?? 0),
               yearOnly: Value(yearOnly && finishedAt != null),
@@ -405,17 +423,29 @@ class LibraryStore extends ChangeNotifier {
   Future<Undo> deleteRead(ReadRow read) =>
       undoable(read.bookId, () => (db.delete(db.reads)..where((r) => r.id.equals(read.id))).go());
 
-  /// Registra uma sessão de leitura (cronômetro ou manual).
+  /// A leitura já encerrada de que faz parte uma sessão em [at]: a primeira que
+  /// terminou depois dela. Do dia anotado sem hora (12:00), ou que já passou, vale
+  /// o dia inteiro.
+  static ReadRow? _closedReadAt(List<ReadRow> reads, DateTime at) {
+    DateTime until(DateTime end) =>
+        end == dayOf(end).add(const Duration(hours: 12)) || dayOf(end) != dayOf(DateTime.now()) ? addDays(dayOf(end), 1) : end;
+    final closed = [for (final r in reads) if (r.finishedAt != null && at.isBefore(until(r.finishedAt!))) r]
+      ..sort((a, b) => a.finishedAt!.compareTo(b.finishedAt!));
+    return closed.firstOrNull;
+  }
+
+  /// Registra uma sessão de leitura (cronômetro ou manual). A de um dia em que o
+  /// livro, hoje já lido, estava em leitura fica naquela leitura.
   Future<void> addSession(int bookId,
           {required DateTime startedAt, required int seconds, required int startPage, required int endPage}) =>
       db.transaction(() async {
         final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
         if (book == null) return;
         final reads = await (db.select(db.reads)..where((r) => r.bookId.equals(bookId))).get();
-        if (reads.isEmpty || reads.every((r) => r.status == 'done' || r.status == 'gaveUp')) {
-          await setStatus(bookId, BookStatus.reading, now: startedAt);
-        }
-        final last = await _latestRead(bookId);
+        final open = reads.any((r) => r.status != 'done' && r.status != 'gaveUp') ? await _latestRead(bookId) : null;
+        final past = open != null && !open.startedAt.isAfter(startedAt) ? null : _closedReadAt(reads, startedAt);
+        if (open == null && past == null) await setStatus(bookId, BookStatus.reading, now: startedAt);
+        final last = past ?? open ?? await _latestRead(bookId);
         await db.into(db.readingSessions).insert(ReadingSessionsCompanion.insert(
               readId: last.id,
               bookId: bookId,
@@ -424,6 +454,7 @@ class LibraryStore extends ChangeNotifier {
               startPage: Value(startPage),
               endPage: Value(endPage),
             ));
+        if (past != null) return; // a leitura já acabou: página e situação ficam como estão
         // Sessão antiga registrada depois não faz a página atual andar para trás.
         final newer = (await (db.select(db.readingSessions)..where((x) => x.readId.equals(last.id))).get())
                 .any((x) => x.startedAt.isAfter(startedAt) && x.endPage > endPage) ||

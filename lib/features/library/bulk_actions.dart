@@ -82,11 +82,7 @@ class BulkBar extends StatelessWidget {
             final current = s.statusOf(s.book(id)!);
             // Em leitura: conclui essa leitura. Já lido: fica como está.
             if (current == BookStatus.done) continue;
-            if ((current == BookStatus.reading || current == BookStatus.paused) && d.date != null && !d.yearOnly) {
-              await store.setStatus(id, BookStatus.done, now: d.date);
-            } else {
-              await store.addPastRead(id, finishedAt: d.date, yearOnly: d.yearOnly);
-            }
+            await store.finishRead(id, at: d.date, yearOnly: d.yearOnly);
           }
         });
         if (context.mounted) await maybeCelebrateYearGoal(context);

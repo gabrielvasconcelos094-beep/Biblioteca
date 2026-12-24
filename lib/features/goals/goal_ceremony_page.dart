@@ -77,7 +77,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
     _langOn = existing?.langCode != null;
     _lang = existing?.langCode ?? _suggestLanguage();
     _langBooks = existing?.langBooks ?? (_books ~/ 4).clamp(1, _books);
-    _daily = store.dailyGoalMinutes <= 0 ? _round(plan.minutesPerDay, 5) : store.dailyGoalMinutes;
+    _daily = store.dailyGoalMinutes <= 0 ? _round(planFor(s, _books, widget.year, store.pagesPerHour, _days, _now).minutesPerDay, 5) : store.dailyGoalMinutes;
     // Livros levados do ano anterior esperam aqui, mesmo antes de haver meta.
     _list = existing?.bookIds.toList() ?? parseIdList(s.settings[goalKey('list', widget.year)]);
     if (_list.length > _books) _books = _list.length;
@@ -154,7 +154,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
   }
 
   Future<void> _share() =>
-      sharePoster(context, _ticketKey, 'meta-de-leitura-${widget.year}', text: 'Minha meta de leitura para ${widget.year}: $_books livros.');
+      sharePoster(context, _ticketKey, 'meta-de-leitura-${widget.year}', text: 'Minha meta de leitura para ${widget.year}: ${plural(_books, 'livro', 'livros')}.');
 
   @override
   Widget build(BuildContext context) {
@@ -475,7 +475,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
 
   Widget _number() {
     final store = context.read<LibraryStore>();
-    final plan = planFor(store.snap, _books, widget.year, store.pagesPerHour, _days);
+    final plan = planFor(store.snap, _books, widget.year, store.pagesPerHour, _days, _now);
     final shelf = buildPlan(store.snap, YearGoal(year: widget.year, books: _books, bookIds: _list, days: _days), _now, pagesPerHour: store.pagesPerHour);
     final max = (_books * 1.5).clamp(60, 500).toDouble();
     void set(int v) => setState(() => _books = v.clamp(1, 999));
@@ -603,7 +603,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
 
   Widget _extras() {
     final store = context.read<LibraryStore>();
-    final plan = planFor(store.snap, _books, widget.year, store.pagesPerHour, _days);
+    final plan = planFor(store.snap, _books, widget.year, store.pagesPerHour, _days, _now);
     return _scroll([
       Text('Quer ir além dos livros?', style: _h1),
       const SizedBox(height: 8),
@@ -670,7 +670,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
       year: widget.year,
       books: _books,
       reader: _name.text,
-      lines: ticketLines(store, _list, _books, widget.year, _days, extras),
+      lines: ticketLines(store, _list, _books, widget.year, _days, extras, now: _now),
       titles: [for (final id in _list) ?store.snap.book(id)?.title],
       motto: _motto.text,
       stamped: stamped,
@@ -718,7 +718,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
   Widget _celebration() {
     if (!_sealed) return const SizedBox.shrink();
     final store = context.read<LibraryStore>();
-    final plan = planFor(store.snap, _books, widget.year, store.pagesPerHour);
+    final plan = planFor(store.snap, _books, widget.year, store.pagesPerHour, _days, _now);
     return _scroll(
       [
         const SizedBox(height: 4),

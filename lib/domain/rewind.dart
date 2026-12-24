@@ -93,16 +93,6 @@ bool rewindOpen(int year, DateTime now) => !now.isBefore(DateTime(year, 12));
 List<int> openRewinds(Snapshot s, DateTime now) =>
     [for (final y in activityYears(s)) if (rewindOpen(y, now)) y]..sort((a, b) => b.compareTo(a));
 
-/// Maior sequência de dias seguidos com leitura.
-int _longestStreak(YearHeat h) {
-  var best = 0, run = 0;
-  for (var d = DateTime(h.year); d.year == h.year; d = addDays(d, 1)) {
-    run = h.level(d) > 0 ? run + 1 : 0;
-    if (run > best) best = run;
-  }
-  return best;
-}
-
 /// [now] só importa no ano em curso: o que ainda não passou não conta como dia
 /// sem leitura.
 YearStory yearStory(Snapshot s, int year, {DateTime? now}) {
@@ -110,10 +100,15 @@ YearStory yearStory(Snapshot s, int year, {DateTime? now}) {
   final done = finishedIn(s, r);
   final books = {for (final f in done) f.book.id: f.book}.values.toList();
 
+  // De quem só sabe o ano não se inventa o mês.
+  final months = [
+    for (var m = 1; m <= 12; m++) {for (final f in done) if (!f.read.yearOnly && f.at.month == m) f.book.id: f.book}.values.toList(),
+  ];
+
   int? best;
   var bestScore = (0, 0);
   for (var m = 1; m <= 12; m++) {
-    final l = [for (final f in done) if (f.at.month == m) f.book];
+    final l = months[m - 1];
     final score = (l.length, l.fold(0, (a, b) => a + (b.pageCount ?? 0)));
     if (score.$1 > bestScore.$1 || (score.$1 == bestScore.$1 && score.$2 > bestScore.$2)) {
       best = m;
@@ -139,7 +134,7 @@ YearStory yearStory(Snapshot s, int year, {DateTime? now}) {
   ]..sort((a, b) => a.liked != b.liked ? (a.liked ? -1 : 1) : b.createdAt.compareTo(a.createdAt));
 
   final heat = YearHeat.of(s, year);
-  final streak = _longestStreak(heat);
+  final streak = heat.longestStreak;
   final languages = [for (final x in languageStats(s, r)) if (x.code != null && x.m.books > 0) x];
   final origins = originsOfBooks(books);
   final author = authors.isNotEmpty && authors.first.books.length > 1 ? authors.first : null;
@@ -154,9 +149,7 @@ YearStory yearStory(Snapshot s, int year, {DateTime? now}) {
   return YearStory(
     year: year,
     style: yearStyle(s, year, done, languages: languages, heat: heat, elapsed: daysBetween(DateTime(year), end), streak: streak),
-    months: [
-      for (var m = 1; m <= 12; m++) {for (final f in done) if (f.at.month == m) f.book.id: f.book}.values.toList(),
-    ],
+    months: months,
     origins: origins,
     rated: rated,
     before: {for (final f in finishedIn(s, DateRange.year(year - 1))) f.book.id}.length,
@@ -168,7 +161,7 @@ YearStory yearStory(Snapshot s, int year, {DateTime? now}) {
     books: books,
     languages: languages,
     bestMonth: best,
-    bestMonthBooks: best == null ? const [] : {for (final f in done) if (f.at.month == best) f.book.id: f.book}.values.toList(),
+    bestMonthBooks: best == null ? const [] : months[best - 1],
     favorites: picked.isEmpty ? favoritesByRating(favoriteCandidates(s, year)) : picked,
     picked: picked.isNotEmpty,
     longest: longest,

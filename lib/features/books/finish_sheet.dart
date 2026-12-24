@@ -7,6 +7,7 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
+import '../../domain/goals.dart';
 import '../../domain/medals.dart';
 import '../../domain/stats.dart';
 import '../../domain/snapshot.dart';
@@ -121,6 +122,14 @@ List<String> finishFacts(Snapshot s, BookRow b, ReadRow r, {required DateTime no
   ];
 }
 
+/// O próximo da lista da meta: o primeiro ainda por ler, tirando o que acaba de
+/// terminar. Lista sem ordem não tem próximo.
+BookRow? nextInList(Snapshot s, YearGoal? goal, {required int after}) {
+  if (goal == null || goal.free) return null;
+  bool waiting(BookRow b) => const {BookStatus.notStarted, BookStatus.wishlist}.contains(s.statusOf(b));
+  return [for (final id in goal.bookIds) if (id != after) ?s.book(id)].where(waiting).firstOrNull;
+}
+
 class FinishSheet extends StatefulWidget {
   final int bookId;
   final Undo undo;
@@ -152,7 +161,7 @@ class _FinishSheetState extends State<FinishSheet> {
     );
     if (d == null) return;
     final end = d.add(const Duration(hours: 12));
-    await store.updateReadDates(r.id, !startKnown(r) ? end : (r.startedAt.isAfter(end) ? d : r.startedAt), end);
+    await store.updateReadDates(r.id, startKnown(r) ? startFor(r.startedAt, end) : end, end);
   }
 
   Future<void> _done() async {
@@ -173,10 +182,7 @@ class _FinishSheetState extends State<FinishSheet> {
     final now = DateTime.now();
     final goal = store.yearGoal((r.finishedAt ?? now).year, now: now);
     final facts = finishFacts(s, b, r, now: now, goal: goal?.books);
-    final next = [
-      for (final id in goal?.bookIds ?? const <int>[])
-        ?s.book(id),
-    ].firstOrNull;
+    final next = nextInList(s, store.yearGoal(now.year, now: now), after: widget.bookId);
     return Padding(
       padding: EdgeInsets.fromLTRB(24, 24, 24, MediaQuery.viewInsetsOf(context).bottom + 20),
       child: SingleChildScrollView(

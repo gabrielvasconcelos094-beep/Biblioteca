@@ -47,7 +47,8 @@ class _YearShelfState extends State<YearShelf> {
     final done = <_Piece>[
       for (final e in plan.entries)
         if (e.state == EntryState.done)
-          _Piece(book: e.book, pages: e.planPages + 0.0, read: e.planPages + 0.0, entry: e, done: e.finishedAt),
+          // lido antes de a meta existir não soma páginas ao plano, mas tem lombada
+          _Piece(book: e.book, pages: math.max(e.planPages + 0.0, plan.avgPages * .3), read: math.max(e.planPages + 0.0, plan.avgPages * .3), entry: e, done: e.finishedAt),
       // Livro sem páginas conhecidas ainda merece uma lombada, fina.
       for (final f in plan.filled) _Piece(book: f.book, pages: math.max(f.pages + 0.0, plan.avgPages * .3), read: math.max(f.pages + 0.0, plan.avgPages * .3), done: f.at),
     ]..sort((a, b) => (a.done ?? plan.start).compareTo(b.done ?? plan.start));

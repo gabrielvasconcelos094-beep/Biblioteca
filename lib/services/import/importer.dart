@@ -275,7 +275,7 @@ class LibraryImporter {
       final readId = await db.into(db.reads).insert(ReadsCompanion.insert(
             bookId: row.id,
             status: r.status,
-            startedAt: start,
+            startedAt: running || r.end == null ? start : startFor(start, r.end!), // arquivo com as datas trocadas
             finishedAt: Value(running ? null : r.end),
             yearOnly: Value(!running && r.end != null && r.yearOnly),
             currentPage: Value(r.status == 'done' ? total : r.page),

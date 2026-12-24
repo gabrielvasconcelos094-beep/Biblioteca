@@ -24,6 +24,8 @@ import '../core/text.dart';
 ///   lido antes de o livro entrar no app é ponto de partida, não progresso;
 /// - **vagas livres** são preenchidas por livros concluídos fora da lista; o que
 ///   passar das vagas é bônus;
+/// - **o ano manda**: cada livro entra como estava no fim do ano do plano. Reler em
+///   2026 não desfaz o que se leu em 2025, e ler em 2026 não conta em 2025;
 /// - **dias** são os de leitura: quem não lê aos domingos não acumula atraso no
 ///   domingo;
 /// - **prazos**: os originais ([PlanEntry.dueBy]) repartem o ano na ordem da
@@ -46,6 +48,8 @@ class PlanEntry {
   /// Páginas lidas desde o início do plano.
   final int read;
   final EntryState state;
+
+  /// Dia do término; nulo se não terminou ou se dele só se sabe o ano.
   final DateTime? finishedAt;
 
   /// Prazo original (ordem da lista, páginas proporcionais ao ano).
@@ -91,7 +95,9 @@ class MonthPlan {
 typedef DayStep = ({PlanEntry entry, int from, int to});
 
 /// Livro concluído fora da lista que ocupou uma vaga.
-typedef SlotBook = ({BookRow book, int pages, DateTime at});
+///
+/// [at] nulo = só se sabe o ano.
+typedef SlotBook = ({BookRow book, int pages, DateTime? at});
 
 class YearPlan {
   final int year;
@@ -350,6 +356,33 @@ class YearPlan {
   }
 }
 
+/// A leitura de um livro que responde por ele no plano de [start] a [end], e como
+/// ele estava no fim do ano: vale a que terminou no plano; senão a que estava em
+/// curso (ou foi abandonada nele); senão a que terminou no mesmo ano, antes de a
+/// meta existir. Nula se nenhuma diz respeito a este ano.
+(ReadRow?, EntryState) _readFor(List<ReadRow> reads, DateTime start, DateTime end) {
+  ReadRow? done, earlier, open;
+  var state = EntryState.reading;
+  for (final r in reads) {
+    final at = r.finishedAt;
+    if (r.status == 'done' && at != null && at.isBefore(end)) {
+      if (!at.isBefore(start)) done = r;
+      if (at.isBefore(start) && at.year == start.year) earlier = r;
+    } else if (!r.startedAt.isBefore(end) || (r.status == 'done' && at == null)) {
+      continue;
+    } else if (r.status == 'gaveUp' && (at == null || at.isBefore(end))) {
+      if ((at ?? r.startedAt).isBefore(start)) continue; // largado antes do plano: há de se tentar de novo
+      (open, state) = (r, EntryState.gaveUp);
+    } else {
+      (open, state) = (r, EntryState.reading);
+    }
+  }
+  if (done != null) return (done, EntryState.done);
+  if (open != null) return (open, state);
+  if (earlier != null) return (earlier, EntryState.done);
+  return (null, EntryState.upcoming);
+}
+
 /// Monta o plano do [year]. [now] é "hoje".
 YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 40}) {
   final year = goal.year;
@@ -372,24 +405,26 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
     final b = s.book(id)!;
     final pages = (b.pageCount ?? 0) > 0 ? b.pageCount! : avg;
     final estimated = (b.pageCount ?? 0) <= 0;
-    final read = s.latestRead(id);
-    if (read == null || (read.status == 'done' && (read.finishedAt == null || read.finishedAt!.isBefore(start)))) {
-      // nunca lido, ou lido antes do plano: releitura → tudo por ler
-      entries.add(PlanEntry(book: b, pages: pages, estimated: estimated, baseline: 0, read: 0, state: EntryState.upcoming));
+    final (read, state) = _readFor(s.readsOf(id), start, end);
+    if (read == null) {
+      // nunca lido, ou só antes do plano: releitura → tudo por ler
+      entries.add(PlanEntry(book: b, pages: pages, estimated: estimated, baseline: 0, read: 0, state: state));
       continue;
     }
-    final ev = s.eventsOf(read);
+    final day = finishDay(read) == null ? null : read.finishedAt;
+    if (state == EntryState.done && read.finishedAt!.isBefore(start)) {
+      // lido neste ano, antes de a meta existir: conta como lido, e não adianta
+      // nem cobra página nenhuma
+      entries.add(PlanEntry(book: b, pages: pages, estimated: estimated, baseline: pages, read: 0, state: state, finishedAt: day));
+      continue;
+    }
+    final ev = [for (final e in s.eventsOf(read)) if (e.at.isBefore(end)) e];
     // Ponto de partida: lido antes do plano, ou "já tinha lido" ao registrar.
-    bool isBase(PageEvent e) => e.at.isBefore(start) || (!e.dated && (e.since == null || e.since!.isBefore(start)) && read.status != 'done');
+    bool isBase(PageEvent e) => e.at.isBefore(start) || (!e.dated && (e.since == null || e.since!.isBefore(start)) && state != EntryState.done);
     final before = ev.where(isBase).fold<int>(0, (a, e) => a + e.pages);
-    final inPlan = ev.where((e) => !isBase(e) && e.at.isBefore(end)).toList();
+    final inPlan = ev.where((e) => !isBase(e)).toList();
     allEvents.addAll(inPlan);
     final readNow = inPlan.fold<int>(0, (a, e) => a + e.pages);
-    final state = switch (read.status) {
-      'done' => EntryState.done,
-      'gaveUp' => EntryState.gaveUp,
-      _ => EntryState.reading,
-    };
     final baseline = math.max(0, math.min(pages, before));
     entries.add(
       PlanEntry(
@@ -399,7 +434,7 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
         baseline: baseline,
         read: state == EntryState.done ? math.max(0, pages - baseline) : math.max(0, math.min(pages - baseline, readNow)),
         state: state,
-        finishedAt: state == EntryState.done ? read.finishedAt : null,
+        finishedAt: state == EntryState.done ? day : null,
       ),
     );
   }
@@ -417,10 +452,9 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
     for (final r in s.readsOf(b.id)) {
       if (r.status == 'done' && r.finishedAt != null && !r.finishedAt!.isBefore(yearStart) && r.finishedAt!.isBefore(end)) {
         offDone.add((b, r));
-      } else if ((r.status == 'reading' || r.status == 'paused') && r == s.latestRead(b.id)) {
-        offReading.add((b, r));
       }
     }
+    if (_readFor(s.readsOf(b.id), start, end) case (final r?, EntryState.reading)) offReading.add((b, r));
   }
   offDone.sort((a, c) => a.$2.finishedAt!.compareTo(c.$2.finishedAt!));
   final filled = <SlotBook>[];
@@ -431,7 +465,7 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
     allEvents.addAll(ev);
     slotPages += p;
     slotRead += p;
-    filled.add((book: b, pages: p, at: r.finishedAt!));
+    filled.add((book: b, pages: p, at: r.yearOnly ? null : r.finishedAt));
   }
   final empty = slots - filled.length;
   if (empty > 0) {
@@ -544,27 +578,32 @@ class SelectionSummary {
   const SelectionSummary(this.books, this.pages, this.estimated, this.perDay, this.hours, this.vsLastYear);
 }
 
-SelectionSummary summarizeSelection(Snapshot s, List<int> ids, int goalBooks, int year, int pagesPerHour, [ReadingDays when = const ReadingDays()]) {
+/// Com o ano já correndo em [now], conta só o que falta ler, de hoje em diante.
+SelectionSummary summarizeSelection(Snapshot s, List<int> ids, int goalBooks, int year, int pagesPerHour, [ReadingDays when = const ReadingDays(), DateTime? now]) {
   final avg = averagePages(s);
+  final running = now != null && now.year == year;
+  final done = running ? {for (final r in s.reads) if (DateRange.year(year).finished(r)) r.bookId} : const <int>{};
   var pages = 0, est = 0;
   for (final id in ids) {
     final b = s.book(id);
     if (b == null) continue;
     final read = s.latestRead(id);
     final p = (b.pageCount ?? 0) > 0 ? b.pageCount! : avg;
+    if (done.contains(id)) continue;
     if ((b.pageCount ?? 0) <= 0) est++;
     final already = read != null && (read.status == 'reading' || read.status == 'paused') ? read.currentPage : 0;
     pages += math.max(0, p - already);
   }
-  pages += math.max(0, goalBooks - ids.length) * avg;
-  final days = math.max(1, when.count(DateTime(year), DateTime(year + 1)));
+  pages += math.max(0, goalBooks - ids.length - done.difference(ids.toSet()).length) * avg;
+  final days = math.max(1, when.count(running ? dayOf(now) : DateTime(year), DateTime(year + 1)));
   final prev = totals(s, DateRange.year(year - 1)).pages;
+  final whole = pages + (running ? totals(s, DateRange.year(year)).pages : 0);
   return SelectionSummary(
     ids.length,
     pages,
     est,
     (pages / days).ceil(),
     (pages / (pagesPerHour <= 0 ? 40 : pagesPerHour)).ceil(),
-    prev > 0 ? pages / prev : null,
+    prev > 0 ? whole / prev : null,
   );
 }

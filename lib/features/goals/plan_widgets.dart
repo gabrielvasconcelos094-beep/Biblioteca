@@ -98,14 +98,18 @@ class _PlanListEditorState extends State<PlanListEditor> {
         if (s.book(id) != null) id,
     ];
     final books = math.max(widget.goalBooks, live.length);
-    final sum = summarizeSelection(s, live, books, year, store.pagesPerHour, widget.days);
+    final sum = summarizeSelection(s, live, books, year, store.pagesPerHour, widget.days, widget.now);
     final plan = buildPlan(
       s,
       YearGoal(year: year, books: books, bookIds: live, free: widget.free, days: widget.days),
       widget.now,
       pagesPerHour: store.pagesPerHour,
     );
-    final free = books - live.length;
+    // Com o ano correndo valem os números do plano: o que já se leu ocupa vaga e
+    // não se cobra de novo.
+    final running = widget.now.year == year;
+    final free = plan.emptySlots;
+    final perDay = running ? plan.neededPerDay : sum.perDay, pages = running ? plan.remainingPages : sum.pages;
     final ideas = planIdeas(s, year: year, chosen: live, now: widget.now, lang: widget.lang);
     final behind = [
       for (final b in leftBehind(s, year, now: widget.now))
@@ -150,7 +154,7 @@ class _PlanListEditorState extends State<PlanListEditor> {
               ),
               const SizedBox(height: 4),
               Text(
-                '${plural(sum.perDay, 'página', 'páginas')} ${widget.days.everyDay ? 'por dia' : 'em cada dia de leitura'}, ${fmtN(sum.pages)} no ano.',
+                '${plural(perDay, 'página', 'páginas')} ${widget.days.everyDay ? 'por dia' : 'em cada dia de leitura'}, ${fmtN(pages)} ${running ? 'até o fim do ano' : 'no ano'}.',
                 style: const TextStyle(color: Colors.white, height: 1.35),
               ),
               const SizedBox(height: 14),
@@ -565,7 +569,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
     final store = context.watch<LibraryStore>();
     final s = store.snap;
     final list = planCandidates(s, includeRead: _f == _Filter.read).where((b) => _match(s, b)).toList();
-    final sum = summarizeSelection(s, _sel, _sel.length, widget.year, store.pagesPerHour, store.yearGoal(widget.year)?.days ?? const ReadingDays());
+    final sum = summarizeSelection(s, _sel, _sel.length, widget.year, store.pagesPerHour, store.yearGoal(widget.year)?.days ?? const ReadingDays(), DateTime.now());
     Widget chip(String label, _Filter f) => Padding(
       padding: const EdgeInsets.only(right: 8),
       child: _Pill(label: label, on: _f == f, onTap: () => setState(() => _f = f)),

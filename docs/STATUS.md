@@ -1,4 +1,4 @@
-# Estado do projeto (v1.11.0)
+# Estado do projeto (v1.11.1)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 

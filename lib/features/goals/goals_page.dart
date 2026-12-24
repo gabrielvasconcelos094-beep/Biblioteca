@@ -459,7 +459,7 @@ Future<void> maybeCelebrateYearGoal(BuildContext context) async {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '${goal.books} livros em ${goal.year}. Divirta-se lendo o restante do ano.',
+                      '${plural(goal.books, 'livro', 'livros')} em ${goal.year}. Divirta-se lendo o restante do ano.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: context.pal.soft, height: 1.35),
                     ),

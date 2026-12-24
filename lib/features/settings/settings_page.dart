@@ -227,7 +227,7 @@ class GoalsSettings extends StatelessWidget {
         final g = store.yearGoal(y);
         return ListTile(
           title: const Text('Metas anuais'),
-          subtitle: Text(g == null ? 'Sem meta para $y' : 'Meta de $y: ${g.books} livros'),
+          subtitle: Text(g == null ? 'Sem meta para $y' : 'Meta de $y: ${plural(g.books, 'livro', 'livros')}'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GoalsPage())),
         );

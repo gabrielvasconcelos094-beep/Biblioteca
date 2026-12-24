@@ -110,7 +110,7 @@ List<PageEvent> computeReadEvents(
     final outside = lastAt == null && done && at.difference(read.startedAt).inMinutes < 30;
     final since = outside || !isKnownDate(read.startedAt) ? lastAt : (lastAt ?? read.startedAt);
     final gap = since == null ? -1 : daysBetween(since, at);
-    add(at, rest, finalPos, since: since, dated: done && !read.yearOnly && gap >= 0 && gap <= 1);
+    add(at, rest, finalPos, since: since, dated: done && read.finishedAt != null && !read.yearOnly && gap >= 0 && gap <= 1);
   }
   return out;
 }

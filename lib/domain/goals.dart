@@ -291,7 +291,7 @@ class PacePlan {
   final int readingDays;
   const PacePlan(this.goal, this.avgPages, this.days, this.pagesPerHour, [int? readingDays]) : readingDays = readingDays ?? days;
 
-  double get booksPerMonth => goal / 12;
+  double get booksPerMonth => days >= 365 ? goal / 12 : goal * 365 / 12 / math.max(1, days);
   double get daysPerBook => days / goal;
   int get totalPages => goal * avgPages;
   int get pagesPerDay => (totalPages / math.max(1, readingDays)).ceil();
@@ -324,13 +324,19 @@ int averagePages(Snapshot s) {
   return (ps.reduce((a, b) => a + b) / ps.length).round();
 }
 
-PacePlan planFor(Snapshot s, int goal, int year, int pagesPerHour, [ReadingDays days = const ReadingDays()]) => PacePlan(
-  math.max(goal, 1),
-  averagePages(s),
-  daysBetween(DateTime(year), DateTime(year + 1)),
-  pagesPerHour <= 0 ? 40 : pagesPerHour,
-  days.count(DateTime(year), DateTime(year + 1)),
-);
+/// Com o ano já correndo em [now], a conta é do que falta: os livros ainda por ler
+/// nos dias que restam.
+PacePlan planFor(Snapshot s, int goal, int year, int pagesPerHour, [ReadingDays days = const ReadingDays(), DateTime? now]) {
+  final running = now != null && now.year == year;
+  final from = running ? dayOf(now) : DateTime(year), end = DateTime(year + 1);
+  return PacePlan(
+    math.max(running ? goal - booksDoneInYear(s, year) : goal, 1),
+    averagePages(s),
+    daysBetween(from, end),
+    pagesPerHour <= 0 ? 40 : pagesPerHour,
+    days.count(from, end),
+  );
+}
 
 /// Ano cuja meta o app deve convidar a definir agora: em dezembro, o ano
 /// seguinte; em janeiro, o ano corrente — só se ainda não houver meta.

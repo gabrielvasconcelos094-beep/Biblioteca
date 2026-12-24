@@ -13,6 +13,7 @@ import '../../domain/book_history.dart';
 import '../../domain/reading_calendar.dart';
 import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
+import '../goals/goals_page.dart' show maybeCelebrateYearGoal;
 import 'book_detail_page.dart';
 import 'book_list_page.dart' show pickBook;
 import 'calendar_share_page.dart';
@@ -368,8 +369,9 @@ class _DaySheet extends StatelessWidget {
     if (b == null || !page.mounted) return;
     final now = DateTime.now();
     final at = dayOf(day) == dayOf(now) ? now : DateTime(day.year, day.month, day.day, 12);
-    if (store.snap.statusOf(b) == BookStatus.reading) return finishBook(page, b.id, when: at);
+    if (const {BookStatus.reading, BookStatus.paused}.contains(store.snap.statusOf(b))) return finishBook(page, b.id, when: at);
     final undo = await store.undoable(b.id, () => store.addPastRead(b.id, finishedAt: at));
     undoSnack(messenger, 'Marcado como lido.', undo);
+    if (page.mounted) await maybeCelebrateYearGoal(page);
   }
 }

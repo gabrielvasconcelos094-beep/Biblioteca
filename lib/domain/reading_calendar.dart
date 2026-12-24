@@ -118,7 +118,7 @@ List<({BookRow book, List<HistoryEntry> entries, int notes})> dayStory(Snapshot 
   final r = DateRange.day(day);
   final out = <({BookRow book, List<HistoryEntry> entries, int notes})>[];
   for (final b in s.books) {
-    final entries = [for (final e in bookHistory(s, b.id)) if (e.at != null && r.contains(e.at!)) e].reversed.toList();
+    final entries = [for (final e in bookHistory(s, b.id)) if (e.at != null && r.contains(e.at!) && !(e is ReadEnded && e.read.yearOnly)) e].reversed.toList();
     final notes = s.notesOf(b.id).where((n) => r.contains(n.createdAt)).length;
     if (entries.isNotEmpty || notes > 0) out.add((book: b, entries: entries, notes: notes));
   }

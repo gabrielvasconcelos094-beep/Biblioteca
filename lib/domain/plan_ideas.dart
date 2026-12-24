@@ -74,9 +74,10 @@ List<PlanIdea> planIdeas(Snapshot s, {required int year, required List<int> chos
 List<BookRow> leftBehind(Snapshot s, int year, {required DateTime now}) {
   final g = readGoal(s.settings, year - 1, now: now);
   if (g == null) return const [];
+  bool since(BookRow b) => s.readsOf(b.id).any((r) => {'done', 'gaveUp'}.contains(r.status) && r.finishedAt != null && r.finishedAt!.year >= year);
   return [
     for (final e in buildPlan(s, g, now).entries)
-      if (e.state == EntryState.reading || e.state == EntryState.upcoming) e.book,
+      if ((e.state == EntryState.reading || e.state == EntryState.upcoming) && !since(e.book)) e.book,
   ];
 }
 

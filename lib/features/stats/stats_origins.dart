@@ -131,8 +131,7 @@ class _OriginsSectionState extends State<OriginsSection> {
                 label: c.name,
                 value: plural(c.books.length, 'livro', 'livros'),
                 fraction: c.books.length / top,
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute<void>(builder: (_) => BookListPage(filter: BookFilter(country: c.code), title: c.name))),
+                onTap: () => _open(c.books, c.name),
               ),
             if (!_byContinent && o.countries.length > 6)
               TextButton(

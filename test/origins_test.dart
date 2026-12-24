@@ -8,6 +8,8 @@ import 'package:biblioteca/data/book_repository.dart';
 import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/domain/origins.dart';
 import 'package:biblioteca/domain/stats.dart';
+import 'package:biblioteca/features/books/book_list_page.dart';
+import 'package:biblioteca/features/stats/charts.dart' show BarRow;
 import 'package:biblioteca/features/stats/fill_origins_page.dart';
 import 'package:biblioteca/features/stats/stats_origins.dart';
 import 'package:biblioteca/features/stats/stats_page.dart';
@@ -93,6 +95,27 @@ void main() {
     await t.tapAt(onMap(t, 'PT') + const Offset(-6, 5));
     await s.settle(t, 3);
     expect(find.text('Portugal'), findsWidgets);
+    await s.close(t);
+  });
+
+  testWidgets('tocar num país do ranking mostra só os livros contados', (t) async {
+    final s = await Screens.open(t);
+    final c = originsOf(s.store.snap, DateRange.year(DateTime.now().year)).countries.first;
+    // Um livro do mesmo país que ninguém leu não entra na conta nem na lista.
+    await t.runAsync(() async {
+      await BookRepository(s.db)
+          .insert(BookDraft(isbn13: null, title: 'Nunca aberto', authors: const ['X'], originCountry: c.code, status: MetadataStatus.manual));
+      await s.store.reload();
+    });
+    await s.show(t, const StatsPage(start: StatsSection.origins));
+    await t.scrollUntilVisible(find.text('Países mais lidos'), 300, scrollable: find.byType(Scrollable).first);
+    final row = find.widgetWithText(BarRow, c.name).first;
+    await t.ensureVisible(row);
+    await t.pump();
+    await t.tap(row);
+    await s.settle(t, 5);
+    final page = t.widget<BookListPage>(find.byType(BookListPage));
+    expect(page.filter.apply(s.store.snap).map((b) => b.id).toSet(), {for (final b in c.books) b.id});
     await s.close(t);
   });
 

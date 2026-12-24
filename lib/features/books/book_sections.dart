@@ -383,7 +383,8 @@ class _DatesSheetState extends State<_DatesSheet> {
         FilledButton(
           onPressed: () {
             // Sem início conhecido, ele repete o fim (ver `startKnown`).
-            final start = _start ?? (_end.date ?? kUnknownDate);
+            final end = _closed ? _end.date : null;
+            final start = _start == null ? (_end.date ?? kUnknownDate) : (end == null ? _start! : startFor(_start!, end));
             Navigator.pop(context, (start, _closed ? _end : const FinishDate(null)));
           },
           child: const Text('Salvar datas'),

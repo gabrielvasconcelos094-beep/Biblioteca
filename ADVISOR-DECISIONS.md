@@ -372,3 +372,19 @@ Somente consultas **realmente feitas** constam aqui.
 | Gerador próprio (`core/pdf_book.dart`), com a Literata embutida, e não o pacote `pdf` | A versão que aceita o Dart do projeto exige um `archive` mais antigo que o das cópias de segurança |
 | Título em escrita que a Literata não tem vai como imagem, desenhada pela fonte do aparelho | Melhor um título japonês nítido, ainda que não pesquisável, do que quadradinhos |
 | O PDF da meta fica na página do plano; catálogo e relatório do ano, em Exportar | Cada um onde já se procura |
+
+## v1.11.1 — revisão de lógica (sem Advisor)
+
+Cada defeito virou um caso em `test/logic_review_test.dart` ou no teste da tela, e os de regra foram rodados também no código da 1.11.0.
+
+| Decisão | Por quê |
+|---|---|
+| O plano de um ano olha a leitura daquele ano, e não a mais recente do livro | Reler em 2026 desfazia a meta cumprida de 2025, e ler em 2026 contava em 2025 |
+| Livro lido no ano, antes de a meta ser criada, entra como lido e não soma páginas ao plano | Já está lido, mas não é avanço nem atraso de um plano que ainda não existia |
+| Livro abandonado antes do plano e escolhido de novo está por ler | Escolher é querer tentar outra vez |
+| Quem só sabe o ano não conta em mês nenhum, nem no dia 31 de dezembro | O último dia do ano só serve para ordenar; aparecia como leitura de dezembro |
+| Dia em que um livro terminou é dia de leitura em todas as telas | O início já contava; o mapa do ano e a retrospectiva, não |
+| Se o término vem antes do início anotado, vale o término | É a data que a pessoa acabou de informar; no mesmo dia só a hora estava errada |
+| Sessão anotada depois, num dia anterior ao término, fica na leitura já encerrada | Abria uma leitura nova, e o livro lido voltava para "Lendo" |
+| Com o ano correndo, a cerimônia e o editor da lista falam do que falta, de hoje em diante | Diziam o ritmo de um ano inteiro, e o plano pedia outro número no dia seguinte |
+| Os emblemas de um ano que passou julgam o que estava lido no fim dele | Reler hoje tirava a "saga" de 2023 |

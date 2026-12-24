@@ -20,6 +20,15 @@ String statusLabel(BookStatus s) => switch (s) {
 /// própria data do fim (é por ele que as leituras se ordenam) ou [kUnknownDate].
 bool startKnown(ReadRow r) => isKnownDate(r.startedAt) && r.startedAt != r.finishedAt;
 
+/// O início a guardar numa leitura que termina em [end]. O fim manda: se o início
+/// anotado vem depois dele, no mesmo dia só a hora estava errada; em outro dia, o
+/// início deixa de ser conhecido.
+DateTime startFor(DateTime start, DateTime end) => !start.isAfter(end)
+    ? start
+    : dayOf(start) == dayOf(end)
+        ? dayOf(end)
+        : end;
+
 /// O dia em que a leitura terminou; nulo se não terminou ou se dele só se sabe o
 /// ano (ou nem isso).
 DateTime? finishDay(ReadRow r) => r.status == 'done' && !r.yearOnly && r.finishedAt != null ? dayOf(r.finishedAt!) : null;

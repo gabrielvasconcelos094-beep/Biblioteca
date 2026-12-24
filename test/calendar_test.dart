@@ -118,6 +118,33 @@ void main() {
     await s.close(t);
   });
 
+  testWidgets('“Terminei um livro” com um livro pausado conclui a leitura que estava parada', (t) async {
+    final s = await Screens.open(t);
+    final id = s.ids['Crime e Castigo']!, day = dayOf(DateTime.now().subtract(const Duration(days: 1)));
+    await t.runAsync(() async {
+      await s.store.putSetting('congrats', '0');
+      await s.store.setStatus(id, BookStatus.paused);
+      await s.store.reload();
+    });
+    final before = s.store.snap.readsOf(id).length;
+    await s.show(t, Scaffold(body: Builder(builder: (c) => TextButton(onPressed: () => openDay(c, day), child: const Text('abrir')))));
+    await t.tap(find.text('abrir'));
+    await s.settle(t, 4);
+    await t.ensureVisible(find.text('Terminei um livro'));
+    await t.tap(find.text('Terminei um livro'));
+    await s.settle(t, 5);
+    await t.enterText(find.widgetWithText(TextField, 'Título ou autor'), 'crime');
+    await s.settle(t, 2);
+    await t.tap(find.text('Crime e Castigo').last);
+    await s.settle(t, 6);
+    final reads = s.store.snap.readsOf(id);
+    expect(reads, hasLength(before));
+    expect(reads.any((r) => r.status == 'paused'), isFalse);
+    expect(dayOf(s.store.snap.latestRead(id)!.finishedAt!), day);
+    await t.pump(const Duration(seconds: 6));
+    await s.close(t);
+  });
+
   testWidgets('o ano: tocar num mês volta para ele', (t) async {
     final s = await Screens.open(t);
     await s.show(t, const CalendarPage());

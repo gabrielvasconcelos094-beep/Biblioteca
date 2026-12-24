@@ -8,8 +8,12 @@ import 'stats.dart';
 class YearHeat {
   final int year;
   final Map<DateTime, int> pages, seconds;
+
+  /// Dias em que um livro terminou: são dias de leitura mesmo sem página anotada,
+  /// como em [activeDays] das estatísticas.
+  final Map<DateTime, List<BookRow>> finished;
   final List<double> _cuts;
-  const YearHeat._(this.year, this.pages, this.seconds, this._cuts);
+  const YearHeat._(this.year, this.pages, this.seconds, this.finished, this._cuts);
 
   factory YearHeat.of(Snapshot s, int year) {
     final r = DateRange.year(year);
@@ -19,7 +23,7 @@ class YearHeat {
         if (_effort(pages[d], secs[d]) case final e when e > 0) e,
     ]..sort();
     double cut(double q) => efforts.isEmpty ? 0 : efforts[((efforts.length - 1) * q).round()];
-    return YearHeat._(year, pages, secs, [cut(.25), cut(.5), cut(.75)]);
+    return YearHeat._(year, pages, secs, finishedByDay(s, r), [cut(.25), cut(.5), cut(.75)]);
   }
 
   /// Dia só cronometrado, sem página anotada: o tempo entra como páginas a um
@@ -29,11 +33,21 @@ class YearHeat {
 
   int level(DateTime day) {
     final e = _effort(pages[day], seconds[day]);
-    if (e <= 0) return 0;
+    if (e <= 0) return finished.containsKey(day) ? 1 : 0;
     return 1 + _cuts.where((c) => e > c).length;
   }
 
-  int get activeDays => {...pages.keys.where((d) => pages[d]! > 0), ...seconds.keys.where((d) => seconds[d]! > 0)}.length;
+  int get activeDays => {...pages.keys, ...seconds.keys, ...finished.keys}.where((d) => level(d) > 0).length;
+
+  /// Maior sequência de dias seguidos com leitura, dentro do ano.
+  int get longestStreak {
+    var best = 0, run = 0;
+    for (var d = DateTime(year); d.year == year; d = addDays(d, 1)) {
+      run = level(d) > 0 ? run + 1 : 0;
+      if (run > best) best = run;
+    }
+    return best;
+  }
 
   /// Dia com mais páginas; `null` sem nenhuma.
   (DateTime, int)? get best {

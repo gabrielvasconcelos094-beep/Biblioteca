@@ -43,8 +43,7 @@ List<Widget> readingSection(BuildContext context, Period period, DateTime now) {
     ];
   }
   final perDay = pagesPerDay(s, r);
-  final secs = secondsPerDay(s, r);
-  final days = {...perDay.keys.where((d) => perDay[d]! > 0), ...secs.keys.where((d) => secs[d]! > 0)}.length;
+  final days = activeDays(s).where(r.contains).length;
   final hours = secondsByHour(s, r);
   final timed = hours.fold(0, (a, b) => a + b);
   final week = pagesByWeekday(s, r);
@@ -57,7 +56,7 @@ List<Widget> readingSection(BuildContext context, Period period, DateTime now) {
 
   return [
     _Summary(period: period, now: now, t: t, days: days),
-    if (period.kind != PeriodKind.month && done.isNotEmpty) _PilesCard(key: ValueKey(period.label), period: period, done: done),
+    if (period.kind == PeriodKind.all ? done.isNotEmpty : period.kind != PeriodKind.month && done.any((f) => !f.read.yearOnly)) _PilesCard(key: ValueKey(period.label), period: period, done: done),
     if (period.kind == PeriodKind.month && done.isNotEmpty) _MonthBooks(done: [for (final f in done) f.book]),
     if (period.kind == PeriodKind.year) _MapCard(key: ValueKey('mapa ${period.year}'), year: period.year, now: now),
     if (period.kind == PeriodKind.month)
@@ -201,14 +200,16 @@ class _PilesCardState extends State<_PilesCard> {
       piles = [
         for (var m = 1; m <= 12; m++)
           Pile(DateFormat.MMM('pt_BR').format(DateTime(2000, m)).substring(0, 1).toUpperCase(),
-              toBeginningOfSentenceCase(DateFormat.MMMM('pt_BR').format(DateTime(2000, m))), [for (final f in widget.done) if (f.at.month == m) f.book]),
+              toBeginningOfSentenceCase(DateFormat.MMMM('pt_BR').format(DateTime(2000, m))), [for (final f in widget.done) if (!f.read.yearOnly && f.at.month == m) f.book]),
       ];
     }
+    // Não se inventa o mês de quem só sabe o ano.
+    final loose = yearly ? 0 : widget.done.where((f) => f.read.yearOnly).length;
     final at = _at ?? piles.lastIndexWhere((x) => x.books.isNotEmpty);
     final x = piles[at.clamp(0, piles.length - 1)];
     return StatCard(
       title: yearly ? 'Pilhas de cada ano' : 'Pilhas do ano',
-      says: 'Cada fatia é um livro, da grossura das páginas dele',
+      says: 'Cada fatia é um livro, da grossura das páginas dele${loose == 0 ? '' : '. ${loose == 1 ? '1 livro fica' : '$loose livros ficam'} de fora: só se sabe o ano'}',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         BookPiles(piles: piles, selected: at, onSelect: (i) => setState(() => _at = i)),
         const SizedBox(height: 14),
@@ -272,8 +273,7 @@ class _MapCardState extends State<_MapCard> {
     final s = context.watch<LibraryStore>().snap;
     final p = context.pal;
     final heat = YearHeat.of(s, widget.year);
-    final running = widget.year == widget.now.year;
-    final st = streak(s, widget.now);
+    final streak = heat.longestStreak;
     final best = heat.best;
     final f = DateFormat("d 'de' MMMM", 'pt_BR');
     final d = _day;
@@ -282,7 +282,7 @@ class _MapCardState extends State<_MapCard> {
       says: [
         '${plural(heat.activeDays, 'dia', 'dias')} com leitura.',
         if (best != null) 'O maior foi ${f.format(best.$1)}, com ${plural(best.$2, 'página', 'páginas')}.',
-        if (running && st.best > 1) 'Maior sequência: ${st.best} dias.',
+        if (streak > 1) 'Maior sequência: $streak dias.',
       ].join(' '),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         YearMap(heat: heat, today: widget.now, selected: d, onSelect: (x) => setState(() => _day = x)),
@@ -294,7 +294,7 @@ class _MapCardState extends State<_MapCard> {
                   ? 'Toque em um dia'
                   : '${toBeginningOfSentenceCase(f.format(d))}: ${() {
                       final n = heat.pages[d] ?? 0, t = heat.seconds[d] ?? 0;
-                      final parts = [if (n > 0) plural(n, 'página', 'páginas'), if (t >= 60) Fmt.span(t)];
+                      final parts = [if (n > 0) plural(n, 'página', 'páginas'), if (t >= 60) Fmt.span(t), for (final b in heat.finished[d] ?? const <BookRow>[]) 'terminou ${b.title}'];
                       return parts.isEmpty ? 'sem leitura' : parts.join(', ');
                     }()}',
               style: TextStyle(color: d == null ? p.muted : p.text, fontWeight: d == null ? null : FontWeight.w600),
