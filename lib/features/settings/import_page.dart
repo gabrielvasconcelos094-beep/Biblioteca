@@ -81,7 +81,7 @@ class _ImportPageState extends State<ImportPage> {
       'São aproveitadas as colunas de autor, ISBN, idioma, páginas, editora, ano, formato, situação, nota, início, término, série, volume, tags e localização.',
     ),
     (
-      'Outra cópia da Biblioteca',
+      'Outra cópia do Biblio',
       'Escolha o arquivo .zip da cópia de segurança. Ele não se soma ao que há aqui: toma o lugar de tudo, e você confirma antes.',
       null,
     ),

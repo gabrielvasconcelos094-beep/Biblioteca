@@ -12,6 +12,7 @@ import '../../domain/stats.dart';
 import '../../domain/snapshot.dart';
 import '../achievements/medals_page.dart' show NewMedals;
 import '../goals/goals_page.dart' show maybeCelebrateYearGoal;
+import '../stats/ratings_page.dart' show RereadChoice;
 import 'finish_date.dart';
 
 export 'finish_date.dart' show FinishDate;
@@ -198,6 +199,8 @@ class _FinishSheetState extends State<FinishSheet> {
           if (widget.medals.isNotEmpty) ...[const SizedBox(height: 14), NewMedals(widget.medals)],
           const SizedBox(height: 14),
           Center(child: StarRating(value: b.rating, size: 40, onChanged: (v) => store.setRating(b.id, v))),
+          const SizedBox(height: 8),
+          RereadChoice(b.id, alignment: WrapAlignment.center),
           const SizedBox(height: 14),
           TextField(
             controller: _note,

@@ -28,6 +28,7 @@ object Downloads {
         val mime = when (name.substringAfterLast('.')) {
             "csv" -> "text/csv"
             "txt" -> "text/plain"
+            "pdf" -> "application/pdf"
             else -> "application/zip"
         }
         if (Build.VERSION.SDK_INT >= 29) {

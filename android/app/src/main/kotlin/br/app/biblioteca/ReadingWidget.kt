@@ -50,7 +50,7 @@ class ReadingWidget : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_reading)
             fun show(id: Int, on: Boolean) = views.setViewVisibility(id, if (on) View.VISIBLE else View.GONE)
             val id = d.optInt("id", 0)
-            views.setInt(R.id.widget_back, "setColorFilter", d.optLong("ink", 0xFF006566).toInt())
+            views.setInt(R.id.widget_back, "setColorFilter", d.optLong("ink", 0xFF451A38).toInt())
             if (id == 0) {
                 views.setTextViewText(R.id.widget_title, context.getString(R.string.widget_empty))
                 views.setTextViewText(R.id.widget_page, context.getString(R.string.widget_empty_hint))

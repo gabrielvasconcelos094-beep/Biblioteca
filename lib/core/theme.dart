@@ -165,9 +165,15 @@ class _Inks {
 
 const kPalettes = <AppPalette>[
   // ── claros ──
-  // Padrão: azul-petróleo sobre bege (cores amostradas das capturas de tela do usuário).
+  // Padrão: as cores do logotipo (marca/biblio-icone.svg), roxo e creme.
   AppPalette(
-    id: 'teal', name: 'Verde-azulado', note: 'O padrão: leques em petróleo sobre papel cru', dark: false,
+    id: 'biblio', name: 'Biblio', note: 'O padrão: o roxo e o creme do logotipo', dark: false,
+    primary: Color(0xFF6E2F60), primaryDark: Color(0xFF451A38), primaryLight: Color(0xFF93527F),
+    secondary: Color(0xFFE9B44C), background: Color(0xFFF1E6D2), card: Color(0xFFFDFAF3),
+    text: Color(0xFF2B1A26), muted: Color(0xFF69565F), band: Color(0xFF451A38), weave: Weave.beth,
+  ),
+  AppPalette(
+    id: 'teal', name: 'Verde-azulado', note: 'Leques em petróleo sobre papel cru', dark: false,
     primary: Color(0xFF008081), primaryDark: Color(0xFF006566), primaryLight: Color(0xFF33999A),
     secondary: Color(0xFFF3C11D), background: Color(0xFFE5DAC7), card: Color(0xFFF9F8F6),
     text: Color(0xFF2F2F2F), muted: Color(0xFF56534E), weave: Weave.fans,
@@ -239,6 +245,12 @@ const kPalettes = <AppPalette>[
     text: Color(0xFF241812), muted: Color(0xFF6C5A48), weave: Weave.woodcut,
   ),
   // ── escuros ──
+  AppPalette(
+    id: 'biblio_dark', name: 'Biblio à noite', note: 'O mesmo roxo, com a luz apagada', dark: true,
+    primary: Color(0xFF8C4A7D), primaryDark: Color(0xFF6A3360), primaryLight: Color(0xFFD9A0CC),
+    secondary: Color(0xFFE9B44C), background: Color(0xFF180F16), card: Color(0xFF261A23),
+    text: Color(0xFFF1E6D2), muted: Color(0xFFB3A0AA), band: Color(0xFF451A38), weave: Weave.beth,
+  ),
   AppPalette(
     id: 'night', name: 'Noturno', note: 'As fases da lua, depois das dez', dark: true,
     primary: Color(0xFF3D79A8), primaryDark: Color(0xFF2E5F86), primaryLight: Color(0xFF7FAED3),

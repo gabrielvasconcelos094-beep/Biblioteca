@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_logo.dart';
 import '../../core/cloth.dart';
 import '../../core/poster.dart';
 import '../../core/prefs.dart';
@@ -66,6 +67,11 @@ class _CalendarSharePageState extends State<CalendarSharePage> {
                             const SizedBox(height: 6),
                             MonthGrid(month: m, surface: p.card),
                           ]),
+                        ),
+                        const SizedBox(height: 14),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: DefaultTextStyle.merge(style: const TextStyle(color: Color(0xCCFFFFFF)), child: const BiblioSignature()),
                         ),
                       ]),
                     ),

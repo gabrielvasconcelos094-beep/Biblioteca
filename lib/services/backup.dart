@@ -118,7 +118,7 @@ class BackupService {
       if (isZip) {
         final z = ZipDecoder().decodeBytes(bytes);
         final main = z.findFile('biblioteca.json');
-        if (main == null) throw const FormatException('Este arquivo não é uma cópia de segurança da Biblioteca.');
+        if (main == null) throw const FormatException('Este arquivo não é uma cópia de segurança do Biblio.');
         data = jsonDecode(utf8.decode(main.content)) as Map<String, dynamic>;
         for (final f in z.files) {
           if (!f.isFile || !f.name.startsWith('covers/')) continue;
@@ -138,10 +138,10 @@ class BackupService {
       throw const FormatException('Arquivo danificado ou de outro tipo.');
     }
     if (data['format'] != format || data['books'] is! List) {
-      throw const FormatException('Este arquivo não é uma cópia de segurança da Biblioteca.');
+      throw const FormatException('Este arquivo não é uma cópia de segurança do Biblio.');
     }
     if ((data['version'] as int? ?? 0) > version) {
-      throw const FormatException('Esta cópia é de uma versão mais nova do app. Atualize a Biblioteca antes.');
+      throw const FormatException('Esta cópia é de uma versão mais nova do app. Atualize o Biblio antes.');
     }
     return BackupContent(data, cov);
   }

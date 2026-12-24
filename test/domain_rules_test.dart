@@ -1,9 +1,13 @@
 // Regras puras: busca e ordem da biblioteca, velocidade, previsão, arrumação da
 // prateleira, histórico do livro, retrospectiva, avisos e cronômetro.
+import 'package:biblioteca/domain/stats.dart';
+import 'package:biblioteca/domain/year_style.dart';
+import 'package:biblioteca/features/rewind/scenes.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:biblioteca/domain/insights.dart';
 import 'package:biblioteca/features/home/home_rewind.dart';
 import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/domain/book_history.dart';
-import 'package:biblioteca/domain/days.dart';
 import 'package:biblioteca/domain/library_query.dart';
 import 'package:biblioteca/domain/reading_pace.dart';
 import 'package:biblioteca/domain/rewind.dart';
@@ -300,7 +304,40 @@ void main() {
       final s = Snapshot(books: [book(1, 'A', pages: 90)], reads: [read(1, 1, 'done', DateTime(2026, 5), to: DateTime(2026, 5, 9), page: 90)]);
       expect([for (final d in [DateTime(2026, 11, 30), DateTime(2026, 12), DateTime(2027, 1, 31), DateTime(2027, 2), DateTime(2027, 12)]) rewindInviteYear(s, d)],
           [null, 2026, 2026, null, null]);
-      expect((rewindYear(s, DateTime(2027, 1, 3)), rewindYear(s, DateTime(2027, 2)), rewindYear(s, DateTime(2028, 1))), (2026, 2027, 2028));
+      expect((favoritesYear(s, DateTime(2027, 1, 3)), favoritesYear(s, DateTime(2027, 2)), favoritesYear(s, DateTime(2028, 1))), (2026, 2027, 2028));
+    });
+
+    test('a retrospectiva abre em 1º de dezembro e não fecha mais', () {
+      final s = Snapshot(books: [book(1, 'A', pages: 90)], reads: [
+        read(1, 1, 'done', DateTime(2026, 5), to: DateTime(2026, 5, 9), page: 90),
+        read(2, 1, 'done', DateTime(2027, 5), to: DateTime(2027, 5, 9), page: 90),
+      ]);
+      expect([
+        for (final d in [DateTime(2026, 11, 30, 23, 59), DateTime(2026, 12), DateTime(2027, 1), DateTime(2027, 11, 30), DateTime(2027, 12), DateTime(2040, 3)])
+          openRewinds(s, d),
+      ], [<int>[], [2026], [2026], [2026], [2027, 2026], [2027, 2026]]);
+    });
+
+    test('um emblema só, o da façanha mais difícil', () {
+      const world = ['BR', 'AR', 'CL', 'PE', 'FR', 'DE', 'IT', 'GB', 'JP', 'EG'];
+      BookRow b(int i, {String? lang, bool abroad = false, int? year, int pages = 90, String? original}) => book(i, 'L$i', pages: pages, lang: lang, authors: '["A$i"]')
+          .copyWith(originCountry: Value(abroad ? world[i % world.length] : null), originalYear: Value(year), originalLanguage: Value(original));
+      Snapshot of(List<BookRow> l) => Snapshot(books: l, reads: [
+            for (final (i, x) in l.indexed) read(i + 1, x.id, 'done', DateTime(2026, i % 10 + 1), to: DateTime(2026, i % 10 + 1, 20), page: x.pageCount ?? 0),
+          ]);
+      String key(List<BookRow> l) => yearStory(of(l), 2026).style!.key;
+      const four = ['pt', 'pt', 'pt', 'pt', 'pt', 'pt', 'pt', 'en', 'fr', 'de'];
+      expect(key([for (var i = 0; i < 10; i++) b(i, abroad: true)]), 'viajante');
+      expect(key([for (var i = 0; i < 10; i++) b(i, abroad: true, lang: four[i])]), 'poliglota',
+          reason: 'quatro idiomas pedem mais do que dez países, ainda que quase tudo seja em um só');
+      expect(key([for (var i = 0; i < 6; i++) b(i, year: [-700, 1605, 1759, 1866, 1899, 1950][i])]), 'seculos');
+      expect(key([for (var i = 0; i < 7; i++) b(i, lang: i < 3 ? 'en' : 'pt', original: i < 3 ? 'en' : 'fr')]), 'original');
+      expect(key([for (var i = 0; i < 40; i++) b(i)]), 'curiosa', reason: 'ler muitos livros, por si, não dá emblema');
+      final s = of([for (var i = 0; i < 10; i++) b(i, abroad: true, lang: four[i], year: 1500 + i * 50)]);
+      final all = yearStyles(s, 2026, finishedIn(s, DateRange.year(2026)), languages: yearStory(s, 2026).languages, heat: YearHeat.of(s, 2026), elapsed: 365, streak: 0);
+      expect(all.length, greaterThan(3));
+      expect(all.map((x) => x.difficulty), orderedEquals([...all.map((x) => x.difficulty)]..sort((a, b) => b.compareTo(a))));
+      expect(yearStyleIcons.keys.toSet(), kYearStyles, reason: 'todo emblema tem desenho');
     });
 
     test('o jeito do ano sai do traço mais forte, com o fato que o sustenta', () {

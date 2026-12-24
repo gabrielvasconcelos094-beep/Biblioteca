@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_logo.dart';
 import '../../core/cloth.dart';
 import '../../core/book_tint.dart';
 import '../../core/poster.dart';
@@ -443,5 +444,7 @@ class _Credit extends StatelessWidget {
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, height: 1.35, color: color.withValues(alpha: .8))),
           ]),
         ),
+        const SizedBox(width: 12),
+        BiblioMark(size: 22, color: color.withValues(alpha: .55)),
       ]);
 }

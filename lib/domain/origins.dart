@@ -55,6 +55,14 @@ class CountryStat {
   String get name => countryName(code);
 }
 
+/// Um continente: os livros e de quantos países eles vêm.
+class ContinentStat {
+  final String name;
+  final List<BookRow> books;
+  final int countries;
+  const ContinentStat(this.name, this.books, this.countries);
+}
+
 class Origins {
   /// Do país mais lido ao menos.
   final List<CountryStat> countries;
@@ -69,6 +77,17 @@ class Origins {
   int get withCountry => countries.fold(0, (a, c) => a + c.books.length);
   int get withoutCountry => all.length - withCountry;
   int get withoutYear => all.length - dated.length;
+
+  /// Do continente mais lido ao menos.
+  List<ContinentStat> get continents {
+    final by = <String, List<CountryStat>>{};
+    for (final c in countries) {
+      if (continentOf(c.code) case final n?) (by[n] ??= []).add(c);
+    }
+    return [for (final e in by.entries) ContinentStat(e.key, [for (final c in e.value) ...c.books], e.value.length)]
+      ..sort((a, b) => a.books.length != b.books.length ? b.books.length.compareTo(a.books.length) : a.name.compareTo(b.name));
+  }
+
   CountryStat? country(String code) => countries.where((c) => c.code == code).firstOrNull;
 }
 
@@ -137,3 +156,21 @@ List<Era> eras(List<BookRow> dated) {
 
 /// O trecho com mais livros; no empate, o mais antigo.
 Era? busiestEra(List<Era> l) => l.isEmpty ? null : l.reduce((a, b) => b.books.length > a.books.length ? b : a);
+
+/// "Entre 1899 e 2001", "De 1605"; vazio sem nenhum ano.
+String yearsSpan(Iterable<BookRow> books) {
+  final y = [for (final b in books) ?b.originalYear]..sort();
+  if (y.isEmpty) return '';
+  return y.first == y.last ? 'De ${originalYearText(y.first)}' : 'Entre ${originalYearText(y.first)} e ${originalYearText(y.last)}';
+}
+
+/// Os idiomas em que as obras foram escritas, do mais comum ao menos: só o que
+/// está anotado nos livros.
+List<(String, List<BookRow>)> originalLanguages(Iterable<BookRow> books) {
+  final by = <String, List<BookRow>>{};
+  for (final b in books) {
+    if (b.originalLanguage case final l?) (by[l] ??= []).add(b);
+  }
+  return [for (final e in by.entries) (e.key, e.value)]
+    ..sort((a, b) => a.$2.length != b.$2.length ? b.$2.length.compareTo(a.$2.length) : a.$1.compareTo(b.$1));
+}

@@ -12,11 +12,13 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/insights.dart';
+import '../../domain/reread.dart';
 import '../../domain/stats.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_list_page.dart';
 import '../organize/index_page.dart' show FannedCovers;
 import 'charts.dart';
+import 'ratings_page.dart';
 import 'stats_page.dart';
 
 const _weekdays = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
@@ -50,6 +52,8 @@ List<Widget> readingSection(BuildContext context, Period period, DateTime now) {
   final authors = authorStats(s, r);
   final times = finishTimes(s, r);
   final rated = [for (final b in {for (final f in done) f.book.id: f.book}.values) if (b.rating != null) b];
+
+  final reread = rereadPicture(s, {for (final f in done) f.book.id: f.book}.values);
 
   return [
     _Summary(period: period, now: now, t: t, days: days),
@@ -112,7 +116,8 @@ List<Widget> readingSection(BuildContext context, Period period, DateTime now) {
             ),
         ]),
       ),
-    if (rated.isNotEmpty) _RatingsCard(books: rated),
+    if (rated.isNotEmpty) _RatingsCard(books: rated, all: {for (final f in done) f.book.id}, period: period.label),
+    if (!reread.isEmpty) RereadCard(reread),
     if (times.isNotEmpty || done.any((f) => f.book.pageCount != null)) _SizesCard(done: done, times: times),
   ];
 }
@@ -379,7 +384,11 @@ String _languageName(String? c) => c == null ? 'Sem idioma' : languageLabel(c);
 
 class _RatingsCard extends StatelessWidget {
   final List<BookRow> books;
-  const _RatingsCard({required this.books});
+
+  /// Todos os lidos no período, com ou sem nota.
+  final Set<int> all;
+  final String period;
+  const _RatingsCard({required this.books, required this.all, required this.period});
   @override
   Widget build(BuildContext context) {
     final n = List.filled(10, 0.0);
@@ -390,6 +399,7 @@ class _RatingsCard extends StatelessWidget {
     final best = [for (final b in books) if (b.rating! >= 5) b];
     return StatCard(
       title: 'Notas',
+      trailing: books.length < 2 ? null : SeeButton(() => _open(context, RatingsPage(books: all, period: period)), label: 'Ver mais'),
       says: 'Média ${decimal(avg)} em ${plural(books.length, 'livro avaliado', 'livros avaliados')}',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Bars(

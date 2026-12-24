@@ -1,4 +1,4 @@
-# Estado do projeto (v1.10.0)
+# Estado do projeto (v1.11.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -46,11 +46,17 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Meta do ano como projeto: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, previsão, dias de descanso, sugestões | T, E |
 | Cerimônia da meta do ano seguinte, com ficha selada para compartilhar | T, E |
 | Lista da meta sem ordem: os livros do ano, na ordem que der | T |
+| Meta em PDF: livros com a bandeira do país, andamento e resumo por país, continente, idioma, autor e época | T, E |
 | Calendário, 43 medalhas | T, E |
 | Retrospectiva: até 17 quadros que passam sozinhos, em imagens de 1080 por 1920 para enviar ou guardar; a palavra "livro" em cerca de 100 idiomas | T |
+| A retrospectiva de cada ano abre em 1º de dezembro dele e fica aberta; as estatísticas nunca fecham | T |
+| Jeito do ano: 21 emblemas possíveis, um só por ano, o da façanha mais difícil | T |
 | Cinco favoritos do ano, escolhidos e ordenados à mão; valem na retrospectiva, na ficha do ano e na cerimônia da meta (sem escolha, valem as notas) | T, E |
 | Nome de quem lê, pedido na primeira abertura; aparece no Início, no perfil, na ficha da meta e na retrospectiva | T, E |
 | Mapa-múndi de toque, ranking de países e linha do tempo das obras, com página para preencher as origens que faltam | T |
+| Continente de cada país, identificado pelo app; ranking por continente; no mapa, autores, nota média e anos de cada país | T, E |
+| Notas: mais e menos bem avaliados, médias por país, continente, época, idioma e autor, com o tamanho da amostra | T, E |
+| "Pretendo reler" e "Nunca mais", guardados como etiquetas, com o retrato de quem você quer reencontrar | T, E |
 | Números por leitura, idioma e acervo; livros, páginas, horas e ritmo em cada língua | T, E |
 
 ### Notas
@@ -68,12 +74,13 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Recurso | Conferência |
 |---|---|
 | Cópia automática diária, também em Downloads; restaurar com cópia de segurança antes | T, E |
-| Importar do Bookmory, Goodreads, StoryGraph, planilha ou outra cópia da Biblioteca, com conferência e desfazer | T, E |
+| Importar do Bookmory, Goodreads, StoryGraph, planilha ou outra cópia do Biblio, com conferência e desfazer | T, E |
+| Catálogo e relatório de leitura do ano em PDF | T, E |
 | Exportar os livros em planilha (em português) e as notas em texto, para enviar ou guardar em Downloads | T, E |
 | Lembrete diário na hora marcada, aviso de devolução na véspera, aviso de revisão | T, E |
 | Widget, atalhos do ícone | T, E |
 | Bloqueio por senha ou biometria, com escolha de quando pedir de novo | T, E (biometria só em T) |
-| 19 temas, claros e escuros, cada um com o desenho do seu tecido, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |
+| 21 temas, claros e escuros, cada um com o desenho do seu tecido, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |
 | Leitor de tela: tudo o que se toca tem nome e pode ser acionado por ele, e as estrelas se ajustam sem arrastar | T |
 | Nada que se toca fica embaixo dos botões de navegação do celular, conferido em todas as telas | T |
 | Banco v5, com migração a partir das versões 1 a 4 | T |
@@ -102,6 +109,8 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Idioma da interface:** só português do Brasil. O Bookmory tem 14 idiomas de interface.
 - **Sem conta e sem nuvem:** os dados vivem no aparelho. Para não perder tudo com o celular, é preciso guardar uma cópia fora dele (a tela da cópia de segurança lembra disso).
 - **Países e épocas:** só contam os livros em que alguém preencheu a origem. O app sugere, a partir de outro livro da mesma autoria, mas não busca.
+- **PDF:** títulos em escritas que a fonte do app não tem (japonês, cirílico, grego) entram como imagem e não podem ser pesquisados no arquivo.
+- **Nota e releitura:** a nota é do livro, não de cada leitura: reler e mudar a nota muda também a média dos anos anteriores.
 - **Um lugar por livro:** dois exemplares da mesma edição em lugares diferentes são dois cadastros.
 - **Ritmo:** só conta o que foi registrado. Um livro marcado como lido sem páginas registradas entra inteiro no dia em que terminou.
 - **Texto pela câmera:** palavras muito coladas na página podem sair juntas. O corretor marca, a pessoa separa.

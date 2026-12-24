@@ -15,6 +15,8 @@ import '../../data/library_store.dart';
 import '../../domain/days.dart';
 import '../../domain/reading_pace.dart';
 import '../../domain/reading_plan.dart';
+import '../../domain/report.dart';
+import '../settings/report_sheet.dart';
 import '../../domain/snapshot.dart';
 import '../books/book_detail_page.dart';
 import '../books/page_sheet.dart';
@@ -59,6 +61,15 @@ class ReadingPlanPage extends StatelessWidget {
       appBar: ClothBar(
         title: Text('Plano de $year'),
         actions: [
+          IconButton(
+            tooltip: 'Meta em PDF',
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            onPressed: () => sendReport(
+              context,
+              goalReport(store.snap, goal, t, reader: store.readerName, pagesPerHour: store.pagesPerHour),
+              about: 'Os livros com a bandeira do país, o andamento e um resumo de países, idiomas, autores e épocas.',
+            ),
+          ),
           if (!plan.over) ...[
             IconButton(
               tooltip: 'Editar a lista',

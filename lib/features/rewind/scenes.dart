@@ -16,6 +16,7 @@ import '../../data/app_database.dart';
 import '../../domain/insights.dart';
 import '../../domain/origins.dart';
 import '../../domain/rewind.dart';
+import '../../domain/year_style.dart';
 import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
 import '../shelves/spines.dart';
@@ -1173,15 +1174,28 @@ class _Goal extends StatelessWidget {
   }
 }
 
-const _styleIcons = {
+const yearStyleIcons = {
   'poliglota': Icons.translate_rounded,
+  'original': Icons.record_voice_over_rounded,
   'viajante': Icons.public_rounded,
-  'constante': Icons.wb_twilight_rounded,
-  'folego': Icons.landscape_rounded,
-  'fiel': Icons.favorite_rounded,
+  'continentes': Icons.sailing_rounded,
+  'seculos': Icons.hourglass_bottom_rounded,
+  'milenar': Icons.temple_hindu_rounded,
   'classica': Icons.account_balance_rounded,
+  'folego': Icons.landscape_rounded,
+  'monumental': Icons.fort_rounded,
+  'constante': Icons.wb_twilight_rounded,
+  'meses': Icons.calendar_month_rounded,
+  'fiel': Icons.favorite_rounded,
+  'saga': Icons.castle_rounded,
+  'reencontros': Icons.replay_rounded,
+  'descobertas': Icons.explore_rounded,
+  'atenta': Icons.edit_note_rounded,
+  'palavra': Icons.verified_rounded,
   'maratona': Icons.bolt_rounded,
-  'curiosa': Icons.explore_rounded,
+  'exigente': Icons.balance_rounded,
+  'noturna': Icons.nightlight_round,
+  'curiosa': Icons.lightbulb_rounded,
 };
 
 class _Style extends StatelessWidget {
@@ -1207,7 +1221,7 @@ class _Style extends StatelessWidget {
                   height: 124,
                   decoration: const BoxDecoration(color: night, shape: BoxShape.circle),
                   foregroundDecoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFFCF6E8), width: 3)),
-                  child: Icon(_styleIcons[x.key], size: 66, color: gold),
+                  child: Icon(yearStyleIcons[x.key], size: 66, color: gold),
                 ),
               ),
               const SizedBox(height: 24),

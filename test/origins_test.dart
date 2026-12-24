@@ -82,10 +82,10 @@ void main() {
     final br = originsOf(s.store.snap, DateRange.year(DateTime.now().year)).country('BR')!.books.length;
     await t.tapAt(onMap(t, 'BR'));
     await s.settle(t, 3);
-    expect(find.text('$br livros lidos em ${DateTime.now().year}'), findsOneWidget);
+    expect(find.text('América, $br livros lidos em ${DateTime.now().year}'), findsOneWidget);
     await t.tapAt(onMap(t, 'AU'));
     await s.settle(t, 3);
-    expect(find.textContaining('Nenhum livro lido'), findsOneWidget);
+    expect(find.textContaining('Oceania, nenhum livro lido'), findsOneWidget);
     await t.tapAt(onMap(t, 'AU'));
     await s.settle(t, 3);
     expect(find.text('Toque num país para ver os livros'), findsOneWidget);

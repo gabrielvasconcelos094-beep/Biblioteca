@@ -109,7 +109,7 @@ class BibliotecaApp extends StatelessWidget {
     final auto = store.themeFollowSystem;
     final serif = store.serifTitles;
     return MaterialApp(
-      title: 'Biblioteca',
+      title: 'Biblio',
       debugShowCheckedModeBanner: false,
       // No automático, o tema de dia precisa ser claro; o escuro vem à parte.
       theme: buildTheme(auto && palette.dark ? kPalettes.first : palette, serif),

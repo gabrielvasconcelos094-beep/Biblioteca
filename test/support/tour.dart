@@ -56,7 +56,9 @@ import 'package:biblioteca/domain/favorites.dart';
 import 'package:biblioteca/domain/origins.dart';
 import 'package:biblioteca/domain/stats.dart';
 import 'package:biblioteca/features/stats/fill_origins_page.dart';
+import 'package:biblioteca/domain/reread.dart';
 import 'package:biblioteca/features/stats/language_page.dart';
+import 'package:biblioteca/features/stats/ratings_page.dart';
 import 'package:biblioteca/features/stats/stats_origins.dart';
 import 'package:biblioteca/features/stats/stats_page.dart';
 import 'package:book_lookup/book_lookup.dart';
@@ -347,6 +349,26 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 2);
     await s.shot(t, 'origens_epoca');
   }),
+  TourScreen('continentes', (_) => const StatsPage(start: StatsSection.origins), then: (t, s) async {
+    await _reach(t, find.text('Continentes'));
+    await t.tap(find.text('Continentes'));
+    await s.settle(t, 3);
+    await s.shot(t, 'continentes');
+  }),
+  TourScreen('notas_medias', (s) => RatingsPage(books: {for (final b in s.store.snap.books) b.id}, period: 'Todos os anos'), then: (t, s) async {
+    await _reach(t, find.text('Época'));
+    await t.tap(find.text('Época'));
+    await s.settle(t, 3);
+    await s.shot(t, 'notas_epoca');
+  }),
+  TourScreen('releitura', (_) => const StatsPage(), before: (s) async {
+    for (final (title, r) in [('Dom Casmurro', Reread.again), ('L’Étranger', Reread.again), ('La Peste', Reread.again), ('Candide', Reread.never), ('Siddhartha', Reread.never)]) {
+      await s.store.setReread(s.ids[title]!, r);
+    }
+  }, then: (t, s) async {
+    await _reach(t, find.text('Vontade de reler'));
+    await s.shot(t, 'releitura');
+  }),
   TourScreen('mapa', (s) => WorldMapPage(origins: originsOf(s.store.snap, const DateRange.all()), where: '')),
   TourScreen('mapa_escuro', (_) => const StatsPage(start: StatsSection.origins), theme: 'night'),
   TourScreen('preencher_origens', (_) => const FillOriginsPage()),
@@ -382,7 +404,7 @@ final tourScreens = <TourScreen>[
   TourScreen('calendario_ano', (_) => CalendarYearPage(year: DateTime.now().year), scroll: [500]),
   TourScreen('calendario_imagem', (_) => CalendarSharePage(month: DateTime(DateTime.now().year, DateTime.now().month))),
   TourScreen('metas', (_) => const GoalsPage(), scroll: [700]),
-  TourScreen('retrospectiva_folha', (_) => RewindPage(year: DateTime.now().year), then: (t, s) async {
+  TourScreen('retrospectiva_folha', (_) => RewindPage(year: DateTime.now().year, now: DateTime(DateTime.now().year, 12, 20)), then: (t, s) async {
     await t.pump(const Duration(seconds: 3));
     final g = await t.startGesture(const Offset(330, 420));
     await g.moveBy(const Offset(-30, 0));
@@ -392,7 +414,7 @@ final tourScreens = <TourScreen>[
     await g.up();
     await t.pump(const Duration(seconds: 1));
   }),
-  TourScreen('retrospectiva', (_) => RewindPage(year: DateTime.now().year), then: (t, s) async {
+  TourScreen('retrospectiva', (_) => RewindPage(year: DateTime.now().year, now: DateTime(DateTime.now().year, 12, 20)), then: (t, s) async {
     await t.tap(find.byTooltip('Pausar'));
     for (var i = 2; i <= 20; i++) {
       final n = RegExp(r'de (\d+)').firstMatch(t.getSemantics(find.bySemanticsLabel(RegExp('^Quadro '))).label)!.group(1)!;
@@ -423,7 +445,7 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 2);
     await s.shot(t, 'favoritos_escolhidos');
   }),
-  TourScreen('retro_escolhida', (_) => RewindPage(year: DateTime.now().year), before: _pickFive, then: (t, s) async {
+  TourScreen('retro_escolhida', (_) => RewindPage(year: DateTime.now().year, now: DateTime(DateTime.now().year, 12, 20)), before: _pickFive, then: (t, s) async {
     await t.tap(find.byTooltip('Pausar'));
     for (var i = 0; i < 20 && find.text('Trocar os favoritos').evaluate().isEmpty; i++) {
       await t.tapAt(const Offset(300, 420));

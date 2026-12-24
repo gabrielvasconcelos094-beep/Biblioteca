@@ -422,6 +422,7 @@ class _AboutSectionState extends State<AboutSection> {
     final original = b.originalLanguage;
     final from = [
       if (b.originCountry case final c?) countryName(c),
+      ?continentOf(b.originCountry),
       if (b.originalYear case final y?) originalYearText(y),
     ];
     final facts = <(String, String)>[

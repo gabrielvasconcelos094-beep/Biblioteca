@@ -76,6 +76,7 @@ class _CountrySheetState extends State<_CountrySheet> {
           visualDensity: VisualDensity.compact,
           leading: c == null ? null : Flag(c),
           title: Text(c == null ? 'Não informado' : countryName(c)),
+          subtitle: c != null && c == widget.current ? Text(continentOf(c) ?? '') : null,
           trailing: c == widget.current ? Icon(Icons.check, color: p.accent) : null,
           selected: c == widget.current,
           onTap: () => Navigator.pop(context, (c,)),
@@ -187,7 +188,7 @@ class _OriginFieldsState extends State<OriginFields> {
               },
               child: InputDecorator(
                 isEmpty: c.country == null,
-                decoration: InputDecoration(label: _label('País de origem'), suffixIcon: const Icon(Icons.expand_more), suffixIconConstraints: _suffix),
+                decoration: InputDecoration(label: _label('País de origem'), suffixIcon: const Icon(Icons.expand_more), suffixIconConstraints: _suffix, helperText: continentOf(c.country)),
                 child: c.country == null ? null : Text(countryName(c.country!), maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
             ),

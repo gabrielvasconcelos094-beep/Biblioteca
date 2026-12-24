@@ -4,14 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/cloth.dart';
+import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
+import '../../domain/report.dart';
 import '../../domain/snapshot.dart';
+import '../../domain/stats.dart' show activityYears, booksDoneInYear;
 import '../../services/csv_service.dart';
 import 'backup_page.dart';
 import 'files.dart';
+import 'report_sheet.dart';
 
 /// Todas as notas em texto, por livro e na ordem das páginas.
 String notesText(Snapshot s) {
@@ -38,37 +42,68 @@ String notesText(Snapshot s) {
   return b.toString().trimRight();
 }
 
-class ExportPage extends StatelessWidget {
+class ExportPage extends StatefulWidget {
   const ExportPage({super.key});
+  @override
+  State<ExportPage> createState() => _ExportPageState();
+}
+
+class _ExportPageState extends State<ExportPage> {
+  int? _year;
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final s = context.watch<LibraryStore>().snap;
+    final store = context.watch<LibraryStore>();
+    final s = store.snap;
+    final years = [for (final y in activityYears(s)) if (booksDoneInYear(s, y) > 0) y]..sort((a, b) => b.compareTo(a));
+    final year = years.contains(_year) ? _year! : years.firstOrNull;
     final day = DateTime.now().toIso8601String().substring(0, 10);
     return Scaffold(
       appBar: ClothBar(title: const Text('Exportar')),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 16)), children: [
         _Export(
+          icon: Icons.menu_book_outlined,
+          title: 'Catálogo em PDF',
+          about: 'Os livros da biblioteca por autor, com a bandeira do país, para ler ou imprimir.',
+          subject: 'O catálogo da minha biblioteca',
+          make: s.books.isEmpty ? null : (s) => reportFile(catalogReport(s, reader: store.readerName)),
+        ),
+        const SizedBox(height: 12),
+        _Export(
+          icon: Icons.insights_outlined,
+          title: 'Relatório de leitura em PDF',
+          about: year == null
+              ? 'Aparece quando houver um livro terminado'
+              : 'O que você leu em $year, mês a mês, com os totais. O PDF de uma meta sai pela página do plano dela.',
+          subject: 'As minhas leituras de $year',
+          choice: years.length < 2
+              ? null
+              : Wrap(spacing: 8, children: [
+                  for (final y in years.take(8))
+                    ChoiceChip(label: Text('$y'), selected: y == year, showCheckmark: false, onSelected: (_) => setState(() => _year = y)),
+                ]),
+          make: year == null ? null : (s) => reportFile(yearReport(s, year, reader: store.readerName)),
+        ),
+        const SizedBox(height: 12),
+        _Export(
           icon: Icons.table_chart_outlined,
           title: 'Lista de livros',
           about: 'Planilha com título, autores, ISBN, idioma, situação, nota, datas, coleções, tags e lugar na estante. Abre no Excel e no Google Planilhas.',
-          file: 'biblioteca-livros-$day.csv',
           subject: 'Meus livros',
           // o BOM faz o Excel reconhecer os acentos
-          make: s.books.isEmpty ? null : (s) => '\uFEFF${CsvService.export(s)}',
+          make: s.books.isEmpty ? null : (s) => fileToShare('biblio-livros-$day.csv', '\uFEFF${CsvService.export(s)}'),
         ),
         const SizedBox(height: 12),
         _Export(
           icon: Icons.notes,
           title: 'Trechos e anotações',
           about: s.notes.isEmpty ? 'Ainda não há nenhum' : 'Texto com ${plural(s.notes.length, 'anotação', 'anotações')}, livro por livro.',
-          file: 'biblioteca-notas-$day.txt',
           subject: 'Minhas notas',
-          make: s.notes.isEmpty ? null : notesText,
+          make: s.notes.isEmpty ? null : (s) => fileToShare('biblio-notas-$day.txt', notesText(s)),
         ),
         const SizedBox(height: 18),
-        Text('Nenhum dos dois leva as capas, as estantes nem o histórico de leitura. Para guardar tudo e poder voltar atrás, faça uma cópia de segurança.',
+        Text('Nenhum destes arquivos leva as capas, as estantes nem o histórico completo. Para guardar tudo e poder voltar atrás, faça uma cópia de segurança.',
             style: TextStyle(color: p.muted, height: 1.4)),
         Align(
           alignment: Alignment.centerLeft,
@@ -85,21 +120,17 @@ class ExportPage extends StatelessWidget {
 /// Um arquivo que o app gera: vai para outro app ou fica em Downloads.
 class _Export extends StatelessWidget {
   final IconData icon;
-  final String title, about, file, subject;
+  final String title, about, subject;
+
+  /// O que escolher antes (o ano do relatório).
+  final Widget? choice;
 
   /// `null` = ainda não há o que exportar.
-  final String Function(Snapshot)? make;
-  const _Export({required this.icon, required this.title, required this.about, required this.file, required this.subject, required this.make});
+  final Future<File> Function(Snapshot)? make;
+  const _Export({required this.icon, required this.title, required this.about, required this.subject, required this.make, this.choice});
 
-  Future<void> _run(BuildContext context, Future<String?> Function(File f) then) async {
-    String? said;
-    try {
-      said = await then(await fileToShare(file, make!(context.read<LibraryStore>().snap)));
-    } on Object {
-      said = 'Não deu para gerar o arquivo. Veja se há espaço livre no aparelho.';
-    }
-    if (said != null && context.mounted) toast(context, said);
-  }
+  Future<void> _run(BuildContext context, {required bool save}) =>
+      deliver(context, () => make!(context.read<LibraryStore>().snap), save: save, subject: subject);
 
   @override
   Widget build(BuildContext context) {
@@ -118,23 +149,17 @@ class _Export extends StatelessWidget {
             ]),
           ),
         ]),
+        if (choice != null) Padding(padding: const EdgeInsets.only(left: 38, top: 8), child: choice),
         if (make != null)
           Padding(
             padding: const EdgeInsets.only(left: 26, top: 6),
             child: Wrap(spacing: 4, children: [
               TextButton(
-                onPressed: () => _run(context, (f) async {
-                  await shareFile(f, subject: subject);
-                  return null;
-                }),
+                onPressed: () => _run(context, save: false),
                 child: const Text('Enviar'),
               ),
               TextButton(
-                onPressed: () => _run(
-                    context,
-                    (f) async => await saveToDownloads(f)
-                        ? 'Está na pasta Downloads/Biblioteca.'
-                        : 'Sem acesso aos arquivos, não deu para guardar. Toque em Enviar para mandar a outro app.'),
+                onPressed: () => _run(context, save: true),
                 child: const Text('Guardar em Downloads'),
               ),
             ]),

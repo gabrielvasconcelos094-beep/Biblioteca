@@ -19,6 +19,9 @@ class BookFilter {
   /// País em que a obra foi escrita.
   final String? country;
 
+  /// Um conjunto já contado em outra tela (uma época, uma intenção de releitura).
+  final Set<int>? only;
+
   /// Emprestados a alguém agora.
   final bool lent;
 
@@ -37,6 +40,7 @@ class BookFilter {
     this.author,
     this.publisher,
     this.country,
+    this.only,
     this.lent = false,
     this.unplaced = false,
     this.pending = false,
@@ -45,7 +49,7 @@ class BookFilter {
   /// A biblioteca inteira, sem recorte.
   bool get isWhole =>
       status == null && acquisition == null && tagId == null && collectionId == null && series == null && languageCode == null &&
-      author == null && publisher == null && country == null && !lent && !unplaced && !pending;
+      author == null && publisher == null && country == null && only == null && !lent && !unplaced && !pending;
 
   List<BookRow> apply(Snapshot s) {
     Iterable<BookRow> l = s.books;
@@ -62,6 +66,7 @@ class BookFilter {
     if (author != null) l = l.where((b) => s.authorsOf(b).contains(author));
     if (publisher != null) l = l.where((b) => b.publisher?.trim() == publisher);
     if (country != null) l = l.where((b) => b.originCountry == country);
+    if (only case final ids?) l = l.where((b) => ids.contains(b.id));
     if (lent) l = l.where((b) => s.openLoan(b.id) != null);
     if (unplaced) l = l.where((b) => s.statusOf(b) != BookStatus.wishlist && s.locationOf(b.id) == null);
     if (pending) l = l.where((b) => b.metadataStatus == 'pending');

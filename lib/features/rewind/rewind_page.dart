@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_logo.dart';
 import '../../core/cloth.dart';
 import '../../core/poster.dart';
 import '../../core/prefs.dart';
@@ -46,6 +47,16 @@ class _RewindPageState extends State<RewindPage> with TickerProviderStateMixin {
   int? _copy; // quadro sendo desenhado para virar imagem
   late PaperMarble _marble = marbleOf(widget.year);
   List<Scene> _scenes = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    // Sem quadros (ano vazio ou ainda fechado) ninguém os usa, e nascer já no
+    // dispose não pode.
+    for (final c in [_turn, _enter, _clock, _drift]) {
+      c.value = 0;
+    }
+  }
 
   @override
   void dispose() {
@@ -183,6 +194,12 @@ class _RewindPageState extends State<RewindPage> with TickerProviderStateMixin {
     final store = context.watch<LibraryStore>();
     final now = widget.now ?? DateTime.now();
     final year = widget.year;
+    if (!rewindOpen(year, now)) {
+      return Scaffold(
+        appBar: ClothBar(title: Text('Retrospectiva de $year')),
+        body: EmptyState(icon: Icons.auto_awesome_outlined, text: 'A retrospectiva de $year abre em 1º de dezembro.'),
+      );
+    }
     final story = yearStory(store.snap, year, now: now);
     if (story.isEmpty) {
       return Scaffold(
@@ -500,7 +517,7 @@ class _Copy extends StatelessWidget {
               child: MediaQuery.withNoTextScaling(
                 child: DefaultTextStyle.merge(
                   style: context.display(TextStyle(fontSize: 13, color: scene.ink.withValues(alpha: .8))),
-                  child: Row(children: [const Text('Biblioteca'), const Spacer(), Text('$year')]),
+                  child: Row(children: [const BiblioSignature(), const Spacer(), Text('$year')]),
                 ),
               ),
             ),

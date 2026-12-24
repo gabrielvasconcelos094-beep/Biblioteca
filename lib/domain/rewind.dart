@@ -1,10 +1,11 @@
-import '../core/languages.dart';
 import '../data/app_database.dart';
 import 'favorites.dart';
 import 'insights.dart';
 import 'origins.dart';
 import 'snapshot.dart';
+import 'reread.dart';
 import 'stats.dart';
+import 'year_style.dart';
 
 /// O ano contado: só fatos que os dados sustentam. O que falta fica vazio e a
 /// retrospectiva pula aquele quadro.
@@ -84,65 +85,13 @@ class YearStory {
   bool get isEmpty => totals.books == 0 && totals.pages == 0 && totals.seconds == 0;
 }
 
-/// O traço que mais marcou o ano, com o fato que o sustenta.
-class YearStyle {
-  final String key;
+/// A retrospectiva de um ano abre em 1º de dezembro dele e fica aberta para sempre.
+/// Antes disso não há versão antecipada; as estatísticas, sim, valem o ano todo.
+bool rewindOpen(int year, DateTime now) => !now.isBefore(DateTime(year, 12));
 
-  /// Completa "Foi um ano de leitura…".
-  final String title;
-  final String reason;
-  const YearStyle(this.key, this.title, this.reason);
-}
-
-YearStyle? _styleOf(List<BookRow> books, List<LangStat> languages, Origins origins, AuthorStat? author, YearHeat heat, int elapsed, int authors) {
-  final n = books.length;
-  if (n < 5) return null;
-  final out = <(double, YearStyle)>[];
-  void say(double score, String key, String title, String reason) => out.add((score, YearStyle(key, title, reason)));
-
-  if (languages.length >= 2) {
-    final top = languages.first.m.books, all = languages.fold(0, (a, l) => a + l.m.books);
-    final other = 1 - top / all;
-    if (other >= .2) {
-      say(
-        languages.length / 3 + other,
-        'poliglota',
-        'poliglota',
-        other > .5
-            ? 'Os livros vieram em ${languages.length} idiomas, e nenhum passou da metade.'
-            : 'Os livros vieram em ${languages.length} idiomas: ${(other * 100).round()}% não estavam em ${languageLabel(languages.first.code).toLowerCase()}.',
-      );
-    }
-  }
-  if (origins.countries.length >= 4) {
-    say(origins.countries.length / 5, 'viajante', 'viajante', 'As histórias saíram de ${origins.countries.length} países.');
-  }
-  final share = elapsed <= 0 ? 0.0 : heat.activeDays / elapsed;
-  if (share >= .5) {
-    say(share / .55, 'constante', 'constante', share > .98 ? 'Teve leitura todos os dias.' : 'Teve leitura em ${(share * 100).round()}% dos dias.');
-  }
-  final sized = [for (final b in books) ?b.pageCount];
-  if (sized.length >= n * .6) {
-    final avg = sized.fold(0, (a, b) => a + b) / sized.length;
-    if (avg >= 380) say(avg / 380, 'folego', 'de fôlego', 'Os livros tinham, em média, ${avg.round()} páginas.');
-  }
-  if (author != null && author.books.length >= 3 && author.books.length / n >= .25) {
-    say(.7 + author.books.length / n, 'fiel', 'fiel', '${author.books.length} dos $n livros eram de ${author.name}.');
-  }
-  final dated = origins.dated;
-  if (dated.length >= n * .5) {
-    final middle = dated[dated.length ~/ 2].originalYear!;
-    if (middle < 1950) {
-      say(1 + (1950 - middle).clamp(0, 200) / 250, 'classica', 'de clássicos', 'Metade dos livros foi escrita até ${originalYearText(middle)}.');
-    }
-  }
-  final best = heat.best?.$2 ?? 0;
-  if (best >= 150) say(best / 220, 'maratona', 'em maratona', 'Teve um dia com $best páginas de uma vez.');
-  if (out.isEmpty) {
-    say(1, 'curiosa', 'curiosa', authors == n ? 'Cada livro foi de um autor diferente.' : 'Foram $authors autores em $n livros.');
-  }
-  return out.reduce((a, b) => b.$1 > a.$1 ? b : a).$2;
-}
+/// Os anos com leitura cuja retrospectiva já abriu, do mais novo ao mais antigo.
+List<int> openRewinds(Snapshot s, DateTime now) =>
+    [for (final y in activityYears(s)) if (rewindOpen(y, now)) y]..sort((a, b) => b.compareTo(a));
 
 /// Maior sequência de dias seguidos com leitura.
 int _longestStreak(YearHeat h) {
@@ -190,6 +139,7 @@ YearStory yearStory(Snapshot s, int year, {DateTime? now}) {
   ]..sort((a, b) => a.liked != b.liked ? (a.liked ? -1 : 1) : b.createdAt.compareTo(a.createdAt));
 
   final heat = YearHeat.of(s, year);
+  final streak = _longestStreak(heat);
   final languages = [for (final x in languageStats(s, r)) if (x.code != null && x.m.books > 0) x];
   final origins = originsOfBooks(books);
   final author = authors.isNotEmpty && authors.first.books.length > 1 ? authors.first : null;
@@ -203,16 +153,16 @@ YearStory yearStory(Snapshot s, int year, {DateTime? now}) {
 
   return YearStory(
     year: year,
-    style: _styleOf(books, languages, origins, author, heat, daysBetween(DateTime(year), end), authors.length),
+    style: yearStyle(s, year, done, languages: languages, heat: heat, elapsed: daysBetween(DateTime(year), end), streak: streak),
     months: [
       for (var m = 1; m <= 12; m++) {for (final f in done) if (f.at.month == m) f.book.id: f.book}.values.toList(),
     ],
     origins: origins,
     rated: rated,
     before: {for (final f in finishedIn(s, DateRange.year(year - 1))) f.book.id}.length,
-    tags: [for (final e in byTag.entries) if (e.value.length > 1) (name: e.key, books: e.value)]
+    tags: [for (final e in byTag.entries) if (e.value.length > 1 && !isRereadName(e.key)) (name: e.key, books: e.value)]
       ..sort((a, b) => a.books.length != b.books.length ? b.books.length.compareTo(a.books.length) : a.name.compareTo(b.name)),
-    longestStreak: _longestStreak(heat),
+    longestStreak: streak,
     totals: totals(s, r),
     heat: heat,
     books: books,

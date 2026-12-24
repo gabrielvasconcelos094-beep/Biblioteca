@@ -1,9 +1,26 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
-/// O desenho do ícone do app (o mesmo de `ic_launcher_foreground.xml`): quatro
-/// lombadas numa prateleira, uma sendo puxada.
+/// O logotipo do Biblio, a letra fenícia Beth: os pontos, a grossura e as cores
+/// são os de `marca/biblio-icone.svg` (quadro de 108), sem redesenho.
+abstract final class Beth {
+  static const ground = Color(0xFF451A38), ink = Color(0xFFF1E6D2);
+  static const points = [Offset(67.14, 55), Offset(36, 41), Offset(63, 26), Offset(69, 68), Offset(47, 80)];
+  static const width = 7.0;
+
+  /// A caixa do traço, com a grossura.
+  static const box = Rect.fromLTRB(32.5, 22.5, 72.5, 83.5);
+
+  static Path get path => Path()..addPolygon(points, false);
+
+  static Paint pen(Color color) => Paint()
+    ..color = color
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = width
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round;
+}
+
+/// O ícone do app: a letra sobre o roxo, em cantos redondos.
 class AppLogo extends StatelessWidget {
   final double size;
   const AppLogo({super.key, this.size = 56});
@@ -11,41 +28,53 @@ class AppLogo extends StatelessWidget {
   Widget build(BuildContext context) => ExcludeSemantics(
         child: ClipRRect(
           borderRadius: BorderRadius.circular(size * .24),
-          child: CustomPaint(size: Size.square(size), painter: const _LogoPainter()),
+          child: ColoredBox(
+            color: Beth.ground,
+            // sem a margem que o Android corta do ícone adaptável
+            child: CustomPaint(size: Size.square(size), painter: const _BethPainter(Beth.ink, Rect.fromLTRB(18, 18, 90, 90))),
+          ),
         ),
       );
 }
 
-class _LogoPainter extends CustomPainter {
-  const _LogoPainter();
+/// Só o traço da letra, da altura [size] e na cor do que está em volta.
+class BiblioMark extends StatelessWidget {
+  final double size;
+  final Color? color;
+  const BiblioMark({super.key, this.size = 18, this.color});
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        size: Size(size * Beth.box.width / Beth.box.height, size),
+        painter: _BethPainter(color ?? DefaultTextStyle.of(context).style.color ?? Beth.ground, Beth.box),
+      );
+}
+
+/// A assinatura das imagens que saem do app: o traço e o nome, pequenos, na tinta
+/// da própria imagem.
+class BiblioSignature extends StatelessWidget {
+  final double size;
+  const BiblioSignature({super.key, this.size = 13});
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        BiblioMark(size: size * 1.25),
+        SizedBox(width: size * .45),
+        Text('Biblio', style: TextStyle(fontSize: size, letterSpacing: .2)),
+      ]);
+}
+
+class _BethPainter extends CustomPainter {
+  final Color color;
+  final Rect view;
+  const _BethPainter(this.color, this.view);
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF007A7B));
-    // A arte do ícone adaptável ocupa o miolo de um quadro de 108: aqui, sem a
-    // margem que o Android corta.
-    canvas.scale(size.width / 66);
-    canvas.translate(-21, -21);
-    void book(double l, double t, double r, double b, Color cover, Color band) {
-      canvas.drawRRect(RRect.fromLTRBR(l, t, r, b, const Radius.circular(1.15)), Paint()..color = cover);
-      final p = Paint()..color = band;
-      canvas.drawRect(Rect.fromLTWH(l, t + 4.58, r - l, 1.49), p);
-      canvas.drawRect(Rect.fromLTWH(l, b - 6.51, r - l, 1.49), p);
-    }
-
-    book(32.44, 46.08, 40.54, 72.04, const Color(0xFFF7EFDC), const Color(0xFFC9B78E));
-    book(41.86, 32.88, 50.66, 64.56, const Color(0xFFFDC500), const Color(0xFFB98600));
-    book(51.98, 42.56, 60.25, 72.04, const Color(0xFFA9DCD7), const Color(0xFF4FA39F));
     canvas
-      ..save()
-      ..translate(66.57, 58.58)
-      ..rotate(-13 * math.pi / 180)
-      ..translate(-66.57, -58.58);
-    book(62.96, 45.60, 70.18, 71.56, const Color(0xFFF7EFDC), const Color(0xFFC9B78E));
-    canvas.restore();
-    canvas.drawRRect(RRect.fromLTRBR(29.36, 72.04, 78.64, 75.91, const Radius.circular(.7)), Paint()..color = const Color(0xFFE3C9A0));
+      ..scale(size.width / view.width, size.height / view.height)
+      ..translate(-view.left, -view.top)
+      ..drawPath(Beth.path, Beth.pen(color));
   }
 
   @override
-  bool shouldRepaint(_LogoPainter old) => false;
+  bool shouldRepaint(_BethPainter old) => old.color != color || old.view != view;
 }

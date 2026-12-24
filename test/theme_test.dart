@@ -40,7 +40,7 @@ void main() {
     expect({for (final p in kPalettes) p.id}, hasLength(kPalettes.length));
     final weaves = [for (final p in kPalettes) p.weave];
     expect(weaves, isNot(contains(Weave.none)));
-    expect(weaves.toSet().length, greaterThanOrEqualTo(kPalettes.length - 1), reason: 'só o quadriculado serve a dois');
+    expect(weaves.toSet().length, greaterThanOrEqualTo(kPalettes.length - 2), reason: 'só o quadriculado e a letra do logotipo servem a dois');
   });
 
   test('o tom só muda onde precisa, e o matiz fica', () {

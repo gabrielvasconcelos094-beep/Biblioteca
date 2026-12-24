@@ -20,6 +20,7 @@ import '../../domain/reading_pace.dart';
 import '../../domain/reading_plan.dart';
 import '../../domain/favorites.dart';
 import '../../domain/snapshot.dart';
+import '../stats/ratings_page.dart' show RereadChoice;
 import '../rewind/favorites_page.dart';
 import '../goals/plan_widgets.dart';
 import '../timer/reading_timer_page.dart';
@@ -567,6 +568,7 @@ class _NowPanel extends StatelessWidget {
               padding: const EdgeInsets.only(top: 10),
               child: Text(summary.body, style: context.display(TextStyle(fontSize: 16, height: 1.45, color: p.text))),
             ),
+          Padding(padding: const EdgeInsets.only(top: 10), child: RereadChoice(id)),
           actions(
             [main(Icons.replay, 'Ler de novo', () => set(BookStatus.reading, 'Nova leitura começada.'))],
             [

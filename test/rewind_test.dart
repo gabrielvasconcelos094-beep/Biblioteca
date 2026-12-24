@@ -8,6 +8,7 @@ import 'package:biblioteca/domain/goals.dart';
 import 'package:biblioteca/domain/rewind.dart';
 import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/features/rewind/rewind_page.dart';
+import 'package:biblioteca/features/stats/stats_page.dart';
 import 'package:biblioteca/features/rewind/stage.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,9 @@ import 'support/screens.dart';
 import 'support/visual.dart';
 
 final _year = DateTime.now().year;
+
+/// Já em dezembro: antes dele a retrospectiva do ano está fechada.
+final _now = DateTime(_year, 12, 20);
 
 (int, int) _where(WidgetTester t) {
   final m = RegExp(r'^Quadro (\d+) de (\d+)').firstMatch(t.getSemantics(find.bySemanticsLabel(RegExp('^Quadro '))).label)!;
@@ -40,7 +44,7 @@ void main() {
   testWidgets('passa sozinha, para com a pausa e com o dedo na tela', (t) async {
     final spoken = t.ensureSemantics();
     final s = await Screens.open(t);
-    await s.show(t, RewindPage(year: _year));
+    await s.show(t, RewindPage(year: _year, now: _now));
     await _wait(t, 1);
     expect(_where(t).$1, 1);
     await _wait(t, 6.5);
@@ -71,12 +75,24 @@ void main() {
     await s.close(t);
   });
 
+  testWidgets('antes de 1º de dezembro o ano está fechado, e os anteriores não', (t) async {
+    final s = await Screens.open(t);
+    await s.show(t, RewindPage(year: _year, now: DateTime(_year, 11, 30, 23, 59)));
+    expect(find.text('A retrospectiva de $_year abre em 1º de dezembro.'), findsOneWidget);
+    await s.show(t, StatsPage(inShell: true, now: DateTime(_year, 11, 30)));
+    expect(find.text('Leitura'), findsWidgets, reason: 'as estatísticas nunca fecham');
+    expect(find.byTooltip('Retrospectiva de $_year'), findsNothing);
+    await s.show(t, StatsPage(inShell: true, now: DateTime(_year, 12, 1)));
+    expect(find.byTooltip('Retrospectiva de $_year'), findsOneWidget);
+    await s.close(t);
+  });
+
   testWidgets('sem animações nada se move, e quem vira a folha é a pessoa', (t) async {
     final spoken = t.ensureSemantics();
     final s = await Screens.open(t);
     t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    await s.show(t, RewindPage(year: _year));
+    await s.show(t, RewindPage(year: _year, now: _now));
     expect(find.byTooltip('Pausar'), findsNothing);
     await _wait(t, 15);
     expect(_where(t).$1, 1);
@@ -100,7 +116,7 @@ void main() {
     for (final (size, name) in [(const Size(720, 1184), 'pequena'), (const Size(1600, 1200), 'tablet'), (const Size(1440, 720), 'deitada')]) {
       final s = await Screens.open(t, size: size, ratio: 2);
       t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
-      await s.show(t, RewindPage(year: _year));
+      await s.show(t, RewindPage(year: _year, now: _now));
       final spoken = t.ensureSemantics();
       final n = _where(t).$2;
       for (var i = 1; i <= n; i++) {
@@ -163,7 +179,7 @@ void main() {
     t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final spoken = t.ensureSemantics();
-    await s.show(t, RewindPage(year: _year));
+    await s.show(t, RewindPage(year: _year, now: _now));
     final n = _where(t).$2;
     for (var i = 1; i < n; i++) {
       await t.tapAt(const Offset(300, 420));

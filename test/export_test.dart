@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:biblioteca/core/widgets.dart' show SoftCard;
 import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/data/library_store.dart';
 import 'package:biblioteca/domain/days.dart';
@@ -14,6 +15,7 @@ import 'package:biblioteca/services/import/incoming.dart';
 import 'package:biblioteca/services/import/list_reader.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart' show Scrollable;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,6 +52,15 @@ void main() {
     });
   });
   tearDown(() => temp.deleteSync(recursive: true));
+
+  /// O botão [label] do cartão [title], trazido para a tela.
+  Future<Finder> button(WidgetTester t, String title, String label) async {
+    final list = find.byType(Scrollable).first;
+    await t.scrollUntilVisible(find.text(title), 200, scrollable: list);
+    await t.drag(list, const Offset(0, -160));
+    await t.pump(const Duration(milliseconds: 400));
+    return find.descendant(of: find.ancestor(of: find.text(title), matching: find.byType(SoftCard)), matching: find.text(label));
+  }
 
   Future<void> tapAndWait(WidgetTester t, Screens s, Finder f) async {
     await t.runAsync(() async {
@@ -104,9 +115,9 @@ void main() {
   testWidgets('guardar em Downloads leva a planilha inteira, com a data no nome', (t) async {
     final s = await Screens.open(t);
     await s.show(t, const ExportPage());
-    await tapAndWait(t, s, find.text('Guardar em Downloads').first);
+    await tapAndWait(t, s, await button(t, 'Lista de livros', 'Guardar em Downloads'));
     final MapEntry(key: name, value: bytes) = copied.entries.single;
-    expect(name, matches(RegExp(r'^biblioteca-livros-\d{4}-\d\d-\d\d\.csv$')));
+    expect(name, matches(RegExp(r'^biblio-livros-\d{4}-\d\d-\d\d\.csv$')));
     expect(bytes.take(3), [0xEF, 0xBB, 0xBF], reason: 'sem isto o Excel erra os acentos');
     expect(utf8.decode(bytes).trim().split('\n'), hasLength(greaterThan(s.store.snap.books.length)));
     expect(find.text('Está na pasta Downloads/Biblioteca.'), findsOneWidget);
@@ -114,16 +125,31 @@ void main() {
     await s.close(t);
   });
 
+  testWidgets('o catálogo e o relatório saem em PDF', (t) async {
+    final s = await Screens.open(t);
+    await s.show(t, const ExportPage());
+    for (final (i, card) in ['Catálogo em PDF', 'Relatório de leitura em PDF'].indexed) {
+      await tapAndWait(t, s, await button(t, card, 'Guardar em Downloads'));
+      for (var k = 0; k < 20 && copied.length <= i; k++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      }
+      await t.pump(const Duration(seconds: 8));
+    }
+    expect(copied.keys, ['biblio-catalogo.pdf', matches(RegExp(r'^biblio-leituras-\d{4}\.pdf$'))]);
+    expect([for (final b in copied.values) latin1.decode(b.take(5).toList())], ['%PDF-', '%PDF-']);
+    await s.close(t);
+  });
+
   testWidgets('sem acesso aos arquivos: explica e aponta o outro caminho', (t) async {
     storage = false;
     final s = await Screens.open(t);
     await s.show(t, const ExportPage());
-    await tapAndWait(t, s, find.text('Guardar em Downloads').last);
+    await tapAndWait(t, s, await button(t, 'Trechos e anotações', 'Guardar em Downloads'));
     expect(copied, isEmpty);
     expect(find.textContaining('Toque em Enviar'), findsOneWidget);
     await t.pump(const Duration(seconds: 8));
-    await tapAndWait(t, s, find.text('Enviar').last);
-    expect(shared.single, matches(RegExp(r'/biblioteca-notas-\d{4}-\d\d-\d\d\.txt$')));
+    await tapAndWait(t, s, await button(t, 'Trechos e anotações', 'Enviar'));
+    expect(shared.single, matches(RegExp(r'/biblio-notas-\d{4}-\d\d-\d\d\.txt$')));
     await s.close(t);
   });
 
@@ -131,6 +157,7 @@ void main() {
     final s = await Screens.open(t, sample: false);
     await s.show(t, const ExportPage());
     expect(find.text('Guardar em Downloads'), findsNothing);
+    await t.scrollUntilVisible(find.text('Abrir a cópia de segurança'), 200, scrollable: find.byType(Scrollable).first);
     await t.tap(find.text('Abrir a cópia de segurança'));
     await s.settle(t, 5);
     expect(find.byType(BackupPage), findsOneWidget);

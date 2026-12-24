@@ -2,13 +2,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'app_logo.dart';
 import 'theme.dart';
 
 /// O desenho do tecido que encaderna cada tema. Aparece nos cabeçalhos e nos
 /// cartões de destaque, sempre num tom mais fundo que a própria cor: o texto
 /// branco por cima só ganha contraste.
 enum Weave {
-  none, fans, blotches, tooling, leaves, waves, marble, flowers, ribbons, suns, grid, moons, lamps, deco, tufted, tiles, woodcut, constellations, glass
+  none, fans, blotches, tooling, leaves, waves, marble, flowers, ribbons, suns, grid, moons, lamps, deco, tufted, tiles, woodcut, constellations, glass, beth
 }
 
 /// O tecido do tema, do tamanho que lhe derem, com [child] por cima.
@@ -318,6 +319,11 @@ class ClothPainter extends CustomPainter {
           }
         });
         return 1.1;
+      case Weave.beth: // a letra do logotipo, em fileiras desencontradas
+        _repeat(s, 46, 30, brick: true, (c, _, _) {
+          line.addPolygon([for (final p in Beth.points) c + (p - Beth.box.center) * .3], false);
+        });
+        return Beth.width * .3;
       case Weave.glass: // o chumbo de um vitral
         final rnd = math.Random(4);
         const dx = 40.0, dy = 34.0;

@@ -60,7 +60,7 @@ class LockService {
   Future<bool> biometricAuth() async {
     try {
       return await _auth.authenticate(
-        localizedReason: 'Desbloqueie a Biblioteca',
+        localizedReason: 'Desbloqueie o Biblio',
         biometricOnly: true,
         persistAcrossBackgrounding: true,
       );

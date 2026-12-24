@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
 import '../domain/days.dart';
+import '../domain/reread.dart';
 import '../domain/review.dart';
 import '../domain/snapshot.dart';
 import 'app_database.dart';
@@ -519,6 +520,26 @@ class LibraryStore extends ChangeNotifier {
         // remove tags órfãs
         await db.customStatement('DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM book_tags)');
       });
+
+  /// Marca (ou desmarca) a vontade de reler com a etiqueta que a pessoa já usa
+  /// para isso; se ela usa uma coleção, o livro sai da que não vale mais.
+  Future<void> setReread(int bookId, Reread? want) async {
+    final s = snap;
+    final kept = {
+      for (final id in s.collectionIdsOf(bookId))
+        for (final c in s.collections) if (c.id == id && isRereadName(c.name)) c,
+    };
+    final there = want != null && kept.any((c) => want.named(c.name));
+    final name = want == null || there ? null : (s.tags.where((t) => want.named(t.name)).firstOrNull?.name ?? want.label);
+    await db.transaction(() async {
+      for (final c in kept) {
+        if (want != null && want.named(c.name)) continue;
+        await (db.delete(db.collectionBooks)..where((x) => x.collectionId.equals(c.id) & x.bookId.equals(bookId))).go();
+      }
+      await setBookTags(bookId, [for (final t in s.tagNamesOf(bookId)) if (!isRereadName(t)) t, ?name]);
+    });
+    await reload();
+  }
 
   Future<int> createCollection(String name) => db
       .into(db.collections)

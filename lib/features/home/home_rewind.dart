@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../data/library_store.dart';
+import '../../domain/rewind.dart';
 import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
 import '../../domain/favorites.dart';
@@ -12,8 +13,8 @@ import '../rewind/rewind_page.dart';
 import '../rewind/stage.dart';
 import 'home_books.dart';
 
-/// O ano da retrospectiva da vez: em janeiro, ainda é o que acabou de passar.
-int rewindYear(Snapshot s, DateTime now) => now.month == 1 && booksDoneInYear(s, now.year - 1) > 0 ? now.year - 1 : now.year;
+/// O ano dos favoritos da vez: em janeiro, ainda é o que acabou de passar.
+int favoritesYear(Snapshot s, DateTime now) => now.month == 1 && booksDoneInYear(s, now.year - 1) > 0 ? now.year - 1 : now.year;
 
 /// O ano que o Início convida a rever: de dezembro ao fim de janeiro, se houve
 /// ao menos um livro terminado.
@@ -59,7 +60,7 @@ class RewindInvite extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     now.year == year
-                        ? 'A retrospectiva já tem ${plural(booksDoneInYear(s, year), 'livro', 'livros')}. Veja como ela está ficando.'
+                        ? '${plural(booksDoneInYear(s, year), 'livro', 'livros')} até aqui. A retrospectiva já pode ser aberta.'
                         : 'O ano fechou com ${plural(booksDoneInYear(s, year), 'livro', 'livros')}. A retrospectiva conta como foi.',
                     style: const TextStyle(color: Color(0xFF4B4238), height: 1.3, fontSize: 13.5),
                   ),
@@ -103,7 +104,8 @@ class RewindShelf extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
-    final years = {...activityYears(s), now.year}.toList()..sort((a, b) => b.compareTo(a));
+    final years = openRewinds(s, now);
+    if (years.isEmpty) return const SizedBox.shrink();
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const HomeTitle('Retrospectivas'),

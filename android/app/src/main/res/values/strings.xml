@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Biblioteca</string>
+    <string name="app_name">Biblio</string>
     <string name="shortcut_scan">Ler código</string>
     <string name="shortcut_scan_long">Ler o código de um livro</string>
     <string name="shortcut_locate">Onde está…?</string>

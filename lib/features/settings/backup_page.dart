@@ -116,7 +116,7 @@ class _BackupPageState extends State<BackupPage> {
         if (mounted) toast(context, 'Ainda não há livros para guardar.');
         return;
       }
-      if (await shareFile(b.file, subject: 'Cópia da Biblioteca')) await _auto.markSent();
+      if (await shareFile(b.file, subject: 'Cópia do Biblio')) await _auto.markSent();
     } on Object {
       if (mounted) toast(context, 'Não deu para enviar a cópia.');
     }

@@ -7,7 +7,7 @@
     <!-- Atrás do Flutter depois do primeiro quadro. -->
     <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
         <item name="android:windowBackground">?android:colorBackground</item>
-        <!-- Com um teclado físico, o Android contornava o app inteiro de verde. -->
+        <!-- Com um teclado físico, o Android contornava o app inteiro. -->
         <item name="android:defaultFocusHighlightEnabled">false</item>
     </style>
 </resources>

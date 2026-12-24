@@ -6,6 +6,7 @@ import '../../core/cloth.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
+import '../../domain/rewind.dart' show openRewinds;
 import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
 import '../rewind/rewind_page.dart';
@@ -73,6 +74,9 @@ class _StatsPageState extends State<StatsPage> {
     final p = context.pal;
     final years = {...activityYears(s), _now.year}.toList()..sort((a, b) => b.compareTo(a));
 
+    final open = openRewinds(s, _now);
+    final rewind = _period.kind == PeriodKind.all || !open.contains(_period.year) ? open.firstOrNull : _period.year;
+
     final controls = Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -97,11 +101,12 @@ class _StatsPageState extends State<StatsPage> {
       if (widget.inShell)
         SliverToBoxAdapter(
           child: CurvedHeader(title: 'Números', subtitle: 'O ano, os idiomas e o acervo', actions: [
-            IconButton(
-              tooltip: 'Retrospectiva',
+            // a retrospectiva só existe a partir de 1º de dezembro; os números, sempre
+            if (rewind != null) IconButton(
+              tooltip: 'Retrospectiva de $rewind',
               icon: const Icon(Icons.auto_awesome_outlined),
               onPressed: () => Navigator.of(context)
-                  .push(MaterialPageRoute<void>(builder: (_) => RewindPage(year: _period.kind == PeriodKind.all ? _now.year : _period.year))),
+                  .push(MaterialPageRoute<void>(builder: (_) => RewindPage(year: rewind))),
             ),
           ]),
         ),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/app_logo.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
@@ -433,6 +434,14 @@ class GoalTicket extends StatelessWidget {
                       width: 20,
                       height: 20,
                       decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black.withValues(alpha: .55)),
+                    ),
+                  ),
+                  Positioned(
+                    right: 16,
+                    bottom: 12,
+                    child: DefaultTextStyle.merge(
+                      style: TextStyle(color: GoalColors.ink.withValues(alpha: .6)),
+                      child: const BiblioSignature(size: 12),
                     ),
                   ),
                   Positioned(

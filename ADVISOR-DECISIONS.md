@@ -338,3 +338,37 @@ Somente consultas **realmente feitas** constam aqui.
 | Sem escolha, continuam valendo as maiores notas | A retrospectiva não perde o quadro de quem não escolheu |
 | A escolha não exige nota, e fica em `app_settings` (`favorites_<ano>`) | Vai junto na cópia de segurança, sem mudar o banco |
 | O nome é pedido uma vez, na primeira abertura, e dá para não dizer | O app vai ser usado por mais gente. Quem já tinha o app responde uma vez, se ainda não tinha posto o nome |
+
+## v1.11.0 — Biblio: identidade, dados e retrospectiva (sem Advisor)
+
+### Identidade
+| Decisão | Por quê |
+|---|---|
+| O logotipo recebido fica intacto em `marca/biblio-icone.svg`, e ícone, abertura, barra de status e assinatura saem dos pontos dele | É o desenho definitivo: nada é redesenhado à mão |
+| Nas imagens, só o traço e o nome, pequenos e na tinta da própria imagem; no trecho, só o traço, ao lado do crédito do livro | Assinatura, não marca-d'água |
+| A guia "Biblioteca", o pacote `br.app.biblioteca` e as pastas `Downloads/Biblioteca` e `Pictures/Biblioteca` continuam | A guia nomeia o acervo. Trocar o pacote faria do app outro app, sem os dados; trocar a pasta deixaria as cópias antigas para trás |
+| O tema Biblio (e o par noturno) passa a ser o padrão; quem já tinha escolhido um tema fica com ele | Pedido expresso. Só cores e o tecido mudam |
+
+### Dados e números
+| Decisão | Por quê |
+|---|---|
+| O continente vem de uma tabela interna (divisão da ONU, Américas juntas) e nunca é gravado | Um dado derivado não pode discordar do país, e o banco não muda |
+| As médias por país, continente, época, idioma e autor ficam numa página própria, aberta pelo cartão "Notas" | O painel não cresce para quem não quer olhar |
+| Toda média diz quantos livros a sustentam, e grupos com menos de três avaliados vêm à parte | Uma nota 5 solitária pareceria o melhor país do mundo |
+| "Pretendo reler" e "Nunca mais" são etiquetas comuns, com dois botões na ficha do livro lido e na folha de término | O app não tinha esses registros. As etiquetas já entram na busca, nos filtros, na planilha e na cópia; quem as criou à mão (tag ou coleção) vê os mesmos livros |
+| Não há porcentagem de "chance de reler" nem correlação calculada | Com poucas marcas seria número inventado; as duas médias lado a lado dizem o que dá para dizer |
+
+### Retrospectiva
+| Decisão | Por quê |
+|---|---|
+| A de cada ano abre em 1º de dezembro dele e não fecha mais; antes disso ela não aparece em lugar nenhum | Pedido expresso. As estatísticas não dependem dela |
+| "Favoritos do ano" continua disponível o ano todo | É uma escolha de quem lê, não a retrospectiva |
+| O jeito do ano é um emblema só, o da façanha mais difícil numa régua comum de 0 a 100 (`domain/year_style.dart`) | Quatro idiomas (88) valem mais que doze países (64): país se atravessa em tradução, idioma não |
+| Quantidade de livros não dá emblema | Já aparece no resto da retrospectiva, e premiaria só o volume |
+
+### PDF
+| Decisão | Por quê |
+|---|---|
+| Gerador próprio (`core/pdf_book.dart`), com a Literata embutida, e não o pacote `pdf` | A versão que aceita o Dart do projeto exige um `archive` mais antigo que o das cópias de segurança |
+| Título em escrita que a Literata não tem vai como imagem, desenhada pela fonte do aparelho | Melhor um título japonês nítido, ainda que não pesquisável, do que quadradinhos |
+| O PDF da meta fica na página do plano; catálogo e relatório do ano, em Exportar | Cada um onde já se procura |

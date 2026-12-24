@@ -11,6 +11,7 @@ import '../../core/world_map.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/origins.dart';
+import '../../domain/ratings.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_list_page.dart';
 import 'charts.dart';
@@ -29,7 +30,7 @@ class OriginsSection extends StatefulWidget {
 class _OriginsSectionState extends State<OriginsSection> {
   String? _country;
   int? _era;
-  bool _allCountries = false;
+  bool _allCountries = false, _byContinent = false;
 
   @override
   void didUpdateWidget(OriginsSection old) {
@@ -39,6 +40,9 @@ class _OriginsSectionState extends State<OriginsSection> {
       _era = null;
     }
   }
+
+  void _open(List<BookRow> books, String title) => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => BookListPage(filter: BookFilter(only: {for (final b in books) b.id}), title: title)));
 
   void _fill() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FillOriginsPage()));
 
@@ -68,6 +72,7 @@ class _OriginsSectionState extends State<OriginsSection> {
     }
 
     final picked = _country;
+    final continents = o.continents;
     final top = o.countries.isEmpty ? 1 : o.countries.first.books.length;
     final shown = _allCountries ? o.countries : o.countries.take(6).toList();
     final missing = [for (final b in o.all) if (b.originCountry == null || b.originalYear == null) b];
@@ -105,10 +110,22 @@ class _OriginsSectionState extends State<OriginsSection> {
           ]),
         ),
         StatCard(
-          title: 'Países mais lidos',
-          says: '${plural(o.withCountry, 'livro', 'livros')} de ${plural(o.countries.length, 'país', 'países')}',
+          title: _byContinent ? 'Continentes mais lidos' : 'Países mais lidos',
+          says: _byContinent
+              ? '${plural(o.withCountry, 'livro', 'livros')} de ${plural(continents.length, 'continente', 'continentes')}'
+              : '${plural(o.withCountry, 'livro', 'livros')} de ${plural(o.countries.length, 'país', 'países')}',
+          trailing: SeeButton(() => setState(() => _byContinent = !_byContinent), label: _byContinent ? 'Países' : 'Continentes'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final c in shown)
+            if (_byContinent)
+              for (final c in continents)
+                BarRow(
+                  label: c.name,
+                  value: '${(c.books.length * 100 / o.withCountry).round()}%',
+                  fraction: c.books.length / continents.first.books.length,
+                  detail: '${plural(c.books.length, 'livro', 'livros')} de ${plural(c.countries, 'país', 'países')}',
+                  onTap: () => _open(c.books, c.name),
+                )
+            else for (final c in shown)
               BarRow(
                 leading: Flag(c.code, size: 32),
                 label: c.name,
@@ -117,7 +134,7 @@ class _OriginsSectionState extends State<OriginsSection> {
                 onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute<void>(builder: (_) => BookListPage(filter: BookFilter(country: c.code), title: c.name))),
               ),
-            if (o.countries.length > 6)
+            if (!_byContinent && o.countries.length > 6)
               TextButton(
                 onPressed: () => setState(() => _allCountries = !_allCountries),
                 child: Text(_allCountries ? 'Mostrar menos' : 'Ver os ${o.countries.length} países'),
@@ -143,6 +160,7 @@ class _OriginsSectionState extends State<OriginsSection> {
                   : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       const SizedBox(height: 12),
                       Text(era.label, style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
+                      if (ratingText(era.books) case final x?) Text(x, style: TextStyle(color: p.muted, fontSize: 13)),
                       for (final b in era.books) _DatedBook(b),
                     ]),
             ),
@@ -160,6 +178,13 @@ class _OriginsSectionState extends State<OriginsSection> {
         ),
     ]);
   }
+}
+
+/// "Nota média 4,2 em 3 avaliados"; nulo se nenhum tem nota.
+String? ratingText(Iterable<BookRow> books) {
+  final m = meanRating(books);
+  final n = books.where((b) => b.rating != null).length;
+  return m == null ? null : n == 1 ? 'Nota ${decimal(m)}, de 1 avaliado' : 'Nota média ${decimal(m)}, de $n avaliados';
 }
 
 /// Do mais claro ao mais forte: quantos livros cada tom quer dizer.
@@ -198,6 +223,14 @@ class _CountryBooks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
+    final s = context.watch<LibraryStore>().snap;
+    final authors = {for (final b in books) ...s.authorsOf(b)}.toList();
+    final span = yearsSpan(books);
+    final facts = [
+      if (authors.length == 1) authors.single else if (authors.length > 1) '${authors.length} autores',
+      ?ratingText(books),
+      if (span.isNotEmpty) 'Escrito${books.length == 1 ? '' : 's'} ${span.replaceFirst('Entre', 'entre').replaceFirst('De', 'em')}',
+    ];
     return Padding(
       padding: const EdgeInsets.only(top: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -207,10 +240,11 @@ class _CountryBooks extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(countryName(code), style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
-              Text(books.isEmpty ? 'Nenhum livro lido$where' : '${plural(books.length, 'livro lido', 'livros lidos')}$where', style: TextStyle(color: p.muted)),
+              Text([?continentOf(code), books.isEmpty ? 'nenhum livro lido$where' : '${plural(books.length, 'livro lido', 'livros lidos')}$where'].join(', '), style: TextStyle(color: p.muted)),
             ]),
           ),
         ]),
+        if (facts.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${facts.join('. ')}.', style: TextStyle(color: p.text, height: 1.35))),
         if (books.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: CoverStrip(books, width: 56)),
       ]),
     );

@@ -68,6 +68,25 @@ const _alsoCalled = <String, String>{
 /// Nome em português; a própria sigla se for desconhecida.
 String countryName(String code) => kCountryNames[code] ?? code;
 
+/// Os países de cada continente, na divisão das Nações Unidas (M49): Rússia na Europa; Turquia, Chipre e Cáucaso na Ásia;
+/// Egito na África. As Américas contam como uma só, como se aprende no Brasil.
+const _byContinent = <String, String>{
+  'África': 'ZA AO DZ BJ BW BF BI CV CM TD KM CG CD CI DJ EG ER SZ ET GA GM GH GN GQ GW KE LS LR LY MG MW ML MA MU MR MZ NA NE NG CF RW EH ST SC '
+      'SN SL SO SD SS TZ TG TN UG ZM ZW',
+  'América': 'AG AR AW BS BB BZ BM BO BR CA CL CO CR CU CW DM SV EC US GD GL GT GY HT HN JM MX NI PA PY PE PR DO LC KN VC SR TT UY VE',
+  'Ásia': 'AF SA AM AZ BH BD BN BT KH QA KZ CN CY KP KR AE PH GE HK YE IN ID IR IQ IL JP JO KW LA LB MO MY MV MM MN NP OM PS PK KG SG SY LK TJ '
+      'TH TW TL TM TR UZ VN',
+  'Europa': 'AL DE AD AT BE BY BA BG VA HR DK SK SI ES EE FI FR GR HU FO IE IS IT XK LV LI LT LU MK MT MD MC ME NO NL PL PT GB CZ RO RU SM RS SE CH UA',
+  'Oceania': 'AU FJ MH SB FM NR NC NZ PW PG PF KI WS TO TV VU',
+};
+final _continentOf = {for (final e in _byContinent.entries) for (final c in e.value.split(' ')) c: e.key};
+
+/// Os continentes, em ordem alfabética.
+List<String> get kContinents => _byContinent.keys.toList();
+
+/// O continente de um país; `null` só para sigla desconhecida.
+String? continentOf(String? code) => _continentOf[code];
+
 const _feminine = 'ZA AL DE SA DZ AR AM AU AT BE BY BO BA BG CN VA KP KR CI HR DK DM SK SI ES EE ER ET FI FR GM GE GR GL GY GN GQ GW '
     'HU IN ID IE IS IT JM JO LV LR LY LT MK MY MR FM MD MN NA NI NG NO NC NZ PS PG PL PF CF CD DO RO RU RS SY SO SL SE CH TH TZ CZ '
     'TN TR UA VE ZM';

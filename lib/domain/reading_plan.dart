@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../data/app_database.dart';
 import 'goals.dart';
 import 'reading_events.dart';
+import 'reread.dart';
 import 'snapshot.dart';
 import 'stats.dart';
 import '../core/text.dart';
@@ -520,8 +521,11 @@ List<BookRow> planCandidates(Snapshot s, {bool includeRead = false}) {
     for (final b in s.books)
       if (includeRead || !{BookStatus.done, BookStatus.gaveUp}.contains(s.statusOf(b))) b,
   ];
+  // entre os já lidos, primeiro os que se quer reler; por último os de "nunca mais"
+  final wish = {for (final b in out) b.id: switch (rereadOf(s, b)) { Reread.again => 0, null => 1, Reread.never => 2 }};
   out.sort((a, b) {
-    final c = rank(s.statusOf(a)).compareTo(rank(s.statusOf(b)));
+    var c = rank(s.statusOf(a)).compareTo(rank(s.statusOf(b)));
+    if (c == 0 && s.statusOf(a) == BookStatus.done) c = wish[a.id]!.compareTo(wish[b.id]!);
     return c != 0 ? c : a.title.toLowerCase().compareTo(b.title.toLowerCase());
   });
   return out;

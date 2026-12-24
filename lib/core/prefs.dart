@@ -7,7 +7,7 @@ import '../domain/goals.dart';
 /// Preferências do usuário, guardadas na tabela `app_settings` (entram no
 /// backup). Cada getter tem padrão; cada setter grava e notifica pela store.
 extension Prefs on LibraryStore {
-  String get themeId => setting('theme') ?? 'teal';
+  String get themeId => setting('theme') ?? 'biblio';
   Future<void> setThemeId(String v) => putSetting('theme', v);
 
   /// Seguir o modo claro/escuro do sistema: de dia [themeId] (se for claro),
@@ -15,7 +15,7 @@ extension Prefs on LibraryStore {
   bool get themeFollowSystem => (setting('theme_auto') ?? '0') == '1';
   Future<void> setThemeFollowSystem(bool v) => putSetting('theme_auto', v ? '1' : '0');
 
-  String get darkThemeId => setting('theme_dark') ?? 'night';
+  String get darkThemeId => setting('theme_dark') ?? 'biblio_dark';
   Future<void> setDarkThemeId(String v) => putSetting('theme_dark', v);
 
   /// Títulos em Literata (serifada, feita para livros) ou na fonte do sistema.

@@ -10,6 +10,7 @@ import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/library_query.dart';
 import '../../domain/medals.dart';
+import '../../domain/rewind.dart' show openRewinds;
 import '../../domain/series.dart';
 import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
@@ -89,11 +90,12 @@ class ProfilePage extends StatelessWidget {
                         : 'Quantos e quais livros ler no ano'),
             _Line(Icons.calendar_month_outlined, 'Calendário', const CalendarPage(),
                 sub: run > 1 ? '$run dias seguidos de leitura' : 'O que você leu em cada dia'),
-            _Line(Icons.auto_awesome_outlined, 'Retrospectiva', RewindPage(year: rewindYear(s, now)), sub: 'A história de ${rewindYear(s, now)}'),
-            _Line(Icons.emoji_events_outlined, 'Favoritos do ano', FavoritesPage(year: rewindYear(s, now)),
-                sub: switch (pickedFavorites(s, rewindYear(s, now)).length) {
-                  0 => 'Escolha os cinco melhores de ${rewindYear(s, now)}',
-                  final n => '${plural(n, 'livro escolhido', 'livros escolhidos')} em ${rewindYear(s, now)}',
+            if (openRewinds(s, now).firstOrNull case final y?)
+              _Line(Icons.auto_awesome_outlined, 'Retrospectiva', RewindPage(year: y), sub: 'A história de $y'),
+            _Line(Icons.emoji_events_outlined, 'Favoritos do ano', FavoritesPage(year: favoritesYear(s, now)),
+                sub: switch (pickedFavorites(s, favoritesYear(s, now)).length) {
+                  0 => 'Escolha os cinco melhores de ${favoritesYear(s, now)}',
+                  final n => '${plural(n, 'livro escolhido', 'livros escolhidos')} em ${favoritesYear(s, now)}',
                 }),
             _Line(Icons.military_tech_outlined, 'Medalhas', const MedalsPage(),
                 sub: won.isEmpty ? 'A primeira vem com o primeiro livro' : '${won.length} de ${medals.length}',
@@ -134,7 +136,7 @@ class ProfilePage extends StatelessWidget {
     if (!context.mounted) return;
     showAboutDialog(
       context: context,
-      applicationName: 'Biblioteca',
+      applicationName: 'Biblio',
       applicationVersion: v,
       applicationIcon: const AppLogo(),
       applicationLegalese: 'Aplicativo independente de organização de leitura. Os dados ficam só neste aparelho.',

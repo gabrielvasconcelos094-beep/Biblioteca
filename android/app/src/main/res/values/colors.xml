@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Verde do ícone: também é o fundo da abertura. -->
-    <color name="brand">#007A7B</color>
+    <!-- Roxo do ícone: também é o fundo da abertura. -->
+    <color name="brand">#451A38</color>
 </resources>

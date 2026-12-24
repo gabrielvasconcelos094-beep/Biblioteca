@@ -11,7 +11,9 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/insights.dart';
+import '../../domain/origins.dart';
 import '../../domain/stats.dart';
+import '../books/book_list_page.dart';
 import 'charts.dart';
 import 'language_page.dart';
 import 'stats_page.dart';
@@ -61,6 +63,9 @@ class _LanguagesSectionState extends State<LanguagesSection> {
     final years = yearly.keys.toList()..sort();
     final shownYears = years.length > 10 ? years.sublist(years.length - 10) : years;
     final monthly = widget.period.kind == PeriodKind.year ? monthlyByLanguage(s, widget.period.year) : null;
+    final read = {for (final f in finishedIn(s, r)) f.book.id: f.book}.values;
+    final written = originalLanguages(read);
+    final withOriginal = written.fold(0, (a, x) => a + x.$2.length);
     final named = stats.where((x) => x.code != null).length;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -139,6 +144,29 @@ class _LanguagesSectionState extends State<LanguagesSection> {
             return 'Em ${languageLabel(l.first.code).toLowerCase()} você anda $more% mais rápido que em ${languageLabel(l.last.code).toLowerCase()}';
           }(),
           child: SpeedBars(speeds),
+        ),
+      if (written.isNotEmpty)
+        StatCard(
+          title: 'Idiomas originais',
+          says: '${plural(withOriginal, 'livro', 'livros')} com o idioma original anotado${withOriginal < read.length ? ', de ${read.length}' : ''}',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (code, books) in written.take(8))
+              BarRow(
+                leading: LanguageDot(code),
+                label: languageLabel(code),
+                value: plural(books.length, 'livro', 'livros'),
+                fraction: books.length / written.first.$2.length,
+                color: languageColor(code, dark: p.dark),
+                detail: switch (books.where((b) => b.languageCode == code).length) {
+                  0 => 'Todos em tradução',
+                  final n when n == books.length => n == 1 ? 'Lido no original' : 'Todos lidos no original',
+                  final n => '$n no original, ${books.length - n} em tradução',
+                },
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => BookListPage(filter: BookFilter(only: {for (final b in books) b.id}), title: 'Escritos em ${languageLabel(code).toLowerCase()}'))),
+              ),
+            if (written.length > 8) Padding(padding: const EdgeInsets.only(top: 8), child: Text('e mais ${written.length - 8} idiomas.', style: TextStyle(color: p.muted))),
+          ]),
         ),
       if (stats.length > 1) _Compare(key: ValueKey(widget.period.label), stats: stats, range: r),
     ]);

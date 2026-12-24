@@ -1,4 +1,6 @@
-# Biblioteca
+<img src="marca/biblio-icone.svg" width="96" alt="Logotipo do Biblio: a letra fenícia Beth">
+
+# Biblio
 
 Aplicativo Android para cuidar dos próprios livros: cadastrar pela câmera, saber onde cada um está na estante, acompanhar a leitura em vários idiomas e guardar o que ficou dela.
 
@@ -24,8 +26,10 @@ Funciona sem conta, sem anúncio e sem servidor próprio. A internet só é usad
 - **Diz onde o livro está**: estantes, prateleiras, códigos como `LF-B2-07`, etiquetas com QR para imprimir e um Localizador por título, autor ou ISBN.
 - **Trata a meta do ano como um projeto**: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, sugestões e recuperação.
 - **Mostra a leitura por idioma, país e época**: ritmo em cada língua, mapa-múndi de toque e linha do tempo das obras.
-- **Conta o ano numa retrospectiva** de até 17 quadros, prontos para compartilhar.
-- **Muda de encadernação**: 19 temas claros e escuros, cada um com o seu tecido.
+- **Olha as notas de perto**: o melhor e o pior do ano, médias por país, continente, época, idioma e autor, e o que dá vontade de reler.
+- **Conta o ano numa retrospectiva** de até 17 quadros, que abre em 1º de dezembro, com um emblema para o jeito do ano.
+- **Imprime**: cada meta, o catálogo e as leituras do ano em PDF, com a bandeira de cada livro.
+- **Muda de encadernação**: 21 temas claros e escuros, cada um com o seu tecido.
 - **Guarda trechos e ideias**: texto pela câmera, revisão espaçada e imagens para compartilhar.
 - **Protege o que você registrou**: cópia automática diária, desfazer em quase tudo e importação do Bookmory, do Goodreads, do StoryGraph e de planilhas.
 
@@ -41,6 +45,7 @@ lib/data               banco (drift/SQLite), leitura e escrita da biblioteca
 lib/services           cópias, importação, avisos, bloqueio, widget
 lib/features           as telas, uma pasta por assunto
 test/                  testes de unidade e de tela, e um passeio por todas as telas
+marca/                 o logotipo original, de onde sai o ícone (tools/gen_icon.py)
 docs/                  estado do projeto, engenharia reversa e protocolo de testes em aparelho
 ```
 
@@ -62,4 +67,4 @@ A chave do Google Books é opcional e se coloca no próprio app, em Perfil, Conf
 
 ## Independência
 
-Nome, logotipo, pacote (`br.app.biblioteca`), código e banco são próprios. Nenhum código, imagem, fonte ou marca do Bookmory é reutilizado; só padrões de organização e as cores do tema padrão foram observados. As decisões do projeto estão em [`ADVISOR-DECISIONS.md`](ADVISOR-DECISIONS.md).
+Nome, logotipo, pacote (`br.app.biblioteca`), código e banco são próprios. Nenhum código, imagem, fonte ou marca do Bookmory é reutilizado; só padrões de organização e as cores do tema Verde-azulado foram observados. As decisões do projeto estão em [`ADVISOR-DECISIONS.md`](ADVISOR-DECISIONS.md).
