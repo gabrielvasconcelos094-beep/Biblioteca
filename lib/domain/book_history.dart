@@ -7,6 +7,9 @@ sealed class HistoryEntry {
   /// Nulo = sem data conhecida (vai para o fim da linha do tempo).
   final DateTime? at;
   const HistoryEntry(this.at);
+
+  /// O que a pessoa escreveu no diário neste momento.
+  String? get comment => null;
 }
 
 final class ReadStarted extends HistoryEntry {
@@ -20,17 +23,24 @@ final class ReadEnded extends HistoryEntry {
 
   /// Dias de calendário do começo ao fim (0 = não se sabe).
   final int days;
-  const ReadEnded(super.at, this.read, this.days);
+
+  /// Onde parou, se foi registrado em %.
+  final int? percent;
+  const ReadEnded(super.at, this.read, this.days, {this.percent});
 }
 
 final class SessionDone extends HistoryEntry {
   final SessionRow session;
   const SessionDone(super.at, this.session);
+  @override
+  String? get comment => session.comment;
 }
 
 final class PageMarked extends HistoryEntry {
   final PageMarkRow mark;
   const PageMarked(super.at, this.mark);
+  @override
+  String? get comment => mark.comment;
 }
 
 final class LentOut extends HistoryEntry {
@@ -53,7 +63,8 @@ List<HistoryEntry> bookHistory(Snapshot s, int bookId) {
     if (known) out.add((ReadStarted(r.startedAt, r, i + 1), 0));
     if (r.status == 'done' || r.status == 'gaveUp') {
       final end = r.finishedAt;
-      out.add((ReadEnded(end, r, known && end != null && !r.yearOnly ? daysBetween(r.startedAt, end) + 1 : 0), 3));
+      out.add((ReadEnded(end, r, known && end != null && !r.yearOnly ? daysBetween(r.startedAt, end) + 1 : 0,
+          percent: r == reads.last ? switch (s.book(bookId)) { final b? => s.percentOf(b), _ => null } : null), 3));
     }
   }
   for (final x in s.sessionsOf(bookId)) {
@@ -72,4 +83,23 @@ List<HistoryEntry> bookHistory(Snapshot s, int bookId) {
     return c != 0 ? c : b.$2.compareTo(a.$2);
   });
   return [for (final e in out) e.$1];
+}
+
+/// Há comentários da pessoa nesta leitura?
+bool hasComments(Snapshot s, ReadRow? r) =>
+    r != null &&
+    (s.marksOf(r.bookId).any((m) => m.readId == r.id && m.comment != null) || s.sessionsOf(r.bookId).any((x) => x.readId == r.id && x.comment != null));
+
+/// O diário de leitura: os dias em ordem, do primeiro ao último, com o que foi
+/// registrado em cada um. O que não tem data vem antes de tudo; empréstimos ficam
+/// de fora.
+List<({DateTime? day, List<HistoryEntry> entries})> bookDiary(Snapshot s, int bookId, {bool onlyComments = false}) {
+  final out = <({DateTime? day, List<HistoryEntry> entries})>[];
+  for (final e in bookHistory(s, bookId).reversed) {
+    if (e is LentOut || e is LoanBack || (onlyComments && e.comment == null)) continue;
+    final day = e.at == null || !isKnownDate(e.at!) || e is ReadEnded && e.read.yearOnly ? null : dayOf(e.at!);
+    if (out.isEmpty || out.last.day != day) out.add((day: day, entries: []));
+    out.last.entries.add(e);
+  }
+  return out;
 }

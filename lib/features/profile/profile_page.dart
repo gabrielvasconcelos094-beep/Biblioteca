@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/app_logo.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart' show plural;
 import '../../core/theme.dart';
@@ -15,7 +14,6 @@ import '../../domain/series.dart';
 import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
 import '../../services/auto_backup.dart';
-import '../../services/device.dart';
 import '../achievements/medals_page.dart';
 import '../achievements/seal.dart';
 import '../books/calendar_page.dart';
@@ -35,6 +33,7 @@ import '../settings/settings_page.dart';
 import '../shelves/locator_page.dart';
 import '../shelves/shelves_page.dart';
 import '../stats/stats_page.dart';
+import 'about_page.dart';
 
 /// Aba "Perfil": a pessoa em números e a porta para tudo o que não está nas
 /// outras abas, cada linha já contando como vão as coisas.
@@ -124,23 +123,11 @@ class ProfilePage extends StatelessWidget {
           _Group('Aplicativo', [
             const _Line(Icons.settings_outlined, 'Configurações', SettingsPage()),
             const _Line(Icons.bug_report_outlined, 'Diagnóstico do leitor', DiagnosticsPage(), sub: 'O registro técnico da câmera'),
-            _Line(Icons.info_outline, 'Sobre', null, onTap: () => _about(context)),
+            const _Line(Icons.info_outline, 'Sobre o Biblio', AboutPage(), sub: 'Como nasceu e a quem é dedicado'),
           ]),
         ]),
       ),
     ]);
-  }
-
-  Future<void> _about(BuildContext context) async {
-    final v = await Device.version();
-    if (!context.mounted) return;
-    showAboutDialog(
-      context: context,
-      applicationName: 'Biblio',
-      applicationVersion: v,
-      applicationIcon: const AppLogo(),
-      applicationLegalese: 'Aplicativo independente de organização de leitura. Os dados ficam só neste aparelho.',
-    );
   }
 }
 
@@ -186,16 +173,15 @@ class _Group extends StatelessWidget {
 class _Line extends StatelessWidget {
   final IconData icon;
   final String title;
-  final Widget? page;
+  final Widget page;
   final String? sub;
   final Widget? trailing;
-  final VoidCallback? onTap;
-  const _Line(this.icon, this.title, this.page, {this.sub, this.trailing, this.onTap});
+  const _Line(this.icon, this.title, this.page, {this.sub, this.trailing});
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
     return InkWell(
-      onTap: onTap ?? () => _go(context, page!),
+      onTap: () => _go(context, page),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 54),
         child: Padding(

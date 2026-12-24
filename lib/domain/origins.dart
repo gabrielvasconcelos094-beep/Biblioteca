@@ -1,4 +1,5 @@
 import '../core/countries.dart';
+import '../core/text.dart';
 import '../data/app_database.dart';
 import 'insights.dart';
 import 'snapshot.dart';
@@ -45,6 +46,31 @@ String centuryLabel(int c) => 'Século ${_roman(c.abs())}${c < 0 ? ' a.C.' : ''}
     return (country: top.first, author: a);
   }
   return null;
+}
+
+/// O país dos autores de um livro, quando não há dúvida: os outros livros do
+/// primeiro que já tem algum ([known], de [Snapshot.authorCountry]) são todos do
+/// mesmo. Quem tem livros de dois países fica para a pessoa decidir.
+String? sureCountry(Map<String, Set<String>> known, Iterable<String> authors) {
+  for (final a in authors) {
+    if (known[a] case final c?) return c.length == 1 ? c.single : null;
+  }
+  return null;
+}
+
+/// Os livros a que falta o país ou o ano da obra. Os lidos primeiro (são os que
+/// entram nas contas); dentro de cada grupo, os do mesmo autor ficam juntos. Livro
+/// de que só se conhece o ISBN espera ter título.
+List<BookRow> withoutOrigin(Snapshot s) {
+  int rank(BookRow b) => switch (s.statusOf(b)) { BookStatus.done => 0, BookStatus.reading || BookStatus.paused => 1, BookStatus.wishlist => 3, _ => 2 };
+  final l = [
+    for (final b in s.books)
+      if ((b.originCountry == null || b.originalYear == null) && b.metadataStatus != MetadataStatus.pending.name) (rank(b), fold(s.authorsOf(b).join(', ')), fold(b.title), b),
+  ]..sort((a, b) {
+      if (a.$1 != b.$1) return a.$1.compareTo(b.$1);
+      return a.$2 != b.$2 ? a.$2.compareTo(b.$2) : a.$3.compareTo(b.$3);
+    });
+  return [for (final e in l) e.$4];
 }
 
 /// Um país e os livros lidos dele.

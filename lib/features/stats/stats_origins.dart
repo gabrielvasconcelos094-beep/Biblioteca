@@ -15,14 +15,16 @@ import '../../domain/ratings.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_list_page.dart';
 import 'charts.dart';
-import 'fill_origins_page.dart';
 import 'stats_page.dart';
 import 'stats_reading.dart' show CoverStrip;
 
 /// De onde e de quando vêm os livros lidos: mapa, ranking e linha do tempo.
 class OriginsSection extends StatefulWidget {
   final Period period;
-  const OriginsSection({super.key, required this.period});
+
+  /// Leva à relação dos livros sem país ou ano, logo abaixo.
+  final VoidCallback onFill;
+  const OriginsSection({super.key, required this.period, required this.onFill});
   @override
   State<OriginsSection> createState() => _OriginsSectionState();
 }
@@ -44,8 +46,6 @@ class _OriginsSectionState extends State<OriginsSection> {
   void _open(List<BookRow> books, String title) => Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (_) => BookListPage(filter: BookFilter(only: {for (final b in books) b.id}), title: title)));
 
-  void _fill() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FillOriginsPage()));
-
   @override
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
@@ -54,6 +54,7 @@ class _OriginsSectionState extends State<OriginsSection> {
     final counts = {for (final c in o.countries) c.code: c.books.length};
     final line = eras(o.dated);
     final busy = busiestEra(line);
+    final empty = withoutOrigin(s).length;
     final where = widget.period.kind == PeriodKind.all ? '' : ' em ${widget.period.label.toLowerCase()}';
 
     if (o.countries.isEmpty && line.isEmpty) {
@@ -62,10 +63,10 @@ class _OriginsSectionState extends State<OriginsSection> {
           title: 'O mundo que você leu',
           says: o.all.isEmpty
               ? 'Nenhum livro terminado$where. Quando houver, o país de cada um acende aqui.'
-              : 'Diga em que país e em que ano cada obra foi escrita, e ela acende neste mapa. São dois campos na ficha do livro.',
+              : 'Diga em que país e em que ano cada obra foi escrita, e ela acende neste mapa.',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const WorldMapView(counts: {}),
-            if (s.books.isNotEmpty) ...[const SizedBox(height: 16), FilledButton(onPressed: _fill, child: const Text('Preencher os livros'))],
+            if (empty > 0) ...[const SizedBox(height: 16), FilledButton(onPressed: widget.onFill, child: const Text('Preencher os livros'))],
           ]),
         ),
       ]);
@@ -75,7 +76,6 @@ class _OriginsSectionState extends State<OriginsSection> {
     final continents = o.continents;
     final top = o.countries.isEmpty ? 1 : o.countries.first.books.length;
     final shown = _allCountries ? o.countries : o.countries.take(6).toList();
-    final missing = [for (final b in o.all) if (b.originCountry == null || b.originalYear == null) b];
     final era = _era == null || _era! >= line.length ? null : line[_era!];
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -86,6 +86,16 @@ class _OriginsSectionState extends State<OriginsSection> {
           TextSpan(text: o.countries.length == 1 ? '  país' : '  países', style: TextStyle(fontSize: 18, color: p.text)),
         ])),
       ),
+      if (empty > 0)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+            onPressed: widget.onFill,
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: Text('Completar ${plural(empty, 'livro', 'livros')} sem país ou ano'),
+          ),
+        ),
       if (o.countries.isNotEmpty) ...[
         StatCard(
           title: 'O mundo que você leu',
@@ -163,16 +173,6 @@ class _OriginsSectionState extends State<OriginsSection> {
                       for (final b in era.books) _DatedBook(b),
                     ]),
             ),
-          ]),
-        ),
-      if (missing.isNotEmpty)
-        StatCard(
-          title: missing.length == 1 ? 'Falta 1 livro' : 'Faltam ${missing.length} livros',
-          says: 'Sem o país ou o ano em que foram escritos, não entram nestas contas.',
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            CoverStrip(missing, width: 48),
-            const SizedBox(height: 14),
-            OutlinedButton(onPressed: _fill, child: const Text('Preencher agora')),
           ]),
         ),
     ]);

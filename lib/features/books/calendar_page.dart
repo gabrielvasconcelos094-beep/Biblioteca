@@ -19,6 +19,7 @@ import 'book_list_page.dart' show pickBook;
 import 'calendar_share_page.dart';
 import 'calendar_year_page.dart';
 import 'finish_sheet.dart';
+import 'diary.dart';
 import 'history_text.dart';
 import 'month_grid.dart';
 import 'session_sheet.dart';
@@ -319,10 +320,13 @@ class _DaySheet extends StatelessWidget {
                             Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 17, color: p.muted)),
                             const SizedBox(width: 7),
                             Expanded(
-                              child: Text(
-                                '$text${detail == null ? '' : '. $detail'}${e is SessionDone ? ', às ${fmt.time(e.at!)}' : ''}',
-                                style: TextStyle(color: p.text, height: 1.35),
-                              ),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(
+                                  '$text${detail == null ? '' : '. $detail'}${e is SessionDone ? ', às ${fmt.time(e.at!)}' : ''}',
+                                  style: TextStyle(color: p.text, height: 1.35),
+                                ),
+                                if (e.comment case final c?) DiaryComment(c, maxLines: 4),
+                              ]),
                             ),
                           ]),
                         ),

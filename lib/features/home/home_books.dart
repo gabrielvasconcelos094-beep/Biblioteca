@@ -157,6 +157,7 @@ class _ReadingCard extends StatelessWidget {
     final r = s.latestRead(b.id);
     final day = r == null || !isKnownDate(r.startedAt) ? null : daysBetween(r.startedAt, now) + 1;
     final left = total == null ? null : total - page;
+    final knows = s.knowsProgress(b);
     final info = left != null && left > 0 && store.showRemainingTime
         ? 'Falta ${shortTime(speed.secondsFor(left))}'
         : (day == null ? null : (day <= 1 ? 'Começado hoje' : 'Dia $day de leitura'));
@@ -212,7 +213,7 @@ class _ReadingCard extends StatelessWidget {
                           Text(s.authorsOf(b).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted)),
                       ]),
                     ),
-                    if (total != null) ...[
+                    if (knows) ...[
                       ClipRRect(
                         borderRadius: BorderRadius.circular(4),
                         child: LinearProgressIndicator(
@@ -221,7 +222,7 @@ class _ReadingCard extends StatelessWidget {
                       const SizedBox(height: 7),
                     ],
                     Text(
-                      total == null ? 'Página $page' : 'Página $page de $total',
+                      s.placeOf(b),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: p.text, fontWeight: FontWeight.w600),
@@ -238,7 +239,7 @@ class _ReadingCard extends StatelessWidget {
           child: Row(children: [
             action(running ? Icons.timer : Icons.timer_outlined, running ? 'Lendo agora' : 'Ler agora',
                 () => _open(context, ReadingTimerPage(bookId: b.id, autostart: true))),
-            action(Icons.bookmark_outline, 'Página', () => showPageSheet(context, b.id)),
+            action(Icons.bookmark_outline, 'Progresso', () => showPageSheet(context, b.id)),
             action(Icons.edit_note, 'Nota', () => _open(context, NoteEditPage(bookId: b.id, page: page))),
           ]),
         ),

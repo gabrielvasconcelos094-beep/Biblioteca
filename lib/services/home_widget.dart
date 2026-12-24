@@ -20,15 +20,14 @@ Map<String, Object?> widgetData(LibraryStore store, DateTime now, {String? Funct
   final open = store.timer;
   if (reading.isEmpty && open == null) return {'id': 0, 'ink': pal.primaryDark.toARGB32()};
   final b = open == null ? lastRead(s, reading) : s.book(open.bookId)!;
-  final page = s.currentPage(b), total = b.pageCount;
   final minutes = secondsToday(s, now) ~/ 60, goal = store.dailyGoalMinutes;
   String two(int v) => v.toString().padLeft(2, '0');
   return {
     'id': b.id,
     'title': b.title,
     'ink': bookInk(b, pal).toARGB32(),
-    'page': total == null ? 'Página $page' : 'Página $page de $total',
-    'percent': total == null ? -1 : (s.progress(b) * 100).round(),
+    'page': s.placeOf(b),
+    'percent': !s.knowsProgress(b) ? -1 : (s.progress(b) * 100).round(),
     'cover': b.coverFile == null ? '' : coverPath?.call(b.coverFile!) ?? '',
     'day': '${now.year}-${two(now.month)}-${two(now.day)}',
     'today': goal > 0 ? '$minutes de $goal min hoje' : (minutes > 0 ? '$minutes min hoje' : ''),

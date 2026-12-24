@@ -165,7 +165,8 @@ bool reminderSkipsToday(LibraryStore store, DateTime now) =>
     return ('Hora de ler', next.isEmpty ? 'Reserve um tempo para um livro hoje.' : 'Que tal começar ${next.first.title}?');
   }
   final b = lastRead(s, reading);
-  final page = s.currentPage(b);
+  final page = s.currentPage(b), percent = s.percentOf(b);
+  if (percent != null && percent > 0) return ('Hora de ler', 'Você parou em $percent% de ${b.title}.');
   return ('Hora de ler', page > 0 ? 'Você parou na página $page de ${b.title}.' : '${b.title} espera por você.');
 }
 

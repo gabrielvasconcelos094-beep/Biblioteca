@@ -9,19 +9,21 @@ import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/days.dart';
 import '../../domain/snapshot.dart';
+import 'comment_box.dart';
 
 /// Registra à mão uma sessão que não passou pelo cronômetro, em [day] ou agora.
 Future<void> addManualSession(BuildContext context, int bookId, {DateTime? day}) async {
   final store = context.read<LibraryStore>();
   final messenger = ScaffoldMessenger.of(context);
-  final r = await showSheet<(DateTime, int, int, int)>(
+  final r = await showSheet<(DateTime, int, int, int, String)>(
     context: context,
     builder: (_) => _SessionSheet(bookId: bookId, day: day),
   );
   if (r == null) return;
-  final (at, minutes, from, to) = r;
+  final (at, minutes, from, to, comment) = r;
   final undo = await store.undoable(
-      bookId, () => store.addSession(bookId, startedAt: at, seconds: minutes * 60, startPage: from, endPage: to));
+      bookId, () => store.addSession(bookId, startedAt: at, seconds: minutes * 60, startPage: from, endPage: to, comment: comment));
+  forgetComment(bookId);
   undoSnack(messenger, 'Sessão registrada.', undo);
 }
 
@@ -41,6 +43,7 @@ class _SessionSheetState extends State<_SessionSheet> {
     final d? when daysBetween(d, DateTime.now()) > 0 => DateTime(d.year, d.month, d.day, 20),
     _ => DateTime.now().subtract(const Duration(minutes: 30)),
   };
+  final _comment = TextEditingController();
   String? _error;
 
   @override
@@ -57,6 +60,7 @@ class _SessionSheetState extends State<_SessionSheet> {
     _minutes.dispose();
     _from.dispose();
     _to.dispose();
+    _comment.dispose();
     super.dispose();
   }
 
@@ -79,7 +83,7 @@ class _SessionSheetState extends State<_SessionSheet> {
       setState(() => _error = e);
       return;
     }
-    Navigator.pop(context, (_when, m, from, to!));
+    Navigator.pop(context, (_when, m, from, to!, _comment.text));
   }
 
   @override
@@ -126,12 +130,14 @@ class _SessionSheetState extends State<_SessionSheet> {
               ),
             ),
           ]),
+          const SizedBox(height: 4),
+          CommentBox(bookId: widget.bookId, controller: _comment),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Text(_error!, style: TextStyle(color: p.danger)),
             ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           FilledButton(onPressed: _save, child: const Text('Registrar sessão')),
         ]),
       ),

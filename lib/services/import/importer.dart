@@ -299,7 +299,7 @@ class LibraryImporter {
               startPage: Value(ahead ? at : 0),
               endPage: Value(ahead ? page : 0)));
         } else if (page != null && page != at) {
-          await db.into(db.pageMarks).insert(PageMarksCompanion.insert(readId: readId, bookId: row.id, at: moment, fromPage: at, toPage: page));
+          await db.into(db.pageMarks).insert(PageMarksCompanion.insert(readId: Value(readId), bookId: row.id, at: moment, fromPage: at, toPage: page));
         }
         at = page ?? at;
       }

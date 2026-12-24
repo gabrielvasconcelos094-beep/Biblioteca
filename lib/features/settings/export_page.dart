@@ -12,15 +12,19 @@ import '../../data/library_store.dart';
 import '../../domain/report.dart';
 import '../../domain/snapshot.dart';
 import '../../domain/stats.dart' show activityYears, booksDoneInYear;
+import '../../core/when.dart';
+import '../../domain/book_history.dart';
 import '../../services/csv_service.dart';
+import '../books/history_text.dart';
 import 'backup_page.dart';
 import 'files.dart';
 import 'report_sheet.dart';
 
-/// Todas as notas em texto, por livro e na ordem das páginas.
+/// Todas as notas em texto, por livro e na ordem das páginas, e o que se escreveu
+/// no diário de leitura, na ordem dos dias.
 String notesText(Snapshot s) {
   final b = StringBuffer();
-  final books = {for (final n in s.notes) n.bookId}.map(s.book).nonNulls.toList()
+  final books = {for (final n in s.notes) n.bookId, for (final m in s.marks) if (m.comment != null) m.bookId, for (final x in s.sessions) if (x.comment != null) x.bookId}.map(s.book).nonNulls.toList()
     ..sort((x, y) => sortTitle(x.title, x.languageCode).compareTo(sortTitle(y.title, y.languageCode)));
   for (final k in books) {
     final authors = s.authorsOf(k).join(', ');
@@ -36,6 +40,13 @@ String notesText(Snapshot s) {
         if (n.page != null) 'página ${n.page}',
       ];
       if (where.isNotEmpty) b.writeln('(${where.join(', ')})');
+    }
+    final diary = bookDiary(s, k.id, onlyComments: true);
+    if (diary.isNotEmpty) b.writeln('\nDiário de leitura');
+    for (final d in diary) {
+      for (final e in d.entries) {
+        b.writeln('\n${[if (d.day != null) fullDate(d.day!), historyText(e).text.toLowerCase()].join(', ')}\n${e.comment}');
+      }
     }
     b.writeln('\n');
   }
@@ -58,6 +69,7 @@ class _ExportPageState extends State<ExportPage> {
     final s = store.snap;
     final years = [for (final y in activityYears(s)) if (booksDoneInYear(s, y) > 0) y]..sort((a, b) => b.compareTo(a));
     final year = years.contains(_year) ? _year! : years.firstOrNull;
+    final written = s.notes.length + s.marks.where((m) => m.comment != null).length + s.sessions.where((x) => x.comment != null).length;
     final day = DateTime.now().toIso8601String().substring(0, 10);
     return Scaffold(
       appBar: ClothBar(title: const Text('Exportar')),
@@ -97,10 +109,10 @@ class _ExportPageState extends State<ExportPage> {
         const SizedBox(height: 12),
         _Export(
           icon: Icons.notes,
-          title: 'Trechos e anotações',
-          about: s.notes.isEmpty ? 'Ainda não há nenhum' : 'Texto com ${plural(s.notes.length, 'anotação', 'anotações')}, livro por livro.',
+          title: 'Anotações e diário',
+          about: written == 0 ? 'Ainda não há nenhum' : 'Texto com os trechos, as ideias e os comentários do diário (${plural(written, 'anotação', 'anotações')}), livro por livro.',
           subject: 'Minhas notas',
-          make: s.notes.isEmpty ? null : (s) => fileToShare('biblio-notas-$day.txt', notesText(s)),
+          make: written == 0 ? null : (s) => fileToShare('biblio-notas-$day.txt', notesText(s)),
         ),
         const SizedBox(height: 18),
         Text('Nenhum destes arquivos leva as capas, as estantes nem o histórico completo. Para guardar tudo e poder voltar atrás, faça uma cópia de segurança.',

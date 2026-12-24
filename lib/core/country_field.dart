@@ -139,7 +139,11 @@ class OriginFields extends StatefulWidget {
   final List<String> authors;
   final int? bookId;
   final VoidCallback? onChanged;
-  const OriginFields({super.key, required this.choice, this.authors = const [], this.bookId, this.onChanged});
+
+  /// Vários livros em sequência: o foco do ano e para onde ir ao terminá-lo.
+  final FocusNode? yearFocus;
+  final VoidCallback? onYearDone;
+  const OriginFields({super.key, required this.choice, this.authors = const [], this.bookId, this.onChanged, this.yearFocus, this.onYearDone});
   @override
   State<OriginFields> createState() => _OriginFieldsState();
 }
@@ -188,8 +192,9 @@ class _OriginFieldsState extends State<OriginFields> {
               },
               child: InputDecorator(
                 isEmpty: c.country == null,
-                decoration: InputDecoration(label: _label('País de origem'), suffixIcon: const Icon(Icons.expand_more), suffixIconConstraints: _suffix, helperText: continentOf(c.country)),
-                child: c.country == null ? null : Text(countryName(c.country!), maxLines: 1, overflow: TextOverflow.ellipsis),
+                decoration: InputDecoration(label: _label('País de origem'), suffixIcon: const SizedBox(width: 48, height: 48, child: Icon(Icons.expand_more)), suffixIconConstraints: _suffix, helperText: continentOf(c.country)),
+                // Vazio também ocupa a linha: os dois campos têm a mesma altura.
+                child: Text(c.country == null ? '' : countryName(c.country!), maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyLarge),
               ),
             ),
           ),
@@ -199,6 +204,9 @@ class _OriginFieldsState extends State<OriginFields> {
           flex: 9,
           child: TextField(
             controller: _year,
+            focusNode: widget.yearFocus,
+            textInputAction: widget.onYearDone == null ? null : TextInputAction.next,
+            onEditingComplete: widget.onYearDone,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
             onChanged: (_) => _set(() {}),
@@ -208,12 +216,15 @@ class _OriginFieldsState extends State<OriginFields> {
               errorText: _future ? 'Ano que ainda não chegou' : null,
               errorMaxLines: 2,
               suffixIconConstraints: _suffix,
-              suffixIcon: Tooltip(
-                message: 'Antes ou depois de Cristo',
-                child: TextButton(
-                  style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(48, 48)),
-                  onPressed: () => _set(() => _bc = !_bc),
-                  child: Text(_bc ? 'a.C.' : 'd.C.', style: TextStyle(color: _bc ? p.accent : p.muted, fontWeight: _bc ? FontWeight.w700 : null)),
+              // Botão e dica são uma coisa só para o leitor de tela.
+              suffixIcon: MergeSemantics(
+                child: Tooltip(
+                  message: 'Antes ou depois de Cristo',
+                  child: TextButton(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(48, 48), tapTargetSize: MaterialTapTargetSize.shrinkWrap, visualDensity: VisualDensity.standard),
+                    onPressed: () => _set(() => _bc = !_bc),
+                    child: Text(_bc ? 'a.C.' : 'd.C.', style: TextStyle(color: _bc ? p.accent : p.muted, fontWeight: _bc ? FontWeight.w700 : null)),
+                  ),
                 ),
               ),
             ),

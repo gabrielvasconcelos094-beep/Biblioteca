@@ -109,15 +109,24 @@ class ReadingSessions extends Table {
   IntColumn get seconds => integer()();
   IntColumn get startPage => integer().withDefault(const Constant(0))();
   IntColumn get endPage => integer().withDefault(const Constant(0))();
+
+  /// v6: até onde leu, em %, se foi assim que a pessoa registrou (Kindle).
+  IntColumn get percent => integer().nullable()();
+
+  /// v6: o que a pessoa escreveu no diário ao guardar a sessão.
+  TextColumn get comment => text().nullable()();
 }
 
 /// Avanço de página registrado fora do cronômetro (ex.: "estou na página 142").
 /// Junto com as sessões, diz QUANDO cada página foi lida — base do ritmo diário
-/// e do "quanto li hoje" do plano de leitura.
+/// e do "quanto li hoje" do plano de leitura — e forma o diário de cada livro.
 @DataClassName('PageMarkRow')
 class PageMarks extends Table {
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get readId => integer().references(Reads, #id, onDelete: KeyAction.cascade)();
+
+  /// v6: nulo = a leitura foi apagada, mas o comentário ficou no diário. Não
+  /// conta em nenhuma estatística.
+  IntColumn get readId => integer().nullable().references(Reads, #id, onDelete: KeyAction.setNull)();
   IntColumn get bookId => integer().references(Books, #id, onDelete: KeyAction.cascade)();
   DateTimeColumn get at => dateTime()();
   IntColumn get fromPage => integer()();
@@ -126,6 +135,13 @@ class PageMarks extends Table {
   /// v4: o usuário disse que já tinha lido estas páginas antes (livro começado
   /// antes de entrar no app). Conta no progresso, não em "páginas de hoje".
   BoolColumn get undated => boolean().withDefault(const Constant(false))();
+
+  /// v6: o progresso como a pessoa o registrou, em %. Nulo = em páginas. Cada
+  /// registro guarda o seu formato: nunca é convertido depois.
+  IntColumn get percent => integer().nullable()();
+
+  /// v6: o que a pessoa escreveu no diário neste momento da leitura.
+  TextColumn get comment => text().nullable()();
 }
 
 /// Livro emprestado A ALGUÉM (v4): o Localizador avisa que ele não está na
@@ -284,7 +300,7 @@ class AppDatabase extends _$AppDatabase {
       });
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -345,6 +361,14 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(books, books.originCountry);
             await m.addColumn(books, books.originalYear);
             if (from >= 2) await m.addColumn(reads, reads.yearOnly);
+          }
+          if (from < 6) {
+            if (from >= 2) {
+              await m.addColumn(readingSessions, readingSessions.percent);
+              await m.addColumn(readingSessions, readingSessions.comment);
+            }
+            // A leitura de uma marca passa a poder faltar: só refazendo a tabela.
+            if (from >= 3) await m.alterTable(TableMigration(pageMarks, newColumns: [pageMarks.percent, pageMarks.comment]));
           }
         },
       );

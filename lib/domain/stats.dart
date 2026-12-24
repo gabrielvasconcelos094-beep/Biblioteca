@@ -131,6 +131,10 @@ Metrics totals(Snapshot s, DateRange r) {
   return t;
 }
 
+/// Um avanço em % num livro de que não se sabe o número de páginas: o dia foi de
+/// leitura, mesmo sem dizer quantas.
+bool readWithoutPages(BookRow b, PageMarkRow m) => m.readId != null && !m.undated && (m.percent ?? 0) > 0 && b.pageCount == null;
+
 /// Dias com leitura: sessão, página registrada naquele dia ou livro concluído.
 /// Quem só anota "estou na página 142" também mantém a sequência.
 Set<DateTime> activeDays(Snapshot s) {
@@ -140,6 +144,9 @@ Set<DateTime> activeDays(Snapshot s) {
   }
   for (final e in s.allEvents) {
     if (e.dated && e.pages > 0) d.add(dayOf(e.at));
+  }
+  for (final m in s.marks) {
+    if (s.book(m.bookId) case final b? when readWithoutPages(b, m)) d.add(dayOf(m.at));
   }
   for (final r in s.reads) {
     if (finishDay(r) case final day?) d.add(day);

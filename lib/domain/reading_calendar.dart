@@ -38,6 +38,9 @@ List<BookTrail> bookTrails(Snapshot s, DateRange r) {
     for (final x in s.sessionsOf(book.id)) {
       if (x.readId == read.id) days.putIfAbsent(dayOf(x.startedAt), () => 0);
     }
+    for (final m in s.marksOf(book.id)) {
+      if (m.readId == read.id && readWithoutPages(book, m)) days.putIfAbsent(dayOf(m.at), () => 0);
+    }
     final done = finishDay(read);
     if (done != null) days.putIfAbsent(done, () => 0);
     if (startKnown(read)) {

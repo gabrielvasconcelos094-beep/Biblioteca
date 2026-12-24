@@ -5,6 +5,9 @@ import '../domain/days.dart';
 /// "1º de março", "12 de dezembro".
 String dayMonth(DateTime d) => '${d.day == 1 ? '1º' : d.day} de ${DateFormat.MMMM('pt_BR').format(d)}';
 
+/// "24 de março de 2027".
+String fullDate(DateTime d) => '${dayMonth(d)} de ${d.year}';
+
 /// "hoje", "ontem", "12 de dezembro" ou, em outro ano, "12 de dezembro de 2025".
 String dayName(DateTime d, {DateTime? now}) {
   final n = now ?? DateTime.now();

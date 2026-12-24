@@ -342,7 +342,7 @@ String bookBrief(Snapshot s, BookRow b) {
   switch (st) {
     case BookStatus.reading:
     case BookStatus.paused:
-      final pct = b.pageCount == null ? 'página ${s.currentPage(b)}' : '${(s.progress(b) * 100).round()}%';
+      final pct = !s.knowsProgress(b) ? 'página ${s.currentPage(b)}' : '${(s.progress(b) * 100).round()}%';
       return st == BookStatus.paused ? 'Pausado, $pct' : 'Lendo, $pct';
     case BookStatus.done:
       final d = lastReadDate(s, b);
@@ -515,7 +515,7 @@ class BookLine extends StatelessWidget {
                     Text(authors.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text.withValues(alpha: .8))),
                   const SizedBox(height: 2),
                   Text(brief, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: p.muted)),
-                  if ((st == BookStatus.reading || st == BookStatus.paused) && b.pageCount != null)
+                  if ((st == BookStatus.reading || st == BookStatus.paused) && s.knowsProgress(b))
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: ClipRRect(

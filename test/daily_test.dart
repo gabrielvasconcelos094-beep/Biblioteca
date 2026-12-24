@@ -37,7 +37,7 @@ void main() {
     expect(_field(t, 'page-input').controller!.text, '260');
     await _type(t, 'page-input', '271');
     expect(_field(t, 'page-input').controller!.text, '271', reason: 'depois do atalho também troca');
-    await t.tap(find.text('Salvar página'));
+    await t.tap(find.text('Salvar progresso'));
     await s.settle(t, 6);
     expect(s.store.snap.currentPage(s.store.snap.book(id)!), 271);
     expect(find.textContaining('Página 271 de 592'), findsOneWidget);
@@ -56,12 +56,12 @@ void main() {
     await s.settle(t, 4);
     await _type(t, 'page-input', '9999');
     expect(find.text('O livro tem 592 páginas'), findsOneWidget);
-    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Salvar página')).onPressed, isNull);
-    await t.tap(find.text('Em %'));
+    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Salvar progresso')).onPressed, isNull);
+    await t.tap(find.text('Porcentagem'));
     await t.pump();
     await _type(t, 'page-input', '50');
-    expect(find.textContaining('página 296 de 592'), findsOneWidget);
-    await t.tap(find.text('Salvar página'));
+    expect(find.textContaining('perto da página 296 de 592'), findsOneWidget);
+    await t.tap(find.text('Salvar progresso'));
     await s.settle(t, 6);
     expect(s.store.snap.currentPage(s.store.snap.book(id)!), 296);
     await t.pump(const Duration(seconds: 8));
@@ -80,7 +80,7 @@ void main() {
     await s.show(t, _button(endReadingSession));
     await t.tap(find.text('abrir'));
     await s.settle(t, 5);
-    expect(find.text('Você começou na $from'), findsOneWidget);
+    expect(find.text('Você começou na página $from'), findsOneWidget);
     // desistiu de fechar: o cronômetro continua
     await t.tapAt(const Offset(20, 40));
     await s.settle(t, 5);

@@ -10,6 +10,7 @@ import '../../domain/rewind.dart' show openRewinds;
 import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
 import '../rewind/rewind_page.dart';
+import 'fill_origins.dart';
 import 'stats_collection.dart';
 import 'stats_languages.dart';
 import 'stats_origins.dart';
@@ -67,6 +68,17 @@ class _StatsPageState extends State<StatsPage> {
   late DateTime _now = widget.now ?? DateTime.now();
   late Period _period = Period.year(_now.year);
 
+  /// O fim das contas das origens: logo abaixo começa a relação dos que faltam.
+  final _fillHead = GlobalKey();
+
+  /// O último toque foi na relação dos livros sem país ou ano?
+  bool _filling = false;
+
+  void _toFill() {
+    final at = _fillHead.currentContext;
+    if (at != null) Scrollable.ensureVisible(at, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+  }
+
   @override
   Widget build(BuildContext context) {
     _now = widget.now ?? DateTime.now();
@@ -111,13 +123,28 @@ class _StatsPageState extends State<StatsPage> {
           ]),
         ),
       PinnedHeaderSliver(child: ColoredBox(color: p.background, child: controls)),
-      SliverPadding(
+      if (_section == StatsSection.origins) ...[
+        SteadySliver(
+          hold: () => _filling,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Listener(onPointerDown: (_) => _filling = false, child: OriginsSection(period: _period, onFill: _toFill)),
+              SizedBox(key: _fillHead),
+            ]),
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.paddingOf(context).bottom + 28),
+          sliver: FillOrigins(onTouched: () => _filling = true),
+        ),
+      ] else SliverPadding(
         padding: EdgeInsets.fromLTRB(16, 4, 16, MediaQuery.paddingOf(context).bottom + 28),
         sliver: SliverList.list(children: [
           ...switch (_section) {
             StatsSection.reading => readingSection(context, _period, _now),
             StatsSection.languages => [LanguagesSection(period: _period, now: _now)],
-            StatsSection.origins => [OriginsSection(period: _period)],
+            StatsSection.origins => const [],
             StatsSection.collection => collectionSection(context, _now),
           },
         ]),

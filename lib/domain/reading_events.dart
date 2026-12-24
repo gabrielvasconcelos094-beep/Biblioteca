@@ -44,6 +44,10 @@ class PageEvent {
   bool surelySince(DateTime from) => dated ? !at.isBefore(from) : (since != null && !since!.isBefore(from));
 }
 
+/// A página a que corresponde uma porcentagem. Só 100% é a última: 99% de um
+/// livro curto não o dá por terminado.
+int pageAt(int percent, int total) => percent >= 100 ? total : math.max(0, math.min((percent * total / 100).round(), total - 1));
+
 /// Avanços de UMA leitura, em ordem. Sessões e marcas movem a "página atual":
 /// - página inicial de uma sessão além da registrada: o trecho do meio foi lido
 ///   antes dela, sem dia conhecido;
@@ -57,13 +61,18 @@ List<PageEvent> computeReadEvents(
   Iterable<SessionRow> sessions,
   Iterable<PageMarkRow> marks,
 ) {
+  // O que foi registrado em % vale a página correspondente, também se o número de
+  // páginas só foi informado depois.
+  int page(int stored, int? percent) => percent == null || b.pageCount == null ? stored : pageAt(percent, b.pageCount!);
+  // O comentário da despedida não é um avanço: a conclusão já conta as páginas.
+  bool farewell(PageMarkRow m) => read.status == 'done' && m.fromPage == m.toPage && m.at == read.finishedAt;
   // (fim, desempate, início, de, até, é sessão, sem data)
   final raw = <(DateTime, int, DateTime, int, int, bool, bool)>[
     for (final x in sessions)
-      if (x.readId == read.id && x.endPage > 0)
-        (x.startedAt.add(Duration(seconds: x.seconds)), x.id, x.startedAt, x.startPage, x.endPage, true, false),
+      if (x.readId == read.id && page(x.endPage, x.percent) > 0)
+        (x.startedAt.add(Duration(seconds: x.seconds)), x.id, x.startedAt, x.startPage, page(x.endPage, x.percent), true, false),
     for (final m in marks)
-      if (m.readId == read.id) (m.at, m.id, m.at, m.fromPage, m.toPage, false, m.undated),
+      if (m.readId == read.id && !farewell(m)) (m.at, m.id, m.at, m.fromPage, page(m.toPage, m.percent), false, m.undated),
   ]..sort((a, c) {
       final t = a.$1.compareTo(c.$1);
       return t != 0 ? t : a.$2.compareTo(c.$2);

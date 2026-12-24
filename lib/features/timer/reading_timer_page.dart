@@ -153,7 +153,9 @@ class _ReadingTimerPageState extends State<ReadingTimerPage> {
                                 style: context.display(const TextStyle(
                                     color: Colors.white, fontSize: 21, height: 1.2, fontWeight: FontWeight.w600))),
                             const SizedBox(height: 4),
-                            Text(from == 0 ? 'Do começo' : 'Da página $from', style: const TextStyle(color: Colors.white70)),
+                            Text(
+                                switch (s.percentOf(b)) { final x? when x > 0 => 'De $x%', _ => from == 0 ? 'Do começo' : 'Da página $from' },
+                                style: const TextStyle(color: Colors.white70)),
                           ]),
                           Column(children: [
                             FittedBox(

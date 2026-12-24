@@ -1,0 +1,267 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/cloth.dart';
+import '../../core/prefs.dart';
+import '../../core/text.dart';
+import '../../core/theme.dart';
+import '../../core/undo.dart';
+import '../../core/when.dart';
+import '../../core/widgets.dart';
+import '../../data/app_database.dart';
+import '../../data/library_store.dart';
+import '../../domain/book_history.dart';
+import 'book_sections.dart';
+import 'comment_box.dart';
+import 'history_text.dart';
+import 'session_sheet.dart';
+
+/// Na ficha: os últimos registros do diário; o diário inteiro abre numa página.
+class DiarySection extends StatelessWidget {
+  final BookRow book;
+  const DiarySection({super.key, required this.book});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<LibraryStore>().snap;
+    final p = context.pal;
+    final entries = bookHistory(s, book.id);
+    final secs = s.sessionsOf(book.id).fold<int>(0, (a, x) => a + x.seconds);
+    // Não esconde só um ou dois registros atrás de um botão.
+    final shown = entries.length > 6 ? entries.take(4).toList() : entries;
+    final written = entries.where((e) => e.comment != null).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      BookHeading('Diário de leitura', action: 'Registrar sessão', onAction: () => addManualSession(context, book.id)),
+      SoftCard(
+        padding: const EdgeInsets.fromLTRB(12, 14, 4, 4),
+        child: entries.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 12, 12),
+                child: Text('Nada por enquanto. Cada vez que você registrar até onde leu, a data, o progresso e o seu comentário ficam guardados aqui.',
+                    style: TextStyle(color: p.muted, height: 1.35)),
+              )
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (secs >= 60)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 12, 12),
+                    child: Text('${Fmt.duration(secs)} de leitura cronometrada', style: TextStyle(color: p.muted)),
+                  ),
+                for (final (i, e) in shown.indexed) DiaryEntry(e, last: i == shown.length - 1, maxLines: 6),
+                if (shown.length < entries.length || written > 0)
+                  TextButton(
+                    onPressed: () => openDiary(context, book.id),
+                    child: Text('Abrir o diário (${plural(entries.length, 'registro', 'registros')}${written == 0 ? '' : ', ${plural(written, 'comentário', 'comentários')}'})'),
+                  ),
+              ]),
+      ),
+    ]);
+  }
+}
+
+Future<void> openDiary(BuildContext context, int bookId) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DiaryPage(bookId: bookId)));
+
+/// A história da leitura de um livro, do primeiro dia ao último.
+class DiaryPage extends StatefulWidget {
+  final int bookId;
+  const DiaryPage({super.key, required this.bookId});
+  @override
+  State<DiaryPage> createState() => _DiaryPageState();
+}
+
+class _DiaryPageState extends State<DiaryPage> {
+  bool _written = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<LibraryStore>().snap;
+    final p = context.pal;
+    final b = s.book(widget.bookId);
+    final all = b == null ? const <HistoryEntry>[] : [for (final d in bookDiary(s, b.id)) ...d.entries];
+    final written = all.where((e) => e.comment != null).length;
+    final only = _written && written > 0;
+    final days = b == null ? const <({DateTime? day, List<HistoryEntry> entries})>[] : bookDiary(s, b.id, onlyComments: only);
+    return Scaffold(
+      appBar: ClothBar(title: const Text('Diário de leitura')),
+      body: b == null || all.isEmpty
+          ? const EmptyState(icon: Icons.auto_stories_outlined, text: 'Nenhum registro de leitura neste livro.')
+          : ListView.builder(
+              padding: EdgeInsets.fromLTRB(16, 16, 12, bottomGap(context)),
+              itemCount: days.length + 1,
+              itemBuilder: (context, i) {
+                if (i == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        CoverImage(b, width: 52, radius: 5),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(b.title,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.display(TextStyle(fontSize: 20, height: 1.2, fontWeight: FontWeight.w600, color: p.text))),
+                            if (s.authorsOf(b).isNotEmpty) Text(s.authorsOf(b).join(', '), style: TextStyle(color: p.muted)),
+                          ]),
+                        ),
+                      ]),
+                      if (written > 0 && written < all.length)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 14),
+                          child: Wrap(spacing: 8, children: [
+                            ChoiceChip(label: CountLabel('Tudo', all.length), showCheckmark: false, selected: !only, onSelected: (_) => setState(() => _written = false)),
+                            ChoiceChip(label: CountLabel('Comentários', written), showCheckmark: false, selected: only, onSelected: (_) => setState(() => _written = true)),
+                          ]),
+                        ),
+                    ]),
+                  );
+                }
+                final d = days[i - 1];
+                return Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        d.day == null ? 'Sem o dia' : fullDate(d.day!),
+                        style: context.display(TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: p.text)),
+                      ),
+                    ),
+                    for (final (k, e) in d.entries.indexed) DiaryEntry(e, last: k == d.entries.length - 1, dated: false),
+                  ]),
+                );
+              },
+            ),
+    );
+  }
+}
+
+/// O comentário, com um fio ao lado: a voz de quem leu, separada do registro.
+class DiaryComment extends StatelessWidget {
+  final String text;
+  final int? maxLines;
+  const DiaryComment(this.text, {super.key, this.maxLines});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Container(
+      margin: const EdgeInsets.only(top: 7),
+      padding: const EdgeInsets.only(left: 11),
+      decoration: BoxDecoration(border: Border(left: BorderSide(color: p.mark, width: 2))),
+      child: Text(text,
+          maxLines: maxLines,
+          overflow: maxLines == null ? null : TextOverflow.ellipsis,
+          style: context.display(TextStyle(fontSize: 16, height: 1.42, color: p.text))),
+    );
+  }
+}
+
+/// Um registro do diário: o que aconteceu, quando e o que se escreveu.
+class DiaryEntry extends StatelessWidget {
+  final HistoryEntry entry;
+
+  /// O último da coluna: o fio termina aqui.
+  final bool last;
+
+  /// Com a data; na página do diário ela já está no título do dia.
+  final bool dated;
+  final int? maxLines;
+  const DiaryEntry(this.entry, {super.key, required this.last, this.dated = true, this.maxLines});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.read<LibraryStore>();
+    final p = context.pal;
+    final fmt = Fmt.of(store);
+    final messenger = ScaffoldMessenger.of(context);
+    final e = entry;
+    final (:icon, :text, :detail) = historyText(e);
+    Future<Undo> Function()? remove;
+    Future<Undo> Function(String)? write;
+    var said = 'Registro apagado.';
+    VoidCallback? edit;
+    switch (e) {
+      case ReadStarted(:final read) || ReadEnded(:final read):
+        edit = () => editReadDates(context, read);
+        remove = () => store.deleteRead(read);
+        said = hasComments(store.snap, read) ? 'Leitura apagada. Os comentários ficam no diário.' : 'Leitura apagada.';
+      case SessionDone(:final session):
+        remove = () => store.deleteSession(session);
+        write = (c) => store.setSessionComment(session, c);
+      case PageMarked(:final mark):
+        remove = () => store.deleteMark(mark);
+        write = (c) => store.setMarkComment(mark, c);
+      case LentOut() || LoanBack():
+    }
+    final strong = e is ReadEnded || e is ReadStarted;
+    final when = [
+      if (dated)
+        if (e.at == null) 'Sem data' else if (e case ReadEnded(:final read) when read.yearOnly) 'Em ${e.at!.year}' else '${fmt.date(e.at!)}${e is SessionDone ? ', às ${fmt.time(e.at!)}' : ''}',
+      if (!dated)
+        if (e case ReadEnded(:final read) when read.yearOnly) 'Em ${e.at!.year}' else if (e is SessionDone) 'Às ${fmt.time(e.at!)}',
+      ?detail,
+    ].join('. ');
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          width: 34,
+          child: Stack(alignment: Alignment.topCenter, children: [
+            if (!last) Positioned(top: 20, bottom: -6, child: Container(width: 1.5, color: p.muted.withValues(alpha: .35))),
+            Container(
+              width: 26,
+              height: 26,
+              margin: const EdgeInsets.only(top: 2),
+              decoration: BoxDecoration(color: strong ? p.mark : p.sunken, shape: BoxShape.circle),
+              child: Icon(icon, size: 15, color: strong ? (p.dark ? p.card : Colors.white) : p.muted),
+            ),
+          ]),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 14, top: 3),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(text, style: TextStyle(color: p.text, fontWeight: strong ? FontWeight.w700 : FontWeight.w500)),
+              if (when.isNotEmpty) Text(when, style: TextStyle(color: p.muted, fontSize: 13)),
+              if (e.comment case final c?) DiaryComment(c, maxLines: maxLines),
+            ]),
+          ),
+        ),
+        if (remove != null || edit != null)
+          SizedBox(
+            width: 40,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: PopupMenuButton<String>(
+                tooltip: 'Opções do registro',
+                icon: Icon(Icons.more_horiz, size: 20, color: p.muted),
+                padding: EdgeInsets.zero,
+                onSelected: (v) async {
+                  if (v == 'edit') return edit!();
+                  if (v == 'write') {
+                    final c = await askComment(context, initial: e.comment);
+                    if (c == null || c == (e.comment ?? '')) return;
+                    return undoSnack(messenger, c.isEmpty ? 'Comentário tirado.' : 'Comentário guardado.', await write!(c));
+                  }
+                  undoSnack(messenger, said, await remove!());
+                },
+                itemBuilder: (_) => [
+                  if (write != null) PopupMenuItem(value: 'write', child: Text(e.comment == null ? 'Adicionar comentário' : 'Editar comentário')),
+                  if (edit != null) const PopupMenuItem(value: 'edit', child: Text('Mudar as datas')),
+                  if (remove != null)
+                    PopupMenuItem(
+                        value: 'delete',
+                        child: Text(e is ReadStarted || e is ReadEnded
+                            ? 'Apagar esta leitura'
+                            : e.comment == null
+                            ? 'Apagar'
+                            : 'Apagar registro e comentário')),
+                ],
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}

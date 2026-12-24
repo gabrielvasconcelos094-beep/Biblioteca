@@ -9,7 +9,11 @@ import 'loan_sheet.dart' show loanDays;
       ReadStarted(:final number) => (icon: Icons.play_arrow, text: number == 1 ? 'Começou a ler' : 'Começou a $numberª leitura', detail: null),
       ReadEnded(:final read, :final days) => (
           icon: read.status == 'done' ? Icons.check : Icons.flag_outlined,
-          text: read.status == 'done' ? 'Terminou o livro' : 'Desistiu na página ${read.currentPage}',
+          text: read.status == 'done'
+              ? 'Terminou o livro'
+              : e.percent != null
+              ? 'Desistiu em ${e.percent}%'
+              : 'Desistiu na página ${read.currentPage}',
           detail: switch (days) {
             0 => null,
             1 => 'Em um dia',
@@ -19,19 +23,29 @@ import 'loan_sheet.dart' show loanDays;
       SessionDone(:final session) => () {
           final n = session.endPage - session.startPage;
           final time = Fmt.duration(session.seconds);
+          if (session.percent case final p?) return (icon: Icons.timer_outlined, text: 'Leu até $p%', detail: time);
           if (n <= 0) return (icon: Icons.timer_outlined, text: 'Leu por $time', detail: null);
           final v = session.seconds >= 60 ? (n * 3600 / session.seconds).round() : null;
           return (
             icon: Icons.timer_outlined,
-            text: 'Leu da página ${session.startPage} à ${session.endPage}',
+            text: session.startPage <= 0 ? 'Leu até a página ${session.endPage}' : 'Leu da página ${session.startPage} à ${session.endPage}',
             detail: v == null ? time : '$time, $v pág/h',
           );
         }(),
       PageMarked(:final mark) => () {
           final n = mark.toPage - mark.fromPage;
+          if (mark.readId == null) {
+            return (
+              icon: Icons.chat_bubble_outline,
+              text: mark.percent != null ? 'Em ${mark.percent}%' : 'Na página ${mark.toPage}',
+              detail: 'De uma leitura apagada',
+            );
+          }
+          if (mark.percent case final p?) return (icon: Icons.bookmark_outline, text: 'Chegou a $p%', detail: mark.undated ? 'Lido aos poucos' : null);
+          if (n == 0) return (icon: Icons.chat_bubble_outline, text: 'Na página ${mark.toPage}', detail: null);
           return (
             icon: Icons.bookmark_outline,
-            text: 'Marcou a página ${mark.toPage}',
+            text: n < 0 ? 'Voltou à página ${mark.toPage}' : 'Chegou à página ${mark.toPage}',
             detail: n < 0 ? 'Voltou ${-n} páginas' : '$n ${n == 1 ? 'página' : 'páginas'}${mark.undated ? ' lidas aos poucos' : ''}',
           );
         }(),

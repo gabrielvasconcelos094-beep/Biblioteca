@@ -47,7 +47,7 @@ INSERT INTO app_settings VALUES ('goal_books_2027','30');
     return file;
   }
 
-  test('migração v4→v5: o banco da 1.8.0, com os campos novos vazios', () async {
+  test('migração v4→hoje: o banco da 1.8.0, com os campos novos vazios', () async {
     final dir = Directory.systemTemp.createTempSync('bib_mig5');
     addTearDown(() => dir.deleteSync(recursive: true));
     final file = v3File(dir);
@@ -57,7 +57,9 @@ INSERT INTO app_settings VALUES ('goal_books_2027','30');
     await up.close();
     raw.sqlite3.open(file.path)
       ..execute('ALTER TABLE books DROP COLUMN origin_country; ALTER TABLE books DROP COLUMN original_year;'
-          'ALTER TABLE reads DROP COLUMN year_only; PRAGMA user_version = 4;')
+          'ALTER TABLE reads DROP COLUMN year_only;'
+          'ALTER TABLE reading_sessions DROP COLUMN percent; ALTER TABLE reading_sessions DROP COLUMN comment;'
+          'ALTER TABLE page_marks DROP COLUMN percent; ALTER TABLE page_marks DROP COLUMN comment; PRAGMA user_version = 4;')
       ..dispose();
     final db = AppDatabase(NativeDatabase(file));
     addTearDown(db.close);
@@ -67,8 +69,42 @@ INSERT INTO app_settings VALUES ('goal_books_2027','30');
     await expectCurrentSchema(db);
   });
 
+  test('migração v5→v6: marcas e sessões da 1.11 viram o diário, sem perder nada', () async {
+    final dir = Directory.systemTemp.createTempSync('bib_mig6');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = v3File(dir);
+    final up = AppDatabase(NativeDatabase(file));
+    await up.select(up.books).get();
+    await up.close();
+    // O que a 1.11.1 deixa no aparelho: sem os campos do diário, e a leitura de
+    // cada marca obrigatória.
+    raw.sqlite3.open(file.path)
+      ..execute('''
+ALTER TABLE reading_sessions DROP COLUMN percent; ALTER TABLE reading_sessions DROP COLUMN comment;
+DROP TABLE page_marks;
+CREATE TABLE page_marks (id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, read_id INTEGER NOT NULL REFERENCES reads (id) ON DELETE CASCADE,
+  book_id INTEGER NOT NULL REFERENCES books (id) ON DELETE CASCADE, "at" INTEGER NOT NULL, from_page INTEGER NOT NULL, to_page INTEGER NOT NULL,
+  undated INTEGER NOT NULL DEFAULT 0 CHECK (undated IN (0, 1)));
+INSERT INTO page_marks (id,read_id,book_id,"at",from_page,to_page,undated) VALUES (7,1,1,1700100000,30,60,0),(9,1,1,1700200000,60,90,1);
+PRAGMA user_version = 5;''')
+      ..dispose();
+    final db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    final marks = await db.select(db.pageMarks).get();
+    expect([for (final m in marks) (m.id, m.readId, m.fromPage, m.toPage, m.undated, m.percent, m.comment)], [
+      (7, 1, 30, 60, false, null, null),
+      (9, 1, 60, 90, true, null, null),
+    ]);
+    expect((await db.select(db.readingSessions).get()).single.endPage, 30);
+    expect((await db.select(db.books).get()).single.title, 'Matilda');
+    await expectCurrentSchema(db);
+    // Apagada a leitura, a marca fica (é o diário que decide o que guardar).
+    await (db.delete(db.reads)..where((r) => r.id.equals(1))).go();
+    expect([for (final m in await db.select(db.pageMarks).get()) m.readId], [null, null]);
+  });
+
   for (final v in [3, 2]) {
-    test('migração v$v→v5 mantém tudo e chega ao esquema atual', () async {
+    test('migração v$v→hoje mantém tudo e chega ao esquema atual', () async {
       final dir = Directory.systemTemp.createTempSync('bib_mig4');
       addTearDown(() => dir.deleteSync(recursive: true));
       final db = AppDatabase(NativeDatabase(v3File(dir, asV2: v == 2)));
@@ -89,7 +125,7 @@ INSERT INTO app_settings VALUES ('goal_books_2027','30');
     });
   }
 
-  test('migração v1→v5 preserva os livros e cria as tabelas novas', () async {
+  test('migração v1→hoje preserva os livros e cria as tabelas novas', () async {
     final dir = Directory.systemTemp.createTempSync('bib_mig');
     final file = File('${dir.path}/v1.sqlite');
     final v1 = raw.sqlite3.open(file.path);

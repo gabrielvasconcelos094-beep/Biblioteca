@@ -7,15 +7,16 @@ import 'package:biblioteca/core/world_map.dart';
 import 'package:biblioteca/data/book_repository.dart';
 import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/domain/origins.dart';
+import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/domain/stats.dart';
 import 'package:biblioteca/features/books/book_list_page.dart';
 import 'package:biblioteca/features/stats/charts.dart' show BarRow;
-import 'package:biblioteca/features/stats/fill_origins_page.dart';
 import 'package:biblioteca/features/stats/stats_origins.dart';
 import 'package:biblioteca/features/stats/stats_page.dart';
 import 'package:biblioteca/services/csv_service.dart';
 import 'package:biblioteca/services/import/list_reader.dart';
-import 'package:flutter/material.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart' hide Table;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/screens.dart';
@@ -130,7 +131,6 @@ void main() {
     await s.show(t, const StatsPage(start: StatsSection.origins));
     await t.tap(find.text('Preencher os livros'));
     await s.settle(t, 6);
-    expect(find.byType(FillOriginsPage), findsOneWidget);
     await t.tap(find.text('País de origem'));
     await s.settle(t, 5);
     await t.enterText(find.widgetWithText(TextField, 'Procurar país'), 'portug');
@@ -139,12 +139,135 @@ void main() {
     await s.settle(t, 4);
     await t.enterText(find.widgetWithText(TextField, 'Escrito em'), '1572');
     // Sai antes do tempo de guardar: não pode perder o que foi digitado.
-    Navigator.of(t.element(find.byType(FillOriginsPage))).pop();
+    await t.tap(find.text('Acervo'));
     await t.pump(const Duration(milliseconds: 400));
     await s.settle(t, 10);
+    await t.tap(find.text('Origens'));
+    await s.settle(t, 4);
     final b = s.store.snap.books.single;
     expect((b.originCountry, b.originalYear), ('PT', 1572));
     expect(find.byType(BookTimeline), findsOneWidget);
+    await s.close(t);
+  });
+
+  // Três de Machado, um deles completo e o único lido no ano: a relação não pode
+  // depender do período escolhido em cima (era por isso que ela sumia).
+  Future<(Screens, Map<String, int>)> machado(WidgetTester t) async {
+    final s = await Screens.open(t, sample: false);
+    final ids = <String, int>{};
+    await t.runAsync(() async {
+      Future<void> add(String title, String author, {String? from, int? year}) async => ids[title] = await BookRepository(s.db).insert(BookDraft(
+          isbn13: null, title: title, authors: [author], originCountry: from, originalYear: year, status: MetadataStatus.manual));
+      await add('Dom Casmurro', 'Machado de Assis', from: 'BR', year: 1899);
+      await add('Quincas Borba', 'Machado de Assis');
+      await add('Esaú e Jacó', 'Machado de Assis');
+      await add('Helena', 'Machado de Assis', from: 'BR');
+      await add('Le Rouge et le Noir', 'Stendhal', year: 1830);
+      await add('Memorial de Aires', 'Machado de Assis');
+      await s.store.setStatus(ids['Memorial de Aires']!, BookStatus.wishlist);
+      await s.store.addPastRead(ids['Dom Casmurro']!, finishedAt: DateTime.now());
+      await s.store.reload();
+    });
+    await s.show(t, const StatsPage(start: StatsSection.origins));
+    return (s, ids);
+  }
+
+  Finder row(String title) => find.ancestor(of: find.text(title), matching: find.byType(DecoratedBox)).first;
+  Finder inRow(String title, Finder f) => find.descendant(of: row(title), matching: f);
+
+  testWidgets('relação: todos os livros sem país OU sem ano, com o ano escolhido já completo', (t) async {
+    final (s, ids) = await machado(t);
+    expect(find.text('Completar 5 livros sem país ou ano'), findsOneWidget);
+    await t.tap(find.text('Completar 5 livros sem país ou ano'));
+    await s.settle(t, 6);
+    expect(find.text('0 de 5 completos'), findsOneWidget);
+    expect(find.text('Dom Casmurro'), findsNothing, reason: 'já tem os dois');
+    expect([for (final b in withoutOrigin(s.store.snap)) b.title], ['Esaú e Jacó', 'Helena', 'Quincas Borba', 'Le Rouge et le Noir', 'Memorial de Aires']);
+
+    // Um atrás do outro, sem sair dali: o país do autor num toque, o ano no campo.
+    Future<void> see(String title) async {
+      await t.ensureVisible(find.text(title));
+      await s.settle(t, 3);
+    }
+
+    await see('Esaú e Jacó');
+    await t.tap(inRow('Esaú e Jacó', find.text('Brasil, como outro livro de Machado de Assis')));
+    await s.settle(t, 3);
+    await t.enterText(inRow('Esaú e Jacó', find.byType(TextField)), '1904');
+    await see('Helena');
+    await t.enterText(inRow('Helena', find.byType(TextField)), '1876');
+    await see('Le Rouge et le Noir');
+    expect(inRow('Le Rouge et le Noir', find.byType(ActionChip)), findsNothing, reason: 'autor sem país conhecido');
+    await t.tap(inRow('Le Rouge et le Noir', find.text('País de origem')));
+    await s.settle(t, 5);
+    await t.enterText(find.widgetWithText(TextField, 'Procurar país'), 'franc');
+    await s.settle(t, 2);
+    await t.tap(find.text('França'));
+    await s.settle(t, 5);
+    await t.pump(const Duration(seconds: 1));
+    await s.settle(t, 5);
+    (String?, int?) of(String title) => switch (s.store.snap.book(ids[title]!)!) { final b => (b.originCountry, b.originalYear) };
+    expect([for (final x in ['Esaú e Jacó', 'Helena', 'Le Rouge et le Noir']) of(x)], [('BR', 1904), ('BR', 1876), ('FR', 1830)]);
+    expect(of('Quincas Borba'), (null, null), reason: 'só o que foi preenchido');
+    expect(of('Dom Casmurro'), ('BR', 1899));
+    // Continuam na lista até a próxima visita: nada sai de baixo do dedo.
+    expect(find.text('3 de 5 completos', skipOffstage: false), findsOneWidget);
+    await t.tap(find.text('Acervo'));
+    await s.settle(t, 3);
+    await t.tap(find.text('Origens'));
+    await s.settle(t, 3);
+    expect(find.text('Completar 2 livros sem país ou ano'), findsOneWidget);
+    await s.close(t);
+  });
+
+  testWidgets('país do autor em todos os livros dele de uma vez, e desfazer guarda o ano digitado', (t) async {
+    final (s, ids) = await machado(t);
+    await t.tap(find.text('Completar 5 livros sem país ou ano'));
+    await s.settle(t, 6);
+    await t.tap(find.text('Usar o país já informado do autor em 3 livros'));
+    await s.settle(t, 8);
+    final machados = ['Quincas Borba', 'Esaú e Jacó', 'Memorial de Aires'];
+    expect({for (final x in machados) s.store.snap.book(ids[x]!)!.originCountry}, {'BR'});
+    expect(s.store.snap.book(ids['Le Rouge et le Noir']!)!.originCountry, isNull);
+    await t.ensureVisible(find.text('Esaú e Jacó'));
+    await s.settle(t, 2);
+    await t.enterText(inRow('Esaú e Jacó', find.byType(TextField)), '1904');
+    await t.tap(find.text('Desfazer'));
+    await s.settle(t, 8);
+    expect({for (final x in machados) s.store.snap.book(ids[x]!)!.originCountry}, {null});
+    expect(s.store.snap.book(ids['Esaú e Jacó']!)!.originalYear, 1904);
+    await s.close(t);
+  });
+
+  test('autor com livros de dois países: ninguém decide pela pessoa', () {
+    expect(sureCountry({'A': {'BR'}}, ['A']), 'BR');
+    expect(sureCountry({'A': {'BR', 'PT'}}, ['A']), isNull);
+    expect(sureCountry({'B': {'FR'}}, ['A', 'B']), 'FR');
+    expect(sureCountry({}, ['A']), isNull);
+  });
+
+  testWidgets('as contas de cima crescem sem tirar o campo de baixo do dedo', (t) async {
+    final s = await Screens.open(t);
+    await t.runAsync(() async {
+      for (final b in s.store.snap.books) {
+        if (s.store.snap.readsOf(b.id).isNotEmpty) await s.store.updateBook(b.id, const BooksCompanion(originCountry: Value(null), originalYear: Value(null)));
+      }
+      await s.store.reload();
+    });
+    await s.show(t, const StatsPage(start: StatsSection.origins));
+    await t.tap(find.text('Preencher os livros'));
+    await s.settle(t, 6);
+    final title = withoutOrigin(s.store.snap).first.title;
+    final field = inRow(title, find.byType(TextField));
+    await t.tap(field);
+    await s.settle(t, 2);
+    final before = t.getTopLeft(field);
+    // O primeiro ano faz nascer a linha do tempo inteira ali em cima.
+    await t.enterText(field, '1899');
+    await t.pump(const Duration(seconds: 1));
+    await s.settle(t, 6);
+    expect(find.byType(BookTimeline, skipOffstage: false), findsOneWidget);
+    expect((t.getTopLeft(field) - before).distance, lessThan(1));
     await s.close(t);
   });
 

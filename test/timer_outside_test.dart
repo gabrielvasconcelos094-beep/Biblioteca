@@ -146,10 +146,10 @@ void main() {
     await s.show(t, ChangeNotifierProvider<LaunchActions>.value(value: launch, child: const MainShell()));
     launch.open('finish');
     await s.settle(t, 6);
-    expect(find.text('Em que página você parou?'), findsOneWidget);
+    expect(find.text('Até onde você leu?'), findsOneWidget);
     launch.open('finish');
     await s.settle(t, 6);
-    expect(find.text('Em que página você parou?'), findsOneWidget);
+    expect(find.text('Até onde você leu?'), findsOneWidget);
     expect(s.store.timer, isNotNull);
     await t.binding.handlePopRoute();
     await s.settle(t, 8);

@@ -144,11 +144,11 @@ void main() {
     storage = false;
     final s = await Screens.open(t);
     await s.show(t, const ExportPage());
-    await tapAndWait(t, s, await button(t, 'Trechos e anotações', 'Guardar em Downloads'));
+    await tapAndWait(t, s, await button(t, 'Anotações e diário', 'Guardar em Downloads'));
     expect(copied, isEmpty);
     expect(find.textContaining('Toque em Enviar'), findsOneWidget);
     await t.pump(const Duration(seconds: 8));
-    await tapAndWait(t, s, await button(t, 'Trechos e anotações', 'Enviar'));
+    await tapAndWait(t, s, await button(t, 'Anotações e diário', 'Enviar'));
     expect(shared.single, matches(RegExp(r'/biblio-notas-\d{4}-\d\d-\d\d\.txt$')));
     await s.close(t);
   });

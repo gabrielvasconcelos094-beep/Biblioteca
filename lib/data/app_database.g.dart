@@ -2803,6 +2803,28 @@ class $ReadingSessionsTable extends ReadingSessions
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _percentMeta = const VerificationMeta(
+    'percent',
+  );
+  @override
+  late final GeneratedColumn<int> percent = GeneratedColumn<int>(
+    'percent',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _commentMeta = const VerificationMeta(
+    'comment',
+  );
+  @override
+  late final GeneratedColumn<String> comment = GeneratedColumn<String>(
+    'comment',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2812,6 +2834,8 @@ class $ReadingSessionsTable extends ReadingSessions
     seconds,
     startPage,
     endPage,
+    percent,
+    comment,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2872,6 +2896,18 @@ class $ReadingSessionsTable extends ReadingSessions
         endPage.isAcceptableOrUnknown(data['end_page']!, _endPageMeta),
       );
     }
+    if (data.containsKey('percent')) {
+      context.handle(
+        _percentMeta,
+        percent.isAcceptableOrUnknown(data['percent']!, _percentMeta),
+      );
+    }
+    if (data.containsKey('comment')) {
+      context.handle(
+        _commentMeta,
+        comment.isAcceptableOrUnknown(data['comment']!, _commentMeta),
+      );
+    }
     return context;
   }
 
@@ -2909,6 +2945,14 @@ class $ReadingSessionsTable extends ReadingSessions
         DriftSqlType.int,
         data['${effectivePrefix}end_page'],
       )!,
+      percent: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}percent'],
+      ),
+      comment: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}comment'],
+      ),
     );
   }
 
@@ -2926,6 +2970,12 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
   final int seconds;
   final int startPage;
   final int endPage;
+
+  /// v6: até onde leu, em %, se foi assim que a pessoa registrou (Kindle).
+  final int? percent;
+
+  /// v6: o que a pessoa escreveu no diário ao guardar a sessão.
+  final String? comment;
   const SessionRow({
     required this.id,
     required this.readId,
@@ -2934,6 +2984,8 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
     required this.seconds,
     required this.startPage,
     required this.endPage,
+    this.percent,
+    this.comment,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2945,6 +2997,12 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
     map['seconds'] = Variable<int>(seconds);
     map['start_page'] = Variable<int>(startPage);
     map['end_page'] = Variable<int>(endPage);
+    if (!nullToAbsent || percent != null) {
+      map['percent'] = Variable<int>(percent);
+    }
+    if (!nullToAbsent || comment != null) {
+      map['comment'] = Variable<String>(comment);
+    }
     return map;
   }
 
@@ -2957,6 +3015,12 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
       seconds: Value(seconds),
       startPage: Value(startPage),
       endPage: Value(endPage),
+      percent: percent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(percent),
+      comment: comment == null && nullToAbsent
+          ? const Value.absent()
+          : Value(comment),
     );
   }
 
@@ -2973,6 +3037,8 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
       seconds: serializer.fromJson<int>(json['seconds']),
       startPage: serializer.fromJson<int>(json['startPage']),
       endPage: serializer.fromJson<int>(json['endPage']),
+      percent: serializer.fromJson<int?>(json['percent']),
+      comment: serializer.fromJson<String?>(json['comment']),
     );
   }
   @override
@@ -2986,6 +3052,8 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
       'seconds': serializer.toJson<int>(seconds),
       'startPage': serializer.toJson<int>(startPage),
       'endPage': serializer.toJson<int>(endPage),
+      'percent': serializer.toJson<int?>(percent),
+      'comment': serializer.toJson<String?>(comment),
     };
   }
 
@@ -2997,6 +3065,8 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
     int? seconds,
     int? startPage,
     int? endPage,
+    Value<int?> percent = const Value.absent(),
+    Value<String?> comment = const Value.absent(),
   }) => SessionRow(
     id: id ?? this.id,
     readId: readId ?? this.readId,
@@ -3005,6 +3075,8 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
     seconds: seconds ?? this.seconds,
     startPage: startPage ?? this.startPage,
     endPage: endPage ?? this.endPage,
+    percent: percent.present ? percent.value : this.percent,
+    comment: comment.present ? comment.value : this.comment,
   );
   SessionRow copyWithCompanion(ReadingSessionsCompanion data) {
     return SessionRow(
@@ -3015,6 +3087,8 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
       seconds: data.seconds.present ? data.seconds.value : this.seconds,
       startPage: data.startPage.present ? data.startPage.value : this.startPage,
       endPage: data.endPage.present ? data.endPage.value : this.endPage,
+      percent: data.percent.present ? data.percent.value : this.percent,
+      comment: data.comment.present ? data.comment.value : this.comment,
     );
   }
 
@@ -3027,14 +3101,25 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
           ..write('startedAt: $startedAt, ')
           ..write('seconds: $seconds, ')
           ..write('startPage: $startPage, ')
-          ..write('endPage: $endPage')
+          ..write('endPage: $endPage, ')
+          ..write('percent: $percent, ')
+          ..write('comment: $comment')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, readId, bookId, startedAt, seconds, startPage, endPage);
+  int get hashCode => Object.hash(
+    id,
+    readId,
+    bookId,
+    startedAt,
+    seconds,
+    startPage,
+    endPage,
+    percent,
+    comment,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3045,7 +3130,9 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
           other.startedAt == this.startedAt &&
           other.seconds == this.seconds &&
           other.startPage == this.startPage &&
-          other.endPage == this.endPage);
+          other.endPage == this.endPage &&
+          other.percent == this.percent &&
+          other.comment == this.comment);
 }
 
 class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
@@ -3056,6 +3143,8 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
   final Value<int> seconds;
   final Value<int> startPage;
   final Value<int> endPage;
+  final Value<int?> percent;
+  final Value<String?> comment;
   const ReadingSessionsCompanion({
     this.id = const Value.absent(),
     this.readId = const Value.absent(),
@@ -3064,6 +3153,8 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
     this.seconds = const Value.absent(),
     this.startPage = const Value.absent(),
     this.endPage = const Value.absent(),
+    this.percent = const Value.absent(),
+    this.comment = const Value.absent(),
   });
   ReadingSessionsCompanion.insert({
     this.id = const Value.absent(),
@@ -3073,6 +3164,8 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
     required int seconds,
     this.startPage = const Value.absent(),
     this.endPage = const Value.absent(),
+    this.percent = const Value.absent(),
+    this.comment = const Value.absent(),
   }) : readId = Value(readId),
        bookId = Value(bookId),
        startedAt = Value(startedAt),
@@ -3085,6 +3178,8 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
     Expression<int>? seconds,
     Expression<int>? startPage,
     Expression<int>? endPage,
+    Expression<int>? percent,
+    Expression<String>? comment,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3094,6 +3189,8 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
       if (seconds != null) 'seconds': seconds,
       if (startPage != null) 'start_page': startPage,
       if (endPage != null) 'end_page': endPage,
+      if (percent != null) 'percent': percent,
+      if (comment != null) 'comment': comment,
     });
   }
 
@@ -3105,6 +3202,8 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
     Value<int>? seconds,
     Value<int>? startPage,
     Value<int>? endPage,
+    Value<int?>? percent,
+    Value<String?>? comment,
   }) {
     return ReadingSessionsCompanion(
       id: id ?? this.id,
@@ -3114,6 +3213,8 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
       seconds: seconds ?? this.seconds,
       startPage: startPage ?? this.startPage,
       endPage: endPage ?? this.endPage,
+      percent: percent ?? this.percent,
+      comment: comment ?? this.comment,
     );
   }
 
@@ -3141,6 +3242,12 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
     if (endPage.present) {
       map['end_page'] = Variable<int>(endPage.value);
     }
+    if (percent.present) {
+      map['percent'] = Variable<int>(percent.value);
+    }
+    if (comment.present) {
+      map['comment'] = Variable<String>(comment.value);
+    }
     return map;
   }
 
@@ -3153,7 +3260,9 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
           ..write('startedAt: $startedAt, ')
           ..write('seconds: $seconds, ')
           ..write('startPage: $startPage, ')
-          ..write('endPage: $endPage')
+          ..write('endPage: $endPage, ')
+          ..write('percent: $percent, ')
+          ..write('comment: $comment')
           ..write(')'))
         .toString();
   }
@@ -3183,11 +3292,11 @@ class $PageMarksTable extends PageMarks
   late final GeneratedColumn<int> readId = GeneratedColumn<int>(
     'read_id',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.int,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES reads (id) ON DELETE CASCADE',
+      'REFERENCES reads (id) ON DELETE SET NULL',
     ),
   );
   static const VerificationMeta _bookIdMeta = const VerificationMeta('bookId');
@@ -3246,6 +3355,28 @@ class $PageMarksTable extends PageMarks
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _percentMeta = const VerificationMeta(
+    'percent',
+  );
+  @override
+  late final GeneratedColumn<int> percent = GeneratedColumn<int>(
+    'percent',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _commentMeta = const VerificationMeta(
+    'comment',
+  );
+  @override
+  late final GeneratedColumn<String> comment = GeneratedColumn<String>(
+    'comment',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3255,6 +3386,8 @@ class $PageMarksTable extends PageMarks
     fromPage,
     toPage,
     undated,
+    percent,
+    comment,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3276,8 +3409,6 @@ class $PageMarksTable extends PageMarks
         _readIdMeta,
         readId.isAcceptableOrUnknown(data['read_id']!, _readIdMeta),
       );
-    } else if (isInserting) {
-      context.missing(_readIdMeta);
     }
     if (data.containsKey('book_id')) {
       context.handle(
@@ -3314,6 +3445,18 @@ class $PageMarksTable extends PageMarks
         undated.isAcceptableOrUnknown(data['undated']!, _undatedMeta),
       );
     }
+    if (data.containsKey('percent')) {
+      context.handle(
+        _percentMeta,
+        percent.isAcceptableOrUnknown(data['percent']!, _percentMeta),
+      );
+    }
+    if (data.containsKey('comment')) {
+      context.handle(
+        _commentMeta,
+        comment.isAcceptableOrUnknown(data['comment']!, _commentMeta),
+      );
+    }
     return context;
   }
 
@@ -3330,7 +3473,7 @@ class $PageMarksTable extends PageMarks
       readId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}read_id'],
-      )!,
+      ),
       bookId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}book_id'],
@@ -3351,6 +3494,14 @@ class $PageMarksTable extends PageMarks
         DriftSqlType.bool,
         data['${effectivePrefix}undated'],
       )!,
+      percent: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}percent'],
+      ),
+      comment: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}comment'],
+      ),
     );
   }
 
@@ -3362,7 +3513,10 @@ class $PageMarksTable extends PageMarks
 
 class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
   final int id;
-  final int readId;
+
+  /// v6: nulo = a leitura foi apagada, mas o comentário ficou no diário. Não
+  /// conta em nenhuma estatística.
+  final int? readId;
   final int bookId;
   final DateTime at;
   final int fromPage;
@@ -3371,37 +3525,62 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
   /// v4: o usuário disse que já tinha lido estas páginas antes (livro começado
   /// antes de entrar no app). Conta no progresso, não em "páginas de hoje".
   final bool undated;
+
+  /// v6: o progresso como a pessoa o registrou, em %. Nulo = em páginas. Cada
+  /// registro guarda o seu formato: nunca é convertido depois.
+  final int? percent;
+
+  /// v6: o que a pessoa escreveu no diário neste momento da leitura.
+  final String? comment;
   const PageMarkRow({
     required this.id,
-    required this.readId,
+    this.readId,
     required this.bookId,
     required this.at,
     required this.fromPage,
     required this.toPage,
     required this.undated,
+    this.percent,
+    this.comment,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
-    map['read_id'] = Variable<int>(readId);
+    if (!nullToAbsent || readId != null) {
+      map['read_id'] = Variable<int>(readId);
+    }
     map['book_id'] = Variable<int>(bookId);
     map['at'] = Variable<DateTime>(at);
     map['from_page'] = Variable<int>(fromPage);
     map['to_page'] = Variable<int>(toPage);
     map['undated'] = Variable<bool>(undated);
+    if (!nullToAbsent || percent != null) {
+      map['percent'] = Variable<int>(percent);
+    }
+    if (!nullToAbsent || comment != null) {
+      map['comment'] = Variable<String>(comment);
+    }
     return map;
   }
 
   PageMarksCompanion toCompanion(bool nullToAbsent) {
     return PageMarksCompanion(
       id: Value(id),
-      readId: Value(readId),
+      readId: readId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(readId),
       bookId: Value(bookId),
       at: Value(at),
       fromPage: Value(fromPage),
       toPage: Value(toPage),
       undated: Value(undated),
+      percent: percent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(percent),
+      comment: comment == null && nullToAbsent
+          ? const Value.absent()
+          : Value(comment),
     );
   }
 
@@ -3412,12 +3591,14 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return PageMarkRow(
       id: serializer.fromJson<int>(json['id']),
-      readId: serializer.fromJson<int>(json['readId']),
+      readId: serializer.fromJson<int?>(json['readId']),
       bookId: serializer.fromJson<int>(json['bookId']),
       at: serializer.fromJson<DateTime>(json['at']),
       fromPage: serializer.fromJson<int>(json['fromPage']),
       toPage: serializer.fromJson<int>(json['toPage']),
       undated: serializer.fromJson<bool>(json['undated']),
+      percent: serializer.fromJson<int?>(json['percent']),
+      comment: serializer.fromJson<String?>(json['comment']),
     );
   }
   @override
@@ -3425,31 +3606,37 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
-      'readId': serializer.toJson<int>(readId),
+      'readId': serializer.toJson<int?>(readId),
       'bookId': serializer.toJson<int>(bookId),
       'at': serializer.toJson<DateTime>(at),
       'fromPage': serializer.toJson<int>(fromPage),
       'toPage': serializer.toJson<int>(toPage),
       'undated': serializer.toJson<bool>(undated),
+      'percent': serializer.toJson<int?>(percent),
+      'comment': serializer.toJson<String?>(comment),
     };
   }
 
   PageMarkRow copyWith({
     int? id,
-    int? readId,
+    Value<int?> readId = const Value.absent(),
     int? bookId,
     DateTime? at,
     int? fromPage,
     int? toPage,
     bool? undated,
+    Value<int?> percent = const Value.absent(),
+    Value<String?> comment = const Value.absent(),
   }) => PageMarkRow(
     id: id ?? this.id,
-    readId: readId ?? this.readId,
+    readId: readId.present ? readId.value : this.readId,
     bookId: bookId ?? this.bookId,
     at: at ?? this.at,
     fromPage: fromPage ?? this.fromPage,
     toPage: toPage ?? this.toPage,
     undated: undated ?? this.undated,
+    percent: percent.present ? percent.value : this.percent,
+    comment: comment.present ? comment.value : this.comment,
   );
   PageMarkRow copyWithCompanion(PageMarksCompanion data) {
     return PageMarkRow(
@@ -3460,6 +3647,8 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
       fromPage: data.fromPage.present ? data.fromPage.value : this.fromPage,
       toPage: data.toPage.present ? data.toPage.value : this.toPage,
       undated: data.undated.present ? data.undated.value : this.undated,
+      percent: data.percent.present ? data.percent.value : this.percent,
+      comment: data.comment.present ? data.comment.value : this.comment,
     );
   }
 
@@ -3472,14 +3661,25 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
           ..write('at: $at, ')
           ..write('fromPage: $fromPage, ')
           ..write('toPage: $toPage, ')
-          ..write('undated: $undated')
+          ..write('undated: $undated, ')
+          ..write('percent: $percent, ')
+          ..write('comment: $comment')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, readId, bookId, at, fromPage, toPage, undated);
+  int get hashCode => Object.hash(
+    id,
+    readId,
+    bookId,
+    at,
+    fromPage,
+    toPage,
+    undated,
+    percent,
+    comment,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3490,17 +3690,21 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
           other.at == this.at &&
           other.fromPage == this.fromPage &&
           other.toPage == this.toPage &&
-          other.undated == this.undated);
+          other.undated == this.undated &&
+          other.percent == this.percent &&
+          other.comment == this.comment);
 }
 
 class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
   final Value<int> id;
-  final Value<int> readId;
+  final Value<int?> readId;
   final Value<int> bookId;
   final Value<DateTime> at;
   final Value<int> fromPage;
   final Value<int> toPage;
   final Value<bool> undated;
+  final Value<int?> percent;
+  final Value<String?> comment;
   const PageMarksCompanion({
     this.id = const Value.absent(),
     this.readId = const Value.absent(),
@@ -3509,17 +3713,20 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
     this.fromPage = const Value.absent(),
     this.toPage = const Value.absent(),
     this.undated = const Value.absent(),
+    this.percent = const Value.absent(),
+    this.comment = const Value.absent(),
   });
   PageMarksCompanion.insert({
     this.id = const Value.absent(),
-    required int readId,
+    this.readId = const Value.absent(),
     required int bookId,
     required DateTime at,
     required int fromPage,
     required int toPage,
     this.undated = const Value.absent(),
-  }) : readId = Value(readId),
-       bookId = Value(bookId),
+    this.percent = const Value.absent(),
+    this.comment = const Value.absent(),
+  }) : bookId = Value(bookId),
        at = Value(at),
        fromPage = Value(fromPage),
        toPage = Value(toPage);
@@ -3531,6 +3738,8 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
     Expression<int>? fromPage,
     Expression<int>? toPage,
     Expression<bool>? undated,
+    Expression<int>? percent,
+    Expression<String>? comment,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3540,17 +3749,21 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
       if (fromPage != null) 'from_page': fromPage,
       if (toPage != null) 'to_page': toPage,
       if (undated != null) 'undated': undated,
+      if (percent != null) 'percent': percent,
+      if (comment != null) 'comment': comment,
     });
   }
 
   PageMarksCompanion copyWith({
     Value<int>? id,
-    Value<int>? readId,
+    Value<int?>? readId,
     Value<int>? bookId,
     Value<DateTime>? at,
     Value<int>? fromPage,
     Value<int>? toPage,
     Value<bool>? undated,
+    Value<int?>? percent,
+    Value<String?>? comment,
   }) {
     return PageMarksCompanion(
       id: id ?? this.id,
@@ -3560,6 +3773,8 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
       fromPage: fromPage ?? this.fromPage,
       toPage: toPage ?? this.toPage,
       undated: undated ?? this.undated,
+      percent: percent ?? this.percent,
+      comment: comment ?? this.comment,
     );
   }
 
@@ -3587,6 +3802,12 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
     if (undated.present) {
       map['undated'] = Variable<bool>(undated.value);
     }
+    if (percent.present) {
+      map['percent'] = Variable<int>(percent.value);
+    }
+    if (comment.present) {
+      map['comment'] = Variable<String>(comment.value);
+    }
     return map;
   }
 
@@ -3599,7 +3820,9 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
           ..write('at: $at, ')
           ..write('fromPage: $fromPage, ')
           ..write('toPage: $toPage, ')
-          ..write('undated: $undated')
+          ..write('undated: $undated, ')
+          ..write('percent: $percent, ')
+          ..write('comment: $comment')
           ..write(')'))
         .toString();
   }
@@ -6615,7 +6838,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         'reads',
         limitUpdateKind: UpdateKind.delete,
       ),
-      result: [TableUpdate('page_marks', kind: UpdateKind.delete)],
+      result: [TableUpdate('page_marks', kind: UpdateKind.update)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -9042,6 +9265,8 @@ typedef $$ReadingSessionsTableCreateCompanionBuilder =
       required int seconds,
       Value<int> startPage,
       Value<int> endPage,
+      Value<int?> percent,
+      Value<String?> comment,
     });
 typedef $$ReadingSessionsTableUpdateCompanionBuilder =
     ReadingSessionsCompanion Function({
@@ -9052,6 +9277,8 @@ typedef $$ReadingSessionsTableUpdateCompanionBuilder =
       Value<int> seconds,
       Value<int> startPage,
       Value<int> endPage,
+      Value<int?> percent,
+      Value<String?> comment,
     });
 
 final class $$ReadingSessionsTableReferences
@@ -9130,6 +9357,16 @@ class $$ReadingSessionsTableFilterComposer
 
   ColumnFilters<int> get endPage => $composableBuilder(
     column: $table.endPage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get percent => $composableBuilder(
+    column: $table.percent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get comment => $composableBuilder(
+    column: $table.comment,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9214,6 +9451,16 @@ class $$ReadingSessionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get percent => $composableBuilder(
+    column: $table.percent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get comment => $composableBuilder(
+    column: $table.comment,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ReadsTableOrderingComposer get readId {
     final $$ReadsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -9284,6 +9531,12 @@ class $$ReadingSessionsTableAnnotationComposer
 
   GeneratedColumn<int> get endPage =>
       $composableBuilder(column: $table.endPage, builder: (column) => column);
+
+  GeneratedColumn<int> get percent =>
+      $composableBuilder(column: $table.percent, builder: (column) => column);
+
+  GeneratedColumn<String> get comment =>
+      $composableBuilder(column: $table.comment, builder: (column) => column);
 
   $$ReadsTableAnnotationComposer get readId {
     final $$ReadsTableAnnotationComposer composer = $composerBuilder(
@@ -9369,6 +9622,8 @@ class $$ReadingSessionsTableTableManager
                 Value<int> seconds = const Value.absent(),
                 Value<int> startPage = const Value.absent(),
                 Value<int> endPage = const Value.absent(),
+                Value<int?> percent = const Value.absent(),
+                Value<String?> comment = const Value.absent(),
               }) => ReadingSessionsCompanion(
                 id: id,
                 readId: readId,
@@ -9377,6 +9632,8 @@ class $$ReadingSessionsTableTableManager
                 seconds: seconds,
                 startPage: startPage,
                 endPage: endPage,
+                percent: percent,
+                comment: comment,
               ),
           createCompanionCallback:
               ({
@@ -9387,6 +9644,8 @@ class $$ReadingSessionsTableTableManager
                 required int seconds,
                 Value<int> startPage = const Value.absent(),
                 Value<int> endPage = const Value.absent(),
+                Value<int?> percent = const Value.absent(),
+                Value<String?> comment = const Value.absent(),
               }) => ReadingSessionsCompanion.insert(
                 id: id,
                 readId: readId,
@@ -9395,6 +9654,8 @@ class $$ReadingSessionsTableTableManager
                 seconds: seconds,
                 startPage: startPage,
                 endPage: endPage,
+                percent: percent,
+                comment: comment,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -9483,22 +9744,26 @@ typedef $$ReadingSessionsTableProcessedTableManager =
 typedef $$PageMarksTableCreateCompanionBuilder =
     PageMarksCompanion Function({
       Value<int> id,
-      required int readId,
+      Value<int?> readId,
       required int bookId,
       required DateTime at,
       required int fromPage,
       required int toPage,
       Value<bool> undated,
+      Value<int?> percent,
+      Value<String?> comment,
     });
 typedef $$PageMarksTableUpdateCompanionBuilder =
     PageMarksCompanion Function({
       Value<int> id,
-      Value<int> readId,
+      Value<int?> readId,
       Value<int> bookId,
       Value<DateTime> at,
       Value<int> fromPage,
       Value<int> toPage,
       Value<bool> undated,
+      Value<int?> percent,
+      Value<String?> comment,
     });
 
 final class $$PageMarksTableReferences
@@ -9509,9 +9774,9 @@ final class $$PageMarksTableReferences
     $_aliasNameGenerator(db.pageMarks.readId, db.reads.id),
   );
 
-  $$ReadsTableProcessedTableManager get readId {
-    final $_column = $_itemColumn<int>('read_id')!;
-
+  $$ReadsTableProcessedTableManager? get readId {
+    final $_column = $_itemColumn<int>('read_id');
+    if ($_column == null) return null;
     final manager = $$ReadsTableTableManager(
       $_db,
       $_db.reads,
@@ -9573,6 +9838,16 @@ class $$PageMarksTableFilterComposer
 
   ColumnFilters<bool> get undated => $composableBuilder(
     column: $table.undated,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get percent => $composableBuilder(
+    column: $table.percent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get comment => $composableBuilder(
+    column: $table.comment,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9657,6 +9932,16 @@ class $$PageMarksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get percent => $composableBuilder(
+    column: $table.percent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get comment => $composableBuilder(
+    column: $table.comment,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ReadsTableOrderingComposer get readId {
     final $$ReadsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -9727,6 +10012,12 @@ class $$PageMarksTableAnnotationComposer
 
   GeneratedColumn<bool> get undated =>
       $composableBuilder(column: $table.undated, builder: (column) => column);
+
+  GeneratedColumn<int> get percent =>
+      $composableBuilder(column: $table.percent, builder: (column) => column);
+
+  GeneratedColumn<String> get comment =>
+      $composableBuilder(column: $table.comment, builder: (column) => column);
 
   $$ReadsTableAnnotationComposer get readId {
     final $$ReadsTableAnnotationComposer composer = $composerBuilder(
@@ -9804,12 +10095,14 @@ class $$PageMarksTableTableManager
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
-                Value<int> readId = const Value.absent(),
+                Value<int?> readId = const Value.absent(),
                 Value<int> bookId = const Value.absent(),
                 Value<DateTime> at = const Value.absent(),
                 Value<int> fromPage = const Value.absent(),
                 Value<int> toPage = const Value.absent(),
                 Value<bool> undated = const Value.absent(),
+                Value<int?> percent = const Value.absent(),
+                Value<String?> comment = const Value.absent(),
               }) => PageMarksCompanion(
                 id: id,
                 readId: readId,
@@ -9818,16 +10111,20 @@ class $$PageMarksTableTableManager
                 fromPage: fromPage,
                 toPage: toPage,
                 undated: undated,
+                percent: percent,
+                comment: comment,
               ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
-                required int readId,
+                Value<int?> readId = const Value.absent(),
                 required int bookId,
                 required DateTime at,
                 required int fromPage,
                 required int toPage,
                 Value<bool> undated = const Value.absent(),
+                Value<int?> percent = const Value.absent(),
+                Value<String?> comment = const Value.absent(),
               }) => PageMarksCompanion.insert(
                 id: id,
                 readId: readId,
@@ -9836,6 +10133,8 @@ class $$PageMarksTableTableManager
                 fromPage: fromPage,
                 toPage: toPage,
                 undated: undated,
+                percent: percent,
+                comment: comment,
               ),
           withReferenceMapper: (p0) => p0
               .map(

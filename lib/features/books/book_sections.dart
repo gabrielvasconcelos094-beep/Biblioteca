@@ -11,7 +11,6 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
-import '../../domain/book_history.dart';
 import '../../domain/days.dart';
 import '../../domain/found_data.dart';
 import '../../domain/origins.dart' show originalYearText;
@@ -27,16 +26,14 @@ import 'book_edit_page.dart';
 import 'book_list_page.dart';
 import 'complete_sheet.dart';
 import 'finish_date.dart';
-import 'history_text.dart';
 import 'loan_sheet.dart';
-import 'session_sheet.dart';
 
 /// Título de seção da ficha, com ação opcional à direita.
-class _Heading extends StatelessWidget {
+class BookHeading extends StatelessWidget {
   final String text;
   final String? action;
   final VoidCallback? onAction;
-  const _Heading(this.text, {this.action, this.onAction});
+  const BookHeading(this.text, {super.key, this.action, this.onAction});
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 20, 0, 6),
@@ -151,7 +148,7 @@ class _NotesSectionState extends State<NotesSection> {
     final fold = notes.length > 4;
     final shown = _all || !fold ? notes : notes.take(3).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _Heading('Notas', action: 'Nova nota', onAction: _write),
+      BookHeading('Notas', action: 'Nova nota', onAction: _write),
       SoftCard(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: notes.isEmpty
@@ -176,133 +173,7 @@ class _NotesSectionState extends State<NotesSection> {
   }
 }
 
-// ── história ──────────────────────────────────────────────────────────────
-
-class HistorySection extends StatefulWidget {
-  final BookRow book;
-  const HistorySection({super.key, required this.book});
-  @override
-  State<HistorySection> createState() => _HistorySectionState();
-}
-
-class _HistorySectionState extends State<HistorySection> {
-  bool _all = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final store = context.watch<LibraryStore>();
-    final s = store.snap;
-    final p = context.pal;
-    final fmt = Fmt.of(store);
-    final entries = bookHistory(s, widget.book.id);
-    // Não esconde só uma ou duas linhas atrás de um botão.
-    final fold = entries.length > 7;
-    final shown = _all || !fold ? entries : entries.take(5).toList();
-    final secs = s.sessionsOf(widget.book.id).fold<int>(0, (a, x) => a + x.seconds);
-    final messenger = ScaffoldMessenger.of(context);
-
-    Widget row(HistoryEntry e, bool last) {
-      final (:icon, :text, :detail) = historyText(e);
-      Future<Undo> Function()? remove;
-      var said = 'Registro apagado.';
-      VoidCallback? edit;
-      switch (e) {
-        case ReadStarted(:final read) || ReadEnded(:final read):
-          edit = () => editReadDates(context, read);
-          remove = () => store.deleteRead(read);
-          said = 'Leitura apagada.';
-        case SessionDone(:final session):
-          remove = () => store.deleteSession(session);
-          said = 'Sessão apagada.';
-        case PageMarked(:final mark):
-          remove = () => store.deleteMark(mark);
-          said = 'Marcação apagada.';
-        case LentOut() || LoanBack():
-      }
-      final strong = e is ReadEnded || e is ReadStarted;
-      return IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(
-            width: 34,
-            child: Stack(alignment: Alignment.topCenter, children: [
-              if (!last) Positioned(top: 20, bottom: -6, child: Container(width: 1.5, color: p.muted.withValues(alpha: .35))),
-              Container(
-                width: 26,
-                height: 26,
-                margin: const EdgeInsets.only(top: 2),
-                decoration: BoxDecoration(color: strong ? p.mark : p.sunken, shape: BoxShape.circle),
-                child: Icon(icon, size: 15, color: strong ? (p.dark ? p.card : Colors.white) : p.muted),
-              ),
-            ]),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 14, top: 3),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(text, style: TextStyle(color: p.text, fontWeight: strong ? FontWeight.w700 : FontWeight.w500)),
-                Text(
-                  [
-                    if (e.at == null) 'Sem data' else if (e case ReadEnded(:final read) when read.yearOnly) 'Em ${e.at!.year}' else '${fmt.date(e.at!)}${e is SessionDone ? ', às ${fmt.time(e.at!)}' : ''}',
-                    ?detail,
-                  ].join('. '),
-                  style: TextStyle(color: p.muted, fontSize: 13),
-                ),
-              ]),
-            ),
-          ),
-          if (remove != null || edit != null)
-            SizedBox(
-              width: 40,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: PopupMenuButton<String>(
-                  tooltip: 'Opções do registro',
-                  icon: Icon(Icons.more_horiz, size: 20, color: p.muted),
-                  padding: EdgeInsets.zero,
-                  onSelected: (v) async {
-                    if (v == 'edit') return edit!();
-                    undoSnack(messenger, said, await remove!());
-                  },
-                  itemBuilder: (_) => [
-                    if (edit != null) const PopupMenuItem(value: 'edit', child: Text('Mudar as datas')),
-                    if (remove != null)
-                      PopupMenuItem(value: 'delete', child: Text(e is ReadStarted || e is ReadEnded ? 'Apagar esta leitura' : 'Apagar')),
-                  ],
-                ),
-              ),
-            ),
-        ]),
-      );
-    }
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _Heading('História', action: 'Registrar sessão', onAction: () => addManualSession(context, widget.book.id)),
-      SoftCard(
-        padding: const EdgeInsets.fromLTRB(12, 14, 4, 4),
-        child: entries.isEmpty
-            ? Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 12, 12),
-                child: Text('Nada por enquanto. As sessões, as páginas que você marcar e os empréstimos aparecem aqui.',
-                    style: TextStyle(color: p.muted, height: 1.35)),
-              )
-            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (secs >= 60)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 0, 12, 12),
-                    child: Text('${Fmt.duration(secs)} de leitura cronometrada', style: TextStyle(color: p.muted)),
-                  ),
-                for (var i = 0; i < shown.length; i++) row(shown[i], i == shown.length - 1),
-                if (fold)
-                  TextButton(
-                    onPressed: () => setState(() => _all = !_all),
-                    child: Text(_all ? 'Mostrar menos' : 'Mostrar tudo (${entries.length})'),
-                  ),
-              ]),
-      ),
-    ]);
-  }
-}
+// ── datas da leitura ──────────────────────────────────────────────────────
 
 /// Muda início e fim de uma leitura; "não lembro" vale para os dois.
 Future<void> editReadDates(BuildContext context, ReadRow read) async {
@@ -438,7 +309,7 @@ class _AboutSectionState extends State<AboutSection> {
       ('Cadastro', fmt.date(b.createdAt)),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _Heading('Sobre o livro',
+      BookHeading('Sobre o livro',
           action: 'Editar',
           onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookEditPage(bookId: b.id)))),
       SoftCard(

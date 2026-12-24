@@ -163,6 +163,19 @@ class Snapshot {
   List<String> authorsOf(BookRow b) =>
       _authors[b.id] ??= List.unmodifiable((jsonDecode(b.authors) as List).cast<String>());
 
+  /// Autor → países dos livros dele que já o dizem.
+  late final Map<String, Set<String>> authorCountry = () {
+    final m = <String, Set<String>>{};
+    for (final b in books) {
+      if (b.originCountry case final c?) {
+        for (final a in authorsOf(b)) {
+          (m[a] ??= {}).add(c);
+        }
+      }
+    }
+    return m;
+  }();
+
   List<String> translatorsOf(BookRow b) => (jsonDecode(b.translators) as List).cast<String>();
 
   /// Avanços de páginas de uma leitura (calculados uma vez por cópia).
@@ -189,13 +202,49 @@ class Snapshot {
   List<BookRow> withStatus(BookStatus s) =>
       books.where((b) => statusOf(b) == s).toList();
 
-  int currentPage(BookRow b) => latestRead(b.id)?.currentPage ?? 0;
+  /// Até onde se leu, em %, se foi assim que a pessoa registrou da última vez
+  /// (Kindle). Nulo = em páginas.
+  int? percentOf(BookRow b) {
+    final r = latestRead(b.id);
+    if (r == null || r.status == 'done') return null;
+    DateTime? at;
+    int? percent;
+    void see(DateTime when, int? value) {
+      if (at != null && when.isBefore(at!)) return;
+      at = when;
+      percent = value;
+    }
+
+    for (final x in sessionsOf(b.id)) {
+      if (x.readId == r.id && (x.endPage > 0 || x.percent != null)) see(x.startedAt.add(Duration(seconds: x.seconds)), x.percent);
+    }
+    for (final m in marksOf(b.id)) {
+      if (m.readId == r.id) see(m.at, m.percent);
+    }
+    return percent;
+  }
+
+  int currentPage(BookRow b) => switch ((percentOf(b), b.pageCount)) {
+        (final p?, final total?) => pageAt(p, total),
+        _ => latestRead(b.id)?.currentPage ?? 0,
+      };
+
+  /// Sabe-se que parte do livro já foi lida?
+  bool knowsProgress(BookRow b) => (b.pageCount ?? 0) > 0 || percentOf(b) != null;
 
   double progress(BookRow b) {
+    if (percentOf(b) case final p?) return (p / 100).clamp(0.0, 1.0);
     final total = b.pageCount;
     if (total == null || total <= 0) return 0;
     return (currentPage(b) / total).clamp(0.0, 1.0);
   }
+
+  /// "Página 85 de 288" ou "Em 42%": do jeito que a pessoa registrou.
+  String placeOf(BookRow b) => switch ((percentOf(b), b.pageCount)) {
+        (final p?, _) => 'Em $p%',
+        (_, final total?) => 'Página ${currentPage(b)} de $total',
+        _ => 'Página ${currentPage(b)}',
+      };
 
   List<String> tagNamesOf(int bookId) =>
       [for (final id in _tagsByBook[bookId] ?? const <int>{}) ?_tagById[id]?.name]..sort();
@@ -256,7 +305,7 @@ BookRow lastRead(Snapshot s, List<BookRow> books) {
       if (x.startedAt.isAfter(d)) d = x.startedAt;
     }
     for (final m in s.marksOf(b.id)) {
-      if (m.at.isAfter(d)) d = m.at;
+      if (m.readId != null && m.at.isAfter(d)) d = m.at;
     }
     return d;
   }

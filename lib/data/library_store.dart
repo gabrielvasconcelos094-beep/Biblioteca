@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
 import '../domain/days.dart';
+import '../domain/reading_events.dart' show pageAt;
 import '../domain/reread.dart';
 import '../domain/review.dart';
 import '../domain/snapshot.dart';
@@ -116,6 +117,29 @@ class LibraryStore extends ChangeNotifier {
       );
     });
   }
+
+  /// País e ano da obra em vários livros de uma vez. Só preenche o que está vazio:
+  /// o que a pessoa informou não é trocado, a não ser nos livros de [byHand], que
+  /// ela mesma acabou de corrigir. O desfazer devolve só os campos que
+  /// mudaram aqui: o que se digitou depois continua.
+  Future<Undo> fillOrigins(Map<int, (String?, int?)> found, {Set<int> byHand = const {}}) => db.transaction(() async {
+        final back = <int, BooksCompanion>{};
+        for (final MapEntry(key: id, value: (country, year)) in found.entries) {
+          final b = await (db.select(db.books)..where((x) => x.id.equals(id))).getSingleOrNull();
+          if (b == null) continue;
+          final own = byHand.contains(id);
+          final toCountry = own ? country : b.originCountry ?? country, toYear = own ? year : b.originalYear ?? year;
+          await updateBook(id, BooksCompanion(originCountry: Value(toCountry), originalYear: Value(toYear)));
+          back[id] = BooksCompanion(
+              originCountry: toCountry == b.originCountry ? const Value.absent() : Value(b.originCountry),
+              originalYear: toYear == b.originalYear ? const Value.absent() : Value(b.originalYear));
+        }
+        return () => db.transaction(() async {
+              for (final e in back.entries) {
+                await updateBook(e.key, e.value);
+              }
+            });
+      });
 
   /// Troca a capa (ou tira, com `null`) e apaga o arquivo antigo. Escolha do
   /// usuário: as buscas automáticas deixam de mexer na capa deste livro.
@@ -330,14 +354,12 @@ class LibraryStore extends ChangeNotifier {
           ));
           await clearWish();
         case BookStatus.notStarted:
-          if (last != null) {
-            await (db.delete(db.reads)..where((r) => r.id.equals(last.id))).go();
-          }
+          if (last != null) await _dropRead(last.id);
           await (db.update(db.books)..where((b) => b.id.equals(bookId)))
               .write(const BooksCompanion(wishlist: Value(false)));
         case BookStatus.wishlist:
           for (final r in reads) {
-            await (db.delete(db.reads)..where((x) => x.id.equals(r.id))).go();
+            await _dropRead(r.id);
           }
           await (db.update(db.books)..where((b) => b.id.equals(bookId)))
               .write(const BooksCompanion(wishlist: Value(true)));
@@ -345,11 +367,60 @@ class LibraryStore extends ChangeNotifier {
     });
   }
 
+  /// Apaga uma leitura. O que a pessoa escreveu no diário fica no livro, sem
+  /// contar em nenhuma estatística; o resto vai junto.
+  Future<void> _dropRead(int readId) => db.transaction(() async {
+        for (final x in await (db.select(db.readingSessions)..where((x) => x.readId.equals(readId) & x.comment.isNotNull())).get()) {
+          await db.into(db.pageMarks).insert(PageMarksCompanion.insert(
+              bookId: x.bookId,
+              at: x.startedAt.add(Duration(seconds: x.seconds)),
+              fromPage: x.endPage,
+              toPage: x.endPage,
+              percent: Value(x.percent),
+              comment: Value(x.comment)));
+        }
+        await (db.delete(db.pageMarks)..where((m) => m.readId.equals(readId) & m.comment.isNull())).go();
+        await (db.delete(db.reads)..where((r) => r.id.equals(readId))).go();
+      });
+
+  static String? _words(String? comment) => switch (comment?.trim()) { null || '' => null, final c => c };
+
+  /// Muda o que está escrito no diário; vazio tira o comentário e deixa o
+  /// progresso. De uma leitura já apagada só havia o comentário: some o registro.
+  Future<Undo> setMarkComment(PageMarkRow m, String? comment) => undoable(m.bookId, () async {
+        final c = _words(comment);
+        if (c == null && m.readId == null) {
+          await (db.delete(db.pageMarks)..where((x) => x.id.equals(m.id))).go();
+        } else {
+          await (db.update(db.pageMarks)..where((x) => x.id.equals(m.id))).write(PageMarksCompanion(comment: Value(c)));
+        }
+      });
+
+  Future<Undo> setSessionComment(SessionRow x, String? comment) => undoable(
+      x.bookId,
+      () => (db.update(db.readingSessions)..where((s) => s.id.equals(x.id)))
+          .write(ReadingSessionsCompanion(comment: Value(_words(comment)))));
+
+  /// Conclui a leitura em andamento e guarda, no mesmo momento, o que a pessoa
+  /// escreveu ao chegar ao fim.
+  Future<void> finishWith(int bookId, {DateTime? now, int? percent, String? comment}) => db.transaction(() async {
+        final t = now ?? DateTime.now();
+        await setStatus(bookId, BookStatus.done, now: t);
+        final c = _words(comment);
+        if (c == null) return;
+        final r = await _latestRead(bookId);
+        await db.into(db.pageMarks).insert(PageMarksCompanion.insert(
+            readId: Value(r.id), bookId: bookId, at: t, fromPage: r.currentPage, toPage: r.currentPage, percent: Value(percent), comment: Value(c)));
+      });
+
   /// Atualiza a página atual; ao chegar na última página conclui a leitura.
   /// [logMark]: registra o avanço com data (as sessões já têm a sua; por isso
   /// `addSession` passa `false`). [undated]: páginas que o usuário já tinha lido
   /// antes de o livro entrar no app — contam no progresso, não no dia.
-  Future<void> setCurrentPage(int bookId, int page, {DateTime? now, bool logMark = true, bool undated = false}) =>
+  /// [percent]: a pessoa registrou em %, e assim fica no diário; sem o número de
+  /// páginas do livro, a página não muda. [comment]: o que ela escreveu. Cada
+  /// chamada acrescenta um registro: nenhum anterior é alterado.
+  Future<void> setCurrentPage(int bookId, int page, {DateTime? now, bool logMark = true, bool undated = false, int? percent, String? comment}) =>
       db.transaction(() async {
         final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
         if (book == null) return;
@@ -359,19 +430,23 @@ class LibraryStore extends ChangeNotifier {
         }
         final last = await _latestRead(bookId);
         final total = book.pageCount;
-        final p = page < 0 ? 0 : (total != null && page > total ? total : page);
-        if (logMark && p != last.currentPage) {
+        final at = percent == null ? page : (total == null ? last.currentPage : pageAt(percent, total));
+        final p = at < 0 ? 0 : (total != null && at > total ? total : at);
+        final words = _words(comment);
+        if (logMark && (p != last.currentPage || percent != null || words != null)) {
           await db.into(db.pageMarks).insert(PageMarksCompanion.insert(
-              readId: last.id,
+              readId: Value(last.id),
               bookId: bookId,
               at: now ?? DateTime.now(),
               fromPage: last.currentPage,
               toPage: p,
-              undated: Value(undated)));
+              undated: Value(undated),
+              percent: Value(percent),
+              comment: Value(words)));
         }
         await (db.update(db.reads)..where((r) => r.id.equals(last.id))).write(ReadsCompanion(
             currentPage: Value(p), status: last.status == 'paused' ? const Value('reading') : const Value.absent()));
-        if (total != null && p >= total) await setStatus(bookId, BookStatus.done, now: now);
+        if (total != null && p >= total || percent != null && percent >= 100) await setStatus(bookId, BookStatus.done, now: now);
       });
 
   /// Conclui a leitura em andamento quando do fim só se sabe o ano ([yearOnly]) ou
@@ -424,7 +499,7 @@ class LibraryStore extends ChangeNotifier {
           ReadsCompanion(startedAt: Value(startedAt), finishedAt: Value(finishedAt), yearOnly: Value(yearOnly && finishedAt != null)));
 
   Future<Undo> deleteRead(ReadRow read) =>
-      undoable(read.bookId, () => (db.delete(db.reads)..where((r) => r.id.equals(read.id))).go());
+      undoable(read.bookId, () => _dropRead(read.id));
 
   /// A leitura já encerrada de que faz parte uma sessão em [at]: a primeira que
   /// terminou depois dela. Do dia anotado sem hora (12:00), ou que já passou, vale
@@ -440,7 +515,7 @@ class LibraryStore extends ChangeNotifier {
   /// Registra uma sessão de leitura (cronômetro ou manual). A de um dia em que o
   /// livro, hoje já lido, estava em leitura fica naquela leitura.
   Future<void> addSession(int bookId,
-          {required DateTime startedAt, required int seconds, required int startPage, required int endPage}) =>
+          {required DateTime startedAt, required int seconds, required int startPage, required int endPage, int? percent, String? comment}) =>
       db.transaction(() async {
         final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
         if (book == null) return;
@@ -456,6 +531,8 @@ class LibraryStore extends ChangeNotifier {
               seconds: seconds,
               startPage: Value(startPage),
               endPage: Value(endPage),
+              percent: Value(percent),
+              comment: Value(_words(comment)),
             ));
         if (past != null) return; // a leitura já acabou: página e situação ficam como estão
         // Sessão antiga registrada depois não faz a página atual andar para trás.
@@ -463,8 +540,8 @@ class LibraryStore extends ChangeNotifier {
                 .any((x) => x.startedAt.isAfter(startedAt) && x.endPage > endPage) ||
             (await (db.select(db.pageMarks)..where((x) => x.readId.equals(last.id))).get())
                 .any((x) => x.at.isAfter(startedAt.add(Duration(seconds: seconds))) && x.toPage > endPage);
-        if (endPage > 0 && !newer) {
-          await setCurrentPage(bookId, endPage, now: startedAt.add(Duration(seconds: seconds)), logMark: false);
+        if ((endPage > 0 || percent != null) && !newer) {
+          await setCurrentPage(bookId, endPage, now: startedAt.add(Duration(seconds: seconds)), logMark: false, percent: percent);
         }
       });
 
@@ -479,7 +556,7 @@ class LibraryStore extends ChangeNotifier {
       x.bookId,
       () => db.transaction(() async {
             await (db.delete(db.pageMarks)..where((s) => s.id.equals(x.id))).go();
-            await _rewindPage(x.readId, x.toPage, x.fromPage);
+            if (x.readId case final r?) await _rewindPage(r, x.toPage, x.fromPage);
           }));
 
   /// Apagado o registro que tinha levado a leitura até [to], ela volta a [from].

@@ -22,13 +22,13 @@ class BackupContent {
   DateTime? get exportedAt => DateTime.tryParse(data['exportedAt'] as String? ?? '');
 }
 
-/// Backup de TODAS as tabelas e capas. Formato atual (v3): `.zip` com
+/// Backup de TODAS as tabelas e capas. Formato atual (`.zip` desde a v3; a v4 traz o diário): `.zip` com
 /// `biblioteca.json` + `covers/…`; os `.json` das versões 1 e 2 (capas em base64)
 /// continuam sendo aceitos. A senha de bloqueio e o cronômetro em andamento não
 /// entram no arquivo — e restaurar não mexe nos deste aparelho.
 class BackupService {
   static const format = 'biblioteca-backup';
-  static const version = 3;
+  static const version = 4;
   final AppDatabase db;
   final CoverStore covers;
   BackupService(this.db, this.covers);

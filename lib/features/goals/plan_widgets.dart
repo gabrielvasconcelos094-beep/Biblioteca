@@ -702,7 +702,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
                         subtitle: Text(
                           [
                             if ((b.pageCount ?? 0) > 0) plural(b.pageCount!, 'página', 'páginas') else 'Sem número de páginas',
-                            if (st == BookStatus.reading || st == BookStatus.paused) 'na página ${s.currentPage(b)}' else statusLabel(st).toLowerCase(),
+                            if (st == BookStatus.reading || st == BookStatus.paused) s.percentOf(b) != null ? 'em ${s.percentOf(b)}%' : 'na página ${s.currentPage(b)}' else statusLabel(st).toLowerCase(),
                           ].join(', '),
                           style: TextStyle(color: context.pal.soft, fontSize: 13.5),
                         ),

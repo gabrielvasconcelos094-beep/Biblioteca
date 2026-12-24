@@ -335,7 +335,7 @@ void main() {
     await open_(t);
     expect(google.calls, 0, reason: 'não consulta a rede à toa');
     expect(find.text('Este livro já é seu'), findsOneWidget);
-    await tapText(t, 'Atualizar a página (42)');
+    await tapText(t, 'Atualizar o progresso (página 42)');
     expect(out?.added, isFalse);
     expect(out?.next, AfterAdd.updatePage);
   });

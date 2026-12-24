@@ -14,6 +14,7 @@ import '../../core/when.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
+import '../../domain/book_history.dart' show hasComments;
 import '../../domain/days.dart';
 import '../../domain/found_data.dart';
 import '../../domain/reading_pace.dart';
@@ -29,6 +30,7 @@ import 'book_list_page.dart';
 import 'book_sections.dart';
 import 'complete_sheet.dart';
 import 'cover_picker.dart';
+import 'diary.dart';
 import 'finish_date.dart';
 import 'finish_sheet.dart';
 import 'loan_sheet.dart';
@@ -74,12 +76,12 @@ class _BookDetailPageState extends State<BookDetailPage> {
   Future<void> _delete(BookRow b) async {
     final store = context.read<LibraryStore>();
     final s = store.snap;
-    final kept = s.readsOf(b.id).length + s.sessionsOf(b.id).length + s.notesOf(b.id).length;
+    final kept = s.readsOf(b.id).length + s.sessionsOf(b.id).length + s.marksOf(b.id).length + s.notesOf(b.id).length;
     if (kept > 0) {
       final ok = await confirmDialog(
         context,
         'Excluir ${b.title}?',
-        'As leituras, sessões e notas do livro vão junto. Logo depois ainda dá para desfazer.',
+        'As leituras, o diário e as notas do livro vão junto. Logo depois ainda dá para desfazer.',
         ok: 'Excluir livro',
       );
       if (!ok || !mounted) return;
@@ -143,8 +145,8 @@ class _BookDetailPageState extends State<BookDetailPage> {
                           _NowPanel(book: b, status: status),
                           if (status != BookStatus.wishlist) ...[const SizedBox(height: 14), PlaceSection(book: b)],
                           _PlanMembership(book: b, status: status),
+                          DiarySection(book: b),
                           NotesSection(book: b),
-                          HistorySection(book: b),
                           AboutSection(book: b),
                         ],
                       ),
@@ -450,6 +452,9 @@ class _NowPanel extends StatelessWidget {
     final r = s.latestRead(id);
     final page = s.currentPage(book);
     final total = book.pageCount;
+    final percent = s.percentOf(book);
+    // Apagada a leitura, o que se escreveu no diário fica.
+    final kept = hasComments(s, r) ? ' Os comentários ficam no diário.' : '';
 
     final List<Widget> body;
     switch (status) {
@@ -463,15 +468,15 @@ class _NowPanel extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Expanded(child: title(total == null ? 'Página $page' : 'Página $page de $total')),
-              if (total != null)
+              Expanded(child: title(s.placeOf(book))),
+              if (total != null && percent == null)
                 Text(
                   '${(s.progress(book) * 100).round()}%',
                   style: TextStyle(color: p.muted, fontSize: 16, fontWeight: FontWeight.w600),
                 ),
             ],
           ),
-          if (total != null)
+          if (s.knowsProgress(book))
             Padding(
               padding: const EdgeInsets.only(top: 10, bottom: 4),
               child: ClipRRect(
@@ -484,6 +489,7 @@ class _NowPanel extends StatelessWidget {
                 ),
               ),
             ),
+          if (percent != null && total != null) line('Perto da página $page de $total.'),
           if (left != null && left > 0 && store.showRemainingTime)
             line(
               '${remaining(left, 'página', 'páginas')}, ${about(left)}${switch (speed.basis) {
@@ -510,12 +516,12 @@ class _NowPanel extends StatelessWidget {
                 main(Icons.play_arrow, 'Retomar', () => set(BookStatus.reading, 'Leitura retomada.'))
               else
                 main(Icons.timer_outlined, 'Ler agora', readNow),
-              second('Atualizar página', () => showPageSheet(context, id)),
+              second('Atualizar progresso', () => showPageSheet(context, id)),
             ],
             [
               if (!paused) small('Pausar', () => set(BookStatus.paused, 'Leitura em pausa.')),
               small('Terminei', () => finishBook(context, id)),
-              small('Desistir', () => set(BookStatus.gaveUp, 'Leitura abandonada na página $page.')),
+              small('Desistir', () => set(BookStatus.gaveUp, percent != null ? 'Leitura abandonada em $percent%.' : 'Leitura abandonada na página $page.')),
             ],
           ),
         ];
@@ -573,19 +579,19 @@ class _NowPanel extends StatelessWidget {
             [main(Icons.replay, 'Ler de novo', () => set(BookStatus.reading, 'Nova leitura começada.'))],
             [
               small(r?.finishedAt == null ? 'Informar as datas' : 'Mudar as datas', () => editReadDates(context, r!)),
-              small('Não li', () => set(BookStatus.notStarted, 'Leitura apagada.')),
+              small('Não li', () => set(BookStatus.notStarted, 'Leitura apagada.$kept')),
             ],
           ),
         ];
       case BookStatus.gaveUp:
         body = [
-          title(page > 0 ? 'Abandonado na página $page' : 'Leitura abandonada'),
+          title(percent != null ? 'Abandonado em $percent%' : page > 0 ? 'Abandonado na página $page' : 'Leitura abandonada'),
           if (r?.finishedAt != null) line('Em ${fmt.date(r!.finishedAt!)}.'),
           actions([
             main(Icons.play_arrow, 'Dar outra chance', () async {
               final messenger = ScaffoldMessenger.of(context);
               final undo = await store.undoable(id, () => store.resumeRead(r!.id));
-              undoSnack(messenger, 'De volta à leitura${page > 0 ? ', da página $page' : ''}.', undo);
+              undoSnack(messenger, 'De volta à leitura${percent != null ? ', de $percent%' : page > 0 ? ', da página $page' : ''}.', undo);
             }),
             second('Recomeçar do início', () => set(BookStatus.reading, 'Nova leitura começada.')),
           ]),

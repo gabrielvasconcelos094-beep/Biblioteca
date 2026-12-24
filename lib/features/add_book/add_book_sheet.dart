@@ -368,7 +368,7 @@ class _DuplicateState extends State<_Duplicate> {
         ),
       ]),
       const SizedBox(height: 10),
-      if (active) action(Icons.menu_book, 'Atualizar a página (${s.currentPage(b)})', AfterAdd.updatePage),
+      if (active) action(Icons.menu_book, 'Atualizar o progresso (${s.percentOf(b) != null ? '${s.percentOf(b)}%' : 'página ${s.currentPage(b)}'})', AfterAdd.updatePage),
       if (st != BookStatus.wishlist)
         action(Icons.timer_outlined, active ? 'Continuar lendo com o cronômetro' : 'Ler agora com o cronômetro', AfterAdd.readNow),
       action(Icons.place_outlined, code == null ? 'Definir o lugar na estante' : 'Mudar de lugar', AfterAdd.changePlace),

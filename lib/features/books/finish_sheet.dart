@@ -80,11 +80,12 @@ Future<void> markAsRead(BuildContext context, int bookId) async {
 }
 
 /// Conclui a leitura em andamento e abre a folha de despedida do livro.
-Future<void> finishBook(BuildContext context, int bookId, {DateTime? when}) async {
+/// [percent] e [comment]: o que foi escrito no diário ao chegar ao fim.
+Future<void> finishBook(BuildContext context, int bookId, {DateTime? when, int? percent, String? comment}) async {
   final store = context.read<LibraryStore>();
   final messenger = ScaffoldMessenger.of(context);
   final had = medalStates(store.snap);
-  final undo = await store.undoable(bookId, () => store.setStatus(bookId, BookStatus.done, now: when));
+  final undo = await store.undoable(bookId, () => store.finishWith(bookId, now: when, percent: percent, comment: comment));
   await store.reload();
   if (!context.mounted || !store.congrats) {
     undoSnack(messenger, 'Livro concluído.', undo);

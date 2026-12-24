@@ -2,6 +2,9 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:biblioteca/domain/origin_answer.dart';
+import 'package:biblioteca/features/profile/about_page.dart';
+import 'package:biblioteca/features/stats/ai_origins_page.dart';
 import 'package:biblioteca/core/theme.dart';
 import 'package:biblioteca/core/world_map.dart';
 import 'package:biblioteca/data/app_database.dart';
@@ -55,7 +58,6 @@ import 'package:biblioteca/features/shelves/shelves_page.dart';
 import 'package:biblioteca/domain/favorites.dart';
 import 'package:biblioteca/domain/origins.dart';
 import 'package:biblioteca/domain/stats.dart';
-import 'package:biblioteca/features/stats/fill_origins_page.dart';
 import 'package:biblioteca/domain/reread.dart';
 import 'package:biblioteca/features/stats/language_page.dart';
 import 'package:biblioteca/features/stats/ratings_page.dart';
@@ -204,6 +206,23 @@ BookSearch _search() {
   );
 }
 
+/// Um diário com páginas, porcentagens e comentários.
+Future<void> _writtenDiary(Screens s) async {
+  final id = s.ids['Der Steppenwolf']!, now = DateTime.now();
+  await s.store.setCurrentPage(id, 85,
+      now: now.subtract(const Duration(days: 1, hours: 5)), comment: 'O tratado muda o livro inteiro: até aqui eu achava que ele falava só da solidão.');
+  await s.store.setCurrentPage(id, 0, percent: 42, now: now.subtract(const Duration(hours: 3)), comment: 'Continuei no Kindle. Hermine é um espelho?');
+  await s.store.reload();
+}
+
+/// A resposta de uma IA aos livros sem país ou ano, com um duvidoso.
+OriginAnswers _aiAnswer(Screens s) => readOriginAnswer(
+    s.store.snap,
+    [
+      for (final (i, b) in withoutOrigin(s.store.snap).indexed)
+        '{"id": ${b.id}, "titulo": "${b.title}", "pais": "GB", "ano": ${const [1887, 1890, 1902][i]}, "confianca": "${i == 0 ? 'media' : 'alta'}"}',
+    ].join());
+
 /// Um livro que entrou só com o ISBN.
 Future<void> _onlyIsbn(Screens s) async {
   await s.flow.saveWithIsbnOnly((parseManual('9788535914849') as IsbnAccepted).isbn);
@@ -279,6 +298,26 @@ final tourScreens = <TourScreen>[
   TourScreen('inicio_vitral', (_) => const MainShell(), theme: 'vitral'),
   TourScreen('inicio', (_) => const MainShell(), scroll: [760, 760, 900]),
   TourScreen('livro_lendo', (s) => BookDetailPage(bookId: s.ids['Crime e Castigo']!), scroll: [700, 700]),
+  TourScreen('diario', (s) => BookDetailPage(bookId: s.ids['Der Steppenwolf']!), before: _writtenDiary, then: (t, s) async {
+    final open = find.textContaining('Abrir o diário');
+    await _reach(t, open);
+    await Scrollable.ensureVisible(t.element(open), alignment: .9);
+    await s.settle(t, 2);
+    await s.shot(t, 'diario_ficha');
+    await t.tap(open);
+    await s.settle(t, 6);
+    await s.shot(t, 'diario_pagina');
+  }),
+  TourScreen('progresso', (s) => BookDetailPage(bookId: s.ids['Der Steppenwolf']!), before: _writtenDiary, then: (t, s) async {
+    await t.tap(find.text('Atualizar progresso'));
+    await s.settle(t, 5);
+    await s.shot(t, 'progresso_folha');
+    await t.tap(find.text('Adicionar comentário'));
+    await s.settle(t, 4);
+    await t.enterText(find.byType(TextField).last, 'O teatro mágico, enfim. Preciso reler este capítulo com calma.');
+    await s.settle(t, 2);
+    await s.shot(t, 'progresso_comentario');
+  }),
   TourScreen('livro_lido', (s) => BookDetailPage(bookId: s.ids['Dom Casmurro']!), scroll: [700]),
   TourScreen('lista', (_) => const BookListPage(filter: BookFilter(), title: 'Minha biblioteca')),
   TourScreen('biblioteca', (_) => const MainShell(), then: (t, s) async {
@@ -371,7 +410,18 @@ final tourScreens = <TourScreen>[
   }),
   TourScreen('mapa', (s) => WorldMapPage(origins: originsOf(s.store.snap, const DateRange.all()), where: '')),
   TourScreen('mapa_escuro', (_) => const StatsPage(start: StatsSection.origins), theme: 'night'),
-  TourScreen('preencher_origens', (_) => const FillOriginsPage()),
+  TourScreen('preencher_origens', (_) => const StatsPage(start: StatsSection.origins), then: (t, s) async {
+    await t.tap(find.textContaining('sem país ou ano').first);
+    await s.settle(t, 6);
+    await s.shot(t, 'preencher_origens_lista');
+  }),
+  TourScreen('sobre', (_) => const AboutPage(), scroll: [700]),
+  TourScreen('ia', (_) => const AiOriginsPage()),
+  TourScreen('ia_conferir', (s) => CheckOriginsPage(answers: _aiAnswer(s)), then: (t, s) async {
+    await t.tap(find.byTooltip('Corrigir').first);
+    await s.settle(t, 3);
+    await s.shot(t, 'ia_conferir_corrigir');
+  }),
   TourScreen('idiomas', (_) => const StatsPage(), before: (s) async {}, then: (t, s) async {
     await t.tap(find.text('Idiomas'));
     await s.settle(t);
