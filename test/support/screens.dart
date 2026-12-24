@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:biblioteca/core/theme.dart';
+import 'package:biblioteca/core/world_map.dart';
 import 'package:biblioteca/core/week.dart';
 import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/data/book_repository.dart';
@@ -99,6 +100,7 @@ class Screens {
     final s = (await t.runAsync(() async {
       await initializeDateFormatting('pt_BR');
       if (visual) await loadVisualFonts();
+      await WorldMap.load();
       final dir = Directory.systemTemp.createTempSync('bib_screens');
       final db = AppDatabase(NativeDatabase.memory());
       final covers = CoverStore(dir, MockClient((_) async => http.Response('', 404)));

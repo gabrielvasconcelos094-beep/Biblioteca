@@ -10,6 +10,7 @@ import '../../domain/stats.dart';
 import '../books/rewind_page.dart';
 import 'stats_collection.dart';
 import 'stats_languages.dart';
+import 'stats_origins.dart';
 import 'stats_reading.dart';
 
 enum PeriodKind { month, year, all }
@@ -46,20 +47,21 @@ class Period {
       };
 }
 
-enum _Section { reading, languages, collection }
+enum StatsSection { reading, languages, origins, collection }
 
-/// Aba Números: o que se leu, em que idiomas e o que há na biblioteca.
+/// Aba Números: o que se leu, em que idiomas, de onde vieram os livros e o que há na biblioteca.
 class StatsPage extends StatefulWidget {
   /// Aberta como aba do app (sem botão de voltar).
   final bool inShell;
   final DateTime? now;
-  const StatsPage({super.key, this.inShell = false, this.now});
+  final StatsSection start;
+  const StatsPage({super.key, this.inShell = false, this.now, this.start = StatsSection.reading});
   @override
   State<StatsPage> createState() => _StatsPageState();
 }
 
 class _StatsPageState extends State<StatsPage> {
-  _Section _section = _Section.reading;
+  late StatsSection _section = widget.start;
   late DateTime _now = widget.now ?? DateTime.now();
   late Period _period = Period.year(_now.year);
 
@@ -73,18 +75,19 @@ class _StatsPageState extends State<StatsPage> {
     final controls = Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SegmentedButton<_Section>(
+        SegmentedButton<StatsSection>(
           showSelectedIcon: false,
           style: const ButtonStyle(visualDensity: VisualDensity.compact),
           segments: const [
-            ButtonSegment(value: _Section.reading, label: _Fit('Leitura')),
-            ButtonSegment(value: _Section.languages, label: _Fit('Idiomas')),
-            ButtonSegment(value: _Section.collection, label: _Fit('Acervo')),
+            ButtonSegment(value: StatsSection.reading, label: _Fit('Leitura')),
+            ButtonSegment(value: StatsSection.languages, label: _Fit('Idiomas')),
+            ButtonSegment(value: StatsSection.origins, label: _Fit('Origens')),
+            ButtonSegment(value: StatsSection.collection, label: _Fit('Acervo')),
           ],
           selected: {_section},
           onSelectionChanged: (v) => setState(() => _section = v.first),
         ),
-        if (_section != _Section.collection)
+        if (_section != StatsSection.collection)
           _PeriodBar(period: _period, years: years, now: _now, onChanged: (v) => setState(() => _period = v)),
       ]),
     );
@@ -106,9 +109,10 @@ class _StatsPageState extends State<StatsPage> {
         padding: EdgeInsets.fromLTRB(16, 4, 16, MediaQuery.paddingOf(context).bottom + 28),
         sliver: SliverList.list(children: [
           ...switch (_section) {
-            _Section.reading => readingSection(context, _period, _now),
-            _Section.languages => [LanguagesSection(period: _period, now: _now)],
-            _Section.collection => collectionSection(context, _now),
+            StatsSection.reading => readingSection(context, _period, _now),
+            StatsSection.languages => [LanguagesSection(period: _period, now: _now)],
+            StatsSection.origins => [OriginsSection(period: _period)],
+            StatsSection.collection => collectionSection(context, _now),
           },
         ]),
       ),

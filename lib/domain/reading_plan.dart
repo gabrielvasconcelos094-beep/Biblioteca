@@ -26,7 +26,9 @@ import '../core/text.dart';
 /// - **dias** são os de leitura: quem não lê aos domingos não acumula atraso no
 ///   domingo;
 /// - **prazos**: os originais ([PlanEntry.dueBy]) repartem o ano na ordem da
-///   lista; os vivos ([PlanEntry.until]) repartem o que falta, a partir de hoje.
+///   lista; os vivos ([PlanEntry.until]) repartem o que falta, a partir de hoje;
+/// - **lista sem ordem** ([YearGoal.free]): as contas do ano não mudam, mas nenhum
+///   livro ainda por começar tem data nem é indicado para hoje.
 
 enum EntryState { done, reading, upcoming, gaveUp }
 
@@ -136,6 +138,9 @@ class YearPlan {
 
   DateTime get end => DateTime(year + 1);
   ReadingDays get days => goal.days;
+
+  /// Lista sem ordem: qualquer livro, quando quiser.
+  bool get free => goal.free;
   int get emptySlots => freeSlots - filled.length;
 
   /// Dias de leitura do plano inteiro.
@@ -240,6 +245,7 @@ class YearPlan {
     var left = todayLeft;
     final out = <DayStep>[];
     for (final e in queue) {
+      if (free && e.state != EntryState.reading) break; // o próximo é escolha de quem lê
       final n = math.min(left, e.remaining);
       if (n <= 0) continue;
       out.add((entry: e, from: e.currentPage, to: e.currentPage + n));
@@ -255,7 +261,7 @@ class YearPlan {
     return n <= 0 ? 0 : (remainingPages / n).ceil();
   }
 
-  /// Quando cada vaga ainda livre deve estar preenchida.
+  /// Quando cada vaga ainda livre (ou, sem ordem, cada livro) deve estar pronta.
   final List<DateTime> slotUntil = [];
 
   /// Reparte o que falta entre os livros, de hoje a 31 de dezembro.
@@ -265,6 +271,11 @@ class YearPlan {
     var cum = 0.0;
     DateTime last() => days.nth(from, ((n * cum / rest).ceil() - 1).clamp(0, n - 1));
     for (final e in queue) {
+      if (free) {
+        cum += e.remaining;
+        slotUntil.add(last());
+        continue;
+      }
       e.from = days.nth(from, math.min(n - 1, n * cum ~/ rest));
       cum += e.remaining;
       e.until = last();
@@ -307,11 +318,13 @@ class YearPlan {
     return behind ? 'Mínimo de hoje feito' : 'Meta de hoje cumprida';
   }
 
-  /// O livro da vez: o primeiro "lendo" da lista; senão o próximo a começar.
+  /// O livro da vez: o primeiro "lendo" da lista; senão o próximo a começar (sem
+  /// ordem, nenhum).
   PlanEntry? get current {
     for (final e in entries) {
       if (e.state == EntryState.reading) return e;
     }
+    if (free) return null;
     for (final e in entries) {
       if (e.state == EntryState.upcoming) return e;
     }

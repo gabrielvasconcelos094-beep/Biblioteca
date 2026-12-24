@@ -147,7 +147,7 @@ class _Today extends StatelessWidget {
         Text('Começa em 1º de janeiro, ${wait == 1 ? 'amanhã' : 'daqui a $wait dias'}', style: _soft(context)),
         big('${plan.neededPerDay}', plan.neededPerDay == 1 ? 'página por dia' : 'páginas por dia'),
         line('${toSentence(time(plan.neededPerDay))} de leitura${plan.days.everyDay ? '' : ', ${plural(plan.days.perWeek, 'dia', 'dias')} por semana'}.', strong: true),
-        if (plan.queue.firstOrNull case final e?) ...[const SizedBox(height: 14), _StepRow(e, 'O primeiro da lista')],
+        if (plan.queue.firstOrNull case final e? when !plan.free) ...[const SizedBox(height: 14), _StepRow(e, 'O primeiro da lista')],
       ];
     } else if (plan.finished) {
       body = [
@@ -194,7 +194,7 @@ class _Today extends StatelessWidget {
         for (final x in steps.take(3)) _StepRow(x.entry, _pages(x)),
         if (steps.length > 3) line('E mais ${plural(steps.length - 3, 'livro', 'livros')}.'),
         if (plan.short && times >= 3) line('É $times vezes o seu ritmo. A previsão, logo abaixo, mostra outro jeito de fechar o ano.'),
-        if (steps.isEmpty) line('Sem lista, vale qualquer livro.'),
+        if (steps.isEmpty) line(plan.queue.isEmpty ? 'Sem lista, vale qualquer livro.' : 'Comece qualquer um da lista, logo abaixo.'),
       ];
     } else {
       act = true;
@@ -326,7 +326,7 @@ class _TheYear extends StatelessWidget {
 /// Como [plural], com ponto de milhar.
 String plural2(int n, String one, String many) => '${fmtN(n)} ${n == 1 ? one : many}';
 
-/// A ordem dos livros, com as datas que acompanham a leitura.
+/// Os livros da lista, com as datas que acompanham a leitura (quando há ordem).
 class _Route extends StatelessWidget {
   final YearPlan plan;
   final DateTime? now;
@@ -345,7 +345,7 @@ class _Route extends StatelessWidget {
     // Com um livro por mês o cabeçalho só repetiria a data da linha.
     final months = {for (final e in queue) ?e.from?.month};
     final grouped = months.length > 1 && queue.length >= months.length * 1.5;
-    final next = queue.where((e) => e.state == EntryState.upcoming).firstOrNull;
+    final next = plan.free ? null : queue.where((e) => e.state == EntryState.upcoming).firstOrNull;
     final fmt = DateFormat.MMMM('pt_BR');
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -371,6 +371,11 @@ class _Route extends StatelessWidget {
                 'Sem lista, o plano conta qualquer livro que você terminar. Com os livros escolhidos, cada um ganha as suas datas e o plano diz até que página ir hoje.',
                 style: TextStyle(color: p.muted, height: 1.4),
               ),
+            ),
+          if (plan.free && queue.length > 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+              child: Text('Sem ordem: comece por qualquer um.', style: TextStyle(color: p.muted)),
             ),
           for (final (i, e) in queue.indexed) ...[
             if (grouped && e.from != null && (i == 0 || queue[i - 1].from?.month != e.from!.month))

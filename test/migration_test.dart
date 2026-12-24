@@ -47,8 +47,28 @@ INSERT INTO app_settings VALUES ('goal_books_2027','30');
     return file;
   }
 
+  test('migração v4→v5: o banco da 1.8.0, com os campos novos vazios', () async {
+    final dir = Directory.systemTemp.createTempSync('bib_mig5');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = v3File(dir);
+    // Sobe até hoje e volta ao que a 1.8.0 deixava no aparelho.
+    final up = AppDatabase(NativeDatabase(file));
+    await up.select(up.books).get();
+    await up.close();
+    raw.sqlite3.open(file.path)
+      ..execute('ALTER TABLE books DROP COLUMN origin_country; ALTER TABLE books DROP COLUMN original_year;'
+          'ALTER TABLE reads DROP COLUMN year_only; PRAGMA user_version = 4;')
+      ..dispose();
+    final db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    final b = (await db.select(db.books).get()).single;
+    expect((b.title, b.rating, b.originCountry, b.originalYear), ('Matilda', 4.5, null, null));
+    expect((await db.select(db.reads).get()).single.yearOnly, isFalse);
+    await expectCurrentSchema(db);
+  });
+
   for (final v in [3, 2]) {
-    test('migração v$v→v4 mantém tudo e chega ao esquema atual', () async {
+    test('migração v$v→v5 mantém tudo e chega ao esquema atual', () async {
       final dir = Directory.systemTemp.createTempSync('bib_mig4');
       addTearDown(() => dir.deleteSync(recursive: true));
       final db = AppDatabase(NativeDatabase(v3File(dir, asV2: v == 2)));
@@ -69,7 +89,7 @@ INSERT INTO app_settings VALUES ('goal_books_2027','30');
     });
   }
 
-  test('migração v1→v4 preserva os livros e cria as tabelas novas', () async {
+  test('migração v1→v5 preserva os livros e cria as tabelas novas', () async {
     final dir = Directory.systemTemp.createTempSync('bib_mig');
     final file = File('${dir.path}/v1.sqlite');
     final v1 = raw.sqlite3.open(file.path);

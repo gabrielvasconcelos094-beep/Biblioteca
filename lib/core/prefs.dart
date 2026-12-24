@@ -72,11 +72,11 @@ extension Prefs on LibraryStore {
   }
 
   /// Troca a lista de livros da meta (a meta sobe se a lista passar do número).
-  Future<void> setYearGoalList(int year, List<int> ids) async {
+  Future<void> setYearGoalList(int year, List<int> ids, {bool? free}) async {
     await reload(); // lê o valor gravado, não o snapshot da tela
     final g = yearGoal(year);
     if (g == null) return;
-    await saveYearGoal(g.copyWith(bookIds: ids, books: ids.length > g.books ? ids.length : g.books));
+    await saveYearGoal(g.copyWith(bookIds: ids, free: free, books: ids.length > g.books ? ids.length : g.books));
   }
 
   /// Fecha o ano com [books] livros: os ids em [later] saem da lista deste ano

@@ -626,7 +626,9 @@ class _PlanMembership extends StatelessWidget {
         sub = e == null
             ? '$posº da lista'
             : e.state == EntryState.done
-            ? '$posº da lista, já lido'
+            ? (g.free ? 'Na lista, já lido' : '$posº da lista, já lido')
+            : g.free
+            ? 'Na lista, para ler quando quiser'
             : '$posº da lista, para terminar até ${dayMonth(e.until ?? e.dueBy)}';
       } else {
         sub = 'Pôr na lista de $y';

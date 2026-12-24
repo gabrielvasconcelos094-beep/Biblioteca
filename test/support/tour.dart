@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:biblioteca/core/theme.dart';
+import 'package:biblioteca/core/world_map.dart';
 import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/data/book_repository.dart';
 import 'package:biblioteca/features/achievements/medals_page.dart';
@@ -18,6 +19,7 @@ import 'package:biblioteca/features/goals/goal_ceremony_page.dart';
 import 'package:biblioteca/features/goals/goal_widgets.dart' show HoldToConfirm;
 import 'package:biblioteca/features/goals/goals_page.dart';
 import 'package:biblioteca/features/goals/plan_page.dart';
+import 'package:biblioteca/features/goals/plan_widgets.dart' show PlanEditPage;
 import 'package:biblioteca/features/notes/memorize_page.dart';
 import 'package:biblioteca/domain/page_text.dart';
 import 'package:biblioteca/features/notes/note_edit_page.dart';
@@ -32,7 +34,6 @@ import 'package:biblioteca/features/organize/organize_pages.dart';
 import 'package:biblioteca/features/organize/roles_page.dart';
 import 'package:biblioteca/features/organize/series_page.dart';
 import 'package:biblioteca/core/prefs.dart';
-import 'package:biblioteca/domain/days.dart';
 import 'package:biblioteca/features/profile/profile_page.dart';
 import 'package:biblioteca/features/settings/backup_page.dart';
 import 'package:biblioteca/features/settings/data_sources_page.dart';
@@ -48,7 +49,11 @@ import 'package:biblioteca/features/shelves/labels_page.dart';
 import 'package:biblioteca/features/shelves/locator_page.dart';
 import 'package:biblioteca/features/shelves/shelf_page.dart';
 import 'package:biblioteca/features/shelves/shelves_page.dart';
+import 'package:biblioteca/domain/origins.dart';
+import 'package:biblioteca/domain/stats.dart';
+import 'package:biblioteca/features/stats/fill_origins_page.dart';
 import 'package:biblioteca/features/stats/language_page.dart';
+import 'package:biblioteca/features/stats/stats_origins.dart';
 import 'package:biblioteca/features/stats/stats_page.dart';
 import 'package:book_lookup/book_lookup.dart';
 import 'package:flutter/material.dart';
@@ -122,6 +127,19 @@ Future<void> _scanDraft(Screens s) async {
 Future<void> _reachIn(WidgetTester t, Finder f) async {
   await t.ensureVisible(f);
   await t.pump(const Duration(milliseconds: 400));
+}
+
+/// Onde está um país no mapa que aparece na tela.
+Offset onMap(WidgetTester t, String code) {
+  final box = t.getRect(find.byType(WorldMapView).first), m = WorldMap.ready!;
+  return box.topLeft + (m.countries[code]!.center - WorldMapView.core.topLeft) * (box.width / WorldMapView.core.width);
+}
+
+/// A lista do ano passa a não ter ordem.
+Future<void> _freeList(Screens s) async {
+  final y = DateTime.now().year;
+  await s.store.setYearGoalList(y, s.store.yearGoal(y)!.bookIds, free: true);
+  await s.store.reload();
 }
 
 (String, PhotoText)? _photo;
@@ -300,6 +318,21 @@ final tourScreens = <TourScreen>[
     await s.settle(t);
     await s.shot(t, 'estatisticas_todos');
   }),
+  TourScreen('origens', (_) => const StatsPage(start: StatsSection.origins), then: (t, s) async {
+    await t.tapAt(onMap(t, 'BR'));
+    await s.settle(t, 3);
+    await s.shot(t, 'origens_brasil');
+    await _reach(t, find.byType(BookTimeline));
+    await s.shot(t, 'origens_tempo');
+    await t.tap(find.bySemanticsLabel(RegExp(r'^Anos 1920')));
+    await s.settle(t, 4);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -300));
+    await s.settle(t, 2);
+    await s.shot(t, 'origens_epoca');
+  }),
+  TourScreen('mapa', (s) => WorldMapPage(origins: originsOf(s.store.snap, const DateRange.all()), where: '')),
+  TourScreen('mapa_escuro', (_) => const StatsPage(start: StatsSection.origins), theme: 'night'),
+  TourScreen('preencher_origens', (_) => const FillOriginsPage()),
   TourScreen('idiomas', (_) => const StatsPage(), before: (s) async {}, then: (t, s) async {
     await t.tap(find.text('Idiomas'));
     await s.settle(t);
@@ -397,6 +430,14 @@ final tourScreens = <TourScreen>[
     await s.store.putSetting('goal_yearly_list_2027', ids.join(','));
     await s.store.putSetting('goal_yearly_days_2027', '1,2,3,4,5');
   }, scroll: [500]),
+  TourScreen('lista_sem_ordem', (_) => PlanEditPage(year: DateTime.now().year), before: (s) => _freeList(s), then: (t, s) async {
+    await _reach(t, find.text('Sem ordem'));
+    await s.shot(t, 'lista_sem_ordem_capas');
+    await t.tap(find.text('Em ordem'));
+    await s.settle(t, 2);
+    await s.shot(t, 'lista_em_ordem');
+  }),
+  TourScreen('plano_sem_ordem', (_) => ReadingPlanPage(year: DateTime.now().year), before: (s) => _freeList(s), scroll: const [900]),
   TourScreen('metas_seguinte', (_) => const GoalsPage(), before: (s) async {
     final y = DateTime.now().year + 1;
     final ids = [for (final t in ['Grande Sertão: Veredas', 'Der Prozess', 'Pride and Prejudice', 'Cem Anos de Solidão', 'Ensaio sobre a Cegueira', 'Les Fleurs du mal']) ?s.ids[t]];

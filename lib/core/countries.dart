@@ -103,7 +103,7 @@ String? countryFromName(String? name) {
     if (fold(e.value) == q) return e.key;
   }
   for (final e in _alsoCalled.entries) {
-    if (q.length > 3 && RegExp('(^| )${RegExp.escape(q)}( |\$)').hasMatch(e.value)) return e.key;
+    if ((q.length > 3 || q == 'eua' || q == 'usa') && RegExp('(^| )${RegExp.escape(q)}( |\$)').hasMatch(e.value)) return e.key;
   }
   return null;
 }

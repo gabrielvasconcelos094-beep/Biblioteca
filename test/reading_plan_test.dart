@@ -184,6 +184,35 @@ void main() {
     });
   });
 
+  test('lista sem ordem: as mesmas contas do ano, sem data nem indicação para o que não começou', () async {
+    final ids = [for (final (t, p) in [('A', 300), ('B', 200), ('C', 500)]) await book(t, p)];
+    final g = YearGoal(year: 2027, books: 4, bookIds: ids, setAt: DateTime(2026, 12, 20));
+    await store.setCurrentPage(ids[1], 50, now: DateTime(2027, 2, 10));
+    final a = await plan(g, mar1), b = await plan(g.copyWith(free: true), mar1);
+    expect(b.free, isTrue);
+    expect((b.totalPages, b.neededPerDay, b.todayLeft, b.aheadDays, b.projectedFinish), (a.totalPages, a.neededPerDay, a.todayLeft, a.aheadDays, a.projectedFinish));
+    expect([for (final m in b.months) m.ahead], [for (final m in a.months) m.ahead], reason: 'a previsão por mês não depende da ordem');
+    expect(b.entries.every((e) => e.from == null && e.until == null), isTrue);
+    expect(b.current!.book.title, 'B', reason: 'o que já está em leitura continua sendo o da vez');
+    expect([for (final x in b.todaySteps) x.entry.book.title], ['B']);
+    // Nada começado: quem escolhe é a pessoa.
+    await store.setStatus(ids[1], BookStatus.done, now: DateTime(2027, 2, 20));
+    await store.reload();
+    final c = buildPlan(store.snap, store.yearGoal(2027, now: mar1)!, mar1);
+    expect(c.current, isNull);
+    expect(c.todaySteps, isEmpty);
+    expect(c.todayLeft, greaterThan(0));
+    // Mexer no número ou na lista não muda o jeito dela.
+    await store.setYearGoalBooks(2027, 6);
+    await store.removeFromYearGoalList(2027, ids[0]);
+    await store.reload();
+    expect(store.yearGoal(2027)!.free, isTrue);
+    expect(store.yearGoal(2027)!.bookIds, [ids[1], ids[2]]);
+    await store.setYearGoalList(2027, ids, free: false);
+    await store.reload();
+    expect(store.snap.settings.containsKey(goalKey('free', 2027)), isFalse);
+  });
+
   group('lista guardada', () {
     test('ordem, edição da lista e ajuste do número preservam tudo', () async {
       final a = await book('A', 100), b = await book('B', 100), c = await book('C', 100);

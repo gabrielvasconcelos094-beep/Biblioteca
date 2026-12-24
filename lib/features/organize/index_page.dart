@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/countries.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
@@ -18,6 +19,7 @@ enum LibraryIndex {
   series('Séries', 'série', 'séries'),
   tags('Tags', 'tag', 'tags'),
   languages('Idiomas', 'idioma', 'idiomas'),
+  countries('Países', 'país', 'países'),
   publishers('Editoras', 'editora', 'editoras');
 
   final String label, one, many;
@@ -56,6 +58,10 @@ List<IndexEntry> indexEntries(LibraryIndex kind, Snapshot s, {bool lastFirst = f
       for (final b in s.books) {
         add(b.languageCode, b);
       }
+    case LibraryIndex.countries:
+      for (final b in s.books) {
+        add(b.originCountry, b);
+      }
     case LibraryIndex.publishers:
       for (final b in s.books) {
         add(b.publisher?.trim(), b);
@@ -69,6 +75,7 @@ List<IndexEntry> indexEntries(LibraryIndex kind, Snapshot s, {bool lastFirst = f
         LibraryIndex.series => IndexEntry(e.key, BookFilter(series: e.key), e.value),
         LibraryIndex.tags => IndexEntry('#${tagNames[e.key]}', BookFilter(tagId: int.parse(e.key)), e.value),
         LibraryIndex.languages => IndexEntry(languageLabel(e.key), BookFilter(languageCode: e.key), e.value),
+        LibraryIndex.countries => IndexEntry(countryName(e.key), BookFilter(country: e.key), e.value),
         LibraryIndex.publishers => IndexEntry(e.key, BookFilter(publisher: e.key), e.value),
       },
   ];

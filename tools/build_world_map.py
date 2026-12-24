@@ -21,7 +21,11 @@ for f in ne['features']:
     p = f['properties']
     if p['ISO_A2_EH'] != '-99':
         n3[p['ISO_N3_EH']] = p['ISO_A2_EH']
-label = {f['properties']['ISO_A2_EH']: (f['properties']['LABEL_X'], f['properties']['LABEL_Y']) for f in ne['features']}
+# Várias terras repetem a sigla do país (as ilhas Ashmore também são AU): vale a de
+# mais gente.
+label = {}
+for f in sorted(ne['features'], key=lambda f: f['properties']['POP_EST']):
+    label[f['properties']['ISO_A2_EH']] = (f['properties']['LABEL_X'], f['properties']['LABEL_Y'])
 EXTRA = {'Kosovo': 'XK', 'Somaliland': 'SO', 'N. Cyprus': 'CY'}
 SKIP = {'AQ'}
 

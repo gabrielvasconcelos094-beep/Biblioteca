@@ -173,7 +173,8 @@ class BookCoverArt extends StatelessWidget {
         ),
       ]),
     );
-    return SizedBox(width: width, height: height, child: art);
+    // Letra impressa na capa não cresce com a do sistema.
+    return SizedBox(width: width, height: height, child: MediaQuery.withNoTextScaling(child: art));
   }
 }
 

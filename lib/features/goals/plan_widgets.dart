@@ -38,6 +38,10 @@ class PlanListEditor extends StatefulWidget {
   /// Idioma da meta extra, para as sugestões.
   final String? lang;
   final ValueChanged<List<int>> onChanged;
+
+  /// Lista sem ordem, e quem muda isso.
+  final bool free;
+  final ValueChanged<bool> onFree;
   const PlanListEditor({
     super.key,
     required this.year,
@@ -47,6 +51,8 @@ class PlanListEditor extends StatefulWidget {
     this.days = const ReadingDays(),
     this.lang,
     required this.onChanged,
+    required this.free,
+    required this.onFree,
   });
   @override
   State<PlanListEditor> createState() => _PlanListEditorState();
@@ -95,7 +101,7 @@ class _PlanListEditorState extends State<PlanListEditor> {
     final sum = summarizeSelection(s, live, books, year, store.pagesPerHour, widget.days);
     final plan = buildPlan(
       s,
-      YearGoal(year: year, books: books, bookIds: live, days: widget.days),
+      YearGoal(year: year, books: books, bookIds: live, free: widget.free, days: widget.days),
       widget.now,
       pagesPerHour: store.pagesPerHour,
     );
@@ -174,7 +180,7 @@ class _PlanListEditorState extends State<PlanListEditor> {
           Row(
             children: [
               Expanded(child: Text('Sua lista', style: head)),
-              if (live.length > 2)
+              if (live.length > 2 && !widget.free)
                 PopupMenuButton<PlanOrder>(
                   tooltip: 'Ordenar a lista',
                   onSelected: (o) => _replace(orderPlan(s, live, o), '${o.label}.'),
@@ -193,7 +199,29 @@ class _PlanListEditorState extends State<PlanListEditor> {
                 ),
             ],
           ),
-          if (live.length > 1) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Arraste para mudar a ordem. As datas acompanham.', style: small)),
+          if (live.length > 1) ...[
+            const SizedBox(height: 4),
+            Row(children: [
+              _Pill(label: 'Em ordem', on: !widget.free, onTap: () => widget.onFree(false)),
+              const SizedBox(width: 8),
+              _Pill(label: 'Sem ordem', on: widget.free, onTap: () => widget.onFree(true)),
+            ]),
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 10),
+              child: Text(
+                widget.free
+                    ? 'Leia qualquer um, quando quiser. O plano segue dizendo quantas páginas por dia, sem data para cada livro.'
+                    : 'Arraste para mudar a ordem. As datas acompanham.',
+                style: small,
+              ),
+            ),
+          ],
+          if (widget.free && live.length > 1)
+            _CoverPool(
+              entries: plan.entries,
+              onRemove: (id) => _replace([for (final x in live) if (x != id) x], 'Saiu da lista.'),
+            )
+          else
           ReorderableListView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -262,6 +290,55 @@ class _PlanListEditorState extends State<PlanListEditor> {
       ],
     );
   }
+}
+
+/// A lista sem ordem: as capas à solta, sem número nem data.
+class _CoverPool extends StatelessWidget {
+  final List<PlanEntry> entries;
+  final ValueChanged<int> onRemove;
+  const _CoverPool({required this.entries, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final cols = (box.maxWidth / 92).floor().clamp(3, 8);
+      final w = (box.maxWidth - 12 * (cols - 1)) / cols;
+      return Wrap(
+        spacing: 12,
+        runSpacing: 14,
+        children: [
+          for (final e in entries)
+            SizedBox(
+              width: w,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Semantics(
+                    label: '${e.book.title}${e.state == EntryState.done ? ', lido' : ''}',
+                    child: Opacity(opacity: e.state == EntryState.done ? .55 : 1, child: CoverImage(e.book, width: w, radius: 6)),
+                  ),
+                  if (e.state == EntryState.done)
+                    const Positioned(left: 6, bottom: 6, child: Icon(Icons.check_circle, color: GoalColors.gold, size: 24)),
+                  Positioned(
+                    top: -12,
+                    right: -12,
+                    child: IconButton(
+                      tooltip: 'Tirar ${e.book.title} da lista',
+                      onPressed: () => onRemove(e.book.id),
+                      icon: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.black38, blurRadius: 4)]),
+                        child: const Icon(Icons.close, color: GoalColors.ink, size: 15),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 /// Uma sugestão: o livro e por que ele cabe na meta.
@@ -706,6 +783,7 @@ class _PlanEditPageState extends State<PlanEditPage> {
   late List<int> _ids;
   late int _books;
   late ReadingDays _days;
+  late bool _free;
   String? _lang;
   bool _dirty = false;
 
@@ -717,11 +795,12 @@ class _PlanEditPageState extends State<PlanEditPage> {
     _books = g?.books ?? 12;
     _days = g?.days ?? const ReadingDays();
     _lang = g?.langCode;
+    _free = g?.free ?? false;
   }
 
   Future<void> _save() async {
     final store = context.read<LibraryStore>();
-    await store.setYearGoalList(widget.year, _ids);
+    await store.setYearGoalList(widget.year, _ids, free: _free);
     if (mounted) Navigator.of(context).pop(true);
   }
 
@@ -736,7 +815,7 @@ class _PlanEditPageState extends State<PlanEditPage> {
           context: context,
           builder: (c) => AlertDialog(
             title: const Text('Descartar mudanças?'),
-            content: const Text('A nova ordem e os livros escolhidos não foram salvos.'),
+            content: const Text('As mudanças na lista não foram salvas.'),
             actions: [
               TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Continuar editando')),
               TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Descartar')),
@@ -757,7 +836,7 @@ class _PlanEditPageState extends State<PlanEditPage> {
           children: [
             Expanded(
               child: ListView(
-                padding: EdgeInsets.fromLTRB(20, 8, 20, bottomGap(context, 20)),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                 children: [
                   PlanListEditor(
                     year: widget.year,
@@ -766,6 +845,11 @@ class _PlanEditPageState extends State<PlanEditPage> {
                     now: widget.now ?? DateTime.now(),
                     days: _days,
                     lang: _lang,
+                    free: _free,
+                    onFree: (v) => setState(() {
+                      _free = v;
+                      _dirty = true;
+                    }),
                     onChanged: (l) {
                       if (!mounted) return; // "Desfazer" depois de sair
                       setState(() {
@@ -778,7 +862,7 @@ class _PlanEditPageState extends State<PlanEditPage> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              padding: EdgeInsets.fromLTRB(20, 8, 20, bottomGap(context, 16)),
               child: SizedBox(
                 width: double.infinity,
                 height: 54,

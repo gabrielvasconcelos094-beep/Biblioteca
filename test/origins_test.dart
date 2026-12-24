@@ -1,0 +1,156 @@
+// Países e épocas das obras: contas, linha do tempo e o mapa que se toca.
+import 'package:biblioteca/core/countries.dart';
+import 'package:biblioteca/core/country_field.dart';
+import 'package:biblioteca/core/world_map.dart';
+import 'package:biblioteca/data/book_repository.dart';
+import 'package:biblioteca/data/app_database.dart';
+import 'package:biblioteca/domain/origins.dart';
+import 'package:biblioteca/domain/stats.dart';
+import 'package:biblioteca/features/stats/fill_origins_page.dart';
+import 'package:biblioteca/features/stats/stats_origins.dart';
+import 'package:biblioteca/features/stats/stats_page.dart';
+import 'package:biblioteca/services/csv_service.dart';
+import 'package:biblioteca/services/import/list_reader.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/screens.dart';
+import 'support/tour.dart' show onMap;
+
+BookRow _book(int id, {String? from, int? year}) => BookRow(
+    id: id, title: 'Livro $id', authors: '["A"]', originCountry: from, originalYear: year, createdAt: DateTime(2026), updatedAt: DateTime(2026),
+    metadataStatus: 'manual', userEditedFields: '[]', translators: '[]', acquisition: 'owned', wishlist: false);
+
+void main() {
+  test('séculos e anos por extenso', () {
+    expect([for (final y in [1, 100, 101, 1899, 1900, 1901, 2000, 2001, -1, -100, -101, -800]) centuryOf(y)],
+        [1, 1, 2, 19, 19, 20, 20, 21, -1, -1, -2, -8]);
+    expect(centuryLabel(19), 'Século XIX');
+    expect(centuryLabel(-8), 'Século VIII a.C.');
+    expect(originalYearText(-800), '800 a.C.');
+  });
+
+  test('épocas: séculos até 1799, décadas depois, sem buraco nem repetição', () {
+    final o = originsOfBooks([
+      for (final (i, y) in [1899, -750, 1605, 1600, 1800, 1890, 1927, 1799, 2026, -1, 1].indexed) _book(i, year: y),
+      _book(99),
+    ]);
+    final l = eras(o.dated);
+    expect([for (final e in l) (e.from, e.to, e.books.length)], [
+      (-800, -701, 1), (-100, -1, 1), (1, 100, 1), (1501, 1600, 1), (1601, 1700, 1), (1701, 1800, 1),
+      (1800, 1809, 1), (1890, 1899, 2), (1920, 1929, 1), (2020, 2029, 1), //
+    ]);
+    expect([for (final e in l) e.short], ['VIII a.C.', 'I a.C.', 'I', 'XVI', 'XVII', 'XVIII', '1800', '1890', '1920', '2020']);
+    for (final e in l) {
+      expect(e.books.every((b) => b.originalYear! >= e.from && b.originalYear! <= e.to), isTrue, reason: e.label);
+    }
+    expect(busiestEra(l)!.from, 1890);
+    expect(o.withoutYear, 1);
+  });
+
+  test('ranking: do mais lido ao menos, empate pelo nome; quem não tem país fica à parte', () {
+    final o = originsOfBooks([_book(1, from: 'FR'), _book(2, from: 'BR'), _book(3, from: 'BR'), _book(4, from: 'DE'), _book(5)]);
+    expect([for (final c in o.countries) (c.name, c.books.length)], [('Brasil', 2), ('Alemanha', 1), ('França', 1)]);
+    expect((o.withCountry, o.withoutCountry), (4, 1));
+  });
+
+  testWidgets('todo país que se pode escolher está no mapa, e nenhum ponto cai em outro país', (t) async {
+    final m = (await t.runAsync(WorldMap.load))!;
+    // Tuvalu não vem nos contornos que usamos.
+    expect(kCountryNames.keys.where((c) => !m.countries.containsKey(c)).toList(), ['TV']);
+    for (final c in ['BR', 'PT', 'JP', 'RU', 'US', 'ZA', 'AU', 'IN', 'FR', 'AR', 'CN']) {
+      expect(m.countries[c]!.path.contains(m.countries[c]!.center), isTrue, reason: c);
+      expect((Offset.zero & m.size).contains(m.countries[c]!.center), isTrue);
+      expect(m.countries.entries.where((e) => e.key != c && e.value.path.contains(m.countries[c]!.center)), isEmpty, reason: c);
+    }
+    expect(m.countries['PT']!.center.dx, lessThan(m.countries['ES']!.center.dx));
+    expect(m.countries['AR']!.center.dy, greaterThan(m.countries['BR']!.center.dy));
+  });
+
+  test('país escrito de vários jeitos', () {
+    for (final (n, c) in [('Brasil', 'BR'), ('inglaterra', 'GB'), ('Holanda', 'NL'), ('URSS', 'RU'), ('república tcheca', 'CZ'), ('EUA', 'US'), ('Estados Unidos da América', 'US'), ('BR', 'BR')]) {
+      expect(countryFromName(n), c, reason: n);
+    }
+    expect(countryFromName('Nárnia'), isNull);
+  });
+
+  testWidgets('tocar no país mostra os livros dele; tocar de novo volta à legenda', (t) async {
+    final s = await Screens.open(t);
+    await s.show(t, const StatsPage(start: StatsSection.origins));
+    final br = originsOf(s.store.snap, DateRange.year(DateTime.now().year)).country('BR')!.books.length;
+    await t.tapAt(onMap(t, 'BR'));
+    await s.settle(t, 3);
+    expect(find.text('$br livros lidos em ${DateTime.now().year}'), findsOneWidget);
+    await t.tapAt(onMap(t, 'AU'));
+    await s.settle(t, 3);
+    expect(find.textContaining('Nenhum livro lido'), findsOneWidget);
+    await t.tapAt(onMap(t, 'AU'));
+    await s.settle(t, 3);
+    expect(find.text('Toque num país para ver os livros'), findsOneWidget);
+    // Portugal é pequeno na tela: o ponto dele aceita um dedo.
+    await t.tapAt(onMap(t, 'PT') + const Offset(-6, 5));
+    await s.settle(t, 3);
+    expect(find.text('Portugal'), findsWidgets);
+    await s.close(t);
+  });
+
+  testWidgets('biblioteca sem nenhuma origem: explica e leva a preencher', (t) async {
+    final s = await Screens.open(t, sample: false);
+    await t.runAsync(() async {
+      final id = await BookRepository(s.db)
+          .insert(const BookDraft(isbn13: null, title: 'Os Lusíadas', authors: ['Camões'], status: MetadataStatus.manual));
+      await s.store.addPastRead(id, finishedAt: DateTime.now());
+      await s.store.reload();
+    });
+    await s.show(t, const StatsPage(start: StatsSection.origins));
+    await t.tap(find.text('Preencher os livros'));
+    await s.settle(t, 6);
+    expect(find.byType(FillOriginsPage), findsOneWidget);
+    await t.tap(find.text('País de origem'));
+    await s.settle(t, 5);
+    await t.enterText(find.widgetWithText(TextField, 'Procurar país'), 'portug');
+    await s.settle(t, 2);
+    await t.tap(find.text('Portugal'));
+    await s.settle(t, 4);
+    await t.enterText(find.widgetWithText(TextField, 'Escrito em'), '1572');
+    // Sai antes do tempo de guardar: não pode perder o que foi digitado.
+    Navigator.of(t.element(find.byType(FillOriginsPage))).pop();
+    await t.pump(const Duration(milliseconds: 400));
+    await s.settle(t, 10);
+    final b = s.store.snap.books.single;
+    expect((b.originCountry, b.originalYear), ('PT', 1572));
+    expect(find.byType(BookTimeline), findsOneWidget);
+    await s.close(t);
+  });
+
+  testWidgets('antes de Cristo, na ficha', (t) async {
+    final s = await Screens.open(t);
+    final c = OriginChoice();
+    await s.show(t, Scaffold(body: OriginFields(choice: c)));
+    await t.enterText(find.widgetWithText(TextField, 'Escrito em'), '750');
+    expect(c.year, 750);
+    await t.tap(find.text('d.C.'));
+    await t.pump();
+    expect(c.year, -750);
+    await s.close(t);
+  });
+
+  testWidgets('planilha: país, ano da obra e "terminei em 2019" vão e voltam', (t) async {
+    final s = await Screens.open(t, sample: false);
+    await t.runAsync(() async {
+      final id = await BookRepository(s.db).insert(const BookDraft(
+          isbn13: null, title: 'Odisseia', authors: ['Homero'], originCountry: 'GR', originalYear: -750, status: MetadataStatus.manual));
+      await s.store.addPastRead(id, finishedAt: DateTime(2019, 12, 31, 12), yearOnly: true);
+      await s.store.reload();
+    });
+    final csv = CsvService.export(s.store.snap);
+    expect(csv, contains('Grécia'));
+    expect(csv, contains('750 a.C.'));
+    expect(csv, isNot(contains('2019-12-31')), reason: 'o dia guardado é só para ordenar');
+    final back = readList(csv).books.single;
+    expect((back.originCountry, back.originalYear), ('GR', -750));
+    final r = back.reads.single;
+    expect((r.status, r.end?.year, r.yearOnly), ('done', 2019, true));
+    await s.close(t);
+  });
+}

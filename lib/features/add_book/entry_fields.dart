@@ -63,6 +63,7 @@ class EntryChoice {
       if (as != AddAs.shelf && as != AddAs.wishlist && code != null) 'Fica no lugar $code.',
       if (as != AddAs.done && goalYear != null)
         switch (readGoal(s.settings, goalYear!)) {
+          final g? when g.free => 'Entrou na lista de $goalYear.',
           final g? => 'É o ${g.bookIds.where((x) => s.book(x) != null).length}º livro da lista de $goalYear.',
           null => 'Guardado para a meta de $goalYear.',
         },

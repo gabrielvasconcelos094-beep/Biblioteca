@@ -9,7 +9,8 @@ import 'stats.dart';
 /// Chaves: `goal_yearly_<tipo>_<ano>` — tipos `books`, `pages`, `hours`,
 /// `lang` ("pt:5"), `motto`, `set_at` (ISO), `list` (ids dos livros escolhidos,
 /// em ordem: "45,12,78"), `days` (dias da semana de leitura: "1,2,3", 1 é
-/// segunda) e `congrats` (comemoração já feita).
+/// segunda), `free` ("1": a lista não tem ordem) e `congrats` (comemoração já
+/// feita).
 /// A chave antiga `goal_yearly_books` (sem ano) vale só para o ano corrente e é
 /// migrada para `goal_yearly_books_<ano>` na abertura do app.
 const kLegacyGoalKey = 'goal_yearly_books';
@@ -65,6 +66,10 @@ class YearGoal {
   /// Livros escolhidos para a meta, na ordem de leitura.
   final List<int> bookIds;
 
+  /// A lista não tem ordem: lê-se qualquer um, quando quiser. As contas do ano são
+  /// as mesmas; só não há data para cada livro.
+  final bool free;
+
   /// Dias da semana em que se pretende ler.
   final ReadingDays days;
 
@@ -78,10 +83,11 @@ class YearGoal {
     this.motto,
     this.setAt,
     this.bookIds = const [],
+    this.free = false,
     this.days = const ReadingDays(),
   });
 
-  YearGoal copyWith({int? books, List<int>? bookIds, DateTime? setAt, ReadingDays? days}) => YearGoal(
+  YearGoal copyWith({int? books, List<int>? bookIds, bool? free, DateTime? setAt, ReadingDays? days}) => YearGoal(
     year: year,
     books: books ?? this.books,
     pages: pages,
@@ -91,6 +97,7 @@ class YearGoal {
     motto: motto,
     setAt: setAt ?? this.setAt,
     bookIds: bookIds ?? this.bookIds,
+    free: free ?? this.free,
     days: days ?? this.days,
   );
 
@@ -103,12 +110,13 @@ class YearGoal {
     goalKey('motto', year): (motto ?? '').trim().isEmpty ? null : motto!.trim(),
     goalKey('set_at', year): setAt?.toIso8601String(),
     goalKey('list', year): bookIds.isEmpty ? null : bookIds.join(','),
+    goalKey('free', year): free ? '1' : null,
     goalKey('days', year): days.everyDay ? null : (days.week.toList()..sort()).join(','),
   };
 
   /// Todas as chaves de um ano (para remover a meta).
   static List<String> keysOf(int year) => [
-    for (final k in ['books', 'pages', 'hours', 'lang', 'motto', 'set_at', 'list', 'days', 'congrats']) goalKey(k, year),
+    for (final k in ['books', 'pages', 'hours', 'lang', 'motto', 'set_at', 'list', 'free', 'days', 'congrats']) goalKey(k, year),
   ];
 }
 
@@ -136,6 +144,7 @@ YearGoal? readGoal(Map<String, String> st, int year, {DateTime? now}) {
     motto: st[goalKey('motto', year)],
     setAt: DateTime.tryParse(st[goalKey('set_at', year)] ?? ''),
     bookIds: parseIdList(st[goalKey('list', year)]),
+    free: st[goalKey('free', year)] == '1',
     days: ReadingDays({
       for (final d in parseIdList(st[goalKey('days', year)]))
         if (d <= 7) d,

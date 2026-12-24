@@ -52,6 +52,9 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
   bool _sealed = false;
   late List<int> _list;
   late ReadingDays _days;
+
+  /// A lista não tem ordem de leitura.
+  late bool _free;
   YearGoal? _existing;
   final _ticketKey = GlobalKey();
   final _fmtN = NumberFormat.decimalPattern('pt_BR');
@@ -63,6 +66,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
     final s = store.snap;
     final existing = _existing = store.yearGoal(widget.year, now: _now);
     _days = existing?.days ?? const ReadingDays();
+    _free = existing?.free ?? false;
     _suggestions = suggestGoals(s, s.settings, widget.year, _now);
     _books = existing?.books ?? defaultGoal(_suggestions);
     final plan = planFor(s, _books, widget.year, store.pagesPerHour);
@@ -131,6 +135,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
         year: widget.year,
         books: _list.length > _books ? _list.length : _books,
         bookIds: _list,
+        free: _free,
         pages: _pagesOn ? _pages : null,
         hours: _hoursOn ? _hours : null,
         langCode: _langOn ? _lang : null,
@@ -560,7 +565,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
         Text('Quais livros vão fazer parte de ${widget.year}?', style: _h1),
         const SizedBox(height: 8),
         Text(
-          'Cada livro ganha as suas datas, e todo dia o plano diz até que página ir.',
+          'Em ordem, cada livro ganha as suas datas. Sem ordem, você escolhe na hora.',
           style: _body,
         ),
         const SizedBox(height: 18),
@@ -571,6 +576,8 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
           now: _now,
           days: _days,
           lang: _langOn ? _lang : null,
+          free: _free,
+          onFree: (v) => setState(() => _free = v),
           onChanged: (l) {
             if (!mounted) return; // "Desfazer" depois de sair
             setState(() {
