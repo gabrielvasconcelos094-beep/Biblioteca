@@ -174,8 +174,10 @@ class BookCoverArt extends StatelessWidget {
         ),
       ]),
     );
-    // Letra impressa na capa não cresce com a do sistema.
-    return SizedBox(width: width, height: height, child: MediaQuery.withNoTextScaling(child: art));
+    // Letra impressa na capa não cresce com a do sistema. Na pequena, a inicial é só
+    // enfeite: o título está ao lado, e o leitor de tela não a soletra.
+    return SizedBox(
+        width: width, height: height, child: ExcludeSemantics(excluding: small, child: MediaQuery.withNoTextScaling(child: art)));
   }
 }
 

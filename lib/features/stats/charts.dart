@@ -193,11 +193,14 @@ class BarRow extends StatelessWidget {
               const SizedBox(height: 5),
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: fraction.clamp(0.0, 1.0),
-                  minHeight: 7,
-                  backgroundColor: p.muted.withValues(alpha: .16),
-                  color: color ?? dataColor(p),
+                // O valor já está escrito em cima: o leitor de tela não precisa da porcentagem da barra.
+                child: ExcludeSemantics(
+                  child: LinearProgressIndicator(
+                    value: fraction.clamp(0.0, 1.0),
+                    minHeight: 7,
+                    backgroundColor: p.muted.withValues(alpha: .16),
+                    color: color ?? dataColor(p),
+                  ),
                 ),
               ),
               if (detail != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(detail!, style: TextStyle(color: p.muted, fontSize: 12.5))),

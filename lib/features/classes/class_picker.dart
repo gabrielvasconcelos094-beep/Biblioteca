@@ -104,7 +104,8 @@ class _ClassPickerState extends State<ClassPicker> {
           suffixIcon: typed.isEmpty ? null : IconButton(tooltip: 'Limpar a busca', icon: const Icon(Icons.clear), onPressed: () => setState(_q.clear)),
         ),
       ),
-      if (chosen.isNotEmpty) ...[
+      // Com o teclado aberto sobra pouca tela: durante a busca, só os resultados.
+      if (chosen.isNotEmpty && typed.isEmpty) ...[
         label(plural(chosen.length, 'escolhida', 'escolhidas')),
         Wrap(spacing: 8, runSpacing: 2, children: [
           for (final t in chosen)

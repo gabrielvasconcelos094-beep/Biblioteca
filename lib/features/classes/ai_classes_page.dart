@@ -227,10 +227,10 @@ class _CheckClassesPageState extends State<CheckClassesPage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(x.name, style: TextStyle(color: p.text, fontWeight: FontWeight.w600, fontSize: 16)),
             Text(
-                [
-                  if (made) 'Criada' else if (x.reason case final r?) toSentence(r.trim()),
+                toSentence([
+                  if (made) 'Criada' else if (x.reason case final r?) r.trim(),
                   if (x.books.isNotEmpty) '${made ? 'entra em' : 'em'} ${plural(x.books.length, 'livro', 'livros')} desta resposta',
-                ].join(', '),
+                ].join(', ')),
                 style: TextStyle(color: p.muted, height: 1.3)),
           ]),
         ),

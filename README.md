@@ -15,6 +15,8 @@ Funciona sem conta, sem anúncio e sem servidor próprio. A internet só é usad
 | ![Plano do ano](docs/capturas/plano.png) | ![Números](docs/capturas/numeros.png) | ![Retrospectiva](docs/capturas/retrospectiva.png) |
 | **Mapa das origens** | **Notas de perto** | **Temas** |
 | ![Mapa das origens](docs/capturas/mapa.png) | ![Notas por país](docs/capturas/notas.png) | ![Temas](docs/capturas/temas.png) |
+| **O que você lê** | **Combinar classificações** | **Página de uma classificação** |
+| ![O que mais aparece nas leituras](docs/capturas/numeros-temas.png) | ![Combinar classificações](docs/capturas/explorar.png) | ![Página de uma classificação](docs/capturas/classificacao.png) |
 
 *As capturas usam uma biblioteca de exemplo, com leituras inventadas e capas desenhadas pelo próprio app.*
 

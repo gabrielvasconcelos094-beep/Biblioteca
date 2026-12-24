@@ -401,6 +401,19 @@ void main() {
     await s.close(t);
   });
 
+  testWidgets('durante a busca, o resultado vem logo abaixo do campo, à vista com o teclado', (t) async {
+    final s = await Screens.open(t);
+    final b = s.ids['Dom Casmurro']!;
+    expect(s.store.snap.classesOf(b).length, greaterThan(4));
+    await s.show(t, ClassifyPage(bookId: b));
+    expect(find.textContaining('escolhidas'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, 'viol');
+    await s.settle(t, 3);
+    final field = t.getRect(find.byType(TextField).first), hit = t.getRect(find.widgetWithText(FilterChip, 'Violência'));
+    expect(hit.top - field.bottom, lessThan(80));
+    await s.close(t);
+  });
+
   testWidgets('administrar não deixa dois nomes iguais', (t) async {
     final s = await Screens.open(t);
     await s.show(t, const ManageClassesPage());
