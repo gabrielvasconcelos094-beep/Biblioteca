@@ -110,8 +110,8 @@ class _DiaryPageState extends State<DiaryPage> {
                         Padding(
                           padding: const EdgeInsets.only(top: 14),
                           child: Wrap(spacing: 8, children: [
-                            ChoiceChip(label: CountLabel('Tudo', all.length), showCheckmark: false, selected: !only, onSelected: (_) => setState(() => _written = false)),
-                            ChoiceChip(label: CountLabel('Comentários', written), showCheckmark: false, selected: only, onSelected: (_) => setState(() => _written = true)),
+                            ChoiceChip(label: CountLabel('Tudo', all.length, one: 'registro', many: 'registros'), showCheckmark: false, selected: !only, onSelected: (_) => setState(() => _written = false)),
+                            ChoiceChip(label: CountLabel('Comentários', written, one: 'registro', many: 'registros'), showCheckmark: false, selected: only, onSelected: (_) => setState(() => _written = true)),
                           ]),
                         ),
                     ]),

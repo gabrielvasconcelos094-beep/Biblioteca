@@ -418,3 +418,9 @@ Cada defeito virou um caso em `test/logic_review_test.dart` ou no teste da tela,
 | O duvidoso vem primeiro e desmarcado; o que já estava preenchido não muda nem na gravação | A conferência é da pessoa, e o que ela escreveu vale mais |
 | Até 80 livros por pedido | Respostas longas a IA corta ou resume |
 | Discreto, abaixo do progresso da relação | É um atalho; o preenchimento à mão é o caminho principal |
+
+### Folhas de progresso
+| Decisão | Por quê |
+|---|---|
+| "Salvar progresso" e "Guardar sessão" ficam sempre à vista, também com o teclado aberto | Com o comentário e a escolha de medida, o botão desceria para trás do teclado: marcar a página ficaria mais demorado que antes |
+| A despedida do livro e a festa da meta abrem sobre o navegador, e não sobre o cartão onde se tocou | Terminado pelo Início, o cartão some, e no aparelho elas não abriam |
