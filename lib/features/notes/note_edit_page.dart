@@ -250,7 +250,7 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
             const SizedBox(width: 4),
           ],
         ),
-        body: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 28), children: [
+        body: ListView(padding: EdgeInsets.fromLTRB(16, 14, 16, bottomGap(context, 28)), children: [
           SoftCard(
             padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
             onTap: widget.note != null

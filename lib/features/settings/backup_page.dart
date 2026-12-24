@@ -150,7 +150,7 @@ class _BackupPageState extends State<BackupPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Cópia de segurança')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 32), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 14, 16, bottomGap(context, 32)), children: [
         SoftCard(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

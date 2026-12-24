@@ -20,6 +20,10 @@ String statusLabel(BookStatus s) => switch (s) {
 /// própria data do fim (é por ele que as leituras se ordenam) ou [kUnknownDate].
 bool startKnown(ReadRow r) => isKnownDate(r.startedAt) && r.startedAt != r.finishedAt;
 
+/// O dia em que a leitura terminou; nulo se não terminou ou se dele só se sabe o
+/// ano (ou nem isso).
+DateTime? finishDay(ReadRow r) => r.status == 'done' && !r.yearOnly && r.finishedAt != null ? dayOf(r.finishedAt!) : null;
+
 /// Cópia imutável de todo o banco relevante para a interface. Bibliotecas
 /// pessoais são pequenas (centenas a poucos milhares de livros), então telas
 /// e estatísticas viram funções puras sobre este objeto (fáceis de testar).

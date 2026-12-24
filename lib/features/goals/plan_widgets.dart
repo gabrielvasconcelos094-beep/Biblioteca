@@ -63,11 +63,11 @@ class _PlanListEditorState extends State<PlanListEditor> {
   }
 
   Future<void> _scan() async {
-    final id = (await Navigator.of(context).push<AddOutcome>(MaterialPageRoute(builder: (_) => const ScannerPage())))?.bookId;
+    final id = (await Navigator.of(context).push<AddOutcome>(MaterialPageRoute(builder: (_) => const ScannerPage(passing: true))))?.bookId;
     await _add(id);
   }
 
-  Future<void> _search() async => _add((await searchAndAddBook(context))?.bookId);
+  Future<void> _search() async => _add((await searchAndAddBook(context, passing: true))?.bookId);
 
   Future<void> _add(int? id) async {
     if (id == null || widget.ids.contains(id) || !mounted) return;
@@ -464,7 +464,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
   }
 
   Future<void> _scan() async {
-    final id = (await Navigator.of(context).push<AddOutcome>(MaterialPageRoute(builder: (_) => const ScannerPage())))?.bookId;
+    final id = (await Navigator.of(context).push<AddOutcome>(MaterialPageRoute(builder: (_) => const ScannerPage(passing: true))))?.bookId;
     if (id == null || !mounted) return;
     await context.read<LibraryStore>().reload();
     setState(() {
@@ -473,7 +473,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
   }
 
   Future<void> _search([String initial = '']) async {
-    final id = (await searchAndAddBook(context, initial: initial))?.bookId;
+    final id = (await searchAndAddBook(context, initial: initial, passing: true))?.bookId;
     if (id == null || !mounted) return;
     await context.read<LibraryStore>().reload();
     setState(() {
@@ -757,7 +757,7 @@ class _PlanEditPageState extends State<PlanEditPage> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                padding: EdgeInsets.fromLTRB(20, 8, 20, bottomGap(context, 20)),
                 children: [
                   PlanListEditor(
                     year: widget.year,

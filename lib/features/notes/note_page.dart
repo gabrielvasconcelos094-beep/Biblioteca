@@ -158,7 +158,7 @@ class _ReadingState extends State<_Reading> {
     final size = text.length < 90 ? 27.0 : (text.length < 220 ? 23.0 : (text.length < 600 ? 20.0 : 17.5));
     return LayoutBuilder(
       builder: (context, box) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(26, 20, 26, 24),
+        padding: EdgeInsets.fromLTRB(26, 20, 26, bottomGap(context, 24)),
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: box.maxHeight - 44),
           child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

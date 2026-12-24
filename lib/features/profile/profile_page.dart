@@ -71,7 +71,7 @@ class ProfilePage extends StatelessWidget {
         ),
       ),
       Expanded(
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 100), children: [
+        child: ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, bottomGap(context, 100)), children: [
           _Group('Leitura', [
             _Line(Icons.bar_chart, 'Estatísticas', const StatsPage(),
                 sub: y.books == 0 && y.pages == 0

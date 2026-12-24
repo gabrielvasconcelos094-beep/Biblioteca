@@ -386,7 +386,7 @@ class _End extends StatelessWidget {
     final when = plan.next == null ? null : daysBetween(now, plan.next!);
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
+        padding: EdgeInsets.fromLTRB(32, 32, 32, bottomGap(context, 32)),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(practice ? 'Fim do passeio' : 'Revisão feita',
               textAlign: TextAlign.center,

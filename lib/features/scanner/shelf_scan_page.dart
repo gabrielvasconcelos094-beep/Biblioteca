@@ -96,9 +96,8 @@ class _ShelfScanPageState extends State<ShelfScanPage> {
   Future<T> _during<T>(Future<T> Function() f) => _camera.currentState?.during(f) ?? f();
 
   Future<void> _withoutCode() => _during(() async {
-        final how = await showModalBottomSheet<int>(
+        final how = await showSheet<int>(
           context: context,
-          useSafeArea: true,
           builder: (ctx) => SafeArea(
             child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(top: 10, bottom: 8), children: [
               Padding(
@@ -364,10 +363,8 @@ class ScannedCover extends StatelessWidget {
 
 /// Um livro lido: conferir, procurar pelo título, tentar de novo ou tirar.
 Future<void> showScannedBook(BuildContext context, ShelfScan scan, ScannedBook b) async {
-  final what = await showModalBottomSheet<int>(
+  final what = await showSheet<int>(
     context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
     builder: (ctx) {
       final p = ctx.pal;
       final store = ctx.read<LibraryStore>();
@@ -579,7 +576,7 @@ class _ShelfScanReviewState extends State<ShelfScanReview> {
                     ]),
                   ),
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    padding: EdgeInsets.fromLTRB(16, 0, 16, bottomGap(context, 24)),
                     sliver: SliverReorderableList(
                       itemCount: items.length,
                       onReorder: (from, to) => scan.move(from, to > from ? to - 1 : to),

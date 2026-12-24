@@ -52,7 +52,7 @@ BookRow book(int id, String title,
         updatedAt: DateTime(2026));
 
 ReadRow read(int id, int bookId, String status, DateTime from, {DateTime? to, int page = 0}) =>
-    ReadRow(id: id, bookId: bookId, status: status, startedAt: from, finishedAt: to, currentPage: page);
+    ReadRow(id: id, bookId: bookId, status: status, startedAt: from, finishedAt: to, currentPage: page, yearOnly: false);
 
 SessionRow session(int id, int readId, int bookId, DateTime at, int seconds, int from, int to) =>
     SessionRow(id: id, readId: readId, bookId: bookId, startedAt: at, seconds: seconds, startPage: from, endPage: to);

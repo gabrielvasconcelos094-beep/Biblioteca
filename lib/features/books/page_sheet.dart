@@ -17,10 +17,8 @@ import 'finish_sheet.dart';
 Future<void> showPageSheet(BuildContext context, int bookId) async {
   final store = context.read<LibraryStore>();
   final messenger = ScaffoldMessenger.of(context);
-  final r = await showModalBottomSheet<_PageResult>(
+  final r = await showSheet<_PageResult>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (_) => PageSheet(bookId: bookId),
   );
   if (r == null) return;

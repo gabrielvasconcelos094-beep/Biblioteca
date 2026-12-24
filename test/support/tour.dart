@@ -6,6 +6,7 @@ import 'package:biblioteca/core/theme.dart';
 import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/data/book_repository.dart';
 import 'package:biblioteca/features/achievements/medals_page.dart';
+import 'package:biblioteca/features/add_book/add_book_sheet.dart';
 import 'package:biblioteca/features/add_book/book_search_page.dart';
 import 'package:biblioteca/features/books/book_edit_page.dart';
 import 'package:biblioteca/features/books/calendar_page.dart';
@@ -117,6 +118,12 @@ Future<void> _scanDraft(Screens s) async {
   await s.store.reload();
 }
 
+/// O mesmo, dentro de uma folha já aberta.
+Future<void> _reachIn(WidgetTester t, Finder f) async {
+  await t.ensureVisible(f);
+  await t.pump(const Duration(milliseconds: 400));
+}
+
 (String, PhotoText)? _photo;
 
 /// Onde está, na tela, uma palavra da foto de exemplo.
@@ -185,6 +192,21 @@ final _full = FakeSource('brasil_api', (id, i) async => ProviderFound(id,
         title: 'Grande Sertão: Veredas', authors: const ['João Guimarães Rosa'], publisher: 'Companhia das Letras',
         publishedYear: 2019, pageCount: 560, languageCode: 'pt', format: 'print',
         description: 'Riobaldo, jagunço aposentado, conta a sua vida a um visitante: as guerras do sertão, o pacto e Diadorim.'), ''));
+
+/// A folha de cadastro, aberta como o leitor a abre.
+class _Cadastro extends StatelessWidget {
+  final String isbn;
+  const _Cadastro(this.isbn);
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: TextButton(
+            onPressed: () => showAddBookSheet(context, (parseManual(isbn) as IsbnAccepted).isbn, onAnother: (_) {}),
+            child: const Text('Cadastrar'),
+          ),
+        ),
+      );
+}
 
 /// Calendário e relógio do Android com as cores do tema.
 class _Pickers extends StatelessWidget {
@@ -531,14 +553,51 @@ final tourScreens = <TourScreen>[
       await s.settle(t, 4);
       await s.shot(t, '${name}_hora');
     }),
+  TourScreen('cadastro', (_) => const _Cadastro('9788535914849'), sources: () => [_full], then: (t, s) async {
+    await t.tap(find.text('Cadastrar'));
+    await s.settle(t, 8);
+    await s.shot(t, 'cadastro_folha');
+    await _reachIn(t, find.widgetWithText(ChoiceChip, 'Meta de ${DateTime.now().year}'));
+    await t.tap(find.widgetWithText(ChoiceChip, 'Meta de ${DateTime.now().year}'));
+    await s.settle(t, 2);
+    await s.shot(t, 'cadastro_meta');
+    await t.ensureVisible(find.text('Já li').last);
+    await s.settle(t, 2);
+    await t.tap(find.text('Já li').last);
+    await s.settle(t, 2);
+    await s.shot(t, 'cadastro_ja_li');
+    await _reachIn(t, find.text('Estou lendo').last);
+    await t.tap(find.text('Estou lendo').last);
+    await s.settle(t, 2);
+    await _reachIn(t, find.text('País de origem'));
+    await s.settle(t, 2);
+    await s.shot(t, 'cadastro_fim');
+    await t.tap(find.text('País de origem'));
+    await s.settle(t, 4);
+    await s.shot(t, 'cadastro_pais');
+    await t.tap(find.text('Brasil').hitTestable().first);
+    await s.settle(t, 4);
+    await s.settle(t, 2);
+    await t.tap(find.text('Adicionar à biblioteca'));
+    for (var i = 0; i < 80 && find.text('Livro adicionado').evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump(const Duration(milliseconds: 5));
+    }
+    await t.pump(const Duration(milliseconds: 1000));
+    await s.shot(t, 'cadastro_foguetes');
+    await t.pump(const Duration(milliseconds: 350));
+    await s.shot(t, 'cadastro_faiscas');
+    await s.settle(t, 8);
+    await s.shot(t, 'cadastro_pronto');
+  }),
   TourScreen('livro_novo', (_) => const BookEditPage(), then: (t, s) async {
     await t.enterText(find.widgetWithText(TextFormField, 'Título'), 'Esaú e Jacó');
     await t.tap(find.widgetWithText(TextFormField, 'Autores'));
     await t.enterText(find.widgetWithText(TextFormField, 'Autores'), 'mach');
     await s.settle(t, 3);
     await s.shot(t, 'livro_novo_sugestao');
-    await _reach(t, find.widgetWithText(ChoiceChip, 'Já li'));
-    await t.tap(find.widgetWithText(ChoiceChip, 'Já li'));
+    await _reach(t, find.text('Já li').last);
+    await t.tap(find.text('Já li').last);
     await s.settle(t, 3);
     await s.shot(t, 'livro_novo_fim');
   }),

@@ -200,7 +200,7 @@ class _Month extends StatelessWidget {
     final trails = bookTrails(s, r), colors = bookMarks([for (final t in trails) t.book], p.card);
     final now = DateTime.now();
     final past = !month.isAfter(now);
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 96), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(16, 0, 16, bottomGap(context, 96)), children: [
       SoftCard(
         padding: const EdgeInsets.fromLTRB(8, 12, 8, 6),
         child: Column(children: [
@@ -259,10 +259,8 @@ class _Month extends StatelessWidget {
 }
 
 /// O que aconteceu num dia, e o que faltou anotar.
-Future<void> openDay(BuildContext context, DateTime day) => showModalBottomSheet<void>(
+Future<void> openDay(BuildContext context, DateTime day) => showSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (_) => _DaySheet(day: day, page: context),
     );
 

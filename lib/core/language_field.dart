@@ -5,15 +5,14 @@ import '../data/library_store.dart';
 import 'languages.dart';
 import 'text.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 /// Escolhe um idioma: os que a biblioteca já usa vêm primeiro, os outros em
 /// ordem alfabética, com busca. Devolve `(null,)` para [none] (sem ele, um
 /// idioma é obrigatório) e `null` se a pessoa desistiu.
 Future<(String?,)?> pickLanguage(BuildContext context, {String? current, String title = 'Idioma', String? none = 'Não informado'}) =>
-    showModalBottomSheet<(String?,)>(
+    showSheet<(String?,)>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       showDragHandle: true,
       builder: (_) => _LanguageSheet(current: current, title: title, none: none),
     );

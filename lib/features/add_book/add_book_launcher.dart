@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/text.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../books/book_edit_page.dart';
 import '../scanner/scanner_page.dart';
@@ -16,10 +17,8 @@ import 'manual_isbn_dialog.dart';
 /// Menu "Adicionar livro": busca por título/autor, leitor de código de barras,
 /// ISBN digitado e cadastro manual.
 Future<void> showAddBookMenu(BuildContext context, {bool wishlist = false}) {
-  return showModalBottomSheet<void>(
+  return showSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (ctx) => SafeArea(
       child: ListView(shrinkWrap: true, children: [
         const SizedBox(height: 16),
@@ -94,7 +93,9 @@ Future<void> scanAndAdd(BuildContext context, {bool wishlist = false}) async {
 
 Future<void> searchAndAdd(BuildContext context, {bool wishlist = false}) async {
   final r = await searchAndAddBook(context, addAs: wishlist ? AddAs.wishlist : AddAs.shelf);
-  if (r != null && context.mounted) await followOutcome(context, r);
+  if (r == null || !context.mounted) return;
+  await followOutcome(context, r);
+  if (r.next == AfterAdd.another && context.mounted) await searchAndAdd(context, wishlist: wishlist);
 }
 
 Future<void> typeIsbnAndAdd(BuildContext context, {bool wishlist = false}) async {
@@ -105,5 +106,7 @@ Future<void> typeIsbnAndAdd(BuildContext context, {bool wishlist = false}) async
 /// Cadastra um ISBN já conhecido (lido ou digitado).
 Future<void> addIsbn(BuildContext context, Isbn13 isbn, {bool wishlist = false}) async {
   final r = await showAddBookSheet(context, isbn, addAs: wishlist ? AddAs.wishlist : AddAs.shelf);
-  if (r != null && context.mounted) await followOutcome(context, r);
+  if (r == null || !context.mounted) return;
+  await followOutcome(context, r);
+  if (r.next == AfterAdd.another && context.mounted) await typeIsbnAndAdd(context, wishlist: wishlist);
 }

@@ -22,10 +22,8 @@ Future<void> showFilterSheet(
   required VoidCallback onClear,
   required String Function() text,
 }) =>
-    showModalBottomSheet<void>(
+    showSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final s = ctx.watch<LibraryStore>().snap;
         final p = ctx.pal;
@@ -124,10 +122,8 @@ Future<void> showArrangeSheet(
   required void Function(LibrarySort, bool desc) onSort,
   bool inSeries = false,
 }) =>
-    showModalBottomSheet<void>(
+    showSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final store = ctx.watch<LibraryStore>();
         final p = ctx.pal;

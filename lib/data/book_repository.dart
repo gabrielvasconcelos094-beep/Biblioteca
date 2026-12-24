@@ -27,6 +27,10 @@ final class BookDraft {
   final String? seriesName;
   final double? seriesIndex;
 
+  /// Sobre a obra, só preenchidos à mão.
+  final String? originCountry;
+  final int? originalYear;
+
   const BookDraft({
     required this.isbn13,
     required this.title,
@@ -44,10 +48,12 @@ final class BookDraft {
     this.format,
     this.seriesName,
     this.seriesIndex,
+    this.originCountry,
+    this.originalYear,
   });
 
   /// O que uma busca trouxe, com o ISBN do exemplar que a pessoa tem na mão.
-  factory BookDraft.fromResult(BookSearchResult r, {String? isbn13, String? languageCode}) => BookDraft(
+  factory BookDraft.fromResult(BookSearchResult r, {String? isbn13, String? languageCode, String? originCountry, int? originalYear}) => BookDraft(
         isbn13: isbn13,
         title: r.title,
         subtitle: r.subtitle,
@@ -63,6 +69,9 @@ final class BookDraft {
         format: r.extra?.format,
         seriesName: r.extra?.seriesName,
         seriesIndex: r.extra?.seriesIndex,
+        originCountry: originCountry,
+        originalYear: originalYear,
+        userEditedFields: {if (originCountry != null) 'originCountry', if (originalYear != null) 'originalYear'},
       );
 
   /// O que as fontes trouxeram pelo ISBN.
@@ -117,6 +126,8 @@ class BookRepository {
           format: Value(d.format),
           seriesName: Value(d.seriesName),
           seriesIndex: Value(d.seriesName == null ? null : d.seriesIndex),
+          originCountry: Value(d.originCountry),
+          originalYear: Value(d.originalYear),
           createdAt: t,
           updatedAt: t,
         ));

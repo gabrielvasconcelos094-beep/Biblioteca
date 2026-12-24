@@ -9,10 +9,8 @@ import '../../data/library_store.dart';
 
 /// Tags e coleções de um livro, numa folha só: marca as que existem e cria as
 /// que faltam sem sair dali.
-Future<void> showOrganizeBook(BuildContext context, int bookId) => showModalBottomSheet<void>(
+Future<void> showOrganizeBook(BuildContext context, int bookId) => showSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       showDragHandle: true,
       builder: (_) => _OrganizeSheet(bookId: bookId, messenger: ScaffoldMessenger.of(context)),
     );

@@ -59,6 +59,39 @@ const _books = [
   _B('The Hound of the Baskervilles', 'Arthur Conan Doyle', 'en', 'Sample House', 2001, 208, series: 'Sherlock Holmes', index: 5),
 ];
 
+/// Onde e quando cada obra foi escrita; as três de Sherlock Holmes ficam sem, de propósito.
+const _origins = {
+  'Dom Casmurro': ('BR', 1899),
+  'Memórias Póstumas de Brás Cubas': ('BR', 1881),
+  'O Cortiço': ('BR', 1890),
+  'Vidas Secas': ('BR', 1938),
+  'Grande Sertão: Veredas': ('BR', 1956),
+  'A Hora da Estrela': ('BR', 1977),
+  'Capitães da Areia': ('BR', 1937),
+  'Quarto de Despejo': ('BR', 1960),
+  'Ensaio sobre a Cegueira': ('PT', 1995),
+  'Mensagem': ('PT', 1934),
+  'Crime e Castigo': ('RU', 1866),
+  'Cem Anos de Solidão': ('CO', 1967),
+  'L’Étranger': ('FR', 1942),
+  'La Peste': ('FR', 1947),
+  'Madame Bovary': ('FR', 1856),
+  'Le Petit Prince': ('US', 1943),
+  'Candide': ('FR', 1759),
+  'Les Fleurs du mal': ('FR', 1857),
+  'Die Verwandlung': ('CZ', 1912),
+  'Der Prozess': ('CZ', 1915),
+  'Siddhartha': ('CH', 1922),
+  'Der Steppenwolf': ('CH', 1927),
+  'Im Westen nichts Neues': ('DE', 1928),
+  'Pride and Prejudice': ('GB', 1813),
+  'Frankenstein': ('GB', 1818),
+  'To the Lighthouse': ('GB', 1927),
+  'Moby-Dick': ('US', 1851),
+  'Dubliners': ('IE', 1914),
+  'Wuthering Heights': ('GB', 1847),
+};
+
 String _isbn(String lang, int i) {
   final base = '${switch (lang) { 'pt' => '97885', 'fr' => '97820', 'de' => '97831', _ => '97801' }}${(4000000 + i * 7919).toString().padLeft(7, '0')}';
   var sum = 0;
@@ -89,6 +122,8 @@ Future<Map<String, int>> fillSampleLibrary(AppDatabase db, LibraryStore store, {
       translators: b.translator == null ? const [] : [b.translator!],
       seriesName: b.series,
       seriesIndex: b.index,
+      originCountry: _origins[b.title]?.$1,
+      originalYear: _origins[b.title]?.$2,
       status: MetadataStatus.complete,
     ), now: n);
     ids[b.title] = id;

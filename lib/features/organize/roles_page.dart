@@ -135,7 +135,7 @@ class _RolesPageState extends State<RolesPage> {
                 ),
               ),
             ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 24), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 18, 16, bottomGap(context, 24)), children: [
         if (!started) ...[
           Text(
             waiting.isEmpty ? 'Nada novo para conferir' : '${plural(waiting.length, 'livro tem', 'livros têm')} mais de um nome como autor',

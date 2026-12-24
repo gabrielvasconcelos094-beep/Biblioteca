@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/country_field.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
@@ -13,23 +14,25 @@ import '../../core/widgets.dart';
 import '../../data/book_repository.dart';
 import '../../data/cover_store.dart';
 import '../../data/library_store.dart';
-import '../../domain/snapshot.dart' show BookStatus, Snapshot;
+import '../../domain/snapshot.dart' show Snapshot;
 import '../settings/data_sources_page.dart';
 import '../books/book_edit_page.dart';
 import 'add_book_sheet.dart';
+import 'add_done.dart';
+import 'entry_fields.dart';
 
 /// Busca por título/autor na internet e cadastra o escolhido (ou devolve o que
 /// já estava na biblioteca); `null` se desistiu.
-Future<AddOutcome?> searchAndAddBook(BuildContext context, {String initial = '', AddAs addAs = AddAs.shelf}) async {
+Future<AddOutcome?> searchAndAddBook(BuildContext context, {String initial = '', AddAs addAs = AddAs.shelf, bool passing = false}) async {
   final r = await Navigator.of(context)
       .push<BookSearchResult>(MaterialPageRoute(builder: (_) => BookSearchPage(initial: initial)));
   if (r == null || !context.mounted) return null;
-  return addSearchResult(context, r, addAs: addAs);
+  return addSearchResult(context, r, addAs: addAs, passing: passing);
 }
 
 /// Cadastra um resultado: com ISBN, passa pela folha de confirmação normal
 /// (que completa os dados pelo ISBN); sem ISBN, uma confirmação própria.
-Future<AddOutcome?> addSearchResult(BuildContext context, BookSearchResult r, {AddAs addAs = AddAs.shelf}) async {
+Future<AddOutcome?> addSearchResult(BuildContext context, BookSearchResult r, {AddAs addAs = AddAs.shelf, bool passing = false}) async {
   final repo = context.read<BookRepository>();
   if (r.isbn != null) {
     final existing = await repo.findByIsbn(r.isbn!);
@@ -38,21 +41,19 @@ Future<AddOutcome?> addSearchResult(BuildContext context, BookSearchResult r, {A
       return AddOutcome(existing.id, added: false);
     }
     if (!context.mounted) return null;
-    return showAddBookSheet(context, r.isbn!, seed: r.toMetadata(), addAs: addAs);
+    return showAddBookSheet(context, r.isbn!, seed: r.toMetadata(), addAs: addAs, passing: passing);
   }
   final same = _sameTitle(context.read<LibraryStore>(), r);
   if (same != null) {
     if (context.mounted) toast(context, 'Já está na sua biblioteca.');
     return AddOutcome(same, added: false);
   }
-  final id = await showModalBottomSheet<int>(
+  AddOutcome? saved;
+  final out = await showSheet<AddOutcome>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-    builder: (_) => _NoIsbnSheet(result: r, wishlist: addAs == AddAs.wishlist),
+    builder: (_) => _NoIsbnSheet(result: r, addAs: addAs, passing: passing, onSaved: (o) => saved = o),
   );
-  return id == null ? null : AddOutcome(id);
+  return out ?? saved;
 }
 
 int? _sameTitle(LibraryStore store, BookSearchResult r) {
@@ -233,7 +234,7 @@ class _BookSearchPageState extends State<BookSearchPage> {
                       language: _only,
                       onAnyLanguage: () => _pickLanguage(null))
                   : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                      padding: EdgeInsets.fromLTRB(16, 8, 16, bottomGap(context, 32)),
                       itemCount: results.length + 1,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (_, i) {
@@ -295,7 +296,7 @@ class _Hint extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     if (loading) return const SizedBox.shrink();
-    return ListView(padding: const EdgeInsets.fromLTRB(24, 28, 24, 24), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(24, 28, 24, bottomGap(context, 24)), children: [
       Icon(Icons.travel_explore, size: 44, color: p.muted),
       const SizedBox(height: 12),
       Text('Encontre pelo nome',
@@ -330,7 +331,7 @@ class _Empty extends StatelessWidget {
     final p = context.pal;
     final failed = last?.allFailed ?? false;
     final limited = failed && last!.failures.values.contains(SearchFailure.rateLimited);
-    return ListView(padding: const EdgeInsets.fromLTRB(24, 28, 24, 24), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(24, 28, 24, bottomGap(context, 24)), children: [
       Icon(failed ? (limited ? Icons.hourglass_bottom : Icons.wifi_off) : Icons.search_off, size: 40, color: p.muted),
       const SizedBox(height: 10),
       Text(
@@ -513,8 +514,10 @@ class _NetCoverState extends State<_NetCover> {
 /// Confirmação de um resultado sem ISBN: mostra o que será salvo e baixa a capa.
 class _NoIsbnSheet extends StatefulWidget {
   final BookSearchResult result;
-  final bool wishlist;
-  const _NoIsbnSheet({required this.result, required this.wishlist});
+  final AddAs addAs;
+  final bool passing;
+  final ValueChanged<AddOutcome> onSaved;
+  const _NoIsbnSheet({required this.result, required this.addAs, required this.passing, required this.onSaved});
   @override
   State<_NoIsbnSheet> createState() => _NoIsbnSheetState();
 }
@@ -523,6 +526,9 @@ class _NoIsbnSheetState extends State<_NoIsbnSheet> {
   CoverImageData? _cover;
   bool _coverDone = false;
   bool _saving = false;
+  late final _entry = EntryChoice(widget.addAs);
+  final _origin = OriginChoice();
+  ({int id, List<String> facts})? _done;
 
   @override
   void initState() {
@@ -543,19 +549,39 @@ class _NoIsbnSheetState extends State<_NoIsbnSheet> {
     final r = widget.result;
     final repo = context.read<BookRepository>();
     final covers = context.read<CoverStore>();
-    final id = await repo.insert(BookDraft.fromResult(r));
+    final store = context.read<LibraryStore>();
+    final id = await repo.insert(BookDraft.fromResult(r, originCountry: _origin.country, originalYear: _origin.year));
+    widget.onSaved(AddOutcome(id, next: widget.passing ? AfterAdd.open : AfterAdd.stay));
     if (_cover != null) await repo.setCover(id, await covers.save(id, _cover!));
-    if (widget.wishlist && mounted) await context.read<LibraryStore>().setStatus(id, BookStatus.wishlist);
-    if (mounted) Navigator.pop(context, id);
+    await _entry.apply(store, id);
+    await store.reload();
+    if (mounted) setState(() => _done = (id: id, facts: _entry.facts(store.snap, id, Fmt.of(store))));
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
     final r = widget.result;
+    if (_done case final d?) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+        child: SingleChildScrollView(
+          child: AddDone(
+            bookId: d.id,
+            facts: d.facts,
+            passing: widget.passing,
+            another: 'Adicionar outro livro',
+            onOpen: () => Navigator.pop(context, AddOutcome(d.id)),
+            onAnother: () => Navigator.pop(context, AddOutcome(d.id, next: AfterAdd.another)),
+            onClose: () => Navigator.pop(context, AddOutcome(d.id, next: widget.passing ? AfterAdd.open : AfterAdd.stay)),
+          ),
+        ),
+      );
+    }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+       Flexible(child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
@@ -589,7 +615,15 @@ class _NoIsbnSheetState extends State<_NoIsbnSheet> {
         const SizedBox(height: 14),
         Text('Esta fonte não informa o ISBN da edição. Você pode completar depois em “Editar dados”.',
             style: TextStyle(color: p.muted, fontSize: 13)),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
+        EntryFields(choice: _entry, goals: !widget.passing),
+        const SizedBox(height: 18),
+        Text('Sobre a obra, se quiser contar', style: TextStyle(color: p.muted, fontSize: 13)),
+        const SizedBox(height: 6),
+        OriginFields(choice: _origin, authors: r.authors),
+        const SizedBox(height: 12),
+       ]))),
+        const SizedBox(height: 10),
         FilledButton(
           onPressed: _saving ? null : _save,
           child: Text(_saving ? 'Salvando…' : 'Adicionar à biblioteca'),

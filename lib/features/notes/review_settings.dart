@@ -32,7 +32,7 @@ class ReviewSettingsPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Revisão das notas')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 32)), children: [
         Text(
           'Cada nota volta depois de ${kReviewSteps.take(kReviewSteps.length - 1).join(', ')} e ${kReviewSteps.last} dias, se você se lembrar dela. '
           'Se esquecer, volta no dia seguinte. Nos trechos, a cada volta somem mais palavras para você completar.',

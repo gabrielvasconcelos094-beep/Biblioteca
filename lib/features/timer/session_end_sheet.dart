@@ -26,10 +26,8 @@ Future<bool> endReadingSession(BuildContext context) async {
   await store.reload();
   final t = store.timer;
   if (t == null || !context.mounted) return false;
-  final r = await showModalBottomSheet<_End>(
+  final r = await showSheet<_End>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     routeSettings: const RouteSettings(name: kEndRoute),
     builder: (_) => _EndSheet(timer: t, unbroken: wasRunning && open.accumulated == 0),
   );

@@ -239,9 +239,9 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
   Widget _scroll(List<Widget> children, {Widget? bottom}) => Column(
     children: [
       Expanded(
-        child: _FadeBelow(child: ListView(padding: const EdgeInsets.fromLTRB(24, 18, 24, 24), children: children)),
+        child: _FadeBelow(child: ListView(padding: EdgeInsets.fromLTRB(24, 18, 24, bottomGap(context, 24)), children: children)),
       ),
-      if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(24, 4, 24, 20), child: bottom),
+      if (bottom != null) Padding(padding: EdgeInsets.fromLTRB(24, 4, 24, bottomGap(context, 20)), child: bottom),
     ],
   );
 

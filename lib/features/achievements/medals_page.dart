@@ -42,7 +42,7 @@ class MedalsPage extends StatelessWidget {
       body: LayoutBuilder(builder: (context, box) {
         final columns = (box.maxWidth / 124).floor().clamp(2, 6);
         final cell = (box.maxWidth - 32) / columns;
-        return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 40), children: [
+        return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 40)), children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text.rich(TextSpan(children: [
@@ -154,10 +154,8 @@ class _Row extends StatelessWidget {
 }
 
 /// A medalha de perto: como se conquista e, se já veio, quando e com que livro.
-Future<void> showMedal(BuildContext context, MedalState m) => showModalBottomSheet<void>(
+Future<void> showMedal(BuildContext context, MedalState m) => showSheet<void>(
       context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
       builder: (ctx) {
         final p = ctx.pal;
         final s = ctx.read<LibraryStore>().snap;

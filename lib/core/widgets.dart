@@ -500,3 +500,27 @@ class HeaderShape extends CustomClipper<Path> {
   @override
   bool shouldReclip(HeaderShape o) => o.drop != drop;
 }
+
+/// Folha que sobe do rodapé. O conteúdo termina antes da barra de navegação do
+/// celular (os três botões, ou o traço dos gestos): nada fica embaixo dela.
+Future<T?> showSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool showDragHandle = false,
+  bool isDismissible = true,
+  bool enableDrag = true,
+  RouteSettings? routeSettings,
+}) =>
+    showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: showDragHandle,
+      isDismissible: isDismissible,
+      enableDrag: enableDrag,
+      routeSettings: routeSettings,
+      builder: (ctx) => SafeArea(top: false, child: Builder(builder: builder)),
+    );
+
+/// Espaço no fim de uma lista: [extra] mais a barra de navegação do celular.
+double bottomGap(BuildContext context, [double extra = 32]) => MediaQuery.paddingOf(context).bottom + extra;

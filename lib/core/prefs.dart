@@ -103,10 +103,17 @@ extension Prefs on LibraryStore {
         });
   }
 
+  /// Põe o livro na lista do ano. Sem meta criada, ele fica guardado e já entra
+  /// escolhido quando ela for feita.
   Future<void> addToYearGoalList(int year, int bookId) async {
     await reload(); // lê o valor gravado, não o snapshot da tela
     final g = yearGoal(year);
-    if (g == null || g.bookIds.contains(bookId)) return;
+    if (g == null) {
+      final kept = parseIdList(setting(goalKey('list', year)));
+      if (!kept.contains(bookId)) await putSetting(goalKey('list', year), [...kept, bookId].join(','));
+      return;
+    }
+    if (g.bookIds.contains(bookId)) return;
     await setYearGoalList(year, [...g.bookIds, bookId]);
   }
 

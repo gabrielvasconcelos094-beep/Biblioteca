@@ -25,6 +25,7 @@ Future<void> loadVisualFonts() async {
     'assets/fonts/Literata-Bold.ttf',
     'assets/fonts/Literata-Italic.ttf',
   ]);
+  await _font('emoji', ['/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf']);
   // No Android, 'monospace' é a fonte mono do sistema; aqui, a DejaVu.
   await _font('monospace', [
     '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',

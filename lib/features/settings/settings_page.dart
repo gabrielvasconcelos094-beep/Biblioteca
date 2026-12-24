@@ -38,7 +38,7 @@ class SettingsPage extends StatelessWidget {
         );
     return Scaffold(
       appBar: AppBar(title: const Text('Configurações')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 16)), children: [
         Card(child: Column(children: [
           tile(Icons.palette_outlined, 'Aparência', 'Temas, fonte dos títulos, data e hora', const AppearanceSettings()),
           tile(Icons.home_outlined, 'Início', 'Cards exibidos e tempo restante', const HomeSettings()),
@@ -54,9 +54,11 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-Widget _page(String title, List<Widget> children) => Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: ListView(padding: const EdgeInsets.all(16), children: [Card(child: Column(children: children))]),
+Widget _page(String title, List<Widget> children) => Builder(
+      builder: (context) => Scaffold(
+        appBar: AppBar(title: Text(title)),
+        body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 16)), children: [Card(child: Column(children: children))]),
+      ),
     );
 
 class AppearanceSettings extends StatelessWidget {

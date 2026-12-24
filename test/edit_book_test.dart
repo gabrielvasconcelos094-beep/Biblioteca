@@ -133,7 +133,7 @@ void main() {
     await t.tap(find.descendant(of: find.byType(SuggestField), matching: find.text('Machado de Assis')));
     await t.pump();
     expect(find.text('Outro Nome, Machado de Assis'), findsOneWidget);
-    await _tap(t, find.widgetWithText(ChoiceChip, 'Já li'));
+    await _tap(t, find.text('Já li').last);
     await _tap(t, find.text('Adicionar à biblioteca'));
     await s.settle(t, 8);
     final b = s.store.snap.books.firstWhere((b) => b.title == 'Esaú e Jacó');

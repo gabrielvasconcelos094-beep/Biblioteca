@@ -147,4 +147,4 @@ BookRow _row(int id) => BookRow(
     wishlist: false,
     createdAt: DateTime(2026),
     updatedAt: DateTime(2026));
-ReadRow _read(int id) => ReadRow(id: id, bookId: id, startedAt: DateTime(2026), status: 'reading', currentPage: 0);
+ReadRow _read(int id) => ReadRow(id: id, bookId: id, startedAt: DateTime(2026), status: 'reading', currentPage: 0, yearOnly: false);

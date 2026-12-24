@@ -1,5 +1,6 @@
 import '../data/app_database.dart';
 import 'days.dart';
+import 'reading_events.dart';
 import 'snapshot.dart';
 
 export 'days.dart';
@@ -12,6 +13,17 @@ class DateRange {
   const DateRange.all() : this(null, null);
   bool contains(DateTime d) =>
       (start == null || !d.isBefore(start!)) && (end == null || d.isBefore(end!));
+
+  /// Só se sabe o ano de [d]: o período tem de conter esse ano inteiro.
+  bool containsYearOf(DateTime d) =>
+      (start == null || !start!.isAfter(DateTime(d.year))) && (end == null || !end!.isBefore(DateTime(d.year + 1)));
+
+  /// A leitura [r] terminou neste período?
+  bool finished(ReadRow r) =>
+      r.status == 'done' && r.finishedAt != null && (r.yearOnly ? containsYearOf(r.finishedAt!) : contains(r.finishedAt!));
+
+  /// As páginas de [e] foram lidas neste período?
+  bool hasEvent(PageEvent e) => e.yearOnly ? containsYearOf(e.at) : contains(e.at);
   static DateRange year(int y) => DateRange(DateTime(y), DateTime(y + 1));
   static DateRange month(int y, int m) => DateRange(DateTime(y, m), DateTime(y, m + 1));
   static DateRange day(DateTime d) => DateRange(dayOf(d), addDays(d, 1));
@@ -44,9 +56,9 @@ class LangStat {
 Metrics bookMetrics(Snapshot s, BookRow b, DateRange r) {
   final m = Metrics();
   for (final read in s.readsOf(b.id)) {
-    if (read.status == 'done' && read.finishedAt != null && r.contains(read.finishedAt!)) m.books++;
+    if (r.finished(read)) m.books++;
     for (final e in s.eventsOf(read)) {
-      if (r.contains(e.at)) m.pages += e.pages;
+      if (r.hasEvent(e)) m.pages += e.pages;
     }
   }
   if (m.pages < 0) m.pages = 0; // correção para trás num mês, avanço em outro
@@ -130,7 +142,7 @@ Set<DateTime> activeDays(Snapshot s) {
     if (e.dated && e.pages > 0) d.add(dayOf(e.at));
   }
   for (final r in s.reads) {
-    if (r.status == 'done' && r.finishedAt != null) d.add(dayOf(r.finishedAt!));
+    if (finishDay(r) case final day?) d.add(day);
   }
   return d;
 }
@@ -194,9 +206,10 @@ Map<DateTime, int> pagesPerDay(Snapshot s, DateRange r) {
 Map<DateTime, List<BookRow>> finishedByDay(Snapshot s, DateRange r) {
   final m = <DateTime, List<BookRow>>{};
   for (final rd in s.reads) {
-    if (rd.status == 'done' && rd.finishedAt != null && r.contains(rd.finishedAt!)) {
+    final day = finishDay(rd);
+    if (day != null && r.contains(rd.finishedAt!)) {
       final b = s.book(rd.bookId);
-      if (b != null) m.putIfAbsent(dayOf(rd.finishedAt!), () => []).add(b);
+      if (b != null) m.putIfAbsent(day, () => []).add(b);
     }
   }
   return m;

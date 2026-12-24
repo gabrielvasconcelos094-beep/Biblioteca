@@ -92,7 +92,7 @@ class _ImportPageState extends State<ImportPage> {
     final muted = TextStyle(color: p.muted, fontSize: 14, height: 1.4);
     return Scaffold(
       appBar: AppBar(title: const Text('Trazer uma biblioteca')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 32), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 18, 16, bottomGap(context, 32)), children: [
         Text('Seus livros vêm junto', style: context.display(TextStyle(fontSize: 27, height: 1.15, fontWeight: FontWeight.w600, color: p.text))),
         const SizedBox(height: 8),
         Text('Escolha o arquivo que o outro aplicativo gerou. O que ele contém aparece para conferir, e nada é gravado antes da sua confirmação.',
@@ -247,7 +247,7 @@ class _ImportReviewPageState extends State<ImportReviewPage> {
       appBar: AppBar(title: const Text('Conferir')),
       body: AbsorbPointer(
         absorbing: working,
-        child: ListView(padding: const EdgeInsets.only(top: 18, bottom: 24), children: [
+        child: ListView(padding: EdgeInsets.only(top: 18, bottom: bottomGap(context, 24)), children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18),
             child: Text(
@@ -391,7 +391,7 @@ class _ImportReviewPageState extends State<ImportReviewPage> {
     return PopScope(
       child: Scaffold(
         appBar: AppBar(title: const Text('Biblioteca trazida')),
-        body: ListView(padding: const EdgeInsets.only(top: 18, bottom: 24), children: [
+        body: ListView(padding: EdgeInsets.only(top: 18, bottom: bottomGap(context, 24)), children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18),
             child: Text(

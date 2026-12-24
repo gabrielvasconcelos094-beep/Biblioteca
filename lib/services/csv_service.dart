@@ -1,6 +1,8 @@
+import '../core/countries.dart';
 import '../core/languages.dart';
 import '../domain/days.dart';
 import '../domain/found_data.dart';
+import '../domain/origins.dart' show originalYearText;
 import '../domain/snapshot.dart';
 
 /// CSV (UTF-8): exportação da biblioteca e leitura de listas de outros apps.
@@ -12,7 +14,8 @@ class CsvService {
   static const header = [
     'Título', 'Subtítulo', 'Autores', 'Tradução', 'ISBN', 'Idioma', 'Idioma original', 'Páginas', 'Editora', 'Ano',
     'Formato', 'Situação', 'Nota', 'Início', 'Fim', 'Vezes lido', 'Página atual', 'Localização', 'Série', 'Volume', 'Coleções', 'Tags',
-    'Preço', 'Comprado em', 'Adicionado em', //
+    'Preço', 'Comprado em', 'Adicionado em',
+    'País de origem', 'Escrito em', //
   ];
 
   static String _q(String? v) {
@@ -38,9 +41,10 @@ class CsvService {
         for (final v in [
           language(k.languageCode), language(k.originalLanguage), k.pageCount, k.publisher, k.publishedYear,
           k.format == null ? '' : formatLabel(k.format!), statusLabel(s.statusOf(k)), n(k.rating),
-          d(r != null && startKnown(r) ? r.startedAt : null), d(r?.finishedAt), times == 0 ? '' : times, r?.currentPage, s.locationCode(k.id),
+          d(r != null && startKnown(r) ? r.startedAt : null), r != null && r.yearOnly ? '${r.finishedAt?.year ?? ''}' : d(r?.finishedAt), times == 0 ? '' : times, r?.currentPage, s.locationCode(k.id),
           k.seriesName, n(k.seriesIndex), [for (final c in s.collectionIdsOf(k.id)) ?collections[c]].join('; '), s.tagNamesOf(k.id).join('; '),
-          k.price?.toStringAsFixed(2).replaceAll('.', ','), d(k.acquiredAt), d(k.createdAt), //
+          k.price?.toStringAsFixed(2).replaceAll('.', ','), d(k.acquiredAt), d(k.createdAt),
+          k.originCountry == null ? '' : countryName(k.originCountry!), k.originalYear == null ? '' : originalYearText(k.originalYear!), //
         ])
           _q(v?.toString()),
       ].join(';'));

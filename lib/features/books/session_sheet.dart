@@ -5,6 +5,7 @@ import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/undo.dart';
+import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/days.dart';
 
@@ -12,10 +13,8 @@ import '../../domain/days.dart';
 Future<void> addManualSession(BuildContext context, int bookId, {DateTime? day}) async {
   final store = context.read<LibraryStore>();
   final messenger = ScaffoldMessenger.of(context);
-  final r = await showModalBottomSheet<(DateTime, int, int, int)>(
+  final r = await showSheet<(DateTime, int, int, int)>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (_) => _SessionSheet(bookId: bookId, day: day),
   );
   if (r == null) return;

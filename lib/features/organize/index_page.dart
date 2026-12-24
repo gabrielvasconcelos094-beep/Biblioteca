@@ -135,7 +135,7 @@ class _IndexPageState extends State<IndexPage> {
                     _ => 'Nada aqui ainda.',
                   })
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
+                  padding: EdgeInsets.fromLTRB(16, 6, 16, bottomGap(context, 32)),
                   itemCount: list.length,
                   itemBuilder: (_, i) {
                     final e = list[i];

@@ -55,7 +55,7 @@ class GoalsPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Metas anuais')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 40)),
         children: [
           if (current == null)
             _PlanCard(

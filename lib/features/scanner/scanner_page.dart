@@ -14,7 +14,10 @@ import 'isbn_scanner.dart';
 class ScannerPage extends StatefulWidget {
   /// Situação sugerida na folha de cadastro (lista de desejos, por exemplo).
   final AddAs addAs;
-  const ScannerPage({super.key, this.addAs = AddAs.shelf});
+
+  /// O livro é para outra tarefa (a lista da meta, uma série): lê um e volta.
+  final bool passing;
+  const ScannerPage({super.key, this.addAs = AddAs.shelf, this.passing = false});
 
   @override
   State<ScannerPage> createState() => _ScannerPageState();
@@ -25,7 +28,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
   Future<ScanReply> _onIsbn(Isbn13 isbn) async {
     var another = false;
-    final outcome = await showAddBookSheet(context, isbn, addAs: widget.addAs, onAnother: (_) => another = true);
+    final outcome = await showAddBookSheet(context, isbn, addAs: widget.addAs, onAnother: widget.passing ? null : (_) => another = true, passing: widget.passing);
     DiagnosticLog.instance.add('sheet_closed', {'isbn': isbn.value, 'saved': outcome != null || another});
     if (!mounted) return const ScanReply(ScanNext.stop);
     if (outcome != null) {

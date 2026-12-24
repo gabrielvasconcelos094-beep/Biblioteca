@@ -192,7 +192,7 @@ class _MemorizePageState extends State<MemorizePage> {
         const SliverFillRemaining(hasScrollBody: false, child: EmptyState(icon: Icons.search_off, text: 'Nenhuma nota com essas palavras.'))
       else
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+          padding: EdgeInsets.fromLTRB(16, 8, 16, bottomGap(context, 110)),
           sliver: SliverList.builder(
             itemCount: rows.length,
             itemBuilder: (_, i) => switch (rows[i]) {

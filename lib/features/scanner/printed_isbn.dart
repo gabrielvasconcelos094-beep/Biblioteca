@@ -3,6 +3,7 @@ import 'package:isbn_core/isbn_core.dart';
 
 import '../../core/photo.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
 import '../../domain/page_text.dart';
 import '../../services/device.dart';
 
@@ -57,10 +58,8 @@ Future<Isbn13?> _choose(BuildContext context, List<Isbn13> found, PhotoText text
   final lines = text.plain.split('\n');
   // A linha em que o número aparece diz de que edição ele é.
   String near(Isbn13 i) => lines.where((l) => findPrintedIsbns(l).contains(i)).firstOrNull?.trim() ?? '';
-  return showModalBottomSheet<Isbn13>(
+  return showSheet<Isbn13>(
     context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
     builder: (ctx) => SafeArea(
       child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(top: 10, bottom: 8), children: [
         Padding(

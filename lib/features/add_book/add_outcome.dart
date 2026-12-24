@@ -9,7 +9,18 @@ import '../shelves/shelf_picker.dart';
 import '../timer/reading_timer_page.dart';
 
 /// O que fazer depois que o cadastro (ou a leitura do código) terminou.
-enum AfterAdd { open, readNow, updatePage, changePlace }
+enum AfterAdd {
+  open,
+  readNow,
+  updatePage,
+  changePlace,
+
+  /// Ficar na tela de onde o cadastro foi chamado.
+  stay,
+
+  /// Cadastrar mais um, do mesmo jeito (quem chamou recomeça).
+  another,
+}
 
 /// Resultado do cadastro: o livro novo, ou o que já estava na biblioteca.
 final class AddOutcome {
@@ -27,15 +38,20 @@ Future<void> followOutcome(BuildContext context, AddOutcome o) async {
   await store.reload();
   if (!context.mounted) return;
   final nav = Navigator.of(context);
+  void offerUndo() {
+    if (!o.added) return;
+    final messenger = ScaffoldMessenger.of(context);
+    undoSnack(messenger, 'Livro adicionado.', () async {
+      if (o.next == AfterAdd.open) nav.popUntil((r) => r.isFirst);
+      await store.deleteBook(o.bookId);
+    });
+  }
+
   switch (o.next) {
+    case AfterAdd.stay || AfterAdd.another:
+      offerUndo();
     case AfterAdd.open:
-      if (o.added) {
-        final messenger = ScaffoldMessenger.of(context);
-        undoSnack(messenger, 'Livro adicionado.', () async {
-          nav.popUntil((r) => r.isFirst);
-          await store.deleteBook(o.bookId);
-        });
-      }
+      offerUndo();
       await nav.push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: o.bookId)));
     case AfterAdd.readNow:
       await nav.push(MaterialPageRoute<void>(builder: (_) => ReadingTimerPage(bookId: o.bookId, autostart: true)));

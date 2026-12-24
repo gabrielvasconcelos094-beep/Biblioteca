@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/countries.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
@@ -13,6 +14,7 @@ import '../../data/library_store.dart';
 import '../../domain/book_history.dart';
 import '../../domain/days.dart';
 import '../../domain/found_data.dart';
+import '../../domain/origins.dart' show originalYearText;
 import '../../domain/snapshot.dart';
 import '../notes/note_edit_page.dart';
 import '../notes/note_page.dart';
@@ -24,7 +26,7 @@ import 'book_detail_page.dart';
 import 'book_edit_page.dart';
 import 'book_list_page.dart';
 import 'complete_sheet.dart';
-import 'finish_sheet.dart' show FinishDate;
+import 'finish_date.dart';
 import 'history_text.dart';
 import 'loan_sheet.dart';
 import 'session_sheet.dart';
@@ -241,7 +243,7 @@ class _HistorySectionState extends State<HistorySection> {
                 Text(text, style: TextStyle(color: p.text, fontWeight: strong ? FontWeight.w700 : FontWeight.w500)),
                 Text(
                   [
-                    if (e.at == null) 'Sem data' else '${fmt.date(e.at!)}${e is SessionDone ? ', às ${fmt.time(e.at!)}' : ''}',
+                    if (e.at == null) 'Sem data' else if (e case ReadEnded(:final read) when read.yearOnly) 'Em ${e.at!.year}' else '${fmt.date(e.at!)}${e is SessionDone ? ', às ${fmt.time(e.at!)}' : ''}',
                     ?detail,
                   ].join('. '),
                   style: TextStyle(color: p.muted, fontSize: 13),
@@ -306,14 +308,12 @@ class _HistorySectionState extends State<HistorySection> {
 Future<void> editReadDates(BuildContext context, ReadRow read) async {
   final store = context.read<LibraryStore>();
   final messenger = ScaffoldMessenger.of(context);
-  final r = await showModalBottomSheet<(DateTime, DateTime?)>(
+  final r = await showSheet<(DateTime, FinishDate)>(
     context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
     builder: (_) => _DatesSheet(read: read),
   );
   if (r == null) return;
-  final undo = await store.undoable(read.bookId, () => store.updateReadDates(read.id, r.$1, r.$2));
+  final undo = await store.undoable(read.bookId, () => store.updateReadDates(read.id, r.$1, r.$2.date, yearOnly: r.$2.yearOnly));
   undoSnack(messenger, 'Datas atualizadas.', undo);
 }
 
@@ -326,7 +326,7 @@ class _DatesSheet extends StatefulWidget {
 
 class _DatesSheetState extends State<_DatesSheet> {
   late DateTime? _start = startKnown(widget.read) ? widget.read.startedAt : null;
-  late FinishDate _end = FinishDate(widget.read.finishedAt);
+  late FinishDate _end = FinishDate.of(widget.read);
   bool get _closed => widget.read.status == 'done' || widget.read.status == 'gaveUp';
 
   Future<DateTime?> _pick(DateTime? initial, String help, {DateTime? first, DateTime? last}) {
@@ -356,20 +356,35 @@ class _DatesSheetState extends State<_DatesSheet> {
         Text('Datas da leitura', style: context.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: p.text))),
         const SizedBox(height: 14),
         line('Início', _start == null ? 'Sem data' : fmt.date(_start!), () async {
-          final d = await _pick(_start, 'Data de início', last: _closed ? _end.date : null);
+          final d = await _pick(_start, 'Data de início', last: _closed && !_end.yearOnly ? _end.date : null);
           if (d != null) setState(() => _start = d);
         }, _start == null ? null : () => setState(() => _start = null)),
         if (_closed)
-          line('Término', _end.date == null ? 'Sem data' : fmt.date(_end.date!), () async {
+          line('Término', _end.date == null ? 'Sem data' : fmt.finished(_end.date!, yearOnly: _end.yearOnly), () async {
             final d = await _pick(_end.date, 'Data de término', first: _start == null ? null : dayOf(_start!));
             if (d != null) setState(() => _end = FinishDate(d.add(const Duration(hours: 12))));
           }, _end.date == null ? null : () => setState(() => _end = const FinishDate(null))),
+        if (_closed && widget.read.status == 'done')
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () async {
+                final y = await askYear(context, selected: _end.date?.year);
+                if (y == null) return;
+                setState(() {
+                  _end = FinishDate.year(y);
+                  if (_start?.isAfter(_end.date!) ?? false) _start = null;
+                });
+              },
+              child: const Text('Só sei o ano do término'),
+            ),
+          ),
         const SizedBox(height: 6),
         FilledButton(
           onPressed: () {
             // Sem início conhecido, ele repete o fim (ver `startKnown`).
             final start = _start ?? (_end.date ?? kUnknownDate);
-            Navigator.pop(context, (start, _closed ? _end.date : null));
+            Navigator.pop(context, (start, _closed ? _end : const FinishDate(null)));
           },
           child: const Text('Salvar datas'),
         ),
@@ -405,8 +420,13 @@ class _AboutSectionState extends State<AboutSection> {
     final text = b.description?.trim() ?? '';
     final missing = missingData(b);
     final original = b.originalLanguage;
+    final from = [
+      if (b.originCountry case final c?) countryName(c),
+      if (b.originalYear case final y?) originalYearText(y),
+    ];
     final facts = <(String, String)>[
       ('Idioma', '${languageLabel(b.languageCode)}${original != null && original != b.languageCode ? ', traduzido do ${languageLabel(original).toLowerCase()}' : ''}'),
+      if (from.isNotEmpty) ('Escrito em', from.join(', ')),
       if (translators.isNotEmpty) (helpersLabel(translators.length), joinWords(translators)),
       if (b.publisher != null || b.publishedYear != null)
         ('Editora', [?b.publisher, if (b.publishedYear != null) '${b.publishedYear}'].join(', ')),

@@ -45,9 +45,8 @@ class BulkBar extends StatelessWidget {
     final many = ids.length > 1;
 
     Future<void> status() async {
-      final st = await showModalBottomSheet<BookStatus>(
+      final st = await showSheet<BookStatus>(
         context: context,
-        useSafeArea: true,
         builder: (ctx) => SafeArea(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
@@ -83,10 +82,10 @@ class BulkBar extends StatelessWidget {
             final current = s.statusOf(s.book(id)!);
             // Em leitura: conclui essa leitura. Já lido: fica como está.
             if (current == BookStatus.done) continue;
-            if ((current == BookStatus.reading || current == BookStatus.paused) && d.date != null) {
+            if ((current == BookStatus.reading || current == BookStatus.paused) && d.date != null && !d.yearOnly) {
               await store.setStatus(id, BookStatus.done, now: d.date);
             } else {
-              await store.addPastRead(id, finishedAt: d.date);
+              await store.addPastRead(id, finishedAt: d.date, yearOnly: d.yearOnly);
             }
           }
         });
@@ -113,18 +112,16 @@ class BulkBar extends StatelessWidget {
     }
 
     Future<void> tags() async {
-      final names = await showModalBottomSheet<Set<String>>(
-          context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => _TagSheet(title: 'Tags para $n'));
+      final names = await showSheet<Set<String>>(
+          context: context, builder: (_) => _TagSheet(title: 'Tags para $n'));
       if (names == null || names.isEmpty) return;
       await apply('${names.map((t) => '#$t').join(', ')} em $n.', () => store.addTags(ids, names));
     }
 
     Future<void> collection() async {
       final s = store.snap;
-      final id = await showModalBottomSheet<int>(
+      final id = await showSheet<int>(
         context: context,
-        useSafeArea: true,
-        isScrollControlled: true,
         builder: (ctx) => SafeArea(
           child: ListView(shrinkWrap: true, children: [
             Padding(

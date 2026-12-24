@@ -9,7 +9,11 @@ import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/data/book_repository.dart';
 import 'package:biblioteca/data/cover_store.dart';
 import 'package:biblioteca/data/library_store.dart';
+import 'package:biblioteca/core/prefs.dart';
+import 'package:biblioteca/domain/goals.dart';
+import 'package:biblioteca/domain/reading_calendar.dart';
 import 'package:biblioteca/domain/snapshot.dart';
+import 'package:biblioteca/domain/stats.dart';
 import 'package:biblioteca/features/add_book/add_book_flow.dart';
 import 'package:biblioteca/features/add_book/add_book_sheet.dart';
 import 'package:book_lookup/book_lookup.dart';
@@ -97,7 +101,7 @@ void main() {
     }
   }
 
-  Future<void> open_(WidgetTester t, {bool sequence = false, AddAs addAs = AddAs.shelf}) async {
+  Future<void> open_(WidgetTester t, {bool sequence = false, AddAs addAs = AddAs.shelf, bool passing = false}) async {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
@@ -119,7 +123,7 @@ void main() {
             builder: (c) => Center(
               child: FilledButton(
                 onPressed: () async =>
-                    out = await showAddBookSheet(c, isbn, addAs: addAs, onAnother: sequence ? (_) => another++ : null),
+                    out = await showAddBookSheet(c, isbn, addAs: addAs, onAnother: sequence ? (_) => another++ : null, passing: passing),
                 child: const Text('Ler'),
               ),
             ),
@@ -132,6 +136,8 @@ void main() {
   }
 
   Future<void> tapText(WidgetTester t, String s) async {
+    FocusManager.instance.primaryFocus?.unfocus(); // o campo com foco rola a folha de volta
+    await t.pump(const Duration(milliseconds: 300));
     await t.ensureVisible(find.text(s).last);
     await t.pump(const Duration(milliseconds: 200));
     await t.tap(find.text(s).last);
@@ -152,8 +158,133 @@ void main() {
     expect(s.statusOf(b), BookStatus.done);
     expect(s.latestRead(b.id)!.finishedAt, isNull);
     expect(s.currentPage(b), 304);
+    await tapText(t, 'Abrir a ficha');
     expect(out?.bookId, b.id);
     expect(out?.added, isTrue);
+  });
+
+  /// O fim do cadastro: diz que terminou, com nada girando.
+  void expectFinished(WidgetTester t) {
+    expect(find.text('Livro adicionado'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing, reason: 'o círculo que girava para sempre');
+  }
+
+  for (final (label, more) in [
+    ('Na estante', <String>[]),
+    ('Estou lendo', <String>[]),
+    ('Já li', <String>['Hoje']),
+    ('Quero ler', <String>[]),
+  ]) {
+    testWidgets('depois de salvar como "$label", a folha diz que terminou', (t) async {
+      await open_(t);
+      await tapText(t, label);
+      for (final x in more) {
+        await tapText(t, x);
+      }
+      // Quadro a quadro, sem dar tempo de gravar tudo antes do primeiro: era assim
+      // que o formulário saía da tela no meio e ninguém fechava a folha.
+      await t.ensureVisible(find.text('Adicionar à biblioteca'));
+      await t.pump(const Duration(milliseconds: 200));
+      await t.tap(find.text('Adicionar à biblioteca'));
+      for (var i = 0; i < 40; i++) {
+        await t.runAsync(() => Future<void>.delayed(Duration.zero));
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      await idle(t);
+      expectFinished(t);
+      expect((await snap(t)).books, hasLength(1));
+    });
+  }
+
+  testWidgets('depois de salvar: abrir, fechar, emendar em outro ou arrastar a folha', (t) async {
+    for (final (tap, next) in [('Abrir a ficha', AfterAdd.open), ('Fechar', AfterAdd.stay), ('Adicionar outro livro', AfterAdd.another), ('', AfterAdd.stay)]) {
+      await open_(t);
+      await tapText(t, 'Adicionar à biblioteca');
+      expectFinished(t);
+      if (tap.isEmpty) {
+        await t.tapAt(const Offset(20, 20));
+        await idle(t);
+      } else {
+        await tapText(t, tap);
+      }
+      expect(out?.next, next, reason: tap);
+      expect(out?.added, isTrue);
+      final s = await snap(t);
+      expect(out?.bookId, s.books.single.id);
+      await t.runAsync(() => store.deleteBook(s.books.single.id));
+    }
+  });
+
+  testWidgets('cadastro que é passo de outra tarefa: mostra o visto e volta sozinho, sem falar de meta', (t) async {
+    await open_(t, passing: true);
+    expect(find.text('Entra na meta de leitura?'), findsNothing);
+    await tapText(t, 'Adicionar à biblioteca');
+    expect(find.text('Livro adicionado'), findsOneWidget);
+    expect(find.text('Abrir a ficha'), findsNothing);
+    await t.pump(const Duration(seconds: 2));
+    await idle(t);
+    expect(find.text('Livro adicionado'), findsNothing);
+    expect((out?.next, out?.added), (AfterAdd.open, true));
+  });
+
+  testWidgets('"Já li" em um ano: conta no ano, em nenhum mês', (t) async {
+    await open_(t);
+    final y = DateTime.now().year - 1;
+    await tapText(t, 'Já li');
+    await tapText(t, 'Em $y');
+    await tapText(t, 'Adicionar à biblioteca');
+    expect(find.text('Lido em $y.'), findsOneWidget);
+    final s = await snap(t);
+    expect(s.latestRead(s.books.single.id)!.yearOnly, isTrue);
+    expect(booksDoneInYear(s, y), 1);
+    expect(totals(s, DateRange.year(y)).pages, 304);
+    for (var m = 1; m <= 12; m++) {
+      expect((totals(s, DateRange.month(y, m)).books, totals(s, DateRange.month(y, m)).pages), (0, 0));
+    }
+    expect(activeDays(s), isEmpty);
+    expect(bookTrails(s, const DateRange.all()), isEmpty);
+  });
+
+  testWidgets('entrar já na meta: na lista de quem tem meta, guardado para quem não tem', (t) async {
+    final y = DateTime.now().year;
+    await t.runAsync(() => store.saveYearGoal(YearGoal(year: y, books: 1)));
+    await open_(t);
+    await tapText(t, 'Meta de $y');
+    expect(find.text('Será o 1º livro da lista, que vai até 1.'), findsOneWidget);
+    await tapText(t, 'Adicionar à biblioteca');
+    expect(find.text('É o 1º livro da lista de $y.'), findsOneWidget);
+    var s = await snap(t);
+    expect(store.yearGoal(y)!.bookIds, [s.books.single.id]);
+    await tapText(t, 'Fechar');
+    await t.runAsync(() => store.deleteBook(s.books.single.id));
+
+    await open_(t);
+    await tapText(t, 'Meta de ${y + 1}');
+    expect(find.textContaining('ainda não tem meta'), findsOneWidget);
+    await tapText(t, 'Adicionar à biblioteca');
+    expect(find.text('Guardado para a meta de ${y + 1}.'), findsOneWidget);
+    s = await snap(t);
+    expect(store.yearGoal(y + 1), isNull);
+    expect(parseIdList(s.settings[goalKey('list', y + 1)]), [s.books.single.id]);
+  });
+
+  testWidgets('país e ano da obra: opcionais, à mão, com o país de outro livro como sugestão', (t) async {
+    await t.runAsync(() async {
+      await repo.insert(const BookDraft(
+          isbn13: null, title: 'O Mulato', authors: ['Aluísio Azevedo'], originCountry: 'BR', status: MetadataStatus.manual));
+      await store.reload();
+    });
+    await open_(t);
+    await tapText(t, 'Brasil, como outro livro de Aluísio Azevedo');
+    await t.enterText(find.widgetWithText(TextField, 'Escrito em'), '9999');
+    await t.pump();
+    expect(find.text('Ano que ainda não chegou'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Escrito em'), '1890');
+    await tapText(t, 'Adicionar à biblioteca');
+    final s = await snap(t);
+    final b = s.books.singleWhere((b) => b.title == 'O Cortiço');
+    expect((b.originCountry, b.originalYear, b.publishedYear), ('BR', 1890, 1997));
+    expect(BookRepository.decodeList(b.userEditedFields), containsAll(['originCountry', 'originalYear']));
   });
 
   testWidgets('"Estou lendo" na página 120: progresso sem inventar páginas de hoje', (t) async {

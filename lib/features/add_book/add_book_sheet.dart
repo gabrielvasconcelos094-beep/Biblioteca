@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/country_field.dart';
 import '../../core/language_field.dart';
 import '../../core/languages.dart';
+import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -20,6 +22,7 @@ import '../books/cover_picker.dart';
 import '../diagnostics/diagnostic_log.dart';
 import '../settings/data_sources_page.dart';
 import 'add_book_flow.dart';
+import 'add_done.dart';
 import 'add_outcome.dart';
 import 'book_search_page.dart';
 import 'entry_fields.dart';
@@ -30,36 +33,46 @@ export 'entry_fields.dart' show AddAs;
 
 /// Folha de cadastro por ISBN: mostra o que as fontes acharam e grava só depois
 /// de o usuário confirmar. `null` = desistiu (ou, com [onAnother], salvou e quer
-/// ler outro código: o id vem por ali).
+/// ler outro código: o id vem por ali). [passing]: o cadastro é um passo de outra
+/// tarefa; mostra que salvou e volta sozinho para ela.
 Future<AddOutcome?> showAddBookSheet(
   BuildContext context,
   Isbn13 isbn, {
   BookMetadata? seed,
   AddAs addAs = AddAs.shelf,
   ValueChanged<int>? onAnother,
+  bool passing = false,
 }) async {
   final flow = context.read<AddBookFlow>();
   unawaited(flow.start(isbn, seed: seed));
-  final r = await showModalBottomSheet<AddOutcome>(
+  AddOutcome? saved; // vale também para quem fecha a folha arrastando
+  final r = await showSheet<AddOutcome>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    ),
     builder: (_) => ChangeNotifierProvider<AddBookFlow>.value(
       value: flow,
-      child: _AddBookSheet(addAs: addAs, onAnother: onAnother),
+      child: _AddBookSheet(
+        addAs: addAs,
+        onAnother: onAnother == null
+            ? null
+            : (id) {
+                saved = null;
+                onAnother(id);
+              },
+        passing: passing,
+        onSaved: (o) => saved = o,
+      ),
     ),
   );
   await flow.reset();
-  return r;
+  return r ?? saved;
 }
 
 class _AddBookSheet extends StatefulWidget {
   final AddAs addAs;
   final ValueChanged<int>? onAnother;
-  const _AddBookSheet({required this.addAs, required this.onAnother});
+  final bool passing;
+  final ValueChanged<AddOutcome> onSaved;
+  const _AddBookSheet({required this.addAs, required this.onAnother, required this.passing, required this.onSaved});
   @override
   State<_AddBookSheet> createState() => _AddBookSheetState();
 }
@@ -67,6 +80,57 @@ class _AddBookSheet extends StatefulWidget {
 class _AddBookSheetState extends State<_AddBookSheet> {
   /// O usuário preferiu digitar os dados em vez de esperar as fontes.
   bool _manual = false;
+
+  /// Gravado: o id, o que ficou feito e o que não deu certo.
+  ({int id, List<String> facts, String? trouble})? _done;
+
+  /// Grava o livro e o que foi escolhido com ele. Fica aqui, e não no formulário,
+  /// porque ele sai da tela no instante em que o livro é gravado.
+  Future<bool> _save(BookDraft draft, EntryChoice entry, {CoverImageData? cover, required bool noCover, required bool another}) async {
+    final flow = context.read<AddBookFlow>();
+    final store = context.read<LibraryStore>();
+    final nav = Navigator.of(context);
+    final int id;
+    try {
+      id = await flow.confirm(draft, cover: cover, noCover: noCover);
+    } on Object catch (e) {
+      DiagnosticLog.instance.add('save_failed', {'isbn': '${draft.isbn13}', 'error': '${e.runtimeType}'});
+      return false;
+    }
+    widget.onSaved(AddOutcome(id, next: widget.passing ? AfterAdd.open : AfterAdd.stay));
+    String? trouble;
+    try {
+      await entry.apply(store, id);
+    } on Object catch (e) {
+      DiagnosticLog.instance.add('entry_failed', {'error': '${e.runtimeType}'});
+      trouble = 'O livro foi salvo, mas a situação ou o lugar não. Confira na ficha.';
+    }
+    await store.reload();
+    DiagnosticLog.instance.add('saved', {
+      'isbn': '${draft.isbn13}',
+      'mode': draft.status.name,
+      'edited': draft.userEditedFields.toList(),
+    });
+    if (!mounted) return true;
+    if (another) {
+      widget.onAnother?.call(id);
+      nav.pop();
+    } else {
+      setState(() => _done = (id: id, facts: entry.facts(store.snap, id, Fmt.of(store)), trouble: trouble));
+    }
+    return true;
+  }
+
+  Future<void> _saveIsbnOnly(Isbn13 isbn) async {
+    final flow = context.read<AddBookFlow>();
+    final store = context.read<LibraryStore>();
+    final id = await flow.saveWithIsbnOnly(isbn);
+    widget.onSaved(AddOutcome(id, next: widget.passing ? AfterAdd.open : AfterAdd.stay));
+    await store.reload();
+    DiagnosticLog.instance.add('saved', {'isbn': isbn.value, 'mode': 'pending'});
+    if (!mounted) return;
+    setState(() => _done = (id: id, facts: const ['Título, autor e capa entram sozinhos quando uma fonte responder.'], trouble: null));
+  }
 
   Future<void> _searchByTitle(Isbn13 isbn) async {
     final flow = context.read<AddBookFlow>();
@@ -90,8 +154,11 @@ class _AddBookSheetState extends State<_AddBookSheet> {
           manual: manual,
           sources: s.sources,
           addAs: widget.addAs,
-          onAnother: widget.onAnother,
+          passing: widget.passing,
+          canContinue: widget.onAnother != null,
+          onSave: _save,
         );
+    Widget rolling(Widget child) => Flexible(child: SingleChildScrollView(child: child));
     return Padding(
       padding: EdgeInsets.only(
         left: 20,
@@ -99,8 +166,7 @@ class _AddBookSheetState extends State<_AddBookSheet> {
         top: 14,
         bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
       ),
-      child: SingleChildScrollView(
-        child: Column(
+      child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -115,24 +181,40 @@ class _AddBookSheetState extends State<_AddBookSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            if (_manual && s.phase == AddPhase.failed)
-              form(manual: true)
+            if (_done case final d?)
+              rolling(AddDone(
+                bookId: d.id,
+                facts: d.facts,
+                trouble: d.trouble,
+                passing: widget.passing,
+                another: widget.onAnother != null ? 'Ler outro código' : 'Adicionar outro livro',
+                onOpen: () => Navigator.pop(context, AddOutcome(d.id)),
+                onClose: () => Navigator.pop(context, AddOutcome(d.id, next: widget.passing ? AfterAdd.open : AfterAdd.stay)),
+                onAnother: () {
+                  final again = widget.onAnother;
+                  if (again == null) return Navigator.pop(context, AddOutcome(d.id, next: AfterAdd.another));
+                  again(d.id);
+                  Navigator.pop(context);
+                },
+              ))
+            else if (_manual && s.phase == AddPhase.failed)
+              Flexible(child: form(manual: true))
             else
               switch (s.phase) {
-                AddPhase.idle || AddPhase.checking => const _Busy('Verificando…'),
-                AddPhase.lookingUp => _LookingUp(isbn: isbn!, sources: s.sources),
-                AddPhase.duplicate => _Duplicate(existing: s.existing!, isbn: isbn!, canContinue: widget.onAnother != null),
-                AddPhase.result => form(manual: false),
-                AddPhase.failed => _Failed(
+                AddPhase.idle || AddPhase.checking => rolling(const _Busy('Verificando…')),
+                AddPhase.lookingUp => rolling(_LookingUp(isbn: isbn!, sources: s.sources)),
+                AddPhase.duplicate => rolling(_Duplicate(existing: s.existing!, isbn: isbn!, canContinue: widget.onAnother != null)),
+                AddPhase.result => Flexible(child: form(manual: false)),
+                AddPhase.failed => rolling(_Failed(
                     state: s,
                     onManual: () => setState(() => _manual = true),
                     onSearch: () => _searchByTitle(isbn!),
-                  ),
-                AddPhase.saved => const _Busy('Salvo!'),
+                    onIsbnOnly: () => _saveIsbnOnly(isbn!),
+                  )),
+                AddPhase.saved => rolling(const _Busy('Guardando…')),
               },
           ],
         ),
-      ),
     );
   }
 }
@@ -304,7 +386,8 @@ class _Failed extends StatelessWidget {
   final AddBookState state;
   final VoidCallback onManual;
   final VoidCallback onSearch;
-  const _Failed({required this.state, required this.onManual, required this.onSearch});
+  final VoidCallback onIsbnOnly;
+  const _Failed({required this.state, required this.onManual, required this.onSearch, required this.onIsbnOnly});
   @override
   Widget build(BuildContext context) {
     final flow = context.read<AddBookFlow>();
@@ -347,11 +430,7 @@ class _Failed extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: () async {
-            final id = await flow.saveWithIsbnOnly(state.isbn!);
-            DiagnosticLog.instance.add('saved', {'isbn': state.isbn!.value, 'mode': 'pending'});
-            if (context.mounted) Navigator.pop(context, AddOutcome(id));
-          },
+          onPressed: onIsbnOnly,
           icon: const Icon(Icons.bookmark_add_outlined),
           label: const Text('Salvar com ISBN e completar depois'),
         ),
@@ -407,6 +486,8 @@ class _RetryCountdownState extends State<_RetryCountdown> {
   }
 }
 
+typedef SaveBook = Future<bool> Function(BookDraft draft, EntryChoice entry, {CoverImageData? cover, required bool noCover, required bool another});
+
 /// Confirmação do cadastro. Campos que o usuário mexeu NÃO são sobrescritos por
 /// metadados que chegam depois (enriquecimento).
 class _DraftForm extends StatefulWidget {
@@ -417,7 +498,8 @@ class _DraftForm extends StatefulWidget {
   final bool manual;
   final Map<String, SourceState> sources;
   final AddAs addAs;
-  final ValueChanged<int>? onAnother;
+  final bool passing, canContinue;
+  final SaveBook onSave;
   const _DraftForm({
     super.key,
     required this.isbn,
@@ -427,7 +509,9 @@ class _DraftForm extends StatefulWidget {
     required this.manual,
     required this.sources,
     required this.addAs,
-    required this.onAnother,
+    required this.passing,
+    required this.canContinue,
+    required this.onSave,
   });
 
   @override
@@ -449,6 +533,8 @@ class _DraftFormState extends State<_DraftForm> {
   bool _saving = false;
   late bool _editing = widget.manual;
   late final _entry = EntryChoice(widget.addAs);
+  final _origin = OriginChoice();
+  bool _failed = false;
 
   // Capa escolhida pelo usuário nesta folha (vence a automática); ou tirada.
   CoverImageData? _pickedCover;
@@ -541,13 +627,18 @@ class _DraftFormState extends State<_DraftForm> {
       });
       return;
     }
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
     final m = _fetched;
     final fetched = _values(m);
     final edited = <String>{
       for (final e in _byField.entries)
         if (e.value.text.trim() != fetched[e.key]) e.key,
       if (_langTouched && _lang != m?.languageCode) 'languageCode',
+      if (_origin.country != null) 'originCountry',
+      if (_origin.year != null) 'originalYear',
     };
     String? nz(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     final pages = int.tryParse(_pages.text.trim());
@@ -570,23 +661,15 @@ class _DraftFormState extends State<_DraftForm> {
       format: m?.format,
       seriesName: m?.seriesName,
       seriesIndex: m?.seriesIndex,
+      originCountry: _origin.country,
+      originalYear: _origin.year,
     );
-    final flow = context.read<AddBookFlow>();
-    final store = context.read<LibraryStore>();
-    final nav = Navigator.of(context);
-    final newId = await flow.confirm(draft, cover: _pickedCover, noCover: _coverRemoved);
-    await _entry.apply(store, newId);
-    DiagnosticLog.instance.add('saved', {
-      'isbn': widget.isbn.value,
-      'mode': draft.status.name,
-      'edited': edited.toList(),
-    });
-    if (!mounted) return;
-    if (another) {
-      widget.onAnother?.call(newId);
-      nav.pop();
-    } else {
-      nav.pop(AddOutcome(newId));
+    final ok = await widget.onSave(draft, _entry, cover: _pickedCover, noCover: _coverRemoved, another: another);
+    if (!ok && mounted) {
+      setState(() {
+        _saving = false;
+        _failed = true;
+      });
     }
   }
 
@@ -624,7 +707,9 @@ class _DraftFormState extends State<_DraftForm> {
         '${m!.seriesName}${m.seriesIndex == null ? '' : ', volume ${m.seriesIndex! % 1 == 0 ? m.seriesIndex!.toInt() : m.seriesIndex}'}',
     ].where((x) => x.isNotEmpty).toList();
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    // Os campos rolam; o botão de salvar fica sempre à vista.
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+     Flexible(child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _CoverSlot(cover: shown, searching: searching, title: _title.text, onTap: () => _pickCover(shown)),
         const SizedBox(width: 16),
@@ -664,10 +749,18 @@ class _DraftFormState extends State<_DraftForm> {
                       child: Text('Sem capa nas fontes. Toque no quadro para pôr a sua.',
                           style: TextStyle(color: p.muted, fontSize: 12.5)),
                     ),
+                  Transform.translate(
+                    offset: const Offset(-12, 0),
+                    child: TextButton.icon(
+                      onPressed: () => setState(() => _editing = !_editing),
+                      icon: Icon(_editing ? Icons.expand_less : Icons.edit_outlined, size: 18),
+                      label: Text(_editing ? 'Fechar edição' : 'Corrigir dados'),
+                    ),
+                  ),
                 ]),
         ),
       ]),
-      const SizedBox(height: 16),
+      const SizedBox(height: 10),
       if (manual || _editing) ...[
         _field(_title, 'Título', 'title', error: _titleError),
         _field(_subtitle, 'Subtítulo', 'subtitle'),
@@ -689,15 +782,32 @@ class _DraftFormState extends State<_DraftForm> {
             if (askLang) Expanded(child: _language()),
           ]),
       ],
-      EntryFields(choice: _entry),
-      const SizedBox(height: 14),
+      EntryFields(choice: _entry, goals: !widget.passing),
+      const SizedBox(height: 18),
+      Text('Sobre a obra, se quiser contar', style: TextStyle(color: p.muted, fontSize: 13)),
+      const SizedBox(height: 6),
+      OriginFields(choice: _origin, authors: _authorList),
+      Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 12),
+        child: widget.sources.isEmpty && widget.fromCache
+            ? Text('Dados guardados de uma consulta anterior', style: TextStyle(color: p.muted, fontSize: 12))
+            : SourceStatusRow(widget.sources),
+      ),
+     ]))),
+     const SizedBox(height: 10),
+      if (_failed)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text('Não deu para salvar. Tente de novo.', textAlign: TextAlign.center, style: TextStyle(color: p.danger)),
+        ),
       FilledButton(
         onPressed: _saving ? null : _confirm,
         child: _saving
             ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
             : const Text('Adicionar à biblioteca'),
       ),
-      if (widget.onAnother != null) ...[
+      // Com o teclado aberto, os campos precisam do espaço.
+      if (widget.canContinue && MediaQuery.viewInsetsOf(context).bottom == 0) ...[
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: _saving ? null : () => _confirm(another: true),
@@ -705,21 +815,8 @@ class _DraftFormState extends State<_DraftForm> {
           label: const Text('Adicionar e ler outro'),
         ),
       ],
-      OverflowBar(alignment: MainAxisAlignment.spaceBetween, overflowAlignment: OverflowBarAlignment.center, children: [
+      if (MediaQuery.viewInsetsOf(context).bottom == 0)
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancelar')),
-        if (!manual)
-          TextButton(
-            onPressed: () => setState(() => _editing = !_editing),
-            child: Text(_editing ? 'Fechar edição' : 'Corrigir dados'),
-          ),
-      ]),
-      if (widget.sources.isNotEmpty || widget.fromCache)
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: widget.fromCache && widget.sources.isEmpty
-              ? Text('Dados guardados de uma consulta anterior', style: TextStyle(color: p.muted, fontSize: 12))
-              : SourceStatusRow(widget.sources),
-        ),
     ]);
   }
 

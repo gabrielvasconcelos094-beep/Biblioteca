@@ -39,7 +39,7 @@ class _CalendarYearPageState extends State<CalendarYearPage> {
           IconButton(tooltip: 'Próximo ano', icon: const Icon(Icons.chevron_right, size: 28), onPressed: () => setState(() => _year++)),
         ],
       ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 32)), children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Text(

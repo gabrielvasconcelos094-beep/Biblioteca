@@ -370,8 +370,9 @@ class LibraryStore extends ChangeNotifier {
       });
 
   /// Leitura feita fora do app (livro cadastrado já lido). [finishedAt] nulo =
-  /// "não lembro quando": conta nos totais, mas em nenhum mês ou ano.
-  Future<void> addPastRead(int bookId, {DateTime? finishedAt}) => db.transaction(() async {
+  /// "não lembro quando": conta nos totais, mas em nenhum mês ou ano. Com
+  /// [yearOnly], conta no ano de [finishedAt], mas em nenhum mês ou dia.
+  Future<void> addPastRead(int bookId, {DateTime? finishedAt, bool yearOnly = false}) => db.transaction(() async {
         final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
         if (book == null) return;
         await db.into(db.reads).insert(ReadsCompanion.insert(
@@ -380,6 +381,7 @@ class LibraryStore extends ChangeNotifier {
               startedAt: finishedAt ?? kUnknownDate,
               finishedAt: Value(finishedAt),
               currentPage: Value(book.pageCount ?? 0),
+              yearOnly: Value(yearOnly && finishedAt != null),
             ));
         await (db.update(db.books)..where((b) => b.id.equals(bookId)))
             .write(const BooksCompanion(wishlist: Value(false)));
@@ -393,11 +395,11 @@ class LibraryStore extends ChangeNotifier {
 
   /// Volta a uma leitura abandonada, de onde parou.
   Future<void> resumeRead(int readId) => (db.update(db.reads)..where((r) => r.id.equals(readId)))
-      .write(const ReadsCompanion(status: Value('reading'), finishedAt: Value(null)));
+      .write(const ReadsCompanion(status: Value('reading'), finishedAt: Value(null), yearOnly: Value(false)));
 
-  Future<void> updateReadDates(int readId, DateTime startedAt, DateTime? finishedAt) =>
+  Future<void> updateReadDates(int readId, DateTime startedAt, DateTime? finishedAt, {bool yearOnly = false}) =>
       (db.update(db.reads)..where((r) => r.id.equals(readId))).write(
-          ReadsCompanion(startedAt: Value(startedAt), finishedAt: Value(finishedAt)));
+          ReadsCompanion(startedAt: Value(startedAt), finishedAt: Value(finishedAt), yearOnly: Value(yearOnly && finishedAt != null)));
 
   Future<Undo> deleteRead(ReadRow read) =>
       undoable(read.bookId, () => (db.delete(db.reads)..where((r) => r.id.equals(read.id))).go());

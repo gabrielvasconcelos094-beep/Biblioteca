@@ -212,7 +212,7 @@ int booksInLanguage(Snapshot s, int year, String code) {
   var n = 0;
   for (final b in s.books) {
     if (b.languageCode != code) continue;
-    n += s.readsOf(b.id).where((x) => x.status == 'done' && x.finishedAt != null && r.contains(x.finishedAt!)).length;
+    n += s.readsOf(b.id).where(r.finished).length;
   }
   return n;
 }
@@ -382,7 +382,7 @@ YearRecap yearRecap(Snapshot s, Map<String, String> st, int year, DateTime now) 
   DateTime? favAt;
   for (final b in s.books) {
     for (final rd in s.readsOf(b.id)) {
-      if (rd.status != 'done' || rd.finishedAt == null || !r.contains(rd.finishedAt!)) continue;
+      if (!r.finished(rd)) continue;
       final better =
           fav == null ||
           (b.rating ?? 0) > (fav.rating ?? 0) ||

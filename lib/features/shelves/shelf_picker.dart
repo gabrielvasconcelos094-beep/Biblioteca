@@ -28,10 +28,8 @@ Future<ShelfPick?> showShelfPicker(
   bool allowNone = false,
   Set<int> exclude = const {},
 }) =>
-    showModalBottomSheet<ShelfPick>(
+    showSheet<ShelfPick>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (_) => _ShelfPicker(current: current, title: title, allowNone: allowNone, exclude: exclude),
     );
 

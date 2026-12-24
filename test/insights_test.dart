@@ -11,14 +11,14 @@ BookRow book(int id, {String? lang = 'pt', int? pages, String authors = '["A"]',
         acquisition: 'owned');
 
 ReadRow done(int id, int bookId, DateTime from, DateTime to, int pages) =>
-    ReadRow(id: id, bookId: bookId, status: 'done', startedAt: from, finishedAt: to, currentPage: pages);
+    ReadRow(id: id, bookId: bookId, status: 'done', startedAt: from, finishedAt: to, currentPage: pages, yearOnly: false);
 
 SessionRow session(int id, int readId, int bookId, DateTime at, int seconds, [int from = 0, int to = 0]) =>
     SessionRow(id: id, readId: readId, bookId: bookId, startedAt: at, seconds: seconds, startPage: from, endPage: to);
 
 void main() {
   test('sessão que atravessa horas e a meia-noite é repartida entre elas', () {
-    final s = Snapshot(books: [book(1)], reads: [ReadRow(id: 1, bookId: 1, status: 'reading', startedAt: DateTime(2026, 3, 1), currentPage: 0)], sessions: [
+    final s = Snapshot(books: [book(1)], reads: [ReadRow(id: 1, bookId: 1, status: 'reading', startedAt: DateTime(2026, 3, 1), currentPage: 0, yearOnly: false)], sessions: [
       session(1, 1, 1, DateTime(2026, 3, 1, 22, 30), 2 * 3600),
       session(2, 1, 1, DateTime(2026, 3, 2, 8, 15), 600),
       session(3, 1, 1, DateTime(2026, 3, 3, 2), 9 * 3600), // cronômetro esquecido
@@ -31,7 +31,7 @@ void main() {
 
   test('mapa do ano: dia só com tempo entra, e a intensidade é relativa ao ano', () {
     final s = Snapshot(books: [book(1, pages: 1000)], reads: [
-      ReadRow(id: 1, bookId: 1, status: 'reading', startedAt: DateTime(2026, 1, 1), currentPage: 110),
+      ReadRow(id: 1, bookId: 1, status: 'reading', startedAt: DateTime(2026, 1, 1), currentPage: 110, yearOnly: false),
     ], sessions: [
       session(1, 1, 1, DateTime(2026, 1, 1, 20), 600, 0, 10),
       session(2, 1, 1, DateTime(2026, 1, 2, 20), 600, 10, 30),
@@ -78,7 +78,7 @@ void main() {
   });
 
   test('velocidade por idioma só com amostra suficiente', () {
-    final reads = [for (var i = 1; i <= 3; i++) ReadRow(id: i, bookId: i, status: 'reading', startedAt: DateTime(2026), currentPage: 0)];
+    final reads = [for (var i = 1; i <= 3; i++) ReadRow(id: i, bookId: i, status: 'reading', startedAt: DateTime(2026), currentPage: 0, yearOnly: false)];
     final s = Snapshot(books: [book(1), book(2, lang: 'de'), book(3, lang: 'en')], reads: reads, sessions: [
       session(1, 1, 1, DateTime(2026, 1, 2), 3600, 0, 45),
       session(2, 2, 2, DateTime(2026, 1, 3), 7200, 0, 50),
@@ -109,7 +109,7 @@ void main() {
       book(4, pages: 999).copyWith(wishlist: true),
       book(5, lang: 'de', pages: 500),
     ], reads: [
-      ReadRow(id: 1, bookId: 5, status: 'reading', startedAt: DateTime(2026), currentPage: 100),
+      ReadRow(id: 1, bookId: 5, status: 'reading', startedAt: DateTime(2026), currentPage: 100, yearOnly: false),
     ], sessions: [
       session(1, 1, 5, DateTime(2026, 1, 2), 4 * 3600, 0, 100),
     ]);

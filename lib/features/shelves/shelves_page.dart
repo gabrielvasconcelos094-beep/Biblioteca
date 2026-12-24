@@ -64,7 +64,7 @@ class ShelvesPage extends StatelessWidget {
             ),
       body: s.bookcases.isEmpty
           ? _FirstBookcase(books: s.books.length)
-          : ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 100), children: [
+          : ListView(padding: EdgeInsets.fromLTRB(16, 14, 16, bottomGap(context, 100)), children: [
               if (loose.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 14),
@@ -96,7 +96,7 @@ class _FirstBookcase extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    return ListView(padding: const EdgeInsets.all(24), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(24, 24, 24, bottomGap(context, 24)), children: [
       const SizedBox(height: 16),
       Text('Cada livro com endereço', style: context.display(TextStyle(fontSize: 26, height: 1.15, fontWeight: FontWeight.w600, color: p.text))),
       const SizedBox(height: 10),
@@ -282,7 +282,7 @@ class BookcasePage extends StatelessWidget {
         icon: const Icon(Icons.add),
         label: const Text('Prateleira'),
       ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(12, 14, 12, 100), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(12, 14, 12, bottomGap(context, 100)), children: [
         BookcaseFrame(children: [
           if (shelves.isEmpty)
             Padding(
@@ -411,10 +411,8 @@ Future<void> _reorder(
   required Future<void> Function(List<int>) onDone,
 }) async {
   final order = [...items];
-  final ok = await showModalBottomSheet<bool>(
+  final ok = await showSheet<bool>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

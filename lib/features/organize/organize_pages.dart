@@ -58,7 +58,7 @@ class CollectionsPage extends StatelessWidget {
               text: 'Junte livros do jeito que quiser: os favoritos, os do clube de leitura, os para dar de presente.',
               action: FilledButton(onPressed: () => _new(context), child: const Text('Criar uma coleção')),
             )
-          : ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 100), children: [
+          : ListView(padding: EdgeInsets.fromLTRB(16, 14, 16, bottomGap(context, 100)), children: [
               for (final c in s.collections)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 14),
@@ -170,7 +170,7 @@ class TagsPage extends StatelessWidget {
               text: 'Uma tag reúne livros por assunto, por quem indicou ou pelo que você quiser.',
               action: FilledButton(onPressed: () => _new(context), child: const Text('Criar uma tag')),
             )
-          : ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 100), children: [
+          : ListView(padding: EdgeInsets.fromLTRB(16, 14, 16, bottomGap(context, 100)), children: [
               SoftCard(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Column(children: [

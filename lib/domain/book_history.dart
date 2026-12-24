@@ -53,7 +53,7 @@ List<HistoryEntry> bookHistory(Snapshot s, int bookId) {
     if (known) out.add((ReadStarted(r.startedAt, r, i + 1), 0));
     if (r.status == 'done' || r.status == 'gaveUp') {
       final end = r.finishedAt;
-      out.add((ReadEnded(end, r, known && end != null ? daysBetween(r.startedAt, end) + 1 : 0), 3));
+      out.add((ReadEnded(end, r, known && end != null && !r.yearOnly ? daysBetween(r.startedAt, end) + 1 : 0), 3));
     }
   }
   for (final x in s.sessionsOf(bookId)) {

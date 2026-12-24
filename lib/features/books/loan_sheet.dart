@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../core/undo.dart';
+import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/days.dart';
@@ -12,10 +13,8 @@ import '../../domain/days.dart';
 Future<void> lendBook(BuildContext context, int bookId) async {
   final store = context.read<LibraryStore>();
   final messenger = ScaffoldMessenger.of(context);
-  final r = await showModalBottomSheet<(String, DateTime?)>(
+  final r = await showSheet<(String, DateTime?)>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (_) => const _LendSheet(),
   );
   if (r == null) return;

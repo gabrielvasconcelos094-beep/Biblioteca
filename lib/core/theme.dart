@@ -351,6 +351,7 @@ ThemeData buildTheme([AppPalette? palette, bool serifTitles = true]) {
       backgroundColor: p.background,
       surfaceTintColor: Colors.transparent,
       dragHandleColor: p.muted,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     ),
     dialogTheme: DialogThemeData(backgroundColor: p.card, surfaceTintColor: Colors.transparent),
     popupMenuTheme: PopupMenuThemeData(color: p.card, surfaceTintColor: Colors.transparent),

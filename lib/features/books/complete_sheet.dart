@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/undo.dart';
+import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/cover_store.dart';
@@ -46,10 +47,8 @@ Future<void> completeBook(BuildContext context, BookRow b) async {
     picked = await _pickEdition(context, b);
     if (picked == null || !context.mounted) return;
   }
-  await showModalBottomSheet<void>(
+  await showSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     showDragHandle: true,
     builder: (_) => _CompleteSheet(book: b, picked: picked, messenger: ScaffoldMessenger.of(context)),
   );

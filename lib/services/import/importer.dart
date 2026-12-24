@@ -146,6 +146,8 @@ class LibraryImporter {
           pageCount: Value(b.pages),
           languageCode: Value(b.language),
           originalLanguage: Value(b.originalLanguage),
+          originCountry: Value(b.originCountry),
+          originalYear: Value(b.originalYear),
           description: Value(b.description),
           format: Value(b.format),
           seriesName: Value(b.series),
@@ -186,6 +188,8 @@ class LibraryImporter {
       pageCount: fill('pageCount', row.pageCount, otherEdition ? null : b.pages),
       languageCode: fill('languageCode', row.languageCode, b.language),
       originalLanguage: fill('originalLanguage', row.originalLanguage, b.originalLanguage),
+      originCountry: fill('originCountry', row.originCountry, b.originCountry),
+      originalYear: fill('originalYear', row.originalYear, b.originalYear),
       description: fill('description', row.description, b.description),
       format: fill('format', row.format, otherEdition ? null : b.format),
       seriesName: fill('seriesName', row.seriesName, b.series),
@@ -273,6 +277,7 @@ class LibraryImporter {
             status: r.status,
             startedAt: start,
             finishedAt: Value(running ? null : r.end),
+            yearOnly: Value(!running && r.end != null && r.yearOnly),
             currentPage: Value(r.status == 'done' ? total : r.page),
           ));
       rep.reads++;

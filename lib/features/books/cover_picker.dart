@@ -36,11 +36,8 @@ Future<CoverPick?> showCoverPicker(
   CoverGroupsLoader? others,
   bool hasCover = false,
 }) =>
-    showModalBottomSheet<CoverPick>(
+    showSheet<CoverPick>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (_) => CoverPickerSheet(title: title, edition: edition, others: others, hasCover: hasCover),
     );
 

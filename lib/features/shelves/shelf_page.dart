@@ -91,7 +91,7 @@ class ShelfPage extends StatelessWidget {
             ),
           ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+          padding: EdgeInsets.fromLTRB(16, 4, 16, bottomGap(context, 40)),
           sliver: SliverReorderableList(
             itemCount: books.length,
             onReorder: (from, to) => store.moveWithinShelf(books[from].id, (to > from ? to - 1 : to) + 1),
@@ -142,10 +142,8 @@ class ShelfPage extends StatelessWidget {
   Future<void> _arrange(BuildContext context, List<BookRow> books) async {
     final store = context.read<LibraryStore>();
     final messenger = ScaffoldMessenger.of(context);
-    final by = await showModalBottomSheet<ShelfOrder>(
+    final by = await showSheet<ShelfOrder>(
       context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
       builder: (ctx) => SafeArea(
         child: ListView(shrinkWrap: true, children: [
           Padding(
@@ -239,10 +237,8 @@ Future<void> putBooksOn(BuildContext context, int shelfId) async {
 }
 
 /// Espiada num livro da prateleira, com o que se faz com ele em pé diante dela.
-Future<void> showShelfBook(BuildContext context, int bookId) => showModalBottomSheet<void>(
+Future<void> showShelfBook(BuildContext context, int bookId) => showSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (ctx) {
         final store = ctx.watch<LibraryStore>();
         final s = store.snap;

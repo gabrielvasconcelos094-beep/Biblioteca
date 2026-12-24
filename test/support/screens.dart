@@ -66,6 +66,9 @@ class FakeSource implements BookMetadataProvider {
   ProviderResult parse(Isbn13 isbn, String body) => ProviderNotFound(id);
 }
 
+/// Altura da barra de navegação de três botões.
+const kNavBar = 48.0;
+
 class Screens {
   final AppDatabase db;
   final LibraryStore store;
@@ -87,6 +90,11 @@ class Screens {
       {bool sample = true, List<BookMetadataProvider>? sources, AuthorRoles? roles, Size size = const Size(1080, 2400), double ratio = 2.75}) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = ratio;
+    // Um celular com os três botões do Android, desenhados por cima do app (é o
+    // que o Android 15 faz com todos os apps).
+    final bars = FakeViewPadding(top: 24 * ratio, bottom: kNavBar * ratio);
+    t.view.padding = bars;
+    t.view.viewPadding = bars;
     addTearDown(t.view.reset);
     final s = (await t.runAsync(() async {
       await initializeDateFormatting('pt_BR');

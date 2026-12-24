@@ -147,10 +147,9 @@ class _PeriodBar extends StatelessWidget {
       Expanded(
         child: TextButton(
           onPressed: () async {
-            final v = await showModalBottomSheet<Period>(
+            final v = await showSheet<Period>(
               context: context,
               showDragHandle: true,
-              isScrollControlled: true,
               builder: (_) => _PeriodSheet(period: period, years: years, now: now),
             );
             if (v != null) onChanged(v);
@@ -258,4 +257,4 @@ class SeeButton extends StatelessWidget {
 
 /// Livro já lido alguma vez no período?
 bool readIn(Snapshot s, int bookId, DateRange r) =>
-    s.readsOf(bookId).any((x) => x.status == 'done' && x.finishedAt != null && r.contains(x.finishedAt!));
+    s.readsOf(bookId).any(r.finished);

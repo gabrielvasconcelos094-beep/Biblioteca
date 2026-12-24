@@ -1,10 +1,12 @@
 // Passeio por todas as telas com a biblioteca de exemplo: nenhuma pode lançar
 // erro de layout, e tudo o que se toca tem nome para quem ouve a tela
-// (TalkBack). Com VISUAL=1 também gera capturas; TOUR=a,b limita as telas.
+// (TalkBack), e nada do que se toca fica embaixo dos botões do celular.
+// Com VISUAL=1 também gera capturas; TOUR=a,b limita as telas.
 import 'dart:io';
 import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/screens.dart';
@@ -21,11 +23,49 @@ void main() {
         final (dead, odd) = _heard(t);
         expect(dead, isEmpty, reason: '$name: anunciado como botão, mas quem usa o leitor de tela não consegue tocar');
         expect(odd, isEmpty, reason: '$name: nome com sobras, lido em voz alta como está');
+        expect(await _covered(t), isEmpty, reason: '$name: fica embaixo da barra de navegação do celular');
       };
       await x.visit(t, s);
       spoken.dispose();
     });
   }
+}
+
+/// Com cada lista rolada até o fim, o que se toca (ou se lê) e ficou embaixo dos
+/// três botões do Android. É assim que um botão some: no fim da rolagem.
+Future<Set<String>> _covered(WidgetTester t) async {
+  final lists = [
+    for (final s in t.stateList<ScrollableState>(find.byType(Scrollable)))
+      if (s.position.hasContentDimensions && axisDirectionToAxis(s.axisDirection) == Axis.vertical) s,
+  ];
+  final before = [for (final s in lists) s.position.pixels];
+  for (var i = 0; i < 4; i++) {
+    for (final s in lists) {
+      if (s.mounted && s.position.pixels < s.position.maxScrollExtent) s.position.jumpTo(s.position.maxScrollExtent);
+    }
+    await t.pump(const Duration(milliseconds: 20));
+  }
+  final view = t.view, h = view.physicalSize.height;
+  final limit = h - view.padding.bottom + 6 * view.devicePixelRatio;
+  final out = <String>{};
+  void look(SemanticsNode n, Matrix4 to) {
+    final m = n.transform == null ? to : (to.clone()..multiply(n.transform!));
+    final d = n.getSemanticsData();
+    final r = MatrixUtils.transformRect(m, n.rect);
+    final touch = d.hasAction(SemanticsAction.tap) || d.flagsCollection.isButton;
+    if (!d.flagsCollection.isHidden && touch && r.height < h / 5 && r.bottom > limit && r.top < h) out.add('${d.label} (${r.bottom.round()} de ${h.round()})');
+    n.visitChildren((c) {
+      look(c, m);
+      return true;
+    });
+  }
+
+  look(t.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!, Matrix4.identity());
+  for (var i = 0; i < lists.length; i++) {
+    if (lists[i].mounted) lists[i].position.jumpTo(before[i].clamp(lists[i].position.minScrollExtent, lists[i].position.maxScrollExtent));
+  }
+  await t.pump(const Duration(milliseconds: 20));
+  return out;
 }
 
 /// O que o leitor de tela ouviria de errado: o que se diz botão, está ligado e

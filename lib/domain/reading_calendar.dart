@@ -18,7 +18,7 @@ class BookTrail {
   const BookTrail({required this.book, required this.read, required this.from, required this.to, required this.days});
 
   /// Dia em que o livro terminou, se terminou.
-  DateTime? get finished => read.status == 'done' && read.finishedAt != null ? dayOf(read.finishedAt!) : null;
+  DateTime? get finished => finishDay(read);
 
   int pagesIn(DateRange r) => days.entries.fold(0, (a, e) => r.contains(e.key) ? a + e.value : a);
   int daysIn(DateRange r) => days.keys.where(r.contains).length;
@@ -38,7 +38,7 @@ List<BookTrail> bookTrails(Snapshot s, DateRange r) {
     for (final x in s.sessionsOf(book.id)) {
       if (x.readId == read.id) days.putIfAbsent(dayOf(x.startedAt), () => 0);
     }
-    final done = read.status == 'done' && read.finishedAt != null ? dayOf(read.finishedAt!) : null;
+    final done = finishDay(read);
     if (done != null) days.putIfAbsent(done, () => 0);
     if (startKnown(read)) {
       // O começo entra no rastro mesmo sem página registrada naquele dia.

@@ -12,17 +12,13 @@ import '../../domain/stats.dart';
 import '../../domain/snapshot.dart';
 import '../achievements/medals_page.dart' show NewMedals;
 import '../goals/goals_page.dart' show maybeCelebrateYearGoal;
+import 'finish_date.dart';
 
-/// Quando o livro foi terminado. [date] nulo = "não lembro".
-class FinishDate {
-  final DateTime? date;
-  const FinishDate(this.date);
-}
+export 'finish_date.dart' show FinishDate;
 
 /// Pergunta a data de término de um livro lido fora do app.
-Future<FinishDate?> askFinishDate(BuildContext context, {bool many = false}) => showModalBottomSheet<FinishDate>(
+Future<FinishDate?> askFinishDate(BuildContext context, {bool many = false}) => showSheet<FinishDate>(
       context: context,
-      useSafeArea: true,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
@@ -50,6 +46,15 @@ Future<FinishDate?> askFinishDate(BuildContext context, {bool many = false}) => 
             },
           ),
           ListTile(
+            leading: const Icon(Icons.event_repeat_outlined),
+            title: const Text('Só sei o ano'),
+            subtitle: const Text('Conta no ano, sem entrar em nenhum mês'),
+            onTap: () async {
+              final y = await askYear(ctx);
+              if (y != null && ctx.mounted) Navigator.pop(ctx, FinishDate.year(y));
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.help_outline),
             title: const Text('Não lembro'),
             subtitle: const Text('Conta como lido, sem entrar em nenhum mês ou ano'),
@@ -66,7 +71,7 @@ Future<void> markAsRead(BuildContext context, int bookId) async {
   final messenger = ScaffoldMessenger.of(context);
   final d = await askFinishDate(context);
   if (d == null) return;
-  final undo = await store.undoable(bookId, () => store.addPastRead(bookId, finishedAt: d.date));
+  final undo = await store.undoable(bookId, () => store.addPastRead(bookId, finishedAt: d.date, yearOnly: d.yearOnly));
   await store.reload();
   undoSnack(messenger, 'Marcado como lido.', undo);
   if (context.mounted) await maybeCelebrateYearGoal(context);
@@ -83,10 +88,8 @@ Future<void> finishBook(BuildContext context, int bookId, {DateTime? when}) asyn
     undoSnack(messenger, 'Livro concluído.', undo);
     return;
   }
-  final undone = await showModalBottomSheet<bool>(
+  final undone = await showSheet<bool>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (_) => FinishSheet(bookId: bookId, undo: undo, medals: newMedals(had, medalStates(store.snap))),
   );
   if (undone != true && context.mounted) await maybeCelebrateYearGoal(context);
@@ -102,7 +105,7 @@ List<String> finishFacts(Snapshot s, BookRow b, ReadRow r, {required DateTime no
     for (final x in s.marksOf(b.id))
       if (x.readId == r.id && !x.undated) x.at,
   ]..sort();
-  final days = known.isEmpty ? 0 : daysBetween(known.first, end) + 1;
+  final days = known.isEmpty || r.yearOnly ? 0 : daysBetween(known.first, end) + 1;
   final secs = s.sessionsOf(b.id).where((x) => x.readId == r.id).fold<int>(0, (a, x) => a + x.seconds);
   final nth = s.reads
       .where((x) => x.status == 'done' && x.finishedAt?.year == end.year && !x.finishedAt!.isAfter(end))
@@ -207,7 +210,7 @@ class _FinishSheetState extends State<FinishSheet> {
           const SizedBox(height: 6),
           Row(children: [
             Expanded(
-              child: Text('Terminado em ${Fmt.of(store).date(r.finishedAt ?? now)}', style: TextStyle(color: p.muted)),
+              child: Text('Terminado em ${Fmt.of(store).finished(r.finishedAt ?? now, yearOnly: r.yearOnly)}', style: TextStyle(color: p.muted)),
             ),
             TextButton(onPressed: () => _changeDate(r), child: const Text('Mudar data')),
           ]),

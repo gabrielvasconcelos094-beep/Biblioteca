@@ -35,7 +35,7 @@ class SeriesPage extends StatelessWidget {
               text: 'Junte os volumes de uma série para ver quais faltam e qual ler em seguida.',
               action: FilledButton(onPressed: () => _open(context, const SeriesEditPage()), child: const Text('Montar uma série')),
             )
-          : ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 100), children: [
+          : ListView(padding: EdgeInsets.fromLTRB(16, 14, 16, bottomGap(context, 100)), children: [
               for (final v in views) Padding(padding: const EdgeInsets.only(bottom: 14), child: SeriesCard(v)),
             ]),
     );
@@ -302,10 +302,8 @@ Future<void> _findVolume(BuildContext context, SeriesView v, int from, {int? to}
     if (typed == null || !context.mounted) return;
     n = typed;
   }
-  final how = await showModalBottomSheet<int>(
+  final how = await showSheet<int>(
     context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
     builder: (ctx) => SafeArea(
       child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 8), children: [
         Padding(
@@ -331,9 +329,9 @@ Future<void> _findVolume(BuildContext context, SeriesView v, int from, {int? to}
   final author = v.books.map((b) => store.snap.authorsOf(b).firstOrNull).whereType<String>().firstOrNull;
   final int? id;
   if (how == 0) {
-    id = (await searchAndAddBook(context, initial: [v.name, ?author].join(' '), addAs: AddAs.wishlist))?.bookId;
+    id = (await searchAndAddBook(context, initial: [v.name, ?author].join(' '), addAs: AddAs.wishlist, passing: true))?.bookId;
   } else if (how == 1) {
-    id = (await Navigator.of(context).push<AddOutcome>(MaterialPageRoute(builder: (_) => const ScannerPage())))?.bookId;
+    id = (await Navigator.of(context).push<AddOutcome>(MaterialPageRoute(builder: (_) => const ScannerPage(passing: true))))?.bookId;
   } else {
     id = (await pickBook(context, title: 'Qual é o volume ${volumeText(n)}?', where: (b) => b.seriesName?.trim() != v.name))?.id;
   }
@@ -479,7 +477,7 @@ class _SeriesEditPageState extends State<SeriesEditPage> {
         ],
       ),
       body: ReorderableListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 32)),
         header: Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: TextField(

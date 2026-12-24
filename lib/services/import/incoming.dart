@@ -27,7 +27,10 @@ class IncomingRead {
 
   /// Sessões do cronômetro; `page` = onde a sessão terminou, se o arquivo diz.
   final List<({DateTime at, int seconds, int? page})> timed;
-  const IncomingRead(this.status, {this.start, this.end, this.page = 0, this.pages = const [], this.timed = const []});
+
+  /// Do término só se sabe o ano.
+  final bool yearOnly;
+  const IncomingRead(this.status, {this.start, this.end, this.page = 0, this.pages = const [], this.timed = const [], this.yearOnly = false});
 }
 
 class IncomingNote {
@@ -53,6 +56,10 @@ class IncomingBook {
   final int? pages;
   final String? publisher;
   final int? year;
+
+  /// Sobre a obra: país (duas letras) e ano em que foi escrita.
+  final String? originCountry;
+  final int? originalYear;
 
   /// print | ebook | audio
   final String? format;
@@ -85,6 +92,8 @@ class IncomingBook {
     this.pages,
     this.publisher,
     this.year,
+    this.originCountry,
+    this.originalYear,
     this.format,
     this.description,
     this.series,

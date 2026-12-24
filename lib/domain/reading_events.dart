@@ -26,6 +26,9 @@ class PageEvent {
   /// sequência e no calendário. As outras contam nos totais e no progresso.
   final bool dated;
 
+  /// Só se sabe o ano: conta em períodos de um ano ou mais, em nenhum mês.
+  final bool yearOnly;
+
   const PageEvent({
     required this.bookId,
     required this.readId,
@@ -34,6 +37,7 @@ class PageEvent {
     required this.to,
     required this.since,
     required this.dated,
+    this.yearOnly = false,
   });
 
   /// As páginas foram lidas com certeza a partir de [from]?
@@ -76,6 +80,7 @@ List<PageEvent> computeReadEvents(
         to: to,
         since: since,
         dated: dated,
+        yearOnly: read.yearOnly && at == read.finishedAt,
       ));
 
   for (final (end, _, start, from, to, isSession, undated) in raw) {
@@ -105,7 +110,7 @@ List<PageEvent> computeReadEvents(
     final outside = lastAt == null && done && at.difference(read.startedAt).inMinutes < 30;
     final since = outside || !isKnownDate(read.startedAt) ? lastAt : (lastAt ?? read.startedAt);
     final gap = since == null ? -1 : daysBetween(since, at);
-    add(at, rest, finalPos, since: since, dated: done && gap >= 0 && gap <= 1);
+    add(at, rest, finalPos, since: since, dated: done && !read.yearOnly && gap >= 0 && gap <= 1);
   }
   return out;
 }

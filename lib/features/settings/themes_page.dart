@@ -48,7 +48,7 @@ class ThemesPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Temas')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 40), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 40)), children: [
         SoftCard(
           padding: EdgeInsets.zero,
           child: Column(children: [

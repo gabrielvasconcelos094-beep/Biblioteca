@@ -47,7 +47,7 @@ class ExportPage extends StatelessWidget {
     final day = DateTime.now().toIso8601String().substring(0, 10);
     return Scaffold(
       appBar: AppBar(title: const Text('Exportar')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 16)), children: [
         _Export(
           icon: Icons.table_chart_outlined,
           title: 'Lista de livros',

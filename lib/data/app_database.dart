@@ -72,6 +72,14 @@ class Books extends Table {
 
   /// Cor dominante da capa (ARGB), calculada uma vez: lombada na estante visual.
   IntColumn get coverColor => integer().nullable()();
+
+  // ---- v5: sobre a obra, sempre preenchido à mão ----
+  /// País onde o livro foi escrito (ISO 3166-1, duas letras).
+  TextColumn get originCountry => text().nullable()();
+
+  /// Ano em que a obra foi escrita; negativo = antes de Cristo.
+  /// [publishedYear] continua sendo o ano da edição.
+  IntColumn get originalYear => integer().nullable()();
 }
 
 /// Uma "leitura" de um livro (permite ler de novo). O status do livro é
@@ -86,6 +94,10 @@ class Reads extends Table {
   DateTimeColumn get startedAt => dateTime()();
   DateTimeColumn get finishedAt => dateTime().nullable()();
   IntColumn get currentPage => integer().withDefault(const Constant(0))();
+
+  /// v5: de quando terminou só se sabe o ano. [finishedAt] guarda um dia desse
+  /// ano para ordenar; ele não vale para mês, dia nem calendário.
+  BoolColumn get yearOnly => boolean().withDefault(const Constant(false))();
 }
 
 @DataClassName('SessionRow')
@@ -272,7 +284,7 @@ class AppDatabase extends _$AppDatabase {
       });
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -328,6 +340,11 @@ class AppDatabase extends _$AppDatabase {
               await m.addColumn(notes, notes.nextReviewAt);
             }
             await m.createTable(loans);
+          }
+          if (from < 5) {
+            await m.addColumn(books, books.originCountry);
+            await m.addColumn(books, books.originalYear);
+            if (from >= 2) await m.addColumn(reads, reads.yearOnly);
           }
         },
       );

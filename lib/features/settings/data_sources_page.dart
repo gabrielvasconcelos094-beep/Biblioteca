@@ -164,7 +164,7 @@ class _DataSourcesPageState extends State<DataSourcesPage> {
                 : '$ok de $asked ${ok == 1 ? 'está' : 'estão'} respondendo.';
     return Scaffold(
       appBar: AppBar(title: const Text('Fontes de dados')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 32)), children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Text(
@@ -445,7 +445,7 @@ class _GoogleKeyPageState extends State<GoogleKeyPage> {
         );
     return Scaffold(
       appBar: AppBar(title: const Text('Chave do Google Books')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 32), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(20, 20, 20, bottomGap(context, 32)), children: [
         step(1, 'Entre no Google Cloud', 'Use a sua conta do Google. Se for a primeira vez, aceite os termos e crie um projeto; o nome pode ser qualquer um.'),
         step(2, 'Ligue a Books API', 'Na página que abre, toque em “Ativar”.', link: ('Abrir a página da Books API', _api)),
         step(3, 'Crie a chave', 'Em “Criar credenciais”, escolha “Chave de API” e copie o código que aparece.', link: ('Abrir as credenciais', _credentials)),

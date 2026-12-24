@@ -46,10 +46,8 @@ class BookListPage extends StatelessWidget {
 
 /// Seletor de livro (devolve o escolhido).
 Future<BookRow?> pickBook(BuildContext context, {String title = 'Escolher livro', bool Function(BookRow)? where}) =>
-    showModalBottomSheet<BookRow>(
+    showSheet<BookRow>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (ctx) => _BookPicker(title: title, where: where),
     );
 
@@ -96,7 +94,7 @@ class _BookPickerState extends State<_BookPicker> {
           child: books.isEmpty
               ? const EmptyState(icon: Icons.search_off, text: 'Nenhum livro encontrado.')
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, bottomGap(context, 20)),
                   itemCount: books.length,
                   itemBuilder: (_, i) => BookLine(
                     books[i],

@@ -50,7 +50,7 @@ typedef Finished = ({BookRow book, DateTime at, ReadRow read});
 
 List<Finished> finishedIn(Snapshot s, DateRange r) => [
       for (final x in s.reads)
-        if (x.status == 'done' && x.finishedAt != null && r.contains(x.finishedAt!))
+        if (r.finished(x))
           if (s.book(x.bookId) case final b?) (book: b, at: x.finishedAt!, read: x),
     ]..sort((a, b) => a.at.compareTo(b.at));
 

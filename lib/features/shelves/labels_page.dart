@@ -94,7 +94,7 @@ class _LabelsPageState extends State<LabelsPage> {
           ]),
         ),
       ),
-      body: ListView(padding: const EdgeInsets.symmetric(vertical: 16), children: [
+      body: ListView(padding: EdgeInsets.only(top: 16, bottom: bottomGap(context, 16)), children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Text(

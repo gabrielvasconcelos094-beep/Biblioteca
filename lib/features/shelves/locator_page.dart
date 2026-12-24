@@ -111,7 +111,7 @@ class _LocatorPageState extends State<LocatorPage> {
                   ? EmptyState(icon: Icons.search_off, text: 'Nenhum livro com “$q” na biblioteca.')
                   : ListView(
                       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                      padding: EdgeInsets.fromLTRB(16, 4, 16, bottomGap(context, 32)),
                       children: [
                         for (final sh in shelves)
                           Padding(
@@ -181,7 +181,7 @@ class _Overview extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
           child: Text(t, style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
         );
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, bottomGap(context, 32)), children: [
       Material(
         color: p.primary,
         borderRadius: BorderRadius.circular(18),

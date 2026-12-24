@@ -89,6 +89,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  assets:
+    # Mapa-múndi das estatísticas (Natural Earth, domínio público), feito por
+    # tools/build_world_map.py.
+    - assets/world.txt
+
   # Literata (SIL OFL 1.1, ver assets/fonts/Literata-OFL.txt): fonte feita para
   # leitura de livros; usada nos títulos. Pesos fixos extraídos da versão variável
   # e reduzidos ao alfabeto latino.

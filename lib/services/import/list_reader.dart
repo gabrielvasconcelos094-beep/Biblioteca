@@ -1,5 +1,6 @@
 import 'package:isbn_core/isbn_core.dart';
 
+import '../../core/countries.dart';
 import '../../core/languages.dart';
 import '../../core/text.dart';
 import '../../domain/days.dart';
@@ -91,7 +92,10 @@ IncomingLibrary readRows(List<List<String>> all) {
 
     final status = _statusOf(at('status'));
     final owned = _yes(at('owned'));
-    final start = date('start'), end = date('end');
+    final start = date('start');
+    // "2019" sozinho: conta no ano, sem inventar o dia.
+    final onlyYear = RegExp(r'^(19|20)\d\d$').firstMatch(at('end') ?? '');
+    final end = onlyYear == null ? date('end') : DateTime(int.parse(onlyYear[0]!), 12, 31, 12);
     final page = int.tryParse(at('page') ?? '') ?? 0;
     final reads = <IncomingRead>[];
     if (at('dates') case final spans?) {
@@ -101,7 +105,7 @@ IncomingLibrary readRows(List<List<String>> all) {
       }
       if (reads.isNotEmpty && status != null && !const {'wished', 'waiting'}.contains(status)) {
         final l = reads.last;
-        reads.last = IncomingRead(status, start: l.start, end: l.end, page: l.page);
+        reads.last = IncomingRead(status, start: l.start, end: l.end, page: l.page, yearOnly: l.yearOnly);
       }
     }
     if (reads.isEmpty) {
@@ -114,7 +118,7 @@ IncomingLibrary readRows(List<List<String>> all) {
             reads.add(const IncomingRead('done'));
           }
         }
-        reads.add(IncomingRead(s, start: start, end: s == 'done' || s == 'gaveUp' ? end : null, page: page));
+        reads.add(IncomingRead(s, start: start, end: s == 'done' || s == 'gaveUp' ? end : null, page: page, yearOnly: s == 'done' && onlyYear != null));
       }
     }
 
@@ -135,6 +139,8 @@ IncomingLibrary readRows(List<List<String>> all) {
       pages: switch (int.tryParse((at('pages') ?? '').split(RegExp(r'[.,]\d{1,2}$')).first.replaceAll(RegExp(r'\D'), ''))) { final n? when n > 0 => n, _ => null },
       publisher: at('publisher'),
       year: int.tryParse(RegExp(r'\d{4}').firstMatch(at('year') ?? '')?.group(0) ?? ''),
+      originCountry: countryFromName(at('country')),
+      originalYear: _workYear(at('written')),
       format: _format(at('format')),
       series: series,
       volume: volume,
@@ -166,12 +172,21 @@ IncomingLibrary readRows(List<List<String>> all) {
   ]);
 }
 
+/// "1899", "800 a.C.", "-800".
+int? _workYear(String? v) {
+  final n = int.tryParse(RegExp(r'\d{1,4}').firstMatch(v ?? '')?.group(0) ?? '');
+  if (n == null || n == 0) return null;
+  return RegExp(r'^-|a\.? ?c\.?', caseSensitive: false).hasMatch(v!.trim()) ? -n : (n > DateTime.now().year ? null : n);
+}
+
 /// Colunas conhecidas, em português e inglês, na ordem em que valem.
 const _names = <String, List<String>>{
   'title': ['titulo', 'title', 'livro', 'booktitle', 'nome', 'obra'],
   'subtitle': ['subtitulo', 'subtitle'],
   'authors': ['autores', 'autor', 'autora', 'authors', 'author', 'primaryauthor', 'autoria'],
   'moreAuthors': ['additionalauthors', 'outrosautores'],
+  'country': ['paisdeorigem', 'pais', 'country', 'origem'],
+  'written': ['escritoem', 'anooriginal', 'originalpublicationyear'],
   'translators': ['tradutores', 'tradutor', 'tradutora', 'traducao', 'translators', 'translator'],
   'isbn': ['isbn13', 'isbn', 'isbnuid', 'ean', 'isbn10', 'codigodebarras'],
   'language': ['idioma', 'lingua', 'language'],

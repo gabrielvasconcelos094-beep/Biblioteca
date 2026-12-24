@@ -153,7 +153,7 @@ class _RandomDrawPageState extends State<RandomDrawPage> with SingleTickerProvid
     final free = MediaQuery.sizeOf(context).width - _row.fold(0.0, (a, id) => a + _width(s, id));
     return Scaffold(
       appBar: AppBar(title: const Text('Sortear')),
-      body: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
+      body: ListView(padding: EdgeInsets.only(bottom: bottomGap(context, 32)), children: [
         if (pools.length > 1)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,

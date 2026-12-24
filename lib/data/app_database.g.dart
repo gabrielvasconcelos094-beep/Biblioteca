@@ -303,6 +303,28 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _originCountryMeta = const VerificationMeta(
+    'originCountry',
+  );
+  @override
+  late final GeneratedColumn<String> originCountry = GeneratedColumn<String>(
+    'origin_country',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _originalYearMeta = const VerificationMeta(
+    'originalYear',
+  );
+  @override
+  late final GeneratedColumn<int> originalYear = GeneratedColumn<int>(
+    'original_year',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -332,6 +354,8 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     originalLanguage,
     translators,
     coverColor,
+    originCountry,
+    originalYear,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -539,6 +563,24 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
         coverColor.isAcceptableOrUnknown(data['cover_color']!, _coverColorMeta),
       );
     }
+    if (data.containsKey('origin_country')) {
+      context.handle(
+        _originCountryMeta,
+        originCountry.isAcceptableOrUnknown(
+          data['origin_country']!,
+          _originCountryMeta,
+        ),
+      );
+    }
+    if (data.containsKey('original_year')) {
+      context.handle(
+        _originalYearMeta,
+        originalYear.isAcceptableOrUnknown(
+          data['original_year']!,
+          _originalYearMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -656,6 +698,14 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
         DriftSqlType.int,
         data['${effectivePrefix}cover_color'],
       ),
+      originCountry: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}origin_country'],
+      ),
+      originalYear: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}original_year'],
+      ),
     );
   }
 
@@ -722,6 +772,13 @@ class BookRow extends DataClass implements Insertable<BookRow> {
 
   /// Cor dominante da capa (ARGB), calculada uma vez: lombada na estante visual.
   final int? coverColor;
+
+  /// País onde o livro foi escrito (ISO 3166-1, duas letras).
+  final String? originCountry;
+
+  /// Ano em que a obra foi escrita; negativo = antes de Cristo.
+  /// [publishedYear] continua sendo o ano da edição.
+  final int? originalYear;
   const BookRow({
     required this.id,
     this.isbn13,
@@ -750,6 +807,8 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     this.originalLanguage,
     required this.translators,
     this.coverColor,
+    this.originCountry,
+    this.originalYear,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -814,6 +873,12 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     map['translators'] = Variable<String>(translators);
     if (!nullToAbsent || coverColor != null) {
       map['cover_color'] = Variable<int>(coverColor);
+    }
+    if (!nullToAbsent || originCountry != null) {
+      map['origin_country'] = Variable<String>(originCountry);
+    }
+    if (!nullToAbsent || originalYear != null) {
+      map['original_year'] = Variable<int>(originalYear);
     }
     return map;
   }
@@ -881,6 +946,12 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       coverColor: coverColor == null && nullToAbsent
           ? const Value.absent()
           : Value(coverColor),
+      originCountry: originCountry == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originCountry),
+      originalYear: originalYear == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originalYear),
     );
   }
 
@@ -917,6 +988,8 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       originalLanguage: serializer.fromJson<String?>(json['originalLanguage']),
       translators: serializer.fromJson<String>(json['translators']),
       coverColor: serializer.fromJson<int?>(json['coverColor']),
+      originCountry: serializer.fromJson<String?>(json['originCountry']),
+      originalYear: serializer.fromJson<int?>(json['originalYear']),
     );
   }
   @override
@@ -950,6 +1023,8 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       'originalLanguage': serializer.toJson<String?>(originalLanguage),
       'translators': serializer.toJson<String>(translators),
       'coverColor': serializer.toJson<int?>(coverColor),
+      'originCountry': serializer.toJson<String?>(originCountry),
+      'originalYear': serializer.toJson<int?>(originalYear),
     };
   }
 
@@ -981,6 +1056,8 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     Value<String?> originalLanguage = const Value.absent(),
     String? translators,
     Value<int?> coverColor = const Value.absent(),
+    Value<String?> originCountry = const Value.absent(),
+    Value<int?> originalYear = const Value.absent(),
   }) => BookRow(
     id: id ?? this.id,
     isbn13: isbn13.present ? isbn13.value : this.isbn13,
@@ -1013,6 +1090,10 @@ class BookRow extends DataClass implements Insertable<BookRow> {
         : this.originalLanguage,
     translators: translators ?? this.translators,
     coverColor: coverColor.present ? coverColor.value : this.coverColor,
+    originCountry: originCountry.present
+        ? originCountry.value
+        : this.originCountry,
+    originalYear: originalYear.present ? originalYear.value : this.originalYear,
   );
   BookRow copyWithCompanion(BooksCompanion data) {
     return BookRow(
@@ -1067,6 +1148,12 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       coverColor: data.coverColor.present
           ? data.coverColor.value
           : this.coverColor,
+      originCountry: data.originCountry.present
+          ? data.originCountry.value
+          : this.originCountry,
+      originalYear: data.originalYear.present
+          ? data.originalYear.value
+          : this.originalYear,
     );
   }
 
@@ -1099,7 +1186,9 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           ..write('format: $format, ')
           ..write('originalLanguage: $originalLanguage, ')
           ..write('translators: $translators, ')
-          ..write('coverColor: $coverColor')
+          ..write('coverColor: $coverColor, ')
+          ..write('originCountry: $originCountry, ')
+          ..write('originalYear: $originalYear')
           ..write(')'))
         .toString();
   }
@@ -1133,6 +1222,8 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     originalLanguage,
     translators,
     coverColor,
+    originCountry,
+    originalYear,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1164,7 +1255,9 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           other.format == this.format &&
           other.originalLanguage == this.originalLanguage &&
           other.translators == this.translators &&
-          other.coverColor == this.coverColor);
+          other.coverColor == this.coverColor &&
+          other.originCountry == this.originCountry &&
+          other.originalYear == this.originalYear);
 }
 
 class BooksCompanion extends UpdateCompanion<BookRow> {
@@ -1195,6 +1288,8 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
   final Value<String?> originalLanguage;
   final Value<String> translators;
   final Value<int?> coverColor;
+  final Value<String?> originCountry;
+  final Value<int?> originalYear;
   const BooksCompanion({
     this.id = const Value.absent(),
     this.isbn13 = const Value.absent(),
@@ -1223,6 +1318,8 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.originalLanguage = const Value.absent(),
     this.translators = const Value.absent(),
     this.coverColor = const Value.absent(),
+    this.originCountry = const Value.absent(),
+    this.originalYear = const Value.absent(),
   });
   BooksCompanion.insert({
     this.id = const Value.absent(),
@@ -1252,6 +1349,8 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.originalLanguage = const Value.absent(),
     this.translators = const Value.absent(),
     this.coverColor = const Value.absent(),
+    this.originCountry = const Value.absent(),
+    this.originalYear = const Value.absent(),
   }) : title = Value(title),
        metadataStatus = Value(metadataStatus),
        createdAt = Value(createdAt),
@@ -1284,6 +1383,8 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Expression<String>? originalLanguage,
     Expression<String>? translators,
     Expression<int>? coverColor,
+    Expression<String>? originCountry,
+    Expression<int>? originalYear,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1313,6 +1414,8 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       if (originalLanguage != null) 'original_language': originalLanguage,
       if (translators != null) 'translators': translators,
       if (coverColor != null) 'cover_color': coverColor,
+      if (originCountry != null) 'origin_country': originCountry,
+      if (originalYear != null) 'original_year': originalYear,
     });
   }
 
@@ -1344,6 +1447,8 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Value<String?>? originalLanguage,
     Value<String>? translators,
     Value<int?>? coverColor,
+    Value<String?>? originCountry,
+    Value<int?>? originalYear,
   }) {
     return BooksCompanion(
       id: id ?? this.id,
@@ -1373,6 +1478,8 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       originalLanguage: originalLanguage ?? this.originalLanguage,
       translators: translators ?? this.translators,
       coverColor: coverColor ?? this.coverColor,
+      originCountry: originCountry ?? this.originCountry,
+      originalYear: originalYear ?? this.originalYear,
     );
   }
 
@@ -1460,6 +1567,12 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     if (coverColor.present) {
       map['cover_color'] = Variable<int>(coverColor.value);
     }
+    if (originCountry.present) {
+      map['origin_country'] = Variable<String>(originCountry.value);
+    }
+    if (originalYear.present) {
+      map['original_year'] = Variable<int>(originalYear.value);
+    }
     return map;
   }
 
@@ -1492,7 +1605,9 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
           ..write('format: $format, ')
           ..write('originalLanguage: $originalLanguage, ')
           ..write('translators: $translators, ')
-          ..write('coverColor: $coverColor')
+          ..write('coverColor: $coverColor, ')
+          ..write('originCountry: $originCountry, ')
+          ..write('originalYear: $originalYear')
           ..write(')'))
         .toString();
   }
@@ -2208,6 +2323,21 @@ class $ReadsTable extends Reads with TableInfo<$ReadsTable, ReadRow> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _yearOnlyMeta = const VerificationMeta(
+    'yearOnly',
+  );
+  @override
+  late final GeneratedColumn<bool> yearOnly = GeneratedColumn<bool>(
+    'year_only',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("year_only" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2216,6 +2346,7 @@ class $ReadsTable extends Reads with TableInfo<$ReadsTable, ReadRow> {
     startedAt,
     finishedAt,
     currentPage,
+    yearOnly,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2271,6 +2402,12 @@ class $ReadsTable extends Reads with TableInfo<$ReadsTable, ReadRow> {
         ),
       );
     }
+    if (data.containsKey('year_only')) {
+      context.handle(
+        _yearOnlyMeta,
+        yearOnly.isAcceptableOrUnknown(data['year_only']!, _yearOnlyMeta),
+      );
+    }
     return context;
   }
 
@@ -2304,6 +2441,10 @@ class $ReadsTable extends Reads with TableInfo<$ReadsTable, ReadRow> {
         DriftSqlType.int,
         data['${effectivePrefix}current_page'],
       )!,
+      yearOnly: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}year_only'],
+      )!,
     );
   }
 
@@ -2322,6 +2463,10 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
   final DateTime startedAt;
   final DateTime? finishedAt;
   final int currentPage;
+
+  /// v5: de quando terminou só se sabe o ano. [finishedAt] guarda um dia desse
+  /// ano para ordenar; ele não vale para mês, dia nem calendário.
+  final bool yearOnly;
   const ReadRow({
     required this.id,
     required this.bookId,
@@ -2329,6 +2474,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
     required this.startedAt,
     this.finishedAt,
     required this.currentPage,
+    required this.yearOnly,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2341,6 +2487,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
       map['finished_at'] = Variable<DateTime>(finishedAt);
     }
     map['current_page'] = Variable<int>(currentPage);
+    map['year_only'] = Variable<bool>(yearOnly);
     return map;
   }
 
@@ -2354,6 +2501,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
           ? const Value.absent()
           : Value(finishedAt),
       currentPage: Value(currentPage),
+      yearOnly: Value(yearOnly),
     );
   }
 
@@ -2369,6 +2517,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
       startedAt: serializer.fromJson<DateTime>(json['startedAt']),
       finishedAt: serializer.fromJson<DateTime?>(json['finishedAt']),
       currentPage: serializer.fromJson<int>(json['currentPage']),
+      yearOnly: serializer.fromJson<bool>(json['yearOnly']),
     );
   }
   @override
@@ -2381,6 +2530,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
       'startedAt': serializer.toJson<DateTime>(startedAt),
       'finishedAt': serializer.toJson<DateTime?>(finishedAt),
       'currentPage': serializer.toJson<int>(currentPage),
+      'yearOnly': serializer.toJson<bool>(yearOnly),
     };
   }
 
@@ -2391,6 +2541,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
     DateTime? startedAt,
     Value<DateTime?> finishedAt = const Value.absent(),
     int? currentPage,
+    bool? yearOnly,
   }) => ReadRow(
     id: id ?? this.id,
     bookId: bookId ?? this.bookId,
@@ -2398,6 +2549,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
     startedAt: startedAt ?? this.startedAt,
     finishedAt: finishedAt.present ? finishedAt.value : this.finishedAt,
     currentPage: currentPage ?? this.currentPage,
+    yearOnly: yearOnly ?? this.yearOnly,
   );
   ReadRow copyWithCompanion(ReadsCompanion data) {
     return ReadRow(
@@ -2411,6 +2563,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
       currentPage: data.currentPage.present
           ? data.currentPage.value
           : this.currentPage,
+      yearOnly: data.yearOnly.present ? data.yearOnly.value : this.yearOnly,
     );
   }
 
@@ -2422,14 +2575,22 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
           ..write('status: $status, ')
           ..write('startedAt: $startedAt, ')
           ..write('finishedAt: $finishedAt, ')
-          ..write('currentPage: $currentPage')
+          ..write('currentPage: $currentPage, ')
+          ..write('yearOnly: $yearOnly')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, bookId, status, startedAt, finishedAt, currentPage);
+  int get hashCode => Object.hash(
+    id,
+    bookId,
+    status,
+    startedAt,
+    finishedAt,
+    currentPage,
+    yearOnly,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2439,7 +2600,8 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
           other.status == this.status &&
           other.startedAt == this.startedAt &&
           other.finishedAt == this.finishedAt &&
-          other.currentPage == this.currentPage);
+          other.currentPage == this.currentPage &&
+          other.yearOnly == this.yearOnly);
 }
 
 class ReadsCompanion extends UpdateCompanion<ReadRow> {
@@ -2449,6 +2611,7 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
   final Value<DateTime> startedAt;
   final Value<DateTime?> finishedAt;
   final Value<int> currentPage;
+  final Value<bool> yearOnly;
   const ReadsCompanion({
     this.id = const Value.absent(),
     this.bookId = const Value.absent(),
@@ -2456,6 +2619,7 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
     this.startedAt = const Value.absent(),
     this.finishedAt = const Value.absent(),
     this.currentPage = const Value.absent(),
+    this.yearOnly = const Value.absent(),
   });
   ReadsCompanion.insert({
     this.id = const Value.absent(),
@@ -2464,6 +2628,7 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
     required DateTime startedAt,
     this.finishedAt = const Value.absent(),
     this.currentPage = const Value.absent(),
+    this.yearOnly = const Value.absent(),
   }) : bookId = Value(bookId),
        status = Value(status),
        startedAt = Value(startedAt);
@@ -2474,6 +2639,7 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
     Expression<DateTime>? startedAt,
     Expression<DateTime>? finishedAt,
     Expression<int>? currentPage,
+    Expression<bool>? yearOnly,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2482,6 +2648,7 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
       if (startedAt != null) 'started_at': startedAt,
       if (finishedAt != null) 'finished_at': finishedAt,
       if (currentPage != null) 'current_page': currentPage,
+      if (yearOnly != null) 'year_only': yearOnly,
     });
   }
 
@@ -2492,6 +2659,7 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
     Value<DateTime>? startedAt,
     Value<DateTime?>? finishedAt,
     Value<int>? currentPage,
+    Value<bool>? yearOnly,
   }) {
     return ReadsCompanion(
       id: id ?? this.id,
@@ -2500,6 +2668,7 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
       startedAt: startedAt ?? this.startedAt,
       finishedAt: finishedAt ?? this.finishedAt,
       currentPage: currentPage ?? this.currentPage,
+      yearOnly: yearOnly ?? this.yearOnly,
     );
   }
 
@@ -2524,6 +2693,9 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
     if (currentPage.present) {
       map['current_page'] = Variable<int>(currentPage.value);
     }
+    if (yearOnly.present) {
+      map['year_only'] = Variable<bool>(yearOnly.value);
+    }
     return map;
   }
 
@@ -2535,7 +2707,8 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
           ..write('status: $status, ')
           ..write('startedAt: $startedAt, ')
           ..write('finishedAt: $finishedAt, ')
-          ..write('currentPage: $currentPage')
+          ..write('currentPage: $currentPage, ')
+          ..write('yearOnly: $yearOnly')
           ..write(')'))
         .toString();
   }
@@ -6546,6 +6719,8 @@ typedef $$BooksTableCreateCompanionBuilder =
       Value<String?> originalLanguage,
       Value<String> translators,
       Value<int?> coverColor,
+      Value<String?> originCountry,
+      Value<int?> originalYear,
     });
 typedef $$BooksTableUpdateCompanionBuilder =
     BooksCompanion Function({
@@ -6576,6 +6751,8 @@ typedef $$BooksTableUpdateCompanionBuilder =
       Value<String?> originalLanguage,
       Value<String> translators,
       Value<int?> coverColor,
+      Value<String?> originCountry,
+      Value<int?> originalYear,
     });
 
 final class $$BooksTableReferences
@@ -6874,6 +7051,16 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
 
   ColumnFilters<int> get coverColor => $composableBuilder(
     column: $table.coverColor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get originCountry => $composableBuilder(
+    column: $table.originCountry,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get originalYear => $composableBuilder(
+    column: $table.originalYear,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7221,6 +7408,16 @@ class $$BooksTableOrderingComposer
     column: $table.coverColor,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get originCountry => $composableBuilder(
+    column: $table.originCountry,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get originalYear => $composableBuilder(
+    column: $table.originalYear,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BooksTableAnnotationComposer
@@ -7334,6 +7531,16 @@ class $$BooksTableAnnotationComposer
 
   GeneratedColumn<int> get coverColor => $composableBuilder(
     column: $table.coverColor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get originCountry => $composableBuilder(
+    column: $table.originCountry,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get originalYear => $composableBuilder(
+    column: $table.originalYear,
     builder: (column) => column,
   );
 
@@ -7602,6 +7809,8 @@ class $$BooksTableTableManager
                 Value<String?> originalLanguage = const Value.absent(),
                 Value<String> translators = const Value.absent(),
                 Value<int?> coverColor = const Value.absent(),
+                Value<String?> originCountry = const Value.absent(),
+                Value<int?> originalYear = const Value.absent(),
               }) => BooksCompanion(
                 id: id,
                 isbn13: isbn13,
@@ -7630,6 +7839,8 @@ class $$BooksTableTableManager
                 originalLanguage: originalLanguage,
                 translators: translators,
                 coverColor: coverColor,
+                originCountry: originCountry,
+                originalYear: originalYear,
               ),
           createCompanionCallback:
               ({
@@ -7660,6 +7871,8 @@ class $$BooksTableTableManager
                 Value<String?> originalLanguage = const Value.absent(),
                 Value<String> translators = const Value.absent(),
                 Value<int?> coverColor = const Value.absent(),
+                Value<String?> originCountry = const Value.absent(),
+                Value<int?> originalYear = const Value.absent(),
               }) => BooksCompanion.insert(
                 id: id,
                 isbn13: isbn13,
@@ -7688,6 +7901,8 @@ class $$BooksTableTableManager
                 originalLanguage: originalLanguage,
                 translators: translators,
                 coverColor: coverColor,
+                originCountry: originCountry,
+                originalYear: originalYear,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -8279,6 +8494,7 @@ typedef $$ReadsTableCreateCompanionBuilder =
       required DateTime startedAt,
       Value<DateTime?> finishedAt,
       Value<int> currentPage,
+      Value<bool> yearOnly,
     });
 typedef $$ReadsTableUpdateCompanionBuilder =
     ReadsCompanion Function({
@@ -8288,6 +8504,7 @@ typedef $$ReadsTableUpdateCompanionBuilder =
       Value<DateTime> startedAt,
       Value<DateTime?> finishedAt,
       Value<int> currentPage,
+      Value<bool> yearOnly,
     });
 
 final class $$ReadsTableReferences
@@ -8380,6 +8597,11 @@ class $$ReadsTableFilterComposer extends Composer<_$AppDatabase, $ReadsTable> {
 
   ColumnFilters<int> get currentPage => $composableBuilder(
     column: $table.currentPage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get yearOnly => $composableBuilder(
+    column: $table.yearOnly,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8491,6 +8713,11 @@ class $$ReadsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get yearOnly => $composableBuilder(
+    column: $table.yearOnly,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$BooksTableOrderingComposer get bookId {
     final $$BooksTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -8542,6 +8769,9 @@ class $$ReadsTableAnnotationComposer
     column: $table.currentPage,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get yearOnly =>
+      $composableBuilder(column: $table.yearOnly, builder: (column) => column);
 
   $$BooksTableAnnotationComposer get bookId {
     final $$BooksTableAnnotationComposer composer = $composerBuilder(
@@ -8655,6 +8885,7 @@ class $$ReadsTableTableManager
                 Value<DateTime> startedAt = const Value.absent(),
                 Value<DateTime?> finishedAt = const Value.absent(),
                 Value<int> currentPage = const Value.absent(),
+                Value<bool> yearOnly = const Value.absent(),
               }) => ReadsCompanion(
                 id: id,
                 bookId: bookId,
@@ -8662,6 +8893,7 @@ class $$ReadsTableTableManager
                 startedAt: startedAt,
                 finishedAt: finishedAt,
                 currentPage: currentPage,
+                yearOnly: yearOnly,
               ),
           createCompanionCallback:
               ({
@@ -8671,6 +8903,7 @@ class $$ReadsTableTableManager
                 required DateTime startedAt,
                 Value<DateTime?> finishedAt = const Value.absent(),
                 Value<int> currentPage = const Value.absent(),
+                Value<bool> yearOnly = const Value.absent(),
               }) => ReadsCompanion.insert(
                 id: id,
                 bookId: bookId,
@@ -8678,6 +8911,7 @@ class $$ReadsTableTableManager
                 startedAt: startedAt,
                 finishedAt: finishedAt,
                 currentPage: currentPage,
+                yearOnly: yearOnly,
               ),
           withReferenceMapper: (p0) => p0
               .map(

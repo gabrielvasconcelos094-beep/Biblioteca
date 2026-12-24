@@ -173,6 +173,10 @@ void main() {
     await idle(t);
     await settle(t);
     await idle(t);
+    expect(find.text('Livro adicionado'), findsOneWidget);
+    await t.tap(find.text('Abrir a ficha'));
+    await idle(t);
+    await settle(t);
     final b = await t.runAsync(() => repo.findByIsbn((parseManual('9788508040063') as IsbnAccepted).isbn));
     expect(b, isNotNull);
     expect(b!.title, 'O Cortiço');
@@ -233,6 +237,10 @@ void main() {
     await idle(t);
     await settle(t);
     await idle(t);
+    expect(find.text('Livro adicionado'), findsOneWidget);
+    await t.tap(find.text('Abrir a ficha'));
+    await idle(t);
+    await settle(t);
     final all = await t.runAsync(() => repo.allBooks());
     expect(all!.single.title, 'Casa de Pensão');
     expect(all.single.pageCount, 220);

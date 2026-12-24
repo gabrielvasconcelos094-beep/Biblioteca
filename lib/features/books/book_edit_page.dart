@@ -8,6 +8,7 @@ import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/book_tint.dart' show inkOn;
+import '../../core/country_field.dart';
 import '../../core/language_field.dart';
 import '../../core/prefs.dart';
 import '../../core/suggest_field.dart';
@@ -55,6 +56,9 @@ class _BookEditPageState extends State<BookEditPage> {
   String? _isbnError;
   bool _saving = false;
 
+  /// País e ano em que a obra foi escrita.
+  late final OriginChoice _origin;
+
   /// Só em livro novo: situação, página, término e lugar.
   late final _entry = EntryChoice(widget.startAsWishlist ? AddAs.wishlist : AddAs.shelf);
 
@@ -91,6 +95,7 @@ class _BookEditPageState extends State<BookEditPage> {
     // o campo não o preencheu.
     _lang = b != null ? b.languageCode : (store.defaultLanguage.isEmpty ? null : store.defaultLanguage);
     _original = b?.originalLanguage;
+    _origin = OriginChoice(b?.originCountry, b?.originalYear);
     _format = b?.format;
     _acq = b?.acquisition ?? 'owned';
     _acquiredAt = b?.acquiredAt;
@@ -115,7 +120,7 @@ class _BookEditPageState extends State<BookEditPage> {
 
   String get _now => jsonEncode([
         for (final c in _c.values) c.text.trim(),
-        _lang, _original, _format, _acq, '$_acquiredAt', '$_dueAt', _coverPick != null, //
+        _lang, _original, _origin.country, _origin.year, _format, _acq, '$_acquiredAt', '$_dueAt', _coverPick != null, //
       ]);
 
   void _touch() {
@@ -265,6 +270,8 @@ class _BookEditPageState extends State<BookEditPage> {
         description: _nz('description'),
         status: MetadataStatus.manual,
         originalLanguage: _original,
+        originCountry: _origin.country,
+        originalYear: _origin.year,
         translators: translators,
         format: _format,
         seriesName: _nz('series'),
@@ -273,6 +280,8 @@ class _BookEditPageState extends State<BookEditPage> {
           'title',
           if (authors.isNotEmpty) 'authors',
           if (_lang != null) 'languageCode',
+          if (_origin.country != null) 'originCountry',
+          if (_origin.year != null) 'originalYear',
         },
       ));
       if (_entry.as != AddAs.wishlist) await store.updateBook(id, money);
@@ -290,6 +299,8 @@ class _BookEditPageState extends State<BookEditPage> {
         if (_lang != o.languageCode) 'languageCode',
         if (_nz('description') != o.description) 'description',
         if (_original != o.originalLanguage) 'originalLanguage',
+        if (_origin.country != o.originCountry) 'originCountry',
+        if (_origin.year != o.originalYear) 'originalYear',
         if (jsonEncode(translators) != o.translators) 'translators',
         if (_format != o.format) 'format',
         if (_nz('series') != o.seriesName) 'seriesName',
@@ -307,6 +318,8 @@ class _BookEditPageState extends State<BookEditPage> {
           languageCode: Value(_lang),
           description: Value(_nz('description')),
           originalLanguage: Value(_original),
+          originCountry: Value(_origin.country),
+          originalYear: Value(_origin.year),
           translators: Value(jsonEncode(translators)),
           format: Value(_format),
           seriesName: Value(_nz('series')),
@@ -426,7 +439,7 @@ class _BookEditPageState extends State<BookEditPage> {
           // Todos os campos existem desde o começo: a validação vê o título
           // mesmo com a lista rolada até o fim.
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+            padding: EdgeInsets.fromLTRB(16, 18, 16, bottomGap(context, 32)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 ListenableBuilder(listenable: Listenable.merge([_c['title'], _c['authors']]), builder: (_, _) => _coverSlot()),
@@ -443,6 +456,12 @@ class _BookEditPageState extends State<BookEditPage> {
               _gap(LanguageField(label: 'Idioma da edição', value: _lang, onChanged: (v) => _set(() => _lang = v))),
               // O que basta para um livro novo entrar; o resto da ficha é opcional.
               if (!editing) EntryFields(choice: _entry, onChanged: () => setState(() {})),
+              _head('Sobre a obra'),
+              ListenableBuilder(
+                listenable: _c['authors']!,
+                builder: (_, _) => OriginFields(choice: _origin, authors: _names('authors'), bookId: widget.bookId, onChanged: () => _set(() {})),
+              ),
+              const SizedBox(height: 8),
               _head('Edição'),
               _gap(TextFormField(
                 controller: _c['isbn'],
