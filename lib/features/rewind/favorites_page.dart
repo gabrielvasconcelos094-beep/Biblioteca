@@ -123,7 +123,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
             sliver: SliverLayoutBuilder(builder: (context, box) {
-              final n = (box.crossAxisExtent / 118).floor().clamp(2, 8);
+              final n = ((box.crossAxisExtent + 14) / 112).floor().clamp(2, 8);
               final w = (box.crossAxisExtent - (n - 1) * 14) / n;
               return SliverGrid.builder(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: n, crossAxisSpacing: 14, mainAxisSpacing: 16, mainAxisExtent: w * 1.46 + 26 + 36 * scale),
