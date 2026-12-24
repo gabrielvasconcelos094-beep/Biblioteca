@@ -24,8 +24,9 @@ Funciona sem conta, sem anúncio e sem servidor próprio. A internet só é usad
 - **Busca os dados em sete fontes**, na ordem do país do ISBN: dois catálogos do Google, Open Library, BrasilAPI, DNB, BnF e K10plus. Se nenhuma responder, o livro entra só com o ISBN e se completa depois.
 - **Acha livros pelo nome** no idioma de quem lê, com filtro por idioma e a edição certa na frente.
 - **Diz onde o livro está**: estantes, prateleiras, códigos como `LF-B2-07`, etiquetas com QR para imprimir e um Localizador por título, autor ou ISBN.
+- **Guarda um diário de cada livro**: o progresso em páginas ou em %, como preferir, com um comentário quando quiser.
 - **Trata a meta do ano como um projeto**: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, sugestões e recuperação.
-- **Mostra a leitura por idioma, país e época**: ritmo em cada língua, mapa-múndi de toque e linha do tempo das obras.
+- **Mostra a leitura por idioma, país e época**: ritmo em cada língua, mapa-múndi de toque, linha do tempo das obras e, na mesma guia, a relação dos livros sem país ou ano para completar em sequência.
 - **Olha as notas de perto**: o melhor e o pior do ano, médias por país, continente, época, idioma e autor, e o que dá vontade de reler.
 - **Conta o ano numa retrospectiva** de até 17 quadros, que abre em 1º de dezembro, com um emblema para o jeito do ano.
 - **Imprime**: cada meta, o catálogo e as leituras do ano em PDF, com a bandeira de cada livro.

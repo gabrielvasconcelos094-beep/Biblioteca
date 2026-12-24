@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -71,31 +72,39 @@ Future<FinishDate?> askFinishDate(BuildContext context, {bool many = false}) => 
 Future<void> markAsRead(BuildContext context, int bookId) async {
   final store = context.read<LibraryStore>();
   final messenger = ScaffoldMessenger.of(context);
+  final page = Navigator.of(context).context;
   final d = await askFinishDate(context);
   if (d == null) return;
   final undo = await store.undoable(bookId, () => store.addPastRead(bookId, finishedAt: d.date, yearOnly: d.yearOnly));
   await store.reload();
   undoSnack(messenger, 'Marcado como lido.', undo);
-  if (context.mounted) await maybeCelebrateYearGoal(context);
+  if (page.mounted) await maybeCelebrateYearGoal(page);
 }
 
 /// Conclui a leitura em andamento e abre a folha de despedida do livro.
-/// [percent] e [comment]: o que foi escrito no diário ao chegar ao fim.
-Future<void> finishBook(BuildContext context, int bookId, {DateTime? when, int? percent, String? comment}) async {
+/// [percent] e [comment]: o que foi escrito no diário ao chegar ao fim. [total]:
+/// o número de páginas, se a pessoa acabou de informar.
+Future<void> finishBook(BuildContext context, int bookId, {DateTime? when, int? percent, String? comment, int? total}) async {
+  // Terminado o livro, o cartão de onde se tocou some da tela: a despedida e a
+  // festa da meta abrem sobre o navegador, que fica.
+  final page = Navigator.of(context).context;
   final store = context.read<LibraryStore>();
   final messenger = ScaffoldMessenger.of(context);
   final had = medalStates(store.snap);
-  final undo = await store.undoable(bookId, () => store.finishWith(bookId, now: when, percent: percent, comment: comment));
+  final undo = await store.undoable(bookId, () async {
+    if (total != null) await store.updateBook(bookId, BooksCompanion(pageCount: Value(total)), edited: {'pageCount'});
+    await store.finishWith(bookId, now: when, percent: percent, comment: comment);
+  });
   await store.reload();
-  if (!context.mounted || !store.congrats) {
+  if (!page.mounted || !store.congrats) {
     undoSnack(messenger, 'Livro concluído.', undo);
     return;
   }
   final undone = await showSheet<bool>(
-    context: context,
+    context: page,
     builder: (_) => FinishSheet(bookId: bookId, undo: undo, medals: newMedals(had, medalStates(store.snap))),
   );
-  if (undone != true && context.mounted) await maybeCelebrateYearGoal(context);
+  if (undone != true && page.mounted) await maybeCelebrateYearGoal(page);
 }
 
 /// Resumo da leitura em frases: duração, tempo e lugar no ano.

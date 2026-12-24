@@ -19,6 +19,7 @@ import 'place_input.dart';
 Future<void> showPageSheet(BuildContext context, int bookId) async {
   final store = context.read<LibraryStore>();
   final messenger = ScaffoldMessenger.of(context);
+  final page = Navigator.of(context).context;
   final r = await showSheet<_PageResult>(
     context: context,
     builder: (_) => PageSheet(bookId: bookId),
@@ -26,7 +27,7 @@ Future<void> showPageSheet(BuildContext context, int bookId) async {
   if (r == null) return;
   if (r.finished) {
     forgetComment(bookId);
-    if (context.mounted) await finishBook(context, bookId, when: r.at, percent: r.percent, comment: r.comment);
+    if (page.mounted) await finishBook(page, bookId, when: r.at, percent: r.percent, comment: r.comment, total: r.total);
     return;
   }
   final book = store.snap.book(bookId);

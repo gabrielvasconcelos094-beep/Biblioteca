@@ -21,15 +21,17 @@ const kEndRoute = 'fim-da-sessao';
 Future<bool> endReadingSession(BuildContext context) async {
   final store = context.read<LibraryStore>();
   final messenger = ScaffoldMessenger.of(context);
+  // Guardada a sessão, a barra do cronômetro some com o seu contexto.
+  final host = Navigator.of(context).context;
   final open = store.timer;
   if (open == null) return false;
   final wasRunning = open.running;
   await store.pauseTimer();
   await store.reload();
   final t = store.timer;
-  if (t == null || !context.mounted) return false;
+  if (t == null || !host.mounted) return false;
   final r = await showSheet<_End>(
-    context: context,
+    context: host,
     routeSettings: const RouteSettings(name: kEndRoute),
     builder: (_) => _EndSheet(timer: t, unbroken: wasRunning && open.accumulated == 0),
   );
@@ -51,8 +53,8 @@ Future<bool> endReadingSession(BuildContext context) async {
       forgetComment(t.bookId);
       await store.discardTimer();
       await store.reload();
-      if (finished && context.mounted) {
-        await finishBook(context, t.bookId);
+      if (finished && host.mounted) {
+        await finishBook(host, t.bookId);
       } else {
         final n = page - t.startPage;
         final medals = newMedals(had, medalStates(store.snap));

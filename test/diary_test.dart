@@ -13,6 +13,8 @@ import 'package:biblioteca/features/books/book_detail_page.dart';
 import 'package:biblioteca/features/books/diary.dart';
 import 'package:biblioteca/features/books/history_text.dart';
 import 'package:biblioteca/features/books/page_sheet.dart';
+import 'package:biblioteca/features/books/finish_sheet.dart';
+import 'package:biblioteca/features/timer/mini_timer.dart';
 import 'package:biblioteca/features/settings/export_page.dart' show notesText;
 import 'package:biblioteca/features/timer/session_end_sheet.dart';
 import 'package:biblioteca/features/timer/timer_state.dart';
@@ -293,6 +295,42 @@ void main() {
     await s.settle(t, 3);
     final said = [for (final w in t.widgetList<DiaryComment>(find.descendant(of: find.byType(DiaryPage), matching: find.byType(DiaryComment, skipOffstage: false)))) w.text];
     expect(said, ['Primeiro.', 'Segundo.', 'Terceiro.', 'Último.']);
+    await s.close(t);
+  });
+
+  testWidgets('terminar pelo Início: o cartão some, e o término e a despedida não dependem dele', (t) async {
+    final s = await Screens.open(t);
+    final id = s.ids['Der Steppenwolf']!;
+    final gone = ValueNotifier(false);
+    addTearDown(gone.dispose);
+    await s.show(t, ValueListenableBuilder(valueListenable: gone, builder: (_, g, _) => g ? const Scaffold() : button((c) => showPageSheet(c, id))));
+    await t.tap(find.text('abrir'));
+    await s.settle(t, 5);
+    gone.value = true;
+    await t.pump();
+    await t.ensureVisible(find.text('Terminei o livro'));
+    await t.tap(find.text('Terminei o livro'));
+    await s.settle(t, 8);
+    expect(s.store.snap.statusOf(s.store.snap.book(id)!), BookStatus.done);
+    expect(find.byType(FinishSheet), findsOneWidget);
+    await s.close(t);
+  });
+
+  testWidgets('terminar pela barra do cronômetro registra o término', (t) async {
+    final s = await Screens.open(t);
+    final id = s.ids['Der Steppenwolf']!;
+    await t.runAsync(() async {
+      await s.store.startTimer(id);
+      await s.store.reload();
+    });
+    await s.show(t, const Scaffold(body: Align(alignment: Alignment.bottomCenter, child: MiniTimer())));
+    await t.tap(find.byTooltip('Terminar a sessão'));
+    await s.settle(t, 6);
+    await t.ensureVisible(find.text('Terminei o livro'));
+    await t.tap(find.text('Terminei o livro'));
+    await s.settle(t, 8);
+    expect(s.store.snap.statusOf(s.store.snap.book(id)!), BookStatus.done);
+    expect(find.byType(FinishSheet), findsOneWidget);
     await s.close(t);
   });
 }
