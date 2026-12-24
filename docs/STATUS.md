@@ -1,4 +1,4 @@
-# Estado do projeto (v1.11.1)
+# Estado do projeto (v1.12.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -53,7 +53,10 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Jeito do ano: 21 emblemas possíveis, um só por ano, o da façanha mais difícil | T |
 | Cinco favoritos do ano, escolhidos e ordenados à mão; valem na retrospectiva, na ficha do ano e na cerimônia da meta (sem escolha, valem as notas) | T, E |
 | Nome de quem lê, pedido na primeira abertura; aparece no Início, no perfil, na ficha da meta e na retrospectiva | T, E |
-| Mapa-múndi de toque, ranking de países e linha do tempo das obras, com página para preencher as origens que faltam | T |
+| Mapa-múndi de toque, ranking de países e linha do tempo das obras | T, E |
+| Na guia Origens, a relação de todos os livros sem país ou ano, preenchida ali mesmo, com o país dos outros livros de quem escreveu como sugestão | T, E |
+| País e ano com a ajuda de uma IA à escolha: o app faz o pedido e lê a resposta, que se confere antes de gravar | T, E (o envio a uma IA de verdade, não) |
+| Diário de leitura de cada livro: progresso em páginas ou em %, como a pessoa registrou, com comentário opcional | T, E |
 | Continente de cada país, identificado pelo app; ranking por continente; no mapa, autores, nota média e anos de cada país | T |
 | Notas: mais e menos bem avaliados, médias por país, continente, época, idioma e autor, com o tamanho da amostra | T |
 | "Pretendo reler" e "Nunca mais", guardados como etiquetas, com o retrato de quem você quer reencontrar | T, E |
@@ -83,7 +86,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | 21 temas, claros e escuros, cada um com o desenho do seu tecido, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |
 | Leitor de tela: tudo o que se toca tem nome e pode ser acionado por ele, e as estrelas se ajustam sem arrastar | T |
 | Nada que se toca fica embaixo dos botões de navegação do celular, conferido em todas as telas | T |
-| Banco v5, com migração a partir das versões 1 a 4 | T |
+| Banco v6, com migração a partir das versões 1 a 5 | T |
 
 ## Fontes de dados, vistas ao vivo
 
@@ -109,6 +112,8 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Idioma da interface:** só português do Brasil. O Bookmory tem 14 idiomas de interface.
 - **Sem conta e sem nuvem:** os dados vivem no aparelho. Para não perder tudo com o celular, é preciso guardar uma cópia fora dele (a tela da cópia de segurança lembra disso).
 - **Países e épocas:** só contam os livros em que alguém preencheu a origem. O app sugere, a partir de outro livro da mesma autoria, mas não busca.
+- **Diário em %:** num livro sem o número de páginas, o dia conta como de leitura, mas não soma páginas até que o total seja informado.
+- **Ajuda de uma IA:** a qualidade das respostas é da IA usada. O app confere formato, título, datas impossíveis e contradições com a biblioteca, não se o ano está certo.
 - **PDF:** títulos em escritas que a fonte do app não tem (japonês, cirílico, grego) entram como imagem e não podem ser pesquisados no arquivo.
 - **Nota e releitura:** a nota é do livro, não de cada leitura: reler e mudar a nota muda também a média dos anos anteriores.
 - **Um lugar por livro:** dois exemplares da mesma edição em lugares diferentes são dois cadastros.

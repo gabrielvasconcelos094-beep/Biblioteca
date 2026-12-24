@@ -195,11 +195,12 @@ class DiaryEntry extends StatelessWidget {
       case LentOut() || LoanBack():
     }
     final strong = e is ReadEnded || e is ReadStarted;
+    final onlyYear = switch (e) { ReadEnded(:final read) => read.yearOnly && e.at != null, PageMarked(:final yearOnly) => yearOnly, _ => false };
     final when = [
       if (dated)
-        if (e.at == null) 'Sem data' else if (e case ReadEnded(:final read) when read.yearOnly) 'Em ${e.at!.year}' else '${fmt.date(e.at!)}${e is SessionDone ? ', às ${fmt.time(e.at!)}' : ''}',
+        if (e.at == null) 'Sem data' else if (onlyYear) 'Em ${e.at!.year}' else '${fmt.date(e.at!)}${e is SessionDone ? ', às ${fmt.time(e.at!)}' : ''}',
       if (!dated)
-        if (e case ReadEnded(:final read) when read.yearOnly) 'Em ${e.at!.year}' else if (e is SessionDone) 'Às ${fmt.time(e.at!)}',
+        if (onlyYear) 'Em ${e.at!.year}' else if (e is SessionDone) 'Às ${fmt.time(e.at!)}',
       ?detail,
     ].join('. ');
     return IntrinsicHeight(

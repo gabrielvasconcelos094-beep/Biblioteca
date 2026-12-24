@@ -137,6 +137,28 @@ void main() {
     expect(diary(id), hasLength(2));
   });
 
+  test('mudar a data do término leva junto o comentário escrito ao terminar', () async {
+    final id = await add('Livro', pages: 300);
+    await store.setCurrentPage(id, 85, now: DateTime(2027, 3, 24, 21));
+    await store.finishWith(id, now: DateTime(2027, 4, 5, 22), comment: 'Que fim.');
+    await store.reload();
+    final r = store.snap.latestRead(id)!;
+    await store.updateReadDates(r.id, r.startedAt, DateTime(2027, 6, 1, 12));
+    await store.reload();
+    expect([for (final d in bookDiary(store.snap, id, onlyComments: true)) d.day], [DateTime(2027, 6, 1)]);
+    expect(totals(store.snap, DateRange.month(2027, 4)).pages, 0);
+    expect(totals(store.snap, DateRange.year(2027)).pages, 300);
+    // Só o ano: o diário não inventa o dia.
+    await store.updateReadDates(r.id, r.startedAt, DateTime(2027, 12, 31, 12), yearOnly: true);
+    await store.reload();
+    expect([for (final d in bookDiary(store.snap, id, onlyComments: true)) d.day], [null]);
+    // Término esquecido: as páginas não caem no dia do comentário.
+    await store.updateReadDates(r.id, r.startedAt, null);
+    await store.reload();
+    expect(pagesPerDay(store.snap, DateRange.year(2027)), {DateTime(2027, 3, 24): 85});
+    expect(diary(id).last.$2, 'Que fim.');
+  });
+
   test('corrigir, tirar e pôr comentário depois, com desfazer', () async {
     final id = await add('Livro', pages: 300);
     await store.setCurrentPage(id, 85, now: DateTime(2027, 3, 24, 21), comment: 'Um erro.');

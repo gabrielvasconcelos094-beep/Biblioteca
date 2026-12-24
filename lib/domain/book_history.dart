@@ -38,7 +38,10 @@ final class SessionDone extends HistoryEntry {
 
 final class PageMarked extends HistoryEntry {
   final PageMarkRow mark;
-  const PageMarked(super.at, this.mark);
+
+  /// Escrito ao terminar um livro de que só se sabe o ano.
+  final bool yearOnly;
+  const PageMarked(super.at, this.mark, {this.yearOnly = false});
   @override
   String? get comment => mark.comment;
 }
@@ -71,7 +74,7 @@ List<HistoryEntry> bookHistory(Snapshot s, int bookId) {
     out.add((SessionDone(x.startedAt, x), 1));
   }
   for (final m in s.marksOf(bookId)) {
-    out.add((PageMarked(m.at, m), 2));
+    out.add((PageMarked(m.at, m, yearOnly: reads.any((r) => r.id == m.readId && r.yearOnly && r.finishedAt == m.at)), 2));
   }
   for (final l in s.loansOf(bookId)) {
     out.add((LentOut(l.lentAt, l), 0));
@@ -97,7 +100,7 @@ List<({DateTime? day, List<HistoryEntry> entries})> bookDiary(Snapshot s, int bo
   final out = <({DateTime? day, List<HistoryEntry> entries})>[];
   for (final e in bookHistory(s, bookId).reversed) {
     if (e is LentOut || e is LoanBack || (onlyComments && e.comment == null)) continue;
-    final day = e.at == null || !isKnownDate(e.at!) || e is ReadEnded && e.read.yearOnly ? null : dayOf(e.at!);
+    final day = e.at == null || !isKnownDate(e.at!) || e is ReadEnded && e.read.yearOnly || e is PageMarked && e.yearOnly ? null : dayOf(e.at!);
     if (out.isEmpty || out.last.day != day) out.add((day: day, entries: []));
     out.last.entries.add(e);
   }

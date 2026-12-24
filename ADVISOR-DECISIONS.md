@@ -388,3 +388,33 @@ Cada defeito virou um caso em `test/logic_review_test.dart` ou no teste da tela,
 | Sessão anotada depois, num dia anterior ao término, fica na leitura já encerrada | Abria uma leitura nova, e o livro lido voltava para "Lendo" |
 | Com o ano correndo, a cerimônia e o editor da lista falam do que falta, de hoje em diante | Diziam o ritmo de um ano inteiro, e o plano pedia outro número no dia seguinte |
 | Os emblemas de um ano que passou julgam o que estava lido no fim dele | Reler hoje tirava a "saga" de 2023 |
+
+## v1.12.0 — Origens de volta, diário e ajuda de IA (sem Advisor)
+
+### Origens
+| Decisão | Por quê |
+|---|---|
+| A relação dos livros sem país ou ano fica na própria guia, abaixo das contas, e vale para a biblioteca inteira | Ela dependia de um cartão que só olhava os lidos do período: completos os do ano, o caminho sumia |
+| O livro preenchido continua na lista, com o visto, até a próxima visita | Se saísse na hora, o próximo pularia para baixo do dedo |
+| O país grava na hora; o ano, ao parar de digitar; o "próximo" do teclado vai ao ano do livro seguinte | São muitos livros seguidos, sem abrir ficha nem confirmar |
+| Preencher o país de vários livros de uma vez só com autores de um país só | Quem tem livros de dois países precisa de alguém para decidir |
+
+### Diário de leitura
+| Decisão | Por quê |
+|---|---|
+| O diário é o histórico que o livro já tinha, com porcentagem e comentário, e não uma lista nova | Duas histórias do mesmo livro discordariam, e os registros antigos já aparecem nele |
+| Página e porcentagem ficam como foram escritas; as contas usam a página correspondente quando se sabe o total | O registro é da pessoa, a conversão é do app |
+| Só 100% termina o livro | 99% de um livro de 40 páginas arredondaria para a última |
+| Apagar uma leitura guarda os comentários, sem contar em nenhuma estatística | "Jamais deverá apagar as anotações anteriores"; quem quiser apaga o comentário, um a um |
+| Comentário começado e não salvo volta ao abrir a folha de novo, enquanto o app está aberto | Fechar sem querer não pode perder o texto |
+| A cópia de segurança passou à versão 4 | Versões antigas do app recusam a cópia, em vez de perder o diário ao ler |
+
+### Ajuda de uma IA
+| Decisão | Por quê |
+|---|---|
+| Um arquivo de texto só, com o pedido e a lista em JSON | Todas as IAs aceitam anexar ou colar texto; dois arquivos confundem |
+| A resposta é lida livro por livro | Texto em volta, vírgula sobrando ou fim cortado não perdem o resto |
+| Número e título têm de combinar; só o título, com aviso; nenhum dos dois, fica de fora | Um ano no livro errado é pior que um ano em branco |
+| O duvidoso vem primeiro e desmarcado; o que já estava preenchido não muda nem na gravação | A conferência é da pessoa, e o que ela escreveu vale mais |
+| Até 80 livros por pedido | Respostas longas a IA corta ou resume |
+| Discreto, abaixo do progresso da relação | É um atalho; o preenchimento à mão é o caminho principal |

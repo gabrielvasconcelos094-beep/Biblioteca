@@ -494,9 +494,16 @@ class LibraryStore extends ChangeNotifier {
   Future<void> resumeRead(int readId) => (db.update(db.reads)..where((r) => r.id.equals(readId)))
       .write(const ReadsCompanion(status: Value('reading'), finishedAt: Value(null), yearOnly: Value(false)));
 
-  Future<void> updateReadDates(int readId, DateTime startedAt, DateTime? finishedAt, {bool yearOnly = false}) =>
-      (db.update(db.reads)..where((r) => r.id.equals(readId))).write(
-          ReadsCompanion(startedAt: Value(startedAt), finishedAt: Value(finishedAt), yearOnly: Value(yearOnly && finishedAt != null)));
+  Future<void> updateReadDates(int readId, DateTime startedAt, DateTime? finishedAt, {bool yearOnly = false}) => db.transaction(() async {
+        final old = await (db.select(db.reads)..where((r) => r.id.equals(readId))).getSingleOrNull();
+        await (db.update(db.reads)..where((r) => r.id.equals(readId))).write(
+            ReadsCompanion(startedAt: Value(startedAt), finishedAt: Value(finishedAt), yearOnly: Value(yearOnly && finishedAt != null)));
+        // O comentário escrito ao terminar acompanha o término.
+        if (old?.finishedAt case final was? when finishedAt != null) {
+          await (db.update(db.pageMarks)..where((m) => m.readId.equals(readId) & m.at.equals(was) & m.fromPage.equalsExp(m.toPage)))
+              .write(PageMarksCompanion(at: Value(finishedAt)));
+        }
+      });
 
   Future<Undo> deleteRead(ReadRow read) =>
       undoable(read.bookId, () => _dropRead(read.id));
