@@ -10,6 +10,7 @@ import '../data/book_repository.dart';
 import '../data/cover_store.dart';
 import '../domain/snapshot.dart';
 import 'text.dart';
+import 'cloth.dart';
 import 'theme.dart';
 
 /// Capa do livro (arquivo local) ou uma encadernação gerada com o título.
@@ -235,11 +236,8 @@ class CurvedHeader extends StatelessWidget {
     const fg = Colors.white;
     return ClipPath(
       clipper: const HeaderShape(),
-      child: Container(
-        width: double.infinity,
-        color: p.header,
-        padding: EdgeInsets.fromLTRB(22, MediaQuery.of(context).padding.top + 14, 10, 46 + extra),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Cloth(
+        child: Padding(padding: EdgeInsets.fromLTRB(22, MediaQuery.of(context).padding.top + 14, 10, 46 + extra), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
               child: GestureDetector(
@@ -255,7 +253,7 @@ class CurvedHeader extends StatelessWidget {
             IconTheme(data: const IconThemeData(color: fg, size: 26), child: Row(children: actions)),
           ]),
           if (bottom != null) ...[const SizedBox(height: 12), bottom!],
-        ]),
+        ])),
       ),
     );
   }
@@ -486,6 +484,26 @@ class SoftCard extends StatelessWidget {
           child: Padding(padding: padding, child: child),
         ),
       );
+}
+
+/// A capa que voa daqui para a página do livro (e de volta). Sem [tag], fica
+/// parada; [tag] tem de ser única na tela.
+class CoverFlight extends StatelessWidget {
+  final Object? tag;
+  final Widget child;
+  const CoverFlight({super.key, required this.tag, required this.child});
+  @override
+  Widget build(BuildContext context) => tag == null
+      ? child
+      : Hero(
+          tag: tag!,
+          // a capa inteira cresce, letras inclusive, em vez de se recompor no ar
+          flightShuttleBuilder: (_, _, direction, from, to) {
+            final hero = (direction == HeroFlightDirection.push ? to : from).widget as Hero;
+            return FittedBox(fit: BoxFit.fill, child: hero.child);
+          },
+          child: child,
+        );
 }
 
 /// Fundo curvo do cabeçalho: a borda inferior sobe para a direita.

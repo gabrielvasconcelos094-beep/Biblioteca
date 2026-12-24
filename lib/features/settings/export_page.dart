@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -46,7 +47,7 @@ class ExportPage extends StatelessWidget {
     final s = context.watch<LibraryStore>().snap;
     final day = DateTime.now().toIso8601String().substring(0, 10);
     return Scaffold(
-      appBar: AppBar(title: const Text('Exportar')),
+      appBar: ClothBar(title: const Text('Exportar')),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 16)), children: [
         _Export(
           icon: Icons.table_chart_outlined,

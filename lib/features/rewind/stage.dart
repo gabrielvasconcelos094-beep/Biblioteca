@@ -178,6 +178,9 @@ const kMarbles = [
   PaperMarble('Grafite', Color(0xFF2B2B33), [Color(0xFFC8A96A), Color(0xFF6C7280), Color(0xFF15151A)]),
 ];
 
+/// O papel de cada ano: muda de um para o outro, e é sempre o mesmo.
+PaperMarble marbleOf(int year) => kMarbles[year % kMarbles.length];
+
 /// O desenho "pente": veios de tinta puxados para baixo e para cima.
 class MarblePainter extends CustomPainter {
   final PaperMarble m;

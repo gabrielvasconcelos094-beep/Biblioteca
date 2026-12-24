@@ -1,6 +1,7 @@
 // O que se lê, se lê bem: contraste WCAG de todas as paletas e das telas que
 // pegam a cor do livro.
 import 'package:biblioteca/core/book_tint.dart';
+import 'package:biblioteca/core/cloth.dart';
 import 'package:biblioteca/core/theme.dart';
 import 'package:biblioteca/core/widgets.dart' show CountLabel;
 import 'package:biblioteca/data/app_database.dart';
@@ -28,9 +29,19 @@ void main() {
       for (final (where, on) in [('cor do tema', p.primary), ('cabeçalho', p.header), ('cor funda', p.primaryDark)]) {
         reads('branco na $where', p.onPrimary, on, 4.5);
         reads('apoio na $where', p.soft, on, 4.5);
+        final weave = Color.alphaBlend(p.clothInk(on), on);
+        reads('branco no tecido da $where', p.onPrimary, weave, 4.5);
+        reads('apoio no tecido da $where', p.soft, weave, 4.5);
       }
     });
   }
+
+  test('cada tema tem o seu tecido, e nenhum id se repete', () {
+    expect({for (final p in kPalettes) p.id}, hasLength(kPalettes.length));
+    final weaves = [for (final p in kPalettes) p.weave];
+    expect(weaves, isNot(contains(Weave.none)));
+    expect(weaves.toSet().length, greaterThanOrEqualTo(kPalettes.length - 1), reason: 'só o quadriculado serve a dois');
+  });
 
   test('o tom só muda onde precisa, e o matiz fica', () {
     final ocean = paletteById('ocean'), teal = paletteById('teal');

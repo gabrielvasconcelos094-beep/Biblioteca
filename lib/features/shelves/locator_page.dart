@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
@@ -79,7 +80,7 @@ class _LocatorPageState extends State<LocatorPage> {
     final opened = _openId ?? results.firstOrNull?.id;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Localizador')),
+      appBar: ClothBar(title: const Text('Localizador')),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -182,15 +183,10 @@ class _Overview extends StatelessWidget {
           child: Text(t, style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
         );
     return ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, bottomGap(context, 32)), children: [
-      Material(
-        color: p.primary,
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onScan,
-          child: const Padding(
-            padding: EdgeInsets.fromLTRB(18, 18, 16, 18),
-            child: Row(children: [
+      ClothCard(
+        onTap: onScan,
+        padding: const EdgeInsets.fromLTRB(18, 18, 16, 18),
+        child: const Row(children: [
               Icon(Icons.qr_code_scanner, color: Colors.white, size: 34),
               SizedBox(width: 16),
               Expanded(
@@ -200,8 +196,6 @@ class _Overview extends StatelessWidget {
                 ]),
               ),
             ]),
-          ),
-        ),
       ),
       if (s.bookcases.isNotEmpty) ...[
         title('Estantes'),

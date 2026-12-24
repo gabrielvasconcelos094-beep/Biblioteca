@@ -296,7 +296,7 @@ class _Pages extends StatelessWidget {
       return WidgetSpan(
         alignment: PlaceholderAlignment.baseline,
         baseline: TextBaseline.alphabetic,
-        child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+        child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
           Beat(
             from: .5 + i * .42,
             dur: .5,
@@ -307,7 +307,7 @@ class _Pages extends StatelessWidget {
             ),
           ),
           if (tail.isNotEmpty) Text(tail, style: body.copyWith(height: 1.2)),
-        ]),
+        ])),
       );
     }
 
@@ -329,7 +329,8 @@ class _Pages extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: SizedBox(
               width: 300,
-              child: Text.rich(TextSpan(style: body, children: [
+              // já é letra de cartaz; crescida, não caberia na linha
+              child: MediaQuery.withNoTextScaling(child: Text.rich(TextSpan(style: body, children: [
                 const TextSpan(text: 'Neste ano você leu '),
                 mark('${number(y.totals.pages)} páginas', size: y.totals.pages < 10000 ? 38 : 34, tail: '.'),
                 if (perDay > 0) ...[const TextSpan(text: ' São '), mark('${number(perDay)} por dia', tail: each == null ? ',' : '')],
@@ -342,7 +343,7 @@ class _Pages extends StatelessWidget {
                   mark(cm >= 100 ? '${decimal(cm / 100)} m' : '${cm.round()} cm', tail: _tall(cm) == null ? '.' : ','),
                   if (_tall(cm) case final x?) TextSpan(text: ' $x.'),
                 ],
-              ])),
+              ]))),
             ),
           ),
         ),
@@ -858,7 +859,7 @@ class _Favorites extends StatelessWidget {
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _title(context, h < 88 ? 16 : 18.5, st.ink)),
+                          Text(b.title, maxLines: h < 72 ? 1 : 2, overflow: TextOverflow.ellipsis, style: _title(context, h < 88 ? 16 : 18.5, st.ink)),
                           Text(s.authorsOf(b).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, height: 1.35, color: st.soft)),
                           const SizedBox(height: 2),
                           _stars(b.rating!, st.pop, size: 16),

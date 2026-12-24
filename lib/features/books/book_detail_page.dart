@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/book_tint.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
@@ -34,7 +35,10 @@ import 'page_sheet.dart';
 /// agora (conforme a situação), e depois lugar, notas, história e dados.
 class BookDetailPage extends StatefulWidget {
   final int bookId;
-  const BookDetailPage({super.key, required this.bookId});
+
+  /// A capa que se tocou para chegar aqui (ver [CoverFlight]).
+  final Object? flight;
+  const BookDetailPage({super.key, required this.bookId, this.flight});
   @override
   State<BookDetailPage> createState() => _BookDetailPageState();
 }
@@ -106,7 +110,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
     final b = s.book(widget.bookId);
     if (b == null) {
       return Scaffold(
-        appBar: AppBar(),
+        appBar: ClothBar(),
         body: const EmptyState(icon: Icons.book_outlined, text: 'Este livro não está mais na biblioteca.'),
       );
     }
@@ -124,7 +128,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _Header(book: b, ink: ink, titleKey: _titleKey),
+                  _Header(book: b, ink: ink, titleKey: _titleKey, flight: widget.flight),
                   Transform.translate(
                     offset: const Offset(0, -40),
                     child: Padding(
@@ -218,7 +222,8 @@ class _Header extends StatelessWidget {
   final BookRow book;
   final Color ink;
   final Key titleKey;
-  const _Header({required this.book, required this.ink, required this.titleKey});
+  final Object? flight;
+  const _Header({required this.book, required this.ink, required this.titleKey, this.flight});
 
   @override
   Widget build(BuildContext context) {
@@ -240,7 +245,7 @@ class _Header extends StatelessWidget {
           colors: [Color.lerp(ink, Colors.white, .07)!, ink, Color.lerp(ink, Colors.black, .18)!],
         ),
       ),
-      child: Padding(
+      child: CustomPaint(painter: ClothPainter(context.pal.weave, context.pal.clothInk(ink)), child: Padding(
         padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + kToolbarHeight + 2, 20, 74),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -254,11 +259,14 @@ class _Header extends StatelessWidget {
                 onTap: () => changeBookCover(context, b),
                 child: Stack(
                   children: [
-                    DecoratedBox(
-                      decoration: const BoxDecoration(
-                        boxShadow: [BoxShadow(color: Colors.black45, blurRadius: 18, offset: Offset(0, 8))],
+                    CoverFlight(
+                      tag: flight,
+                      child: DecoratedBox(
+                        decoration: const BoxDecoration(
+                          boxShadow: [BoxShadow(color: Colors.black45, blurRadius: 18, offset: Offset(0, 8))],
+                        ),
+                        child: CoverImage(b, width: 118, radius: 8),
                       ),
-                      child: CoverImage(b, width: 118, radius: 8),
                     ),
                     if (b.coverFile == null)
                       Positioned(
@@ -334,7 +342,7 @@ class _Header extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

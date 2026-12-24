@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/country_field.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
@@ -178,7 +179,7 @@ class _BookSearchPageState extends State<BookSearchPage> {
     final owned = {for (final b in store.snap.books) ?b.isbn13};
     final results = _results;
     return Scaffold(
-      appBar: AppBar(title: const Text('Buscar livro')),
+      appBar: ClothBar(title: const Text('Buscar livro')),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),

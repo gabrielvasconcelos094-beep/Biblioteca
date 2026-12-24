@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/undo.dart';
@@ -24,7 +25,7 @@ class SeriesPage extends StatelessWidget {
     final s = context.watch<LibraryStore>().snap;
     final views = seriesViews(s);
     return Scaffold(
-      appBar: AppBar(title: const Text('Séries')),
+      appBar: ClothBar(title: const Text('Séries')),
       floatingActionButton: views.isEmpty
           ? null
           : FloatingActionButton.extended(
@@ -461,7 +462,7 @@ class _SeriesEditPageState extends State<SeriesEditPage> {
     final s = context.watch<LibraryStore>().snap;
     final p = context.pal;
     return Scaffold(
-      appBar: AppBar(
+      appBar: ClothBar(
         title: Text(widget.series == null ? 'Nova série' : 'Editar série'),
         actions: [
           if (widget.series != null)

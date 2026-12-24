@@ -183,7 +183,7 @@ class Screens {
           ]));
       await t.pump(const Duration(milliseconds: 20));
     }
-    await t.pump(const Duration(milliseconds: 60));
+    await t.pump(const Duration(milliseconds: 260));
     final out = Platform.environment['VISUAL_DIR'];
     await expectLater(
         find.byType(MaterialApp), matchesGoldenFile(Uri.file('${out ?? '${Directory.current.path}/build/telas'}/$name.png')));

@@ -40,6 +40,7 @@ import 'package:biblioteca/features/settings/data_sources_page.dart';
 import 'package:biblioteca/features/settings/export_page.dart';
 import 'package:biblioteca/features/settings/import_page.dart';
 import 'package:biblioteca/features/settings/settings_page.dart';
+import 'package:biblioteca/features/settings/themes_page.dart';
 import 'package:biblioteca/features/timer/reading_timer_page.dart';
 import 'package:biblioteca/features/books/book_detail_page.dart';
 import 'package:biblioteca/features/books/book_list_page.dart';
@@ -258,7 +259,12 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 3);
     await s.shot(t, 'leitura_em_serie_conferir_2');
   }),
-  TourScreen('inicio', (_) => const MainShell(), scroll: [760, 760]),
+  TourScreen('inicio_bordo', (_) => const MainShell(), theme: 'bordeaux'),
+  TourScreen('inicio_azulejo', (_) => const MainShell(), theme: 'azulejo'),
+  TourScreen('inicio_cordel', (_) => const MainShell(), theme: 'cordel'),
+  TourScreen('inicio_ceu', (_) => const MainShell(), theme: 'stars'),
+  TourScreen('inicio_vitral', (_) => const MainShell(), theme: 'vitral'),
+  TourScreen('inicio', (_) => const MainShell(), scroll: [760, 760, 900]),
   TourScreen('livro_lendo', (s) => BookDetailPage(bookId: s.ids['Crime e Castigo']!), scroll: [700, 700]),
   TourScreen('livro_lido', (s) => BookDetailPage(bookId: s.ids['Dom Casmurro']!), scroll: [700]),
   TourScreen('lista', (_) => const BookListPage(filter: BookFilter(), title: 'Minha biblioteca')),
@@ -516,6 +522,14 @@ final tourScreens = <TourScreen>[
   }),
   TourScreen('perfil', (_) => const Scaffold(body: ProfilePage()), scroll: [600]),
   TourScreen('config', (_) => const SettingsPage()),
+  TourScreen('temas', (_) => const ThemesPage(), scroll: [620, 620, 620]),
+  TourScreen('ajuste_aparencia', (_) => const AppearanceSettings()),
+  TourScreen('ajuste_inicio', (_) => const HomeSettings()),
+  TourScreen('ajuste_metas', (_) => const GoalsSettings()),
+  TourScreen('ajuste_cronometro', (_) => const TimerSettings()),
+  TourScreen('ajuste_avisos', (_) => const NotificationSettings()),
+  TourScreen('ajuste_senha', (_) => const LockSettings()),
+  TourScreen('ajuste_parabens', (_) => const CongratsSettings()),
   TourScreen('config_livros', (_) => const BooksSettings(), sources: _sources),
   TourScreen('busca', (_) => const BookSearchPage(), before: (s) async => s.search = _search(), then: (t, s) async {
     await t.enterText(find.byType(TextField), '1984 orwell');

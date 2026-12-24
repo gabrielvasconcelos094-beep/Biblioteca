@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -47,7 +48,7 @@ class ThemesPage extends StatelessWidget {
         );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Temas')),
+      appBar: ClothBar(title: const Text('Temas')),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 40)), children: [
         SoftCard(
           padding: EdgeInsets.zero,
@@ -161,7 +162,7 @@ class ThemePreview extends StatelessWidget {
     final p = palette;
     // É um desenho: o leitor de tela não precisa dos livros de mentira.
     return ExcludeSemantics(
-      child: Theme(
+      child: MediaQuery.withNoTextScaling(child: Theme(
         data: buildTheme(p, serif),
         child: Builder(builder: (context) {
           Widget line(double w, Color c, [double h = 4]) =>
@@ -201,16 +202,16 @@ class ThemePreview extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 ClipPath(
                   clipper: const HeaderShape(),
-                  child: Container(
-                    color: p.header,
-                    padding: const EdgeInsets.fromLTRB(12, 14, 12, 26),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  child: Cloth(
+                    child: Padding(padding: const EdgeInsets.fromLTRB(12, 14, 12, 26), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('Lendo agora',
+                          maxLines: 1,
+                          softWrap: false,
                           style: context.display(TextStyle(
                               fontSize: 15, fontWeight: FontWeight.w600, color: p.onPrimary, height: 1.1))),
                       const SizedBox(height: 4),
                       line(64, p.onPrimary.withValues(alpha: .6), 3),
-                    ]),
+                    ])),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -223,6 +224,8 @@ class ThemePreview extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(color: p.primary, borderRadius: BorderRadius.circular(12)),
                       child: Text('Ler agora',
+                          maxLines: 1,
+                          softWrap: false,
                           style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: p.onPrimary)),
                     ),
                     const Spacer(),
@@ -253,7 +256,7 @@ class ThemePreview extends StatelessWidget {
             ),
           );
         }),
-      ),
+      )),
     );
   }
 }

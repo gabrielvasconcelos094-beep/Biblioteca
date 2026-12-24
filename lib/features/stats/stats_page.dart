@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
@@ -118,9 +119,9 @@ class _StatsPageState extends State<StatsPage> {
       ),
     ]);
 
-    if (!widget.inShell) return Scaffold(appBar: AppBar(title: const Text('Números')), body: body);
+    if (!widget.inShell) return Scaffold(appBar: ClothBar(title: const Text('Números')), body: body);
     return Column(children: [
-      ColoredBox(color: p.header, child: SizedBox(height: MediaQuery.paddingOf(context).top, width: double.infinity)),
+      Cloth(child: SizedBox(height: MediaQuery.paddingOf(context).top, width: double.infinity)),
       Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: body)),
     ]);
   }

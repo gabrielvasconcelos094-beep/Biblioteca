@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
@@ -47,7 +48,7 @@ class ReadingPlanPage extends StatelessWidget {
     final goal = store.yearGoal(year, now: t);
     if (goal == null) {
       return Scaffold(
-        appBar: AppBar(title: Text('Plano de $year')),
+        appBar: ClothBar(title: Text('Plano de $year')),
         body: Center(
           child: FilledButton(onPressed: () => openGoalCeremony(context, year), child: Text('Definir a meta de $year')),
         ),
@@ -55,7 +56,7 @@ class ReadingPlanPage extends StatelessWidget {
     }
     final plan = buildPlan(store.snap, goal, t, pagesPerHour: store.pagesPerHour);
     return Scaffold(
-      appBar: AppBar(
+      appBar: ClothBar(
         title: Text('Plano de $year'),
         actions: [
           if (!plan.over) ...[
@@ -109,7 +110,6 @@ class _Today extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
     final store = context.watch<LibraryStore>();
     final s = store.snap;
     final steps = plan.todaySteps;
@@ -208,12 +208,7 @@ class _Today extends StatelessWidget {
         line(_next()),
       ];
     }
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [p.primary, p.primaryDark], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(22),
-      ),
+    return ClothCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ...body,
         if (act && book != null) ...[

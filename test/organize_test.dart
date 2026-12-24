@@ -1,6 +1,7 @@
 // Séries, tags, coleções, medalhas e o sorteio.
 import 'dart:math';
 
+import 'package:biblioteca/core/cloth.dart';
 import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/data/book_repository.dart';
 import 'package:biblioteca/data/library_store.dart';
@@ -258,7 +259,7 @@ void main() {
     await t.pump();
     await t.tap(tag);
     await s.settle(t, 5);
-    expect(find.descendant(of: find.byType(AppBar), matching: find.text('#Relido')), findsWidgets);
+    expect(find.descendant(of: find.byType(ClothBar), matching: find.text('#Relido')), findsWidgets);
     expect(find.text('Dom Casmurro'), findsWidgets);
     await s.close(t);
   });

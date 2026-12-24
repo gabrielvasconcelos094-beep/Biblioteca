@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/poster.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
@@ -42,7 +43,7 @@ class _RewindPageState extends State<RewindPage> with TickerProviderStateMixin {
   int _at = 0;
   bool _paused = false, _started = false, _busy = false;
   int? _copy; // quadro sendo desenhado para virar imagem
-  PaperMarble _marble = kMarbles[1];
+  late PaperMarble _marble = marbleOf(widget.year);
   List<Scene> _scenes = const [];
 
   @override
@@ -176,7 +177,7 @@ class _RewindPageState extends State<RewindPage> with TickerProviderStateMixin {
     final story = yearStory(store.snap, year, now: now);
     if (story.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: Text('Retrospectiva de $year')),
+        appBar: ClothBar(title: Text('Retrospectiva de $year')),
         body: EmptyState(icon: Icons.auto_awesome_outlined, text: 'Ainda não há leituras registradas em $year.'),
       );
     }

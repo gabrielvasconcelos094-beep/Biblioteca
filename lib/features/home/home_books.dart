@@ -184,7 +184,7 @@ class _ReadingCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: InkWell(
-            onTap: () => _open(context, BookDetailPage(bookId: b.id)),
+            onTap: () => _open(context, BookDetailPage(bookId: b.id, flight: ('lendo', b.id))),
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               // A capa apoia numa faixa da cor dela.
               Container(
@@ -193,7 +193,7 @@ class _ReadingCard extends StatelessWidget {
                 alignment: Alignment.center,
                 child: DecoratedBox(
                   decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Colors.black45, blurRadius: 10, offset: Offset(0, 5))]),
-                  child: CoverImage(b, width: 88, radius: 5),
+                  child: CoverFlight(tag: ('lendo', b.id), child: CoverImage(b, width: 88, radius: 5)),
                 ),
               ),
               Expanded(
@@ -342,15 +342,15 @@ class NextBooks extends StatelessWidget {
                 button: true,
                 label: b.title,
                 excludeSemantics: true,
-                onTap: () => _open(context, BookDetailPage(bookId: b.id)),
+                onTap: () => _open(context, BookDetailPage(bookId: b.id, flight: ('próximo', b.id))),
                 child: InkWell(
-                  onTap: () => _open(context, BookDetailPage(bookId: b.id)),
+                  onTap: () => _open(context, BookDetailPage(bookId: b.id, flight: ('próximo', b.id))),
                   child: SizedBox(
                     width: 84,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       DecoratedBox(
                         decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 3))]),
-                        child: CoverImage(b, width: 84, radius: 6),
+                        child: CoverFlight(tag: ('próximo', b.id), child: CoverImage(b, width: 84, radius: 6)),
                       ),
                       const SizedBox(height: 7),
                       Text(b.title,

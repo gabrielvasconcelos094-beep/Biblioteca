@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
@@ -103,7 +104,7 @@ class _MemorizePageState extends State<MemorizePage> {
       SliverToBoxAdapter(
         child: Stack(children: [
           Positioned(
-              left: 0, right: 0, top: 0, bottom: any ? 78 : 0, child: ClipPath(clipper: const HeaderShape(), child: ColoredBox(color: p.header))),
+              left: 0, right: 0, top: 0, bottom: any ? 78 : 0, child: ClipPath(clipper: const HeaderShape(), child: const Cloth())),
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 14, 8, any ? 14 : 48),

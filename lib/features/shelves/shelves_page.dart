@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/undo.dart';
@@ -29,7 +30,7 @@ class ShelvesPage extends StatelessWidget {
     final p = context.pal;
     final loose = const BookFilter(unplaced: true).apply(s);
     return Scaffold(
-      appBar: AppBar(
+      appBar: ClothBar(
         title: const Text('Estantes'),
         actions: [
           IconButton(
@@ -248,7 +249,7 @@ class BookcasePage extends StatelessWidget {
     final shelves = s.shelvesOf(bookcaseId);
     final n = shelves.fold<int>(0, (a, x) => a + s.locationsOn(x.id).length);
     return Scaffold(
-      appBar: AppBar(
+      appBar: ClothBar(
         title: Text(bc.name),
         actions: [
           Center(child: CodePlate(bc.code)),

@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/country_field.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -68,7 +69,7 @@ class _FillOriginsPageState extends State<FillOriginsPage> {
     final s = context.watch<LibraryStore>().snap;
     final done = _ids.where((i) => _choice[i]!.country != null && _choice[i]!.year != null).length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Origem das obras')),
+      appBar: ClothBar(title: const Text('Origem das obras')),
       body: _ids.isEmpty
           ? const EmptyState(icon: Icons.public, text: 'Todos os livros já dizem onde e quando foram escritos.')
           : ListView.builder(

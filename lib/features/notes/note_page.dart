@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
@@ -71,7 +72,7 @@ class _NotePageState extends State<NotePage> {
     final note = notes[widget.ids[_at]];
     void go(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     return Scaffold(
-      appBar: AppBar(
+      appBar: ClothBar(
         title: Text(widget.ids.length > 1 ? '${_at + 1} de ${widget.ids.length}' : (note == null ? 'Nota' : noteKind(note.kind).$2)),
         actions: note == null
             ? null

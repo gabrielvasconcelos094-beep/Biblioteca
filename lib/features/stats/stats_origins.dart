@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/countries.dart';
 import '../../core/country_field.dart';
 import '../../core/text.dart';
@@ -390,7 +391,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
     final o = widget.origins;
     final counts = {for (final c in o.countries) c.code: c.books.length};
     return Scaffold(
-      appBar: AppBar(title: const Text('O mundo que você leu')),
+      appBar: ClothBar(title: const Text('O mundo que você leu')),
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: ColoredBox(

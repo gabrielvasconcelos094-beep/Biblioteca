@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
@@ -28,7 +29,7 @@ class BookListPage extends StatelessWidget {
     final s = context.watch<LibraryStore>().snap;
     final series = s.series[filter.series];
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: ClothBar(title: Text(title)),
       body: LibraryView(
         filter: filter,
         autofocusSearch: autofocusSearch,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
@@ -85,7 +86,7 @@ class _MultiPickerState extends State<_MultiPicker> {
         );
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: ClothBar(title: Text(widget.title)),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),

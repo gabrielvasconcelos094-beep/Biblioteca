@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -32,7 +33,7 @@ class _CalendarYearPageState extends State<CalendarYearPage> {
     final pages = days.values.fold<int>(0, (a, d) => a + d.pages);
     final accent = p.mark;
     return Scaffold(
-      appBar: AppBar(
+      appBar: ClothBar(
         title: Text('$_year'),
         actions: [
           IconButton(tooltip: 'Ano anterior', icon: const Icon(Icons.chevron_left, size: 28), onPressed: () => setState(() => _year--)),

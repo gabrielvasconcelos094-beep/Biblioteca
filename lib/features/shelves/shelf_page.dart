@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
@@ -34,7 +35,7 @@ class ShelfPage extends StatelessWidget {
     final books = s.booksOnShelf(shelfId);
     final p = context.pal;
     return Scaffold(
-      appBar: AppBar(
+      appBar: ClothBar(
         title: Text(shelfName(s, sh)),
         actions: [
           PopupMenuButton<String>(

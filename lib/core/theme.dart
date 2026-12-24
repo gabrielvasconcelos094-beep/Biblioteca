@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'cloth.dart' show Weave;
+
 /// Cores fixas de significado (independem do tema).
 abstract final class BibliotecaColors {
   // Paleta padrão "Clássico claro" (valores lidos do original).
@@ -50,6 +52,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   /// Cor dos cabeçalhos, quando não é a [primary].
   final Color? band;
+
+  /// O desenho do tecido dos cabeçalhos.
+  final Weave weave;
   const AppPalette({
     required this.id,
     required this.name,
@@ -64,9 +69,15 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.text,
     required this.muted,
     this.band,
+    this.weave = Weave.none,
   });
 
   Color get header => band ?? primary;
+
+  /// A tinta do tecido: escurece a cor de baixo; sobre um cabeçalho quase preto,
+  /// onde o escuro sumiria, clareia um fio.
+  Color clothInk(Color on) =>
+      on.computeLuminance() < .03 ? Colors.white.withValues(alpha: .07) : Colors.black.withValues(alpha: .13);
 
   /// Texto e ícones sobre [primary] (cabeçalhos, botões, aba ativa).
   Color get onPrimary => Colors.white;
@@ -124,6 +135,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       text: l(text, other.text),
       muted: l(muted, other.muted),
       band: l(header, other.header),
+      weave: t < .5 ? weave : other.weave,
     );
   }
 }
@@ -155,96 +167,120 @@ const kPalettes = <AppPalette>[
   // ── claros ──
   // Padrão: azul-petróleo sobre bege (cores amostradas das capturas de tela do usuário).
   AppPalette(
-    id: 'teal', name: 'Verde-azulado', note: 'O padrão: tecido petróleo sobre papel kraft', dark: false,
+    id: 'teal', name: 'Verde-azulado', note: 'O padrão: leques em petróleo sobre papel cru', dark: false,
     primary: Color(0xFF008081), primaryDark: Color(0xFF006566), primaryLight: Color(0xFF33999A),
-    secondary: Color(0xFFF3C11D), background: Color(0xFFD6C7B0), card: Color(0xFFF9F8F6),
-    text: Color(0xFF2F2F2F), muted: Color(0xFF56534E),
+    secondary: Color(0xFFF3C11D), background: Color(0xFFE5DAC7), card: Color(0xFFF9F8F6),
+    text: Color(0xFF2F2F2F), muted: Color(0xFF56534E), weave: Weave.fans,
   ),
   AppPalette(
-    id: 'classic', name: 'Azul clássico', note: 'Capa de caderno escolar', dark: false,
+    id: 'classic', name: 'Azul clássico', note: 'A capa salpicada do caderno escolar', dark: false,
     primary: Color(0xFF3B739F), primaryDark: Color(0xFF2D587A), primaryLight: Color(0xFF4E81A8),
     secondary: Color(0xFFF3C11D), background: Color(0xFFF8F0E5), card: Color(0xFFFCF9F5),
-    text: Color(0xFF222222), muted: Color(0xFF6B6B6B),
+    text: Color(0xFF222222), muted: Color(0xFF6B6B6B), weave: Weave.blotches,
   ),
   AppPalette(
-    id: 'sepia', name: 'Sépia', note: 'Couro marrom e papel envelhecido', dark: false,
+    id: 'sepia', name: 'Sépia', note: 'Couro gravado a seco e papel envelhecido', dark: false,
     primary: Color(0xFF7B4B2A), primaryDark: Color(0xFF5C361D), primaryLight: Color(0xFF95653F),
     secondary: Color(0xFFD9A441), background: Color(0xFFEADFCB), card: Color(0xFFFBF7EE),
-    text: Color(0xFF2E241C), muted: Color(0xFF6D6054),
+    text: Color(0xFF2E241C), muted: Color(0xFF6D6054), weave: Weave.tooling,
   ),
   AppPalette(
-    id: 'forest', name: 'Floresta', note: 'Encadernação verde-musgo', dark: false,
+    id: 'forest', name: 'Floresta', note: 'Ramos numa encadernação verde-musgo', dark: false,
     primary: Color(0xFF3F7D58), primaryDark: Color(0xFF2B5A3E), primaryLight: Color(0xFF58936F),
     secondary: Color(0xFFE8B84A), background: Color(0xFFF1F4EA), card: Color(0xFFFAFCF6),
-    text: Color(0xFF1F2A22), muted: Color(0xFF5F6C66),
+    text: Color(0xFF1F2A22), muted: Color(0xFF5F6C66), weave: Weave.leaves,
   ),
   AppPalette(
-    id: 'ocean', name: 'Oceano', note: 'Azul-marinho de atlas antigo', dark: false,
+    id: 'ocean', name: 'Oceano', note: 'As ondas de um atlas antigo', dark: false,
     primary: Color(0xFF1F5F8B), primaryDark: Color(0xFF154666), primaryLight: Color(0xFF3B7AA6),
     secondary: Color(0xFFF2B134), background: Color(0xFFDCE7EF), card: Color(0xFFF7FAFC),
-    text: Color(0xFF1B2731), muted: Color(0xFF576778),
+    text: Color(0xFF1B2731), muted: Color(0xFF576778), weave: Weave.waves,
   ),
   AppPalette(
-    id: 'bordeaux', name: 'Bordô', note: 'Clássicos de lombada vinho', dark: false,
+    id: 'bordeaux', name: 'Bordô', note: 'Guarda de papel marmorizado, em vinho', dark: false,
     primary: Color(0xFF8A2C3B), primaryDark: Color(0xFF67202C), primaryLight: Color(0xFFA2475A),
     secondary: Color(0xFFE5B647), background: Color(0xFFEFE4E0), card: Color(0xFFFCF8F7),
-    text: Color(0xFF2B1D1F), muted: Color(0xFF735E61),
+    text: Color(0xFF2B1D1F), muted: Color(0xFF735E61), weave: Weave.marble,
   ),
   AppPalette(
     id: 'rose', name: 'Rosa antigo', note: 'Papel de carta e flor seca', dark: false,
     primary: Color(0xFFA24B65), primaryDark: Color(0xFF7C354C), primaryLight: Color(0xFFB8647D),
     secondary: Color(0xFFF0B74B), background: Color(0xFFF8EDEE), card: Color(0xFFFDF8F8),
-    text: Color(0xFF2A1F22), muted: Color(0xFF715F64),
+    text: Color(0xFF2A1F22), muted: Color(0xFF715F64), weave: Weave.flowers,
   ),
   AppPalette(
-    id: 'lavender', name: 'Lavanda', note: 'Poesia e marcador de cetim', dark: false,
+    id: 'lavender', name: 'Lavanda', note: 'Poesia e fitas de cetim', dark: false,
     primary: Color(0xFF6A5A9C), primaryDark: Color(0xFF4F4278), primaryLight: Color(0xFF8475B3),
     secondary: Color(0xFFF0B95A), background: Color(0xFFE9E4F2), card: Color(0xFFFBFAFD),
-    text: Color(0xFF262233), muted: Color(0xFF67617C),
+    text: Color(0xFF262233), muted: Color(0xFF67617C), weave: Weave.ribbons,
   ),
   AppPalette(
-    id: 'sunflower', name: 'Girassol', note: 'Ocre de edição de bolso', dark: false,
+    id: 'sunflower', name: 'Girassol', note: 'Um campo aberto na edição de bolso', dark: false,
     primary: Color(0xFF93600D), primaryDark: Color(0xFF6F4808), primaryLight: Color(0xFFAD7A26),
     secondary: Color(0xFF3F7D74), background: Color(0xFFF3E7C9), card: Color(0xFFFFFBF0),
-    text: Color(0xFF2F2615), muted: Color(0xFF6F6145),
+    text: Color(0xFF2F2615), muted: Color(0xFF6F6145), weave: Weave.suns,
   ),
   AppPalette(
     id: 'graphite', name: 'Grafite', note: 'Lápis, régua e caderno quadriculado', dark: false,
     primary: Color(0xFF46525E), primaryDark: Color(0xFF333C45), primaryLight: Color(0xFF5E6B78),
     secondary: Color(0xFFE3A33B), background: Color(0xFFE4E6E9), card: Color(0xFFFAFAFB),
-    text: Color(0xFF1E2226), muted: Color(0xFF5F676F),
+    text: Color(0xFF1E2226), muted: Color(0xFF5F676F), weave: Weave.grid,
+  ),
+  AppPalette(
+    id: 'azulejo', name: 'Azulejo', note: 'Cobalto sobre branco, de fachada antiga', dark: false,
+    primary: Color(0xFF2B55A8), primaryDark: Color(0xFF1C3C7E), primaryLight: Color(0xFF5077C2),
+    secondary: Color(0xFFF5C445), background: Color(0xFFE9EEF6), card: Color(0xFFFFFFFF),
+    text: Color(0xFF172136), muted: Color(0xFF566179), weave: Weave.tiles,
+  ),
+  AppPalette(
+    id: 'cordel', name: 'Cordel', note: 'Xilogravura de feira em papel colorido', dark: false,
+    primary: Color(0xFFB03A2A), primaryDark: Color(0xFF842718), primaryLight: Color(0xFFC75F4D),
+    secondary: Color(0xFFF2BE3E), background: Color(0xFFF6E6C6), card: Color(0xFFFFF9EC),
+    text: Color(0xFF241812), muted: Color(0xFF6C5A48), weave: Weave.woodcut,
   ),
   // ── escuros ──
   AppPalette(
-    id: 'night', name: 'Noturno', note: 'Azul de leitura depois das dez', dark: true,
+    id: 'night', name: 'Noturno', note: 'As fases da lua, depois das dez', dark: true,
     primary: Color(0xFF3D79A8), primaryDark: Color(0xFF2E5F86), primaryLight: Color(0xFF7FAED3),
     secondary: Color(0xFFF3C11D), background: Color(0xFF14181D), card: Color(0xFF1E252C),
-    text: Color(0xFFEDEDED), muted: Color(0xFF9AA3AB),
+    text: Color(0xFFEDEDED), muted: Color(0xFF9AA3AB), band: Color(0xFF24496A), weave: Weave.moons,
   ),
   AppPalette(
     id: 'lamp', name: 'Abajur', note: 'Luz âmbar sobre a página', dark: true,
     primary: Color(0xFFA66729), primaryDark: Color(0xFF85511E), primaryLight: Color(0xFFE0A458),
     secondary: Color(0xFF8FB8A8), background: Color(0xFF1B1712), card: Color(0xFF27211A),
-    text: Color(0xFFF1E8DC), muted: Color(0xFFA89C8C),
+    text: Color(0xFFF1E8DC), muted: Color(0xFFA89C8C), band: Color(0xFF6B4119), weave: Weave.lamps,
   ),
   AppPalette(
-    id: 'emerald', name: 'Esmeralda', note: 'Sala de leitura com luminária verde', dark: true,
+    id: 'emerald', name: 'Esmeralda', note: 'Salão art déco com luminária verde', dark: true,
     primary: Color(0xFF2E8466), primaryDark: Color(0xFF22664E), primaryLight: Color(0xFF6CC4A1),
     secondary: Color(0xFFE8C46A), background: Color(0xFF0E1C18), card: Color(0xFF172B25),
-    text: Color(0xFFE6F0EC), muted: Color(0xFF93A9A1),
+    text: Color(0xFFE6F0EC), muted: Color(0xFF93A9A1), band: Color(0xFF1C5543), weave: Weave.deco,
   ),
   AppPalette(
-    id: 'plum', name: 'Ameixa', note: 'Veludo roxo de poltrona', dark: true,
+    id: 'plum', name: 'Ameixa', note: 'Poltrona de veludo em capitonê', dark: true,
     primary: Color(0xFF7E5AA8), primaryDark: Color(0xFF634587), primaryLight: Color(0xFFC4A4E8),
     secondary: Color(0xFFF0C36A), background: Color(0xFF18131D), card: Color(0xFF241C2B),
-    text: Color(0xFFEEE8F3), muted: Color(0xFFA69CB0),
+    text: Color(0xFFEEE8F3), muted: Color(0xFFA69CB0), band: Color(0xFF51397A), weave: Weave.tufted,
+  ),
+  AppPalette(
+    id: 'stars', name: 'Constelações', note: 'Mapa do céu em azul de meia-noite', dark: true,
+    primary: Color(0xFF4A62B8), primaryDark: Color(0xFF334689), primaryLight: Color(0xFF9DB0F2),
+    secondary: Color(0xFFF2D27A), background: Color(0xFF0E1226), card: Color(0xFF191F3A),
+    text: Color(0xFFE9ECF8), muted: Color(0xFFA0A8C6), band: Color(0xFF1C2654), weave: Weave.constellations,
+  ),
+  AppPalette(
+    id: 'vitral', name: 'Vitral', note: 'Vinho e ouro, chumbo entre os vidros', dark: true,
+    primary: Color(0xFFA83A56), primaryDark: Color(0xFF7D2740), primaryLight: Color(0xFFEE93A8),
+    secondary: Color(0xFFE9BE55), background: Color(0xFF1A0F14), card: Color(0xFF291A20),
+    text: Color(0xFFF5E9EC), muted: Color(0xFFB59EA5), band: Color(0xFF74253F), weave: Weave.glass,
   ),
   AppPalette(
     id: 'amoled', name: 'Preto total', note: 'Economiza bateria em telas OLED', dark: true,
     primary: Color(0xFF3C78B4), primaryDark: Color(0xFF2D5D8C), primaryLight: Color(0xFF7FB2E5),
     secondary: Color(0xFFF3C11D), background: Color(0xFF000000), card: Color(0xFF121316),
     text: Color(0xFFF2F2F2), muted: Color(0xFF9A9A9A),
-    band: Color(0xFF0F1D2A), // um cabeçalho azul aceso desmentiria o nome
+    band: Color(0xFF0F1D2A), weave: Weave.grid, // um cabeçalho azul aceso desmentiria o nome
   ),
 ];
 
@@ -405,6 +441,14 @@ ThemeData buildTheme([AppPalette? palette, bool serifTitles = true]) {
       highlightElevation: 6,
       shape: const StadiumBorder(),
       extendedTextStyle: textTheme.labelLarge!.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        side: WidgetStatePropertyAll(BorderSide(color: p.hairline)),
+        backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.primary : p.card),
+        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.onPrimary : p.text),
+        textStyle: WidgetStatePropertyAll(textTheme.labelLarge!.copyWith(fontSize: 13.5, fontWeight: FontWeight.w600)),
+      ),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: p.card,

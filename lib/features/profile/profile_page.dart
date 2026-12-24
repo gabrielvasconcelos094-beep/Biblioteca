@@ -18,6 +18,7 @@ import '../../services/device.dart';
 import '../achievements/medals_page.dart';
 import '../achievements/seal.dart';
 import '../books/calendar_page.dart';
+import '../home/home_rewind.dart';
 import '../rewind/rewind_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../goals/goals_page.dart';
@@ -85,7 +86,7 @@ class ProfilePage extends StatelessWidget {
                         : 'Quantos e quais livros ler no ano'),
             _Line(Icons.calendar_month_outlined, 'Calendário', const CalendarPage(),
                 sub: run > 1 ? '$run dias seguidos de leitura' : 'O que você leu em cada dia'),
-            _Line(Icons.auto_awesome_outlined, 'Retrospectiva', RewindPage(year: now.year), sub: 'A história de ${now.year}'),
+            _Line(Icons.auto_awesome_outlined, 'Retrospectiva', RewindPage(year: rewindYear(s, now)), sub: 'A história de ${rewindYear(s, now)}'),
             _Line(Icons.military_tech_outlined, 'Medalhas', const MedalsPage(),
                 sub: won.isEmpty ? 'A primeira vem com o primeiro livro' : '${won.length} de ${medals.length}',
                 trailing: won.isEmpty ? null : _Seals(won.take(3).toList())),

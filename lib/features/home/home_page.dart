@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -11,15 +12,14 @@ import '../../data/library_store.dart';
 import '../../domain/goals.dart';
 import '../../domain/review.dart';
 import '../books/book_list_page.dart';
-import '../rewind/rewind_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../notes/day_note_card.dart';
 import '../organize/index_page.dart';
 import '../settings/settings_page.dart';
-import '../../domain/stats.dart';
 import 'home_books.dart';
 import 'home_invites.dart';
 import 'home_numbers.dart';
+import 'home_rewind.dart';
 
 /// Ids dos cards (usados também nas configurações do Início). Ids antigos que
 /// saíram daqui (guardados como ocultos) são ignorados.
@@ -78,11 +78,11 @@ class _HomePageState extends State<HomePage> {
     final s = store.snap;
     final hidden = store.hiddenHomeCards;
     final now = widget.now ?? DateTime.now();
-    final p = context.pal;
     final top = MediaQuery.paddingOf(context).top;
     final empty = s.books.isEmpty;
 
     final cards = <Widget>[
+      if (rewindInviteYear(s, now) case final y? when !hidden.contains('rewind')) RewindInvite(year: y, now: now),
       if (goalPromptYear(s.settings, now) case final y? when !empty) GoalPromptCard(year: y, now: now),
       if (!empty) ...[
         if (!hidden.contains('streak')) TodayCard(now: now),
@@ -99,10 +99,7 @@ class _HomePageState extends State<HomePage> {
               if (indexEntries(k, s).length case final n when n > 0) (k.label, '$n', () => _go(IndexPage(start: k))),
           ]),
         if (!hidden.contains('rewind'))
-          _Pills(title: 'Retrospectivas', items: [
-            for (final y in {...activityYears(s), now.year}.toList()..sort((a, b) => b.compareTo(a)))
-              ('$y', '${booksDoneInYear(s, y)}', () => _go(RewindPage(year: y))),
-          ]),
+          RewindShelf(now: now),
       ],
     ];
 
@@ -116,7 +113,7 @@ class _HomePageState extends State<HomePage> {
             right: 0,
             top: 0,
             bottom: hero.belowHeader,
-            child: ClipPath(clipper: const HeaderShape(drop: 34), child: ColoredBox(color: p.header)),
+            child: ClipPath(clipper: const HeaderShape(drop: 34), child: const Cloth()),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
@@ -38,7 +39,7 @@ class MedalsPage extends StatelessWidget {
           child: Text(t, style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
         );
     return Scaffold(
-      appBar: AppBar(title: const Text('Medalhas')),
+      appBar: ClothBar(title: const Text('Medalhas')),
       body: LayoutBuilder(builder: (context, box) {
         final columns = (box.maxWidth / 124).floor().clamp(2, 6);
         final cell = (box.maxWidth - 32) / columns;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/text.dart' show plural;
 import '../../core/theme.dart';
 import '../../core/undo.dart';
@@ -48,7 +49,7 @@ class CollectionsPage extends StatelessWidget {
     final s = store.snap;
     final p = context.pal;
     return Scaffold(
-      appBar: AppBar(title: const Text('Coleções')),
+      appBar: ClothBar(title: const Text('Coleções')),
       floatingActionButton: s.collections.isEmpty
           ? null
           : FloatingActionButton.extended(icon: const Icon(Icons.add), label: const Text('Nova coleção'), onPressed: () => _new(context)),
@@ -160,7 +161,7 @@ class TagsPage extends StatelessWidget {
     final tags = [for (final t in s.tags) (t, s.booksWithTag(t.id))]
       ..sort((a, b) => a.$2.length != b.$2.length ? b.$2.length.compareTo(a.$2.length) : fold(a.$1.name).compareTo(fold(b.$1.name)));
     return Scaffold(
-      appBar: AppBar(title: const Text('Tags')),
+      appBar: ClothBar(title: const Text('Tags')),
       floatingActionButton: tags.isEmpty
           ? null
           : FloatingActionButton.extended(icon: const Icon(Icons.add), label: const Text('Nova tag'), onPressed: () => _new(context)),

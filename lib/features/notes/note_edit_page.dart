@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/photo.dart';
 import '../../core/spelling.dart';
 import '../../core/theme.dart';
@@ -239,7 +240,7 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
         if (!did) _leave();
       },
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ClothBar(
           title: Text(widget.note == null ? 'Nova nota' : 'Editar nota'),
           actions: [
             if (widget.note != null) IconButton(tooltip: 'Apagar a nota', icon: const Icon(Icons.delete_outline), onPressed: _delete),

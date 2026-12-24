@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/languages.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
@@ -490,7 +491,7 @@ class _ShelfScanReviewState extends State<ShelfScanReview> {
         final offline = items.where((b) => b.state == ScannedState.offline).length;
         final allRead = fresh.isNotEmpty && fresh.every((b) => b.read);
         return Scaffold(
-          appBar: AppBar(title: Text('Conferir ${plural(items.length, 'livro', 'livros')}')),
+          appBar: ClothBar(title: Text('Conferir ${plural(items.length, 'livro', 'livros')}')),
           body: items.isEmpty
               ? const EmptyState(icon: Icons.qr_code_scanner, text: 'A lista ficou vazia. Volte e leia mais livros.')
               : CustomScrollView(slivers: [

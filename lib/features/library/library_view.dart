@@ -70,9 +70,12 @@ class _LibraryViewState extends State<LibraryView> {
         if (set.isEmpty) _picked.remove(f);
       });
 
+  /// Cada livro aparece uma vez só nesta lista.
+  Object _flight(BookRow b) => (identityHashCode(this), b.id);
+
   void _tap(BookRow b) {
     if (_sel.isEmpty) {
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: b.id)));
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: b.id, flight: _flight(b))));
     } else {
       _select(b);
     }
@@ -249,6 +252,7 @@ class _LibraryViewState extends State<LibraryView> {
         itemBuilder: (_, i) => BookCell(
           books[i],
           width: cell,
+          flight: _flight(books[i]),
           selected: _sel.contains(books[i].id),
           onTap: () => _tap(books[i]),
           onLongPress: () => _select(books[i]),
@@ -265,6 +269,7 @@ class _LibraryViewState extends State<LibraryView> {
             books[i],
             first: i == 0,
             last: i == books.length - 1,
+            flight: _flight(books[i]),
             selected: _sel.contains(books[i].id),
             onTap: () => _tap(books[i]),
             onLongPress: () => _select(books[i]),
@@ -358,7 +363,8 @@ class BookCell extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
-  const BookCell(this.book, {super.key, required this.width, required this.onTap, this.onLongPress, this.selected = false});
+  final Object? flight;
+  const BookCell(this.book, {super.key, this.flight, required this.width, required this.onTap, this.onLongPress, this.selected = false});
 
   @override
   Widget build(BuildContext context) {
@@ -386,7 +392,7 @@ class BookCell extends StatelessWidget {
                 borderRadius: BorderRadius.circular(6),
                 boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: p.dark ? .5 : .28), blurRadius: 7, offset: const Offset(0, 3))],
               ),
-              child: CoverImage(b, width: width, radius: 6),
+              child: CoverFlight(tag: flight, child: CoverImage(b, width: width, radius: 6)),
             ),
             if (selected)
               Positioned.fill(
@@ -462,8 +468,9 @@ class BookLine extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
   final Widget? trailing;
+  final Object? flight;
   const BookLine(this.book,
-      {super.key, required this.onTap, this.onLongPress, this.first = true, this.last = true, this.selected = false, this.trailing});
+      {super.key, this.flight, required this.onTap, this.onLongPress, this.first = true, this.last = true, this.selected = false, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -494,7 +501,7 @@ class BookLine extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: Row(children: [
               Stack(children: [
-                CoverImage(b, width: 46, radius: 5),
+                CoverFlight(tag: flight, child: CoverImage(b, width: 46, radius: 5)),
                 if (selected) const Positioned(right: 2, top: 2, child: _Tick()),
               ]),
               const SizedBox(width: 14),

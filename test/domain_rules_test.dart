@@ -1,5 +1,6 @@
 // Regras puras: busca e ordem da biblioteca, velocidade, previsão, arrumação da
 // prateleira, histórico do livro, retrospectiva, avisos e cronômetro.
+import 'package:biblioteca/features/home/home_rewind.dart';
 import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/domain/book_history.dart';
 import 'package:biblioteca/domain/days.dart';
@@ -293,6 +294,13 @@ void main() {
       expect([for (final m in y.months) m.length], [0, 1, 0, 0, 2, 0, 1, 0, 0, 0, 0, 0]);
       expect((y.rating, y.pagesPerBook), (4.5, 335));
       expect(y.style, isNull, reason: 'com quatro livros não se diz o jeito do ano');
+    });
+
+    test('o convite da retrospectiva vai de dezembro ao fim de janeiro', () {
+      final s = Snapshot(books: [book(1, 'A', pages: 90)], reads: [read(1, 1, 'done', DateTime(2026, 5), to: DateTime(2026, 5, 9), page: 90)]);
+      expect([for (final d in [DateTime(2026, 11, 30), DateTime(2026, 12), DateTime(2027, 1, 31), DateTime(2027, 2), DateTime(2027, 12)]) rewindInviteYear(s, d)],
+          [null, 2026, 2026, null, null]);
+      expect((rewindYear(s, DateTime(2027, 1, 3)), rewindYear(s, DateTime(2027, 2)), rewindYear(s, DateTime(2028, 1))), (2026, 2027, 2028));
     });
 
     test('o jeito do ano sai do traço mais forte, com o fato que o sustenta', () {

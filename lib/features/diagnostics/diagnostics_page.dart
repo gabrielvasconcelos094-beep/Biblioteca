@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/cloth.dart';
 import '../settings/files.dart' show shareFile;
 
 import 'diagnostic_log.dart';
@@ -13,7 +14,7 @@ class DiagnosticsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final log = DiagnosticLog.instance;
     return Scaffold(
-      appBar: AppBar(
+      appBar: ClothBar(
         title: const Text('Diagnóstico'),
         actions: [
           StatefulBuilder(

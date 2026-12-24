@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/screens.dart';
+import 'support/visual.dart';
 
 final _year = DateTime.now().year;
 
@@ -28,6 +29,7 @@ Future<void> _wait(WidgetTester t, double seconds) async {
 }
 
 void main() {
+  setUpAll(loadVisualFonts); // o que cabe, cabe com a letra de verdade
   test('todo idioma da lista tem a palavra livro, e o jeito do ano sempre traz o motivo', () {
     for (final c in ['pt', 'en', 'es', 'fr', 'de', 'it']) {
       expect(kBookWord[c], isNotNull);

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/book_tint.dart' show inkOn;
 import '../../core/country_field.dart';
 import '../../core/language_field.dart';
@@ -425,7 +426,7 @@ class _BookEditPageState extends State<BookEditPage> {
         if (!did) unawaited(_leave());
       },
       child: Scaffold(
-        appBar: AppBar(
+        appBar: ClothBar(
           title: Text(editing ? 'Editar livro' : 'Novo livro'),
           actions: [
             TextButton(

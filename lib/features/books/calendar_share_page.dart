@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/poster.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
@@ -36,7 +37,7 @@ class _CalendarSharePageState extends State<CalendarSharePage> {
     ];
     final text = sum.length == 1 ? sum.single : '${sum.sublist(0, sum.length - 1).join(', ')} e ${sum.last}';
     return Scaffold(
-      appBar: AppBar(title: const Text('O mês em imagem')),
+      appBar: ClothBar(title: const Text('O mês em imagem')),
       body: SafeArea(
         child: Column(children: [
           Expanded(

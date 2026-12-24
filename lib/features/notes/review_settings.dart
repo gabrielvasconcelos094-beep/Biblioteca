@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
@@ -31,7 +32,7 @@ class ReviewSettingsPage extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Revisão das notas')),
+      appBar: ClothBar(title: const Text('Revisão das notas')),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 32)), children: [
         Text(
           'Cada nota volta depois de ${kReviewSteps.take(kReviewSteps.length - 1).join(', ')} e ${kReviewSteps.last} dias, se você se lembrar dela. '

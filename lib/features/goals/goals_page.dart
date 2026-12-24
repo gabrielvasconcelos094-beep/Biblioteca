@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
@@ -53,7 +54,7 @@ class GoalsPage extends StatelessWidget {
     final showNext = next != null || t.month >= 10;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Metas anuais')),
+      appBar: ClothBar(title: const Text('Metas anuais')),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 40)),
         children: [
@@ -115,14 +116,8 @@ class _PlanCard extends StatelessWidget {
   const _PlanCard({required this.year, required this.title, required this.text, required this.button, this.highlight = false});
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
-    return Container(
+    return ClothCard(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [p.primary, p.primaryDark], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 4))],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

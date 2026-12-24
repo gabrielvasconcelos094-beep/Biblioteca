@@ -1,4 +1,5 @@
 // Edição da ficha e busca do que falta num livro que já está na biblioteca.
+import 'package:biblioteca/core/cloth.dart';
 import 'package:biblioteca/core/language_field.dart';
 import 'package:biblioteca/core/languages.dart';
 import 'package:biblioteca/core/suggest_field.dart';
@@ -26,7 +27,7 @@ Future<void> _tap(WidgetTester t, Finder f) async {
   await t.pump();
 }
 
-final _save = find.descendant(of: find.byType(AppBar), matching: find.text('Salvar'));
+final _save = find.descendant(of: find.byType(ClothBar), matching: find.text('Salvar'));
 
 FakeSource _source() => FakeSource('brasil_api', (id, i) async => ProviderFound(id,
     BookMetadata.from(id, i,

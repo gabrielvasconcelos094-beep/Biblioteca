@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/languages.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
@@ -91,7 +92,7 @@ class _ImportPageState extends State<ImportPage> {
     final p = context.pal;
     final muted = TextStyle(color: p.muted, fontSize: 14, height: 1.4);
     return Scaffold(
-      appBar: AppBar(title: const Text('Trazer uma biblioteca')),
+      appBar: ClothBar(title: const Text('Trazer uma biblioteca')),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 18, 16, bottomGap(context, 32)), children: [
         Text('Seus livros vêm junto', style: context.display(TextStyle(fontSize: 27, height: 1.15, fontWeight: FontWeight.w600, color: p.text))),
         const SizedBox(height: 8),
@@ -244,7 +245,7 @@ class _ImportReviewPageState extends State<ImportReviewPage> {
             : 'Nada de novo neste arquivo';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Conferir')),
+      appBar: ClothBar(title: const Text('Conferir')),
       body: AbsorbPointer(
         absorbing: working,
         child: ListView(padding: EdgeInsets.only(top: 18, bottom: bottomGap(context, 24)), children: [
@@ -390,7 +391,7 @@ class _ImportReviewPageState extends State<ImportReviewPage> {
     ];
     return PopScope(
       child: Scaffold(
-        appBar: AppBar(title: const Text('Biblioteca trazida')),
+        appBar: ClothBar(title: const Text('Biblioteca trazida')),
         body: ListView(padding: EdgeInsets.only(top: 18, bottom: bottomGap(context, 24)), children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18),

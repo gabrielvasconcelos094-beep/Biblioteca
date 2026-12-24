@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/countries.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
@@ -105,7 +106,7 @@ class _IndexPageState extends State<IndexPage> {
     if (_alpha) list.sort((a, b) => fold(a.name).compareTo(fold(b.name)));
     final mixed = _kind == LibraryIndex.authors ? uncheckedAuthors(store).length : 0;
     return Scaffold(
-      appBar: AppBar(
+      appBar: ClothBar(
         title: Text(_kind.label),
         actions: [
           IconButton(

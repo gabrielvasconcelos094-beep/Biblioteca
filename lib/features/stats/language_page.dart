@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/languages.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
@@ -53,7 +54,7 @@ class LanguagePage extends StatelessWidget {
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookListPage(filter: f, title: title)));
 
     return Scaffold(
-      appBar: AppBar(title: Text(name)),
+      appBar: ClothBar(title: Text(name)),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 14, 16, MediaQuery.paddingOf(context).bottom + 28), children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),

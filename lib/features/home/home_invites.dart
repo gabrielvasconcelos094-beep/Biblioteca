@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -134,35 +135,15 @@ class GoalPromptCard extends StatelessWidget {
   const GoalPromptCard({super.key, required this.year, required this.now});
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
     final days = daysBetween(now, DateTime(year));
     final text = days > 1
         ? 'Faltam $days dias para $year. Escolha os livros, veja quantas páginas por dia eles pedem e sele o seu ano.'
         : days == 1
             ? 'Amanhã começa $year. Que tal selar sua meta hoje?'
             : '$year começou! Escolha os livros deste ano e veja quantas páginas por dia eles pedem.';
-    return Material(
-      borderRadius: BorderRadius.circular(22),
-      clipBehavior: Clip.antiAlias,
-      elevation: 3,
-      shadowColor: Colors.black38,
-      child: InkWell(
-        onTap: () => openGoalCeremony(context, year),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [p.primaryDark, p.primary], begin: Alignment.bottomLeft, end: Alignment.topRight),
-          ),
-          child: Stack(children: [
-            Positioned(
-              right: -18,
-              top: -10,
-              child: Text('$year',
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(fontSize: 92, fontWeight: FontWeight.w900, color: Colors.white.withValues(alpha: .08), letterSpacing: -4)),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return ClothCard(
+      onTap: () => openGoalCeremony(context, year),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   const Icon(Icons.approval, color: GoalColors.gold),
                   const SizedBox(width: 8),
@@ -180,10 +161,6 @@ class GoalPromptCard extends StatelessWidget {
                       style: const TextStyle(color: GoalColors.ink, fontWeight: FontWeight.w800)),
                 ),
               ]),
-            ),
-          ]),
-        ),
-      ),
     );
   }
 }

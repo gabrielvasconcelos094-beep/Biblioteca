@@ -311,3 +311,20 @@ Somente consultas **realmente feitas** constam aqui.
 |---|---|
 | As imagens de referência antigas (`test/goldens/`) saíram; entrou um passeio que abre **todas** as telas (`tour_test`) e outro com letra grande (`large_text_test`) | As 49 imagens envelheciam a cada mudança e só cobriam parte das telas; o passeio falha quando uma tela quebra ou transborda |
 | O mesmo passeio confere se tudo o que se toca tem nome, se o que se diz botão pode ser acionado pelo leitor de tela e se nenhum nome tem sobras de campo vazio; as paletas têm teste de contraste (`theme_test`) | Um botão mudo ou um texto apagado não quebra nada, então ninguém percebe. A barra de baixo inteira dizia o nome das guias e não abria nenhuma |
+
+## v1.9.0 — Retrospectiva, origens e temas (sem Advisor)
+
+| Decisão | Por quê |
+|---|---|
+| País de origem e ano em que a obra foi escrita são preenchidos à mão, numa parte opcional do cadastro; a busca automática continua igual | Pedido expresso. As fontes dão o ano da edição, não o da obra, e mais consultas deixariam o cadastro lento |
+| O app sugere a origem só quando outro livro da mesma autoria já a tem | É um dado da própria pessoa, não um palpite |
+| Mapa próprio, desenhado a partir do Natural Earth 1:50m (domínio público), pelo pacote `world-atlas` (licença ISC), gerado por `tools/build_world_map.py` | Funciona sem internet e aceita toque. País pequeno demais para o dedo vira um ponto |
+| Uma cor só no mapa, mais forte onde há mais livros | A quantidade é uma grandeza: cores diferentes sugeririam categorias |
+| Depois de salvar, a folha para de esperar a rede: mostra que terminou e oferece o próximo passo | O giro sem fim era a folha esperando uma capa que podia nunca chegar |
+| O passeio de testes simula os três botões do Android e falha se algo que se toca ficar embaixo deles | O defeito aparecia em telas soltas; conferir todas a cada mudança impede que volte |
+| "Sem ordem" é uma opção da lista da meta, ao lado de "Em ordem"; sem ordem, o app não dá prazo por livro, só o ritmo do ano | Um prazo por livro pressupõe uma fila |
+| A retrospectiva é um livro que se folheia: passa sozinha, pausa ao segurar, anda com toque ou arrasto; com "reduzir movimento" ou leitor de tela, espera o toque | Inspirada no hábito das retrospectivas de fim de ano, com desenho próprio (papel marmorizado, lombadas, marca-texto). Nenhum texto, marca ou desenho de outro app |
+| Cada quadro só existe se há dado para ele; o "jeito do ano" só aparece com cinco livros e diz o fato em que se baseia | Não inventar traço de personalidade a partir de dois livros |
+| Cada tema tem um desenho de tecido, sempre mais escuro que a cor (mais claro só nos cabeçalhos quase pretos) | Os temas só trocavam de cor. Escurecer nunca tira contraste do texto branco, e `theme_test` confere |
+| Quatro temas novos (Azulejo, Cordel, Constelações, Vitral), nenhum removido | Tirar um tema mudaria o app de quem o usa |
+| O convite da retrospectiva aparece no Início de dezembro ao fim de janeiro | É quando se olha para o ano. No resto do tempo, os volumes de cada ano ficam no fim da página |

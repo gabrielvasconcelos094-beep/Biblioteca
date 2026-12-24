@@ -21,7 +21,9 @@ Funciona sem conta, sem anúncio e sem servidor próprio. A internet só é usad
 - **Acha livros pelo nome** no idioma de quem lê, com filtro por idioma e a edição certa na frente.
 - **Diz onde o livro está**: estantes, prateleiras, códigos como `LF-B2-07`, etiquetas com QR para imprimir e um Localizador por título, autor ou ISBN.
 - **Trata a meta do ano como um projeto**: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, sugestões e recuperação.
-- **Mostra a leitura por idioma**: livros, páginas, horas e ritmo em cada língua.
+- **Mostra a leitura por idioma, país e época**: ritmo em cada língua, mapa-múndi de toque e linha do tempo das obras.
+- **Conta o ano numa retrospectiva** de até 17 quadros, prontos para compartilhar.
+- **Muda de encadernação**: 19 temas claros e escuros, cada um com o seu tecido.
 - **Guarda trechos e ideias**: texto pela câmera, revisão espaçada e imagens para compartilhar.
 - **Protege o que você registrou**: cópia automática diária, desfazer em quase tudo e importação do Bookmory, do Goodreads, do StoryGraph e de planilhas.
 

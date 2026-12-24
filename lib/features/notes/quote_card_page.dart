@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/book_tint.dart';
 import '../../core/poster.dart';
 import '../../core/theme.dart';
@@ -64,7 +65,7 @@ class _QuoteCardPageState extends State<QuoteCardPage> {
     final note = s.notes.where((n) => n.id == widget.noteId).firstOrNull;
     final b = note == null ? null : s.book(note.bookId);
     if (note == null || b == null) {
-      return Scaffold(appBar: AppBar(title: const Text('Imagem')), body: const EmptyState(icon: Icons.image_outlined, text: 'Esta nota foi apagada.'));
+      return Scaffold(appBar: ClothBar(title: const Text('Imagem')), body: const EmptyState(icon: Icons.image_outlined, text: 'Esta nota foi apagada.'));
     }
     final text = _text ?? (note.kind == 'question' ? splitQuestion(note.body).question : note.body.trim());
     final data = _Card(
@@ -84,7 +85,7 @@ class _QuoteCardPageState extends State<QuoteCardPage> {
       _Look.cloth => (bookColor(b), _ClothLook(data)),
     };
     return Scaffold(
-      appBar: AppBar(title: const Text('Trecho em imagem')),
+      appBar: ClothBar(title: const Text('Trecho em imagem')),
       body: SafeArea(
         child: Column(children: [
           Expanded(

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/when.dart';
@@ -149,7 +150,7 @@ class _BackupPageState extends State<BackupPage> {
     Widget title(String t) => Text(t, style: context.display(TextStyle(fontSize: 21, height: 1.2, fontWeight: FontWeight.w600, color: p.text)));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Cópia de segurança')),
+      appBar: ClothBar(title: const Text('Cópia de segurança')),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 14, 16, bottomGap(context, 32)), children: [
         SoftCard(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),

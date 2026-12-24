@@ -1,4 +1,4 @@
-# Estado do projeto (v1.8.0)
+# Estado do projeto (v1.9.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -11,7 +11,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | **R** | Conferida com a internet de verdade em 23/12/2026, com os mesmos parsers do app (`packages/book_lookup/tool/live_check.dart`). |
 | **A** | Conferida em aparelho físico. |
 
-**Nenhum aparelho físico esteve disponível no desenvolvimento.** O único registro em aparelho é de uma versão anterior, na mão de quem usa o app: leu o ISBN 978-65-5921-131-9. O roteiro para conferir o leitor num celular está em [`testes/PROTOCOLO-LEITOR.md`](testes/PROTOCOLO-LEITOR.md).
+**Nenhum aparelho físico esteve disponível no desenvolvimento.** O que se sabe de aparelho vem de quem usa o app: na versão 1.8.0, o leitor de ISBN funciona sem problema no celular (Android recente, com três botões de navegação). O roteiro para conferir o leitor num celular está em [`testes/PROTOCOLO-LEITOR.md`](testes/PROTOCOLO-LEITOR.md).
 
 ## O que existe
 
@@ -19,13 +19,14 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
 | Recurso | Conferência |
 |---|---|
-| Leitor de código de barras ISBN (EAN-13, só livros), com consenso de leituras e dígito verificador | T, E |
+| Leitor de código de barras ISBN (EAN-13, só livros), com consenso de leituras e dígito verificador | T, E, A |
 | ISBN impresso lido pela câmera quando o código está rasgado ou não existe | T, E |
 | Prateleira inteira em sequência, com conferência no fim e rascunho salvo | T, E |
 | ISBN digitado (10 ou 13), cadastro à mão | T, E |
 | Busca por título ou autor, no idioma de quem lê, com filtro por idioma | T, R |
 | Sete fontes de dados, na ordem do país do ISBN; o livro entra só com o ISBN se nenhuma responder e se completa depois | T, R |
 | Capas de várias fontes, conferidas antes de gravar; capa de outra edição, foto com recorte, galeria ou link | T, R (15 de 15 livros da amostra tinham capa) |
+| Ao adicionar: entrar na meta de um ano, dizer em que ano terminou de ler, e, se quiser, país de origem e ano em que a obra foi escrita (à mão, sem busca automática) | T |
 | Quem traduziu separado de quem escreveu, no cadastro e numa conferência dos livros que já estavam na biblioteca | T, R (25 duplas de nomes) |
 
 ### Estantes
@@ -44,7 +45,10 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Cronômetro que continua com a tela apagada, com controles na notificação e no widget | T, E |
 | Meta do ano como projeto: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, previsão, dias de descanso, sugestões | T, E |
 | Cerimônia da meta do ano seguinte, com ficha selada para compartilhar | T, E |
-| Calendário, retrospectiva, 43 medalhas | T, E |
+| Lista da meta sem ordem: os livros do ano, na ordem que der | T |
+| Calendário, 43 medalhas | T, E |
+| Retrospectiva: até 17 quadros que passam sozinhos, em imagens de 1080 por 1920 para enviar ou guardar; a palavra "livro" em cerca de 100 idiomas | T |
+| Mapa-múndi de toque, ranking de países e linha do tempo das obras, com página para preencher as origens que faltam | T |
 | Números por leitura, idioma e acervo; livros, páginas, horas e ritmo em cada língua | T, E |
 
 ### Notas
@@ -67,9 +71,10 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Lembrete diário na hora marcada, aviso de devolução na véspera, aviso de revisão | T, E |
 | Widget, atalhos do ícone | T, E |
 | Bloqueio por senha ou biometria, com escolha de quando pedir de novo | T, E (biometria só em T) |
-| 15 temas, claros e escuros, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |
+| 19 temas, claros e escuros, cada um com o desenho do seu tecido, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |
 | Leitor de tela: tudo o que se toca tem nome e pode ser acionado por ele, e as estrelas se ajustam sem arrastar | T |
-| Banco v4, com migração a partir das versões 1, 2 e 3 | T |
+| Nada que se toca fica embaixo dos botões de navegação do celular, conferido em todas as telas | T |
+| Banco v5, com migração a partir das versões 1 a 4 | T |
 
 ## Fontes de dados, vistas ao vivo
 
@@ -94,6 +99,7 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Capa pelo ISBN na Amazon:** é um endereço sem documentação oficial e só existe para ISBN que começa com 978.
 - **Idioma da interface:** só português do Brasil. O Bookmory tem 14 idiomas de interface.
 - **Sem conta e sem nuvem:** os dados vivem no aparelho. Para não perder tudo com o celular, é preciso guardar uma cópia fora dele (a tela da cópia de segurança lembra disso).
+- **Países e épocas:** só contam os livros em que alguém preencheu a origem. O app sugere, a partir de outro livro da mesma autoria, mas não busca.
 - **Um lugar por livro:** dois exemplares da mesma edição em lugares diferentes são dois cadastros.
 - **Ritmo:** só conta o que foi registrado. Um livro marcado como lido sem páginas registradas entra inteiro no dia em que terminou.
 - **Texto pela câmera:** palavras muito coladas na página podem sair juntas. O corretor marca, a pessoa separa.

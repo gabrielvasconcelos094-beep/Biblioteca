@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/language_field.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
@@ -37,7 +38,7 @@ class SettingsPage extends StatelessWidget {
           onTap: () => _go(context, page),
         );
     return Scaffold(
-      appBar: AppBar(title: const Text('Configurações')),
+      appBar: ClothBar(title: const Text('Configurações')),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 16)), children: [
         Card(child: Column(children: [
           tile(Icons.palette_outlined, 'Aparência', 'Temas, fonte dos títulos, data e hora', const AppearanceSettings()),
@@ -56,7 +57,7 @@ class SettingsPage extends StatelessWidget {
 
 Widget _page(String title, List<Widget> children) => Builder(
       builder: (context) => Scaffold(
-        appBar: AppBar(title: Text(title)),
+        appBar: ClothBar(title: Text(title)),
         body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 16)), children: [Card(child: Column(children: children))]),
       ),
     );

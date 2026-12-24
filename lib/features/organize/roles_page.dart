@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/undo.dart';
@@ -123,7 +124,7 @@ class _RolesPageState extends State<RolesPage> {
     final rest = _fine.length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Quem traduziu')),
+      appBar: ClothBar(title: const Text('Quem traduziu')),
       bottomNavigationBar: _found.isEmpty || _running
           ? null
           : SafeArea(

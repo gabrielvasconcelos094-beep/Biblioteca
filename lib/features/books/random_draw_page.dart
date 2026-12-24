@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
@@ -142,7 +143,7 @@ class _RandomDrawPageState extends State<RandomDrawPage> with SingleTickerProvid
     final pool = pools[_cut].books;
     if (pool.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Sortear')),
+        appBar: ClothBar(title: const Text('Sortear')),
         body: const EmptyState(icon: Icons.casino_outlined, text: 'Quando houver livros esperando para ser lidos, o sorteio escolhe um deles.'),
       );
     }
@@ -152,7 +153,7 @@ class _RandomDrawPageState extends State<RandomDrawPage> with SingleTickerProvid
     // Poucos livros ficam no meio da prateleira, e não encostados num canto.
     final free = MediaQuery.sizeOf(context).width - _row.fold(0.0, (a, id) => a + _width(s, id));
     return Scaffold(
-      appBar: AppBar(title: const Text('Sortear')),
+      appBar: ClothBar(title: const Text('Sortear')),
       body: ListView(padding: EdgeInsets.only(bottom: bottomGap(context, 32)), children: [
         if (pools.length > 1)
           SingleChildScrollView(

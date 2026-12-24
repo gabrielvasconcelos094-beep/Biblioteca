@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/pdf.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
@@ -69,7 +70,7 @@ class _LabelsPageState extends State<LabelsPage> {
     final pages = labelPages(_size, _labels(s));
     final n = pages.fold<int>(0, (a, x) => a + x.length);
     return Scaffold(
-      appBar: AppBar(title: const Text('Etiquetas')),
+      appBar: ClothBar(title: const Text('Etiquetas')),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
