@@ -641,6 +641,8 @@ class _PlanMembership extends StatelessWidget {
             ? (g.free ? 'Na lista, já lido' : '$posº da lista, já lido')
             : e.state == EntryState.gaveUp
             ? 'Abandonado; a vaga dele voltou a abrir'
+            : y == now.year && status == BookStatus.done && store.snap.latestRead(book.id)?.finishedAt == null
+            ? 'Já lido, mas sem data: informe o término para contar'
             : g.free
             ? 'Na lista, para ler quando quiser'
             : '$posº da lista, para terminar até ${dayMonth(e.until ?? e.dueBy)}';
