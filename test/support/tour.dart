@@ -14,7 +14,9 @@ import 'package:biblioteca/features/books/calendar_page.dart';
 import 'package:biblioteca/features/books/calendar_share_page.dart';
 import 'package:biblioteca/features/books/calendar_year_page.dart';
 import 'package:biblioteca/features/books/random_draw_page.dart';
+import 'package:biblioteca/features/rewind/favorites_page.dart';
 import 'package:biblioteca/features/rewind/rewind_page.dart';
+import 'package:biblioteca/features/welcome/welcome_page.dart';
 import 'package:biblioteca/features/goals/goal_ceremony_page.dart';
 import 'package:biblioteca/features/goals/goal_widgets.dart' show HoldToConfirm;
 import 'package:biblioteca/features/goals/goals_page.dart';
@@ -50,6 +52,7 @@ import 'package:biblioteca/features/shelves/labels_page.dart';
 import 'package:biblioteca/features/shelves/locator_page.dart';
 import 'package:biblioteca/features/shelves/shelf_page.dart';
 import 'package:biblioteca/features/shelves/shelves_page.dart';
+import 'package:biblioteca/domain/favorites.dart';
 import 'package:biblioteca/domain/origins.dart';
 import 'package:biblioteca/domain/stats.dart';
 import 'package:biblioteca/features/stats/fill_origins_page.dart';
@@ -250,6 +253,14 @@ class _Pickers extends StatelessWidget {
 
 int _noteAt(Screens s, String part) => s.store.snap.notes.indexWhere((n) => n.body.contains(part));
 
+Future<void> _pickFive(Screens s) async {
+  final y = DateTime.now().year;
+  final l = favoriteCandidates(s.store.snap, y).reversed.take(5);
+  await s.store.setReaderName('Ana Clara');
+  await s.store.setFavorites(y, [for (final b in l) b.id]);
+  await s.store.reload();
+}
+
 final tourScreens = <TourScreen>[
   TourScreen('leitura_em_serie', (s) => ShelfScanPage(shelfId: s.store.snap.shelves.first.id), before: _scanDraft, then: (t, s) async {
     await t.tap(find.text('Conferir'));
@@ -392,6 +403,36 @@ final tourScreens = <TourScreen>[
       }
       await s.shot(t, 'retrospectiva_$i');
     }
+  }),
+  TourScreen('boas_vindas', (_) => const WelcomeGate(child: MainShell()), then: (t, s) async {
+    await t.enterText(find.byType(TextField), 'Ana Clara');
+    await s.settle(t, 2);
+    await s.shot(t, 'boas_vindas_nome');
+    await t.ensureVisible(find.text('Entrar na biblioteca'));
+    await t.tap(find.text('Entrar na biblioteca'));
+    await s.settle(t, 8);
+    await s.shot(t, 'boas_vindas_inicio');
+  }),
+  TourScreen('favoritos', (_) => FavoritesPage(year: DateTime.now().year), then: (t, s) async {
+    for (final i in [1, 0]) {
+      await t.ensureVisible(find.byType(MiniStars).at(i));
+      await t.tap(find.byType(MiniStars).at(i));
+      await s.settle(t, 2);
+    }
+    await t.drag(find.byType(CustomScrollView), const Offset(0, 1500));
+    await s.settle(t, 2);
+    await s.shot(t, 'favoritos_escolhidos');
+  }),
+  TourScreen('retro_escolhida', (_) => RewindPage(year: DateTime.now().year), before: _pickFive, then: (t, s) async {
+    await t.tap(find.byTooltip('Pausar'));
+    for (var i = 0; i < 20 && find.text('Trocar os favoritos').evaluate().isEmpty; i++) {
+      await t.tapAt(const Offset(300, 420));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 900));
+      await t.pump();
+    }
+    await t.pump(const Duration(seconds: 4));
+    await s.shot(t, 'retro_escolhida_quadro');
   }),
   TourScreen('medalhas', (_) => const MedalsPage(), scroll: [620], then: (t, s) async {
     await t.drag(find.byType(Scrollable).first, const Offset(0, 900));

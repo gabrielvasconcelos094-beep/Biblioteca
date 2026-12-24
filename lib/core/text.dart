@@ -67,3 +67,10 @@ String helpersLabel(int n) => n == 1 ? 'Tradução' : 'Tradução e colaboraçã
 
 /// Só a primeira letra maiúscula, sem mexer no resto.
 String toSentence(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+/// "Bom dia, Ana": pela hora, com o primeiro nome se ele foi dito.
+String greeting(DateTime now, String name) {
+  final g = now.hour < 5 ? 'Boa noite' : (now.hour < 12 ? 'Bom dia' : (now.hour < 18 ? 'Boa tarde' : 'Boa noite'));
+  final first = name.trim().split(RegExp(r'\s+')).first;
+  return first.isEmpty ? g : '$g, $first';
+}

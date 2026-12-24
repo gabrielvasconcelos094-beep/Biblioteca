@@ -18,7 +18,9 @@ import '../../domain/days.dart';
 import '../../domain/found_data.dart';
 import '../../domain/reading_pace.dart';
 import '../../domain/reading_plan.dart';
+import '../../domain/favorites.dart';
 import '../../domain/snapshot.dart';
+import '../rewind/favorites_page.dart';
 import '../goals/plan_widgets.dart';
 import '../timer/reading_timer_page.dart';
 import 'book_edit_page.dart';
@@ -610,7 +612,7 @@ class _NowPanel extends StatelessWidget {
   }
 }
 
-/// "Na meta de AAAA": entra ou sai da lista do plano (ano corrente e próximo).
+/// "Na meta de AAAA" e "Favorito de AAAA": entra ou sai da lista do plano (ano corrente e próximo).
 class _PlanMembership extends StatelessWidget {
   final BookRow book;
   final BookStatus status;
@@ -649,6 +651,30 @@ class _PlanMembership extends StatelessWidget {
           subtitle: Text(sub),
           value: inList,
           onChanged: (_) => togglePlanBook(context, y, book.id),
+        ),
+      );
+    }
+    // Terminado: pode estar entre os cinco do ano.
+    final ended = [for (final r in store.snap.readsOf(book.id)) if (r.status == 'done') ?r.finishedAt?.year];
+    if (ended.isNotEmpty) {
+      final y = ended.reduce((a, b) => a > b ? a : b);
+      final ids = [for (final b in pickedFavorites(store.snap, y)) b.id];
+      final at = ids.indexOf(book.id);
+      final full = at < 0 && ids.length >= kFavorites;
+      rows.add(
+        SwitchListTile(
+          dense: true,
+          secondary: Icon(Icons.emoji_events_outlined, color: p.accent),
+          title: Text('Favorito de $y', style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(at == 0
+              ? 'É o livro do ano'
+              : at > 0
+              ? 'Em ${at + 1}º lugar'
+              : full
+              ? 'Os cinco lugares já têm dono; toque para trocar'
+              : 'Pôr entre os cinco melhores do ano'),
+          value: at >= 0,
+          onChanged: (on) => full ? openFavorites(context, y) : store.setFavorites(y, on ? [...ids, book.id] : [for (final i in ids) if (i != book.id) i]),
         ),
       );
     }

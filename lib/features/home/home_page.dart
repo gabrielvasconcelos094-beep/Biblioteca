@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/cloth.dart';
 import '../../core/prefs.dart';
+import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
@@ -65,12 +66,6 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
-
-  static String greeting(DateTime now, String name) {
-    final g = now.hour < 5 ? 'Boa noite' : (now.hour < 12 ? 'Bom dia' : (now.hour < 18 ? 'Boa tarde' : 'Boa noite'));
-    final first = name.trim().split(RegExp(r'\s+')).first;
-    return first.isEmpty ? g : '$g, $first';
-  }
 
   @override
   Widget build(BuildContext context) {

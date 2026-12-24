@@ -30,6 +30,7 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
+    final name = context.watch<LibraryStore>().readerName;
     Widget tile(IconData i, String t, String sub, Widget page) => ListTile(
           leading: Icon(i, color: p.accent),
           title: Text(t),
@@ -41,6 +42,13 @@ class SettingsPage extends StatelessWidget {
       appBar: ClothBar(title: const Text('Configurações')),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 16)), children: [
         Card(child: Column(children: [
+          ListTile(
+            leading: Icon(Icons.badge_outlined, color: p.accent),
+            title: const Text('Seu nome'),
+            subtitle: Text(name.isEmpty ? 'Para o Início, o perfil e a retrospectiva' : name),
+            trailing: const Icon(Icons.edit_outlined, size: 20),
+            onTap: () => editReaderName(context),
+          ),
           tile(Icons.palette_outlined, 'Aparência', 'Temas, fonte dos títulos, data e hora', const AppearanceSettings()),
           tile(Icons.home_outlined, 'Início', 'Cards exibidos e tempo restante', const HomeSettings()),
           tile(Icons.menu_book_outlined, 'Livros e leitor', 'Idioma, autores, fontes de dados, leitor', const BooksSettings()),
@@ -53,6 +61,13 @@ class SettingsPage extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Troca (ou tira) o nome de quem lê.
+Future<void> editReaderName(BuildContext context) async {
+  final store = context.read<LibraryStore>();
+  final v = await askText(context, 'Seu nome', initial: store.readerName, label: 'Nome', optional: true, words: true);
+  if (v != null) await store.answerName(v);
 }
 
 Widget _page(String title, List<Widget> children) => Builder(

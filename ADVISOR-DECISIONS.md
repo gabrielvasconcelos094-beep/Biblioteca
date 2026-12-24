@@ -329,3 +329,12 @@ Somente consultas **realmente feitas** constam aqui.
 | Cada tema tem um desenho de tecido, sempre mais escuro que a cor (mais claro só nos cabeçalhos quase pretos) | Os temas só trocavam de cor. Escurecer nunca tira contraste do texto branco, e `theme_test` confere |
 | Quatro temas novos (Azulejo, Cordel, Constelações, Vitral), nenhum removido | Tirar um tema mudaria o app de quem o usa |
 | O convite da retrospectiva aparece no Início de dezembro ao fim de janeiro | É quando se olha para o ano. No resto do tempo, os volumes de cada ano ficam no fim da página |
+
+## v1.10.0 — Favoritos do ano e nome (sem Advisor)
+
+| Decisão | Por quê |
+|---|---|
+| Os cinco favoritos de cada ano são escolhidos e ordenados por quem leu; o primeiro é o livro do ano | Pedido expresso: notas empatam, e só a pessoa sabe desempatar |
+| Sem escolha, continuam valendo as maiores notas | A retrospectiva não perde o quadro de quem não escolheu |
+| A escolha não exige nota, e fica em `app_settings` (`favorites_<ano>`) | Vai junto na cópia de segurança, sem mudar o banco |
+| O nome é pedido uma vez, na primeira abertura, e dá para não dizer | O app vai ser usado por mais gente. Quem já tinha o app responde uma vez, se ainda não tinha posto o nome |

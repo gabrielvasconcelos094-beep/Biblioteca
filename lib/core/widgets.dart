@@ -399,14 +399,14 @@ Future<int?> askNumber(BuildContext context, String title, {int? initial, int? m
 }
 
 /// Pede um texto curto (nome de coleção, tag…). Vazio não vale.
-Future<String?> askText(BuildContext context, String title, {String initial = '', String? label, String ok = 'Salvar'}) {
+Future<String?> askText(BuildContext context, String title, {String initial = '', String? label, String ok = 'Salvar', bool optional = false, bool words = false}) {
   final c = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
     builder: (ctx) {
       void done() {
         final v = c.text.trim();
-        if (v.isNotEmpty) Navigator.pop(ctx, v);
+        if (v.isNotEmpty || optional) Navigator.pop(ctx, v);
       }
 
       return AlertDialog(
@@ -414,7 +414,7 @@ Future<String?> askText(BuildContext context, String title, {String initial = ''
         content: TextField(
           controller: c,
           autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
+          textCapitalization: words ? TextCapitalization.words : TextCapitalization.sentences,
           onSubmitted: (_) => done(),
           decoration: InputDecoration(labelText: label),
         ),

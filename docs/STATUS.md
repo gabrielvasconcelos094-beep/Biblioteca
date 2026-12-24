@@ -1,4 +1,4 @@
-# Estado do projeto (v1.9.0)
+# Estado do projeto (v1.10.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -48,6 +48,8 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Lista da meta sem ordem: os livros do ano, na ordem que der | T |
 | Calendário, 43 medalhas | T, E |
 | Retrospectiva: até 17 quadros que passam sozinhos, em imagens de 1080 por 1920 para enviar ou guardar; a palavra "livro" em cerca de 100 idiomas | T |
+| Cinco favoritos do ano, escolhidos e ordenados à mão; valem na retrospectiva, na ficha do ano e na cerimônia da meta (sem escolha, valem as notas) | T |
+| Nome de quem lê, pedido na primeira abertura; aparece no Início, no perfil, na ficha da meta e na retrospectiva | T |
 | Mapa-múndi de toque, ranking de países e linha do tempo das obras, com página para preencher as origens que faltam | T |
 | Números por leitura, idioma e acervo; livros, páginas, horas e ritmo em cada língua | T, E |
 

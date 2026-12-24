@@ -6,6 +6,8 @@ import '../../core/theme.dart';
 import '../../data/library_store.dart';
 import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
+import '../../domain/favorites.dart';
+import '../rewind/favorites_page.dart';
 import '../rewind/rewind_page.dart';
 import '../rewind/stage.dart';
 import 'home_books.dart';
@@ -61,6 +63,17 @@ class RewindInvite extends StatelessWidget {
                         : 'O ano fechou com ${plural(booksDoneInYear(s, year), 'livro', 'livros')}. A retrospectiva conta como foi.',
                     style: const TextStyle(color: Color(0xFF4B4238), height: 1.3, fontSize: 13.5),
                   ),
+                  if (pickedFavorites(s, year).isEmpty)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: legible(m.ground, const Color(0xFFFCF6E8)),
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(48, 48),
+                        alignment: Alignment.centerLeft,
+                      ),
+                      onPressed: () => openFavorites(context, year),
+                      child: const Text('Escolher os favoritos'),
+                    ),
                 ]),
               ),
             ),

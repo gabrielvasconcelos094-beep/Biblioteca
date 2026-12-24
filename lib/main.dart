@@ -18,6 +18,7 @@ import 'data/cover_store.dart';
 import 'data/library_store.dart';
 import 'features/add_book/add_book_flow.dart';
 import 'features/shell/main_shell.dart';
+import 'features/welcome/welcome_page.dart';
 import 'services/app_http.dart';
 import 'services/auto_backup.dart';
 import 'services/backup.dart';
@@ -121,7 +122,7 @@ class BibliotecaApp extends StatelessWidget {
       localizationsDelegates: appTexts,
       // Por cima de todas as telas: um aviso ou atalho nunca abre algo sem a senha.
       builder: (context, child) => withClock24(context, LockGate(child: child!)),
-      home: const MainShell(),
+      home: const WelcomeGate(child: MainShell()),
     );
   }
 }

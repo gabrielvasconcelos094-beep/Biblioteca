@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../data/library_store.dart';
+import '../domain/favorites.dart';
 import '../domain/goals.dart';
 
 /// Preferências do usuário, guardadas na tabela `app_settings` (entram no
@@ -153,10 +154,21 @@ extension Prefs on LibraryStore {
   int? get lastShelfId => int.tryParse(setting('last_shelf') ?? '');
   Future<void> setLastShelfId(int v) => putSetting('last_shelf', '$v');
 
-  /// Nome de quem lê (aparece na ficha da meta anual).
+  /// Nome de quem lê (Início, perfil, ficha da meta e retrospectiva).
   String get readerName => setting('reader_name') ?? '';
   Future<void> setReaderName(String v) =>
       v.trim().isEmpty ? removeSetting('reader_name') : putSetting('reader_name', v.trim());
+
+  /// O nome já foi perguntado na abertura (mesmo que a pessoa não tenha dito).
+  bool get nameAsked => setting('name_asked') == '1';
+  Future<void> answerName(String v) => db.transaction(() async {
+        await setReaderName(v);
+        await putSetting('name_asked', '1');
+      });
+
+  /// Os favoritos do ano, do primeiro ao quinto. Vazio = valem as notas.
+  Future<void> setFavorites(int year, List<int> ids) =>
+      ids.isEmpty ? removeSetting(favoritesKey(year)) : putSetting(favoritesKey(year), ids.take(kFavorites).join(','));
 
   /// natural: "Nome Sobrenome" · lastFirst: "Sobrenome, Nome"
   bool get authorLastFirst => (setting('author_last_first') ?? '0') == '1';

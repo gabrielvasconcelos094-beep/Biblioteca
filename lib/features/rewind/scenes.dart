@@ -32,6 +32,9 @@ class Scene {
   const Scene(this.id, this.ground, this.child, {this.ink = paper, this.pop = gold, this.seconds = 7, this.marble});
 }
 
+/// O quadro que ainda pergunta pelos favoritos: não vai para as imagens do ano.
+const kAskFavorites = 'escolher';
+
 /// Os quadros que os dados do ano sustentam, na ordem em que passam.
 List<Scene> scenesOf({
   required YearStory y,
@@ -41,6 +44,9 @@ List<Scene> scenesOf({
   required String reader,
   required PaperMarble marble,
   required ValueChanged<PaperMarble>? onMarble,
+
+  /// Abre a escolha dos favoritos; nulo quando o quadro vira imagem.
+  required VoidCallback? onFavorites,
 }) {
   final running = y.year == now.year;
   final o = y.origins;
@@ -54,7 +60,7 @@ List<Scene> scenesOf({
     if (o.countries.length > 1) Scene('mundo', const Color(0xFF0A3B52), _World(o), pop: const Color(0xFFFFB454), seconds: 8),
     if (span >= 30) Scene('epocas', const Color(0xFFEBCB8B), _Ages(o), ink: const Color(0xFF33200D), pop: const Color(0xFF8E2A14)),
     if (y.bestMonth != null && y.books.length > 2) Scene('mes', const Color(0xFF4C1A45), _Months(y), pop: const Color(0xFFFFB199)),
-    if (y.favorites.isNotEmpty) Scene('favoritos', const Color(0xFFF2B5AA), _Favorites(y, s), ink: const Color(0xFF3A0F16), pop: const Color(0xFF9C1F31), seconds: 9),
+    if (y.books.isNotEmpty) Scene(y.favorites.isEmpty ? kAskFavorites : 'favoritos', const Color(0xFFF2B5AA), _Favorites(y, s, reader, onFavorites), ink: const Color(0xFF3A0F16), pop: const Color(0xFF9C1F31), seconds: 9),
     if (y.rated.length >= 5) Scene('notas', const Color(0xFFF4BE3A), _Ratings(y), ink: night, pop: const Color(0xFF9C1F31)),
     if (y.longest != null || y.fastest != null) Scene('folego', const Color(0xFF14532F), _Stamina(y)),
     if (y.author != null) Scene('autor', const Color(0xFF213C94), _Author(y), pop: const Color(0xFFFFC2D1)),
@@ -796,11 +802,34 @@ Widget _stars(double r, Color c, {double size = 17}) => Row(mainAxisSize: MainAx
 class _Favorites extends StatelessWidget {
   final YearStory y;
   final Snapshot s;
-  const _Favorites(this.y, this.s);
+  final String reader;
+  final VoidCallback? onChoose;
+  const _Favorites(this.y, this.s, this.reader, this.onChoose);
   @override
   Widget build(BuildContext context) {
     final st = Stage.of(context);
     final l = y.favorites.take(5).toList();
+    Widget choose(String label) => Enter(
+          from: 1.2,
+          child: Center(
+            child: TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: st.pop, minimumSize: const Size(48, 48)),
+              onPressed: onChoose,
+              icon: const Icon(Icons.emoji_events_outlined, size: 21),
+              label: Text(label, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        );
+    if (l.isEmpty) {
+      final one = y.books.length == 1;
+      return Inside(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Headline(one ? 'Foi o livro do ano?' : 'Quais foram os livros do ano?', size: 40),
+          Expanded(child: _CoverFan(y.books.reversed.take(5).toList())),
+          if (onChoose != null) choose('Escolher os favoritos'),
+        ]),
+      );
+    }
     if (l.length == 1) {
       final b = l.first;
       return Inside(
@@ -811,7 +840,8 @@ class _Favorites extends StatelessWidget {
           Enter(from: 1.4, child: Text(b.title, textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis, style: _title(context, 25, st.ink))),
           Say(s.authorsOf(b).join(', '), from: 1.5, align: TextAlign.center),
           const SizedBox(height: 6),
-          Enter(from: 1.6, child: Center(child: _stars(b.rating!, st.pop, size: 28))),
+          if (b.rating != null) Enter(from: 1.6, child: Center(child: _stars(b.rating!, st.pop, size: 28))),
+          if (onChoose != null) choose(y.picked ? 'Trocar os favoritos' : 'Escolher os favoritos'),
         ]),
       );
     }
@@ -819,7 +849,7 @@ class _Favorites extends StatelessWidget {
       side: 22,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Headline('Os livros do ano', size: 38),
-        const Say('Pelas notas que você deu.', from: .2, size: 16),
+        Say(y.picked ? (reader.isEmpty ? 'Escolhidos por quem leu.' : 'A escolha de ${reader.split(RegExp(r'\s+')).first}.') : 'Pelas notas que você deu.', from: .2, size: 16),
         const SizedBox(height: 8),
         Expanded(
           child: LayoutBuilder(builder: (context, box) {
@@ -862,7 +892,7 @@ class _Favorites extends StatelessWidget {
                           Text(b.title, maxLines: h < 72 ? 1 : 2, overflow: TextOverflow.ellipsis, style: _title(context, h < 88 ? 16 : 18.5, st.ink)),
                           Text(s.authorsOf(b).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, height: 1.35, color: st.soft)),
                           const SizedBox(height: 2),
-                          _stars(b.rating!, st.pop, size: 16),
+                          if (b.rating != null && h >= 62) _stars(b.rating!, st.pop, size: 16),
                         ]),
                       ),
                     ]),
@@ -871,6 +901,7 @@ class _Favorites extends StatelessWidget {
             ]);
           }),
         ),
+        if (onChoose != null) choose(y.picked ? 'Trocar os favoritos' : 'Escolher os meus favoritos'),
       ]),
     );
   }

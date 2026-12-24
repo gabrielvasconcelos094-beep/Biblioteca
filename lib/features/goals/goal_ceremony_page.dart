@@ -404,7 +404,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    (fav.rating ?? 0) > 0 ? 'O favorito do ano' : 'O último que você terminou',
+                    r.picked || (fav.rating ?? 0) > 0 ? 'O favorito do ano' : 'O último que você terminou',
                     style: TextStyle(color: context.pal.soft, fontSize: 13),
                   ),
                   Text(

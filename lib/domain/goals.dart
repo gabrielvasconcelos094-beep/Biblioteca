@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../core/text.dart';
+import 'favorites.dart';
 import 'snapshot.dart';
 import 'stats.dart';
 
@@ -348,6 +349,9 @@ class YearRecap {
   final int bestMonthBooks;
   final int activeDays;
   final BookRowLike? favorite;
+
+  /// [favorite] foi escolhido pela pessoa, e não pela nota.
+  final bool picked;
   final String? topLanguage;
   const YearRecap(
     this.year,
@@ -357,8 +361,9 @@ class YearRecap {
     this.bestMonthBooks,
     this.activeDays,
     this.favorite,
-    this.topLanguage,
-  );
+    this.topLanguage, {
+    this.picked = false,
+  });
 
   bool get empty => totals.books == 0 && totals.seconds == 0 && totals.pages == 0;
 
@@ -373,7 +378,8 @@ class YearRecap {
   }
 }
 
-/// Livro de destaque (o mais bem avaliado; empate → o mais recente).
+/// Livro de destaque: o primeiro dos favoritos escolhidos ou, sem escolha, o mais
+/// bem avaliado (empate: o mais recente).
 typedef BookRowLike = ({int id, String title, double? rating});
 
 YearRecap yearRecap(Snapshot s, Map<String, String> st, int year, DateTime now) {
@@ -402,6 +408,8 @@ YearRecap yearRecap(Snapshot s, Map<String, String> st, int year, DateTime now) 
       }
     }
   }
+  final first = pickedFavorites(s, year).firstOrNull;
+  if (first != null) fav = (id: first.id, title: first.title, rating: first.rating);
   final days = activeDays(s).where((d) => d.year == year).length;
   final langs = languageStats(s, r);
   return YearRecap(
@@ -413,6 +421,7 @@ YearRecap yearRecap(Snapshot s, Map<String, String> st, int year, DateTime now) 
     days,
     fav,
     langs.isEmpty || langs.first.m.books == 0 ? null : langs.first.code,
+    picked: first != null,
   );
 }
 

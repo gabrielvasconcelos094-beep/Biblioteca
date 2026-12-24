@@ -14,6 +14,7 @@ import '../../data/library_store.dart';
 import '../../domain/rewind.dart';
 import '../goals/goals_page.dart';
 import '../stats/charts.dart' show number;
+import 'favorites_page.dart';
 import 'scenes.dart';
 import 'stage.dart';
 
@@ -169,6 +170,14 @@ class _RewindPageState extends State<RewindPage> with TickerProviderStateMixin {
     _resume();
   }
 
+  Future<void> _favorites() async {
+    _hold();
+    await openFavorites(context, widget.year);
+    if (!mounted) return;
+    // o quadro entra de novo, já com a escolha
+    _begin();
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = context.watch<LibraryStore>();
@@ -181,7 +190,7 @@ class _RewindPageState extends State<RewindPage> with TickerProviderStateMixin {
         body: EmptyState(icon: Icons.auto_awesome_outlined, text: 'Ainda não há leituras registradas em $year.'),
       );
     }
-    List<Scene> scenes(ValueChanged<PaperMarble>? pick) => scenesOf(
+    List<Scene> scenes(ValueChanged<PaperMarble>? pick, [VoidCallback? favorites]) => scenesOf(
           y: story,
           s: store.snap,
           now: now,
@@ -189,8 +198,9 @@ class _RewindPageState extends State<RewindPage> with TickerProviderStateMixin {
           reader: store.readerName.trim(),
           marble: _marble,
           onMarble: pick,
+          onFavorites: favorites,
         );
-    _scenes = scenes((m) => setState(() => _marble = m));
+    _scenes = scenes((m) => setState(() => _marble = m), _favorites);
     _at = _at.clamp(0, _scenes.length - 1);
     if (!_started) {
       _started = true;
@@ -321,7 +331,7 @@ class _RewindPageState extends State<RewindPage> with TickerProviderStateMixin {
 
   /// No fim, dá para levar só a ficha ou o ano inteiro.
   Future<void> _choose(BuildContext context, String text) async {
-    final n = _scenes.length;
+    final whole = [for (final (i, x) in _scenes.indexed) if (x.id != kAskFavorites) i], n = whole.length;
     final all = await showSheet<({bool all, bool save})>(
       context: context,
       showDragHandle: true,
@@ -334,7 +344,7 @@ class _RewindPageState extends State<RewindPage> with TickerProviderStateMixin {
       ]),
     );
     if (all == null || !context.mounted) return;
-    Future<Map<String, List<int>>> make() => _images(all.all ? [for (var i = 0; i < n; i++) i] : [_at]);
+    Future<Map<String, List<int>>> make() => _images(all.all ? whole : [_at]);
     await (all.save ? saveImages(context, make) : shareImages(context, make, text: text));
   }
 

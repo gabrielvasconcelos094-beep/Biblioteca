@@ -1,5 +1,6 @@
 import '../core/languages.dart';
 import '../data/app_database.dart';
+import 'favorites.dart';
 import 'insights.dart';
 import 'origins.dart';
 import 'snapshot.dart';
@@ -38,7 +39,11 @@ class YearStory {
   /// Mês (1–12) com mais livros; empate fica com o de mais páginas.
   final int? bestMonth;
   final List<BookRow> bestMonthBooks;
+
+  /// Até cinco, o primeiro é o livro do ano: os que a pessoa escolheu ([picked])
+  /// ou, sem escolha, os de maior nota.
   final List<BookRow> favorites;
+  final bool picked;
   final BookRow? longest;
   final ({BookRow book, int days})? fastest;
   final AuthorStat? author;
@@ -60,6 +65,7 @@ class YearStory {
     required this.bestMonth,
     required this.bestMonthBooks,
     required this.favorites,
+    required this.picked,
     required this.longest,
     required this.fastest,
     required this.author,
@@ -166,10 +172,8 @@ YearStory yearStory(Snapshot s, int year, {DateTime? now}) {
     }
   }
 
-  // Os que mais marcaram: nota 4,5 ou mais; sem nenhum, os de nota 4.
   final rated = [for (final b in books) if (b.rating != null) b]..sort((a, b) => b.rating!.compareTo(a.rating!));
-  var favorites = [for (final b in rated) if (b.rating! >= 4.5) b];
-  if (favorites.isEmpty) favorites = [for (final b in rated) if (b.rating! >= 4) b];
+  final picked = pickedFavorites(s, year);
 
   final sized = [for (final b in books) if (b.pageCount != null) b]..sort((a, b) => b.pageCount!.compareTo(a.pageCount!));
   final times = finishTimes(s, r);
@@ -215,7 +219,8 @@ YearStory yearStory(Snapshot s, int year, {DateTime? now}) {
     languages: languages,
     bestMonth: best,
     bestMonthBooks: best == null ? const [] : {for (final f in done) if (f.at.month == best) f.book.id: f.book}.values.toList(),
-    favorites: favorites.take(6).toList(),
+    favorites: picked.isEmpty ? favoritesByRating(favoriteCandidates(s, year)) : picked,
+    picked: picked.isNotEmpty,
     longest: longest,
     fastest: quick.length < 2 ? null : quick.first,
     author: author,
