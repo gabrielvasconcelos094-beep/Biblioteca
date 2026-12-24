@@ -202,7 +202,7 @@ class _RewindPageState extends State<RewindPage> with TickerProviderStateMixin {
     final last = _at == n - 1;
     final askGoal = last && year >= now.year && store.yearGoal(year + 1) == null;
     final text = _summary(story);
-    final button = TextButton.styleFrom(foregroundColor: scene.ink, padding: const EdgeInsets.symmetric(horizontal: 12), minimumSize: const Size(48, 48));
+    final button = TextButton.styleFrom(foregroundColor: scene.ink, disabledForegroundColor: scene.ink.withValues(alpha: .75), disabledIconColor: scene.ink.withValues(alpha: .75), padding: const EdgeInsets.symmetric(horizontal: 12), minimumSize: const Size(48, 48));
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: scene.ink == paper ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
