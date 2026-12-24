@@ -469,7 +469,7 @@ Cada defeito virou um caso em `test/logic_review_test.dart` ou no teste da tela,
 ### Vocabulário
 | Decisão | Por quê |
 |---|---|
-| De 166 para 363 classificações, no mesmo mecanismo e nas mesmas seis dimensões, agora repartidas em grupos | O mecanismo funciona; com mais nomes, o que faltava era achá-los |
+| De 166 para 365 classificações, no mesmo mecanismo e nas mesmas seis dimensões, agora repartidas em grupos | O mecanismo funciona; com mais nomes, o que faltava era achá-los |
 | Quem já usa o app recebe só as novas; as excluídas não voltam, e as criadas à mão ficam | O vocabulário é da pessoa |
 | Cópia da 1.13 restaurada na 1.14 também recebe as novas | Trocar de celular não pode deixar o vocabulário para trás |
 | O país sugere a tradição mais específica (França: Literatura francesa) | "Europeia" diz pouco, e continua valendo nas contas |
