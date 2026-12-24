@@ -250,6 +250,14 @@ void main() {
     });
   });
 
+  test('“ler de novo” antes do meio-dia do dia em que se marcou o término', () async {
+    final a = await book('A');
+    await store.addPastRead(a, finishedAt: DateTime(2026, 5, 10, 12));
+    await store.setStatus(a, BookStatus.reading, now: DateTime(2026, 5, 10, 9));
+    await store.reload();
+    expect(store.snap.statusOf(store.snap.book(a)!), BookStatus.reading);
+  });
+
   test('sessão anotada depois, num dia em que o livro já lido estava em leitura, é daquela leitura', () async {
     final a = await book('A', pages: 300);
     await read(a, DateTime(2026, 3, 1), DateTime(2026, 3, 20));

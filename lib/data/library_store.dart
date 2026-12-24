@@ -288,8 +288,11 @@ class LibraryStore extends ChangeNotifier {
           .get();
       final last = reads.isEmpty ? null : reads.last;
       final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingle();
+      // Vem sempre depois da anterior: a que terminou "hoje", sem hora, está
+      // guardada ao meio-dia, que pode ainda não ter chegado.
+      final from = last == null || t.isAfter(last.startedAt) ? t : last.startedAt.add(const Duration(seconds: 1));
       Future<int> newRead(String status) => db.into(db.reads).insert(
-          ReadsCompanion.insert(bookId: bookId, status: status, startedAt: t));
+          ReadsCompanion.insert(bookId: bookId, status: status, startedAt: from));
       Future<void> clearWish() => (db.update(db.books)..where((b) => b.id.equals(bookId)))
           .write(const BooksCompanion(wishlist: Value(false)));
 
