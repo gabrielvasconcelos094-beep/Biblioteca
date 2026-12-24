@@ -18,7 +18,7 @@ import '../../services/device.dart';
 import '../achievements/medals_page.dart';
 import '../achievements/seal.dart';
 import '../books/calendar_page.dart';
-import '../books/rewind_page.dart';
+import '../rewind/rewind_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../goals/goals_page.dart';
 import '../organize/index_page.dart';

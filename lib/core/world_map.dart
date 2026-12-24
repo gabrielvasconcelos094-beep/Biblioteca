@@ -69,18 +69,18 @@ class WorldMapView extends StatefulWidget {
   /// Quanto já apareceu dos acesos, de 0 a 1 (retrospectiva).
   final double reveal;
 
-  /// Só a parte do mundo que tem livros, com folga.
-  final bool focus;
+  /// Força do país com menos livros, de 0 a 1.
+  final double least;
 
   /// O mapa inteiro, com o Pacífico vazio dos lados (para a tela que aproxima).
   final bool whole;
-  const WorldMapView({super.key, required this.counts, this.selected, this.onSelect, this.land, this.lit, this.edge, this.reveal = 1, this.focus = false, this.whole = false});
+  const WorldMapView({super.key, required this.counts, this.selected, this.onSelect, this.land, this.lit, this.edge, this.reveal = 1, this.least = .42, this.whole = false});
 
   /// Das Aleutas à Nova Zelândia: o mapa sem as beiradas de mar.
   static const core = Rect.fromLTRB(500, 0, 3700, 1729);
 
   /// Intensidade de um país: 1 livro já se vê bem; o que mais tem é cor cheia.
-  static double strength(int n, int most) => most <= 1 ? 1 : .42 + .58 * (n - 1) / (most - 1);
+  static double strength(int n, int most, [double least = .42]) => most <= 1 ? 1 : least + (1 - least) * (n - 1) / (most - 1);
 
   @override
   State<WorldMapView> createState() => _WorldMapViewState();
@@ -103,17 +103,7 @@ class _WorldMapViewState extends State<WorldMapView> {
   Rect _window(WorldMap m) {
     final whole = Offset.zero & m.size;
     bool inside(String c) => m.countries[c] == null || WorldMapView.core.contains(m.countries[c]!.center);
-    if (!widget.focus) return widget.whole || !widget.counts.keys.every(inside) ? whole : WorldMapView.core;
-    Rect? r;
-    for (final c in widget.counts.keys) {
-      final at = m.countries[c]?.center;
-      if (at != null) r = r?.expandToInclude(at & Size.zero) ?? at & Size.zero;
-    }
-    if (r == null) return whole;
-    final w = math.min(m.size.width, math.max(1700.0, r.width + 900));
-    final h = w * m.size.height / m.size.width;
-    final left = (r.center.dx - w / 2).clamp(0.0, m.size.width - w), top = (r.center.dy - h / 2).clamp(0.0, m.size.height - h);
-    return Rect.fromLTWH(left, top, w, h);
+    return widget.whole || !widget.counts.keys.every(inside) ? whole : WorldMapView.core;
   }
 
   String? _near(WorldMap m, Offset at, double scale) {
@@ -161,6 +151,7 @@ class _WorldMapViewState extends State<WorldMapView> {
                     edge: widget.edge ?? p.card,
                     ring: p.text,
                     reveal: widget.reveal,
+                    least: widget.least,
                   ),
                 );
                 if (widget.onSelect == null) return ClipRect(child: paint);
@@ -181,9 +172,9 @@ class _MapPainter extends CustomPainter {
   final String? selected;
   final Rect window;
   final Color land, lit, edge, ring;
-  final double reveal;
+  final double reveal, least;
   _MapPainter(this.map,
-      {required this.counts, required this.selected, required this.window, required this.land, required this.lit, required this.edge, required this.ring, required this.reveal});
+      {required this.counts, required this.selected, required this.window, required this.land, required this.lit, required this.edge, required this.ring, required this.reveal, required this.least});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -210,7 +201,7 @@ class _MapPainter extends CustomPainter {
       final k = map.countries[c]!;
       final t = ((reveal * (order.length + 2) - i) / 3).clamp(0.0, 1.0);
       if (t == 0) continue;
-      final color = Color.lerp(land, lit, WorldMapView.strength(counts[c]!, most) * t)!;
+      final color = Color.lerp(land, lit, WorldMapView.strength(counts[c]!, most, least) * t)!;
       canvas
         ..drawPath(k.path, Paint()..color = color)
         ..drawPath(k.path, line);

@@ -7,7 +7,7 @@ import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
-import '../books/rewind_page.dart';
+import '../rewind/rewind_page.dart';
 import 'stats_collection.dart';
 import 'stats_languages.dart';
 import 'stats_origins.dart';

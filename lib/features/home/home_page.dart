@@ -11,7 +11,7 @@ import '../../data/library_store.dart';
 import '../../domain/goals.dart';
 import '../../domain/review.dart';
 import '../books/book_list_page.dart';
-import '../books/rewind_page.dart';
+import '../rewind/rewind_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../notes/day_note_card.dart';
 import '../organize/index_page.dart';

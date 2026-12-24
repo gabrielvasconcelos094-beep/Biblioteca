@@ -289,6 +289,23 @@ void main() {
       expect(y.quote?.id, 3);
       expect(y.notes, 3);
       expect(yearStory(s, 2020).isEmpty, isTrue);
+      expect(y.before, 1, reason: 'o ano anterior serve de comparação');
+      expect([for (final m in y.months) m.length], [0, 1, 0, 0, 2, 0, 1, 0, 0, 0, 0, 0]);
+      expect((y.rating, y.pagesPerBook), (4.5, 335));
+      expect(y.style, isNull, reason: 'com quatro livros não se diz o jeito do ano');
+    });
+
+    test('o jeito do ano sai do traço mais forte, com o fato que o sustenta', () {
+      Snapshot of(List<BookRow> l) => Snapshot(books: l, reads: [
+            for (final (i, b) in l.indexed) read(i + 1, b.id, 'done', DateTime(2026, i + 1), to: DateTime(2026, i + 1, 20), page: b.pageCount ?? 0),
+          ]);
+      YearStyle style(List<BookRow> l) => yearStory(of(l), 2026).style!;
+      final long = style([for (var i = 1; i <= 6; i++) book(i, 'L$i', pages: 800)]);
+      expect((long.key, long.reason), ('folego', 'Os livros tinham, em média, 800 páginas.'));
+      final langs = ['pt', 'en', 'fr', 'de', 'it', 'pt'];
+      final many = style([for (var i = 1; i <= 6; i++) book(i, 'I$i', pages: 90, lang: langs[i - 1])]);
+      expect((many.key, many.reason), ('poliglota', 'Os livros vieram em 5 idiomas, e nenhum passou da metade.'));
+      expect(style([for (var i = 1; i <= 6; i++) book(i, 'C$i', pages: 90, authors: '["A$i"]')]).key, 'curiosa', reason: 'sem traço forte, nada é inventado');
     });
   });
 

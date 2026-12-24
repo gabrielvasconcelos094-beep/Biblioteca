@@ -60,30 +60,45 @@ Future<List<int>> posterPng(GlobalKey boundary) async {
 }
 
 /// Abre o compartilhamento do sistema com o quadro em imagem.
-Future<void> sharePoster(BuildContext context, GlobalKey boundary, String name, {String? text}) async {
+Future<void> sharePoster(BuildContext context, GlobalKey boundary, String name, {String? text}) =>
+    shareImages(context, () async => {name: await posterPng(boundary)}, text: text);
+
+/// Guarda o quadro na galeria do aparelho e conta se deu certo.
+Future<void> savePoster(BuildContext context, GlobalKey boundary, String name) =>
+    saveImages(context, () async => {name: await posterPng(boundary)});
+
+/// Compartilha as imagens que [make] desenhar, pelo nome de cada uma.
+Future<void> shareImages(BuildContext context, Future<Map<String, List<int>>> Function() make, {String? text}) async {
   try {
-    final bytes = await posterPng(boundary);
+    final images = await make();
     final dir = await getTemporaryDirectory();
-    final f = File(p.join(dir.path, '$name.png'));
-    await f.writeAsBytes(bytes, flush: true);
-    await LockGate.whileExternal(
-        () => SharePlus.instance.share(ShareParams(files: [XFile(f.path, mimeType: 'image/png')], text: text)));
+    final files = <XFile>[];
+    for (final MapEntry(key: name, value: bytes) in images.entries) {
+      final f = File(p.join(dir.path, '$name.png'));
+      await f.writeAsBytes(bytes, flush: true);
+      files.add(XFile(f.path, mimeType: 'image/png'));
+    }
+    await LockGate.whileExternal(() => SharePlus.instance.share(ShareParams(files: files, text: text)));
   } catch (_) {
     if (context.mounted) toast(context, 'Não foi possível criar a imagem. Tente de novo.');
   }
 }
 
-/// Guarda o quadro na galeria do aparelho e conta se deu certo.
-Future<void> savePoster(BuildContext context, GlobalKey boundary, String name) async {
-  var ok = false, allowed = true;
+Future<void> saveImages(BuildContext context, Future<Map<String, List<int>>> Function() make) async {
+  var ok = false, allowed = true, n = 1;
   try {
     allowed = await LockGate.whileExternal(Device.askStorage);
     if (!allowed) throw StateError('sem acesso aos arquivos');
-    final file = '$name-${DateTime.now().millisecondsSinceEpoch}.png';
-    final f = File(p.join((await getTemporaryDirectory()).path, file));
-    await f.writeAsBytes(await posterPng(boundary), flush: true);
-    ok = await Device.saveImage(f.path, file);
-    await f.delete();
+    final images = await make();
+    n = images.length;
+    ok = n > 0;
+    for (final MapEntry(key: name, value: bytes) in images.entries) {
+      final file = '$name-${DateTime.now().millisecondsSinceEpoch}.png';
+      final f = File(p.join((await getTemporaryDirectory()).path, file));
+      await f.writeAsBytes(bytes, flush: true);
+      ok = await Device.saveImage(f.path, file) && ok;
+      await f.delete();
+    }
   } on Object {
     ok = false;
   }
@@ -91,7 +106,9 @@ Future<void> savePoster(BuildContext context, GlobalKey boundary, String name) a
   toast(
       context,
       ok
-          ? 'Imagem guardada na galeria, em Biblioteca.'
+          ? n == 1
+              ? 'Imagem guardada na galeria, em Biblioteca.'
+              : '$n imagens guardadas na galeria, em Biblioteca.'
           : allowed
               ? 'Não deu para guardar a imagem. Veja se há espaço livre no aparelho.'
               : 'Sem acesso aos arquivos a imagem não vai para a galeria. Use Enviar.');

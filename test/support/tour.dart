@@ -14,7 +14,7 @@ import 'package:biblioteca/features/books/calendar_page.dart';
 import 'package:biblioteca/features/books/calendar_share_page.dart';
 import 'package:biblioteca/features/books/calendar_year_page.dart';
 import 'package:biblioteca/features/books/random_draw_page.dart';
-import 'package:biblioteca/features/books/rewind_page.dart';
+import 'package:biblioteca/features/rewind/rewind_page.dart';
 import 'package:biblioteca/features/goals/goal_ceremony_page.dart';
 import 'package:biblioteca/features/goals/goal_widgets.dart' show HoldToConfirm;
 import 'package:biblioteca/features/goals/goals_page.dart';
@@ -365,10 +365,25 @@ final tourScreens = <TourScreen>[
   TourScreen('calendario_ano', (_) => CalendarYearPage(year: DateTime.now().year), scroll: [500]),
   TourScreen('calendario_imagem', (_) => CalendarSharePage(month: DateTime(DateTime.now().year, DateTime.now().month))),
   TourScreen('metas', (_) => const GoalsPage(), scroll: [700]),
+  TourScreen('retrospectiva_folha', (_) => RewindPage(year: DateTime.now().year), then: (t, s) async {
+    await t.pump(const Duration(seconds: 3));
+    final g = await t.startGesture(const Offset(330, 420));
+    await g.moveBy(const Offset(-30, 0));
+    await g.moveBy(const Offset(-150, 0));
+    await t.pump();
+    await s.shot(t, 'retrospectiva_virando');
+    await g.up();
+    await t.pump(const Duration(seconds: 1));
+  }),
   TourScreen('retrospectiva', (_) => RewindPage(year: DateTime.now().year), then: (t, s) async {
-    for (var i = 2; i <= 9; i++) {
-      await t.tapAt(t.getCenter(find.byType(PageView)) + const Offset(100, 0));
-      await s.settle(t, 3);
+    await t.tap(find.byTooltip('Pausar'));
+    for (var i = 2; i <= 20; i++) {
+      final n = RegExp(r'de (\d+)').firstMatch(t.getSemantics(find.bySemanticsLabel(RegExp('^Quadro '))).label)!.group(1)!;
+      if (i > int.parse(n)) break;
+      await t.tapAt(const Offset(300, 420));
+      for (var k = 0; k < 24; k++) {
+        await t.pump(const Duration(milliseconds: 200));
+      }
       await s.shot(t, 'retrospectiva_$i');
     }
   }),
