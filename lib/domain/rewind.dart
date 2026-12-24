@@ -3,6 +3,7 @@ import 'favorites.dart';
 import 'insights.dart';
 import 'origins.dart';
 import 'snapshot.dart';
+import 'rewind_classes.dart';
 import 'vocabulary.dart';
 import 'reread.dart';
 import 'stats.dart';
@@ -28,6 +29,9 @@ class YearStory {
 
   /// Etiquetas com dois livros ou mais, da mais usada à menos.
   final List<({String name, List<BookRow> books})> tags;
+
+  /// O que as classificações contam do ano.
+  final YearClasses classes;
 
   /// Maior sequência de dias com leitura dentro do ano.
   final int longestStreak;
@@ -59,6 +63,7 @@ class YearStory {
     required this.rated,
     required this.before,
     required this.tags,
+    this.classes = const YearClasses(),
     required this.longestStreak,
     required this.totals,
     required this.heat,
@@ -157,6 +162,7 @@ YearStory yearStory(Snapshot s, int year, {DateTime? now}) {
     before: {for (final f in finishedIn(s, DateRange.year(year - 1))) f.book.id}.length,
     tags: [for (final e in byTag.entries) if (e.value.length > 1 && !isRereadName(e.key)) (name: e.key, books: e.value)]
       ..sort((a, b) => a.books.length != b.books.length ? b.books.length.compareTo(a.books.length) : a.name.compareTo(b.name)),
+    classes: yearClasses(s, year, books),
     longestStreak: streak,
     totals: totals(s, r),
     heat: heat,

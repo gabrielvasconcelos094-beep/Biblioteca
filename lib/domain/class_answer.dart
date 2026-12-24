@@ -144,9 +144,10 @@ String? classMismatch(Snapshot s, BookRow b, TagRow t) {
   if (seed.since case final y? when b.originalYear != null && b.originalYear! < y) {
     return 'a obra é de ${originalYearText(b.originalYear!)}, antes desse movimento';
   }
-  if (t.code!.startsWith('l_') && b.originCountry != null) {
+  if (t.code!.startsWith('l_') && !kPeoples.contains(t.code) && b.originCountry != null) {
+    // Vale a do país, uma mais ampla ou uma parte dela (Brasil e afro-brasileira).
     final fits = kTraditionOf[b.originCountry];
-    if (fits != null && !_upward(fits).contains(t.code)) return 'na ficha, a obra é de: ${countryName(b.originCountry!)}';
+    if (fits != null && !_upward(fits).contains(t.code) && !_upward([t.code!]).any(fits.contains)) return 'na ficha, a obra é de: ${countryName(b.originCountry!)}';
   }
   return null;
 }

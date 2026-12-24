@@ -21,6 +21,7 @@ import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
 import '../shelves/spines.dart';
 import '../stats/charts.dart' show decimal, kLanguageSlots, languageColor, number;
+import 'scenes_classes.dart';
 import 'stage.dart';
 
 /// Um quadro: as cores, quanto tempo fica e o que mostra.
@@ -50,24 +51,33 @@ List<Scene> scenesOf({
   required VoidCallback? onFavorites,
 }) {
   final running = y.year == now.year;
-  final o = y.origins;
+  final o = y.origins, c = y.classes;
   final span = o.dated.length < 3 ? 0 : o.dated.last.originalYear! - o.dated.first.originalYear!;
   return [
     if (y.books.length > 2) Scene('abertura', const Color(0xFFA8301B), _Opening(y), pop: const Color(0xFFFFD98A), seconds: 6),
     if (y.books.isNotEmpty) Scene('pilha', const Color(0xFF0D4A4A), _Pile(y, running: running)),
     if (y.totals.pages > 0) Scene('paginas', const Color(0xFFFBF3E1), _Pages(y, now: now), ink: night, pop: const Color(0xFFA8301B), seconds: 9),
     if (y.heat.activeDays > 2) Scene('dias', const Color(0xFF15204A), _Windows(y, s, today: dayOf(now), running: running), seconds: 8),
+    if (c.shelves.isNotEmpty) Scene('estante', const Color(0xFF7A3F22), ShelvesScene(y), pop: const Color(0xFFFFD27A), seconds: 8),
     if (y.languages.length > 1) Scene('idiomas', const Color(0xFF23201C), _Languages(y), seconds: 8),
     if (o.countries.length > 1) Scene('mundo', const Color(0xFF0A3B52), _World(o), pop: const Color(0xFFFFB454), seconds: 8),
     if (span >= 30) Scene('epocas', const Color(0xFFEBCB8B), _Ages(o), ink: const Color(0xFF33200D), pop: const Color(0xFF8E2A14)),
+    if (c.currents.isNotEmpty) Scene('correntes', const Color(0xFF0B3C49), CurrentsScene(y), pop: const Color(0xFFF6CE6B), seconds: 8),
     if (y.bestMonth != null && y.books.length > 2) Scene('mes', const Color(0xFF4C1A45), _Months(y), pop: const Color(0xFFFFB199)),
     if (y.books.isNotEmpty) Scene(y.favorites.isEmpty ? kAskFavorites : 'favoritos', const Color(0xFFF2B5AA), _Favorites(y, s, reader, onFavorites), ink: const Color(0xFF3A0F16), pop: const Color(0xFF9C1F31), seconds: 9),
     if (y.rated.length >= 5) Scene('notas', const Color(0xFFF4BE3A), _Ratings(y), ink: night, pop: const Color(0xFF9C1F31)),
     if (y.longest != null || y.fastest != null) Scene('folego', const Color(0xFF14532F), _Stamina(y)),
     if (y.author != null) Scene('autor', const Color(0xFF213C94), _Author(y), pop: const Color(0xFFFFC2D1)),
-    if (y.tags.length > 2) Scene('etiquetas', const Color(0xFF6B3410), _Tags(y), pop: const Color(0xFFFFD27A)),
+    if (c.thread != null)
+      Scene('fio', const Color(0xFFEADFCB), ThreadScene(y), ink: const Color(0xFF2B211A), pop: const Color(0xFFB2202F), seconds: 9)
+    else if (y.tags.length > 2)
+      Scene('etiquetas', const Color(0xFF6B3410), _Tags(y), pop: const Color(0xFFFFD27A)),
+    if (c.encounter != null) Scene('conversa', const Color(0xFFCDBBEA), EncounterScene(y), ink: const Color(0xFF261540), pop: const Color(0xFF6A1B7A), seconds: 9),
+    if (c.voices.isNotEmpty) Scene('vozes', const Color(0xFFD5DE6B), VoicesScene(y), ink: night, pop: const Color(0xFF9A2A12), seconds: 9),
+    if (c.doors.isNotEmpty) Scene('portas', const Color(0xFF1C1636), DoorsScene(y), pop: const Color(0xFFFFCB62), seconds: 8),
     if (y.quote != null) Scene('trecho', kMarbles[5].ground, _Quote(y.quote!, s.book(y.quote!.bookId)!, s), marble: kMarbles[5], seconds: 10),
     if (goal != null) Scene('meta', const Color(0xFF6E1A2B), _Goal(y, goal, running: running), seconds: 8),
+    if (c.card != null) Scene('ficha', const Color(0xFF55552F), CardScene(y, s, reader: reader), pop: const Color(0xFFE9D8A0), seconds: 11),
     if (y.style case final x?) Scene('jeito', marble.ground, _Style(x, y.year), marble: marble),
     Scene('resumo', marble.ground, _Summary(y, goal: goal, reader: reader, marble: marble, onMarble: onMarble, now: now), marble: marble, seconds: 12),
   ];
@@ -1034,7 +1044,7 @@ class _Tags extends StatelessWidget {
                   child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                     Expanded(
                       child: Fit(
-                        child: Text(t.name, maxLines: 1, style: context.display(TextStyle(fontSize: 30 + 28 * t.books.length / top, height: 1.12, letterSpacing: -1, fontWeight: FontWeight.w700, color: i == 0 ? st.pop : st.ink))),
+                        child: Text(t.name.length > 12 ? t.name.replaceFirst(' ', '\n') : t.name, maxLines: 2, style: context.display(TextStyle(fontSize: 30 + 28 * t.books.length / top, height: 1.12, letterSpacing: -1, fontWeight: FontWeight.w700, color: i == 0 ? st.pop : st.ink))),
                       ),
                     ),
                     const SizedBox(width: 14),

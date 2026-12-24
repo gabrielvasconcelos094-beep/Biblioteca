@@ -157,6 +157,21 @@ class LibraryStore extends ChangeNotifier {
 
   Future<void> setRating(int id, double? rating) => updateBook(id, BooksCompanion(rating: Value(rating)));
 
+  /// Diz de vários livros se são da pessoa: 'owned', 'none'… O resto da ficha não muda.
+  Future<Undo> setAcquisition(Iterable<int> ids, String value) async {
+    final was = <String, List<int>>{};
+    for (final id in ids) {
+      if (snap.book(id) case final b?) (was[b.acquisition] ??= []).add(id);
+    }
+    Future<void> put(Iterable<int> l, String v) => (db.update(db.books)..where((b) => b.id.isIn(l))).write(BooksCompanion(acquisition: Value(v)));
+    await put(ids, value);
+    return () => db.transaction(() async {
+          for (final e in was.entries) {
+            await put(e.value, e.key);
+          }
+        });
+  }
+
   /// Cor dominante da capa, calculada em segundo plano (não é edição do usuário).
   Future<void> setCoverColors(Map<int, int> argbByBook) => db.batch((b) {
         for (final e in argbByBook.entries) {

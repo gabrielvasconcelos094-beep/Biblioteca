@@ -75,7 +75,7 @@ class BookFilter {
     if (country != null) l = l.where((b) => b.originCountry == country);
     if (only case final ids?) l = l.where((b) => ids.contains(b.id));
     if (lent) l = l.where((b) => s.openLoan(b.id) != null);
-    if (unplaced) l = l.where((b) => s.statusOf(b) != BookStatus.wishlist && s.locationOf(b.id) == null);
+    if (unplaced) l = l.where((b) => s.statusOf(b) != BookStatus.wishlist && b.acquisition != 'none' && s.locationOf(b.id) == null);
     if (pending) l = l.where((b) => b.metadataStatus == 'pending');
     return l.toList();
   }
@@ -160,6 +160,7 @@ Iterable<(String, String)> facetValues(Facet f, Snapshot s, BookRow b) sync* {
       yield switch (b.acquisition) {
         'purchased' => ('purchased', 'Comprado'),
         'rented' || 'borrowed' => ('borrowed', 'Emprestado ou alugado'),
+        'none' => ('none', 'Não tenho'),
         _ => ('owned', 'Tenho'),
       };
     case Facet.missing:

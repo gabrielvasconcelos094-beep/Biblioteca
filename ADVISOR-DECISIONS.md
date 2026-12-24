@@ -463,3 +463,33 @@ Cada defeito virou um caso em `test/logic_review_test.dart` ou no teste da tela,
 | Nome fora do vocabulário vira sugestão, que só existe se a pessoa criar | O vocabulário é dela |
 | Ao reavaliar, a IA pode propor tirar, desmarcado; o que já estava não sai sozinho | O que a pessoa marcou vale mais |
 | Movimento anterior ao seu tempo e tradição diferente do país vão para "Talvez", com o motivo | São os erros mais comuns de uma classificação apressada |
+
+## v1.14.0 — Vocabulário maior, retrospectiva temática e Acervo (sem Advisor)
+
+### Vocabulário
+| Decisão | Por quê |
+|---|---|
+| De 166 para 363 classificações, no mesmo mecanismo e nas mesmas seis dimensões, agora repartidas em grupos | O mecanismo funciona; com mais nomes, o que faltava era achá-los |
+| Quem já usa o app recebe só as novas; as excluídas não voltam, e as criadas à mão ficam | O vocabulário é da pessoa |
+| Cópia da 1.13 restaurada na 1.14 também recebe as novas | Trocar de celular não pode deixar o vocabulário para trás |
+| O país sugere a tradição mais específica (França: Literatura francesa) | "Europeia" diz pouco, e continua valendo nas contas |
+| Literatura indígena, judaica e da diáspora africana não são comparadas com o país da ficha | São de povos, não de um país |
+
+### Retrospectiva
+| Decisão | Por quê |
+|---|---|
+| Sete quadros novos entre os antigos, que continuam; só o de temas dá lugar ao fio quando um tema se destaca | O que já agradava não se mexe, e dois quadros sobre temas seriam repetição |
+| Cada quadro tem um mínimo de livros classificados, e some sem ele | Um ano com dois livros classificados não tem correntes nem perfil |
+| Uma conversa: dois livros de autores diferentes, distantes no tempo e no espaço, com temas em comum | É o que só a biblioteca da pessoa pode dizer |
+| Portas novas só com cinco leituras classificadas em anos anteriores | Sem um antes, tudo seria novidade |
+| O perfil do ano é uma ficha de biblioteca, sem adjetivos | Descreve o que se leu; não julga quem leu |
+| As tradições aparecem nas portas e na ficha, sem quadro próprio | O mapa dos países já conta essa parte |
+
+### Acervo
+| Decisão | Por quê |
+|---|---|
+| Acervo é o que se tem: "Já tenho" e "Comprei". Emprestados, alugados e desejados ficam fora, com a contagem à vista | Antes todo livro que não fosse desejado contava como da pessoa |
+| Novo "Não tenho" em "Como chegou", e uma lista para marcar vários de uma vez, com desfazer | Livro de biblioteca, vendido ou dado foi lido, mas não está na estante |
+| Um cartão só, com a escolha do lado por onde olhar; cada barra tem o total e a parte lida | Oito gráficos em sequência seriam uma parede |
+| "Lidos em cada idioma" entrou nesse cartão | Era a mesma conta |
+| Esperando por você: até três livros por ler, com duas coisas em comum com um de que a pessoa gostou, e o motivo escrito | Sugestão sem motivo é sorteio, e uma coisa só em comum é coincidência |

@@ -1,4 +1,4 @@
-# Estado do projeto (v1.13.0)
+# Estado do projeto (v1.14.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -48,7 +48,8 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Lista da meta sem ordem: os livros do ano, na ordem que der | T |
 | Meta em PDF: livros com a bandeira do país, andamento e resumo por país, continente, idioma, autor e época | T, E |
 | Calendário, 43 medalhas | T, E |
-| Retrospectiva: até 17 quadros que passam sozinhos, em imagens de 1080 por 1920 para enviar ou guardar; a palavra "livro" em cerca de 100 idiomas | T |
+| Retrospectiva: até 23 quadros que passam sozinhos, em imagens de 1080 por 1920 para enviar ou guardar; a palavra "livro" em cerca de 100 idiomas | T |
+| Quadros da retrospectiva feitos com as classificações: a estante do ano, as correntes literárias, o fio de um tema, a conversa entre dois livros distantes, os jeitos de narrar, as portas novas e a ficha do ano. Cada um só aparece quando há livros classificados que o sustentem | T |
 | A retrospectiva de cada ano abre em 1º de dezembro dele e fica aberta; as estatísticas nunca fecham | T |
 | Jeito do ano: 21 emblemas possíveis, um só por ano, o da façanha mais difícil | T |
 | Cinco favoritos do ano, escolhidos e ordenados à mão; valem na retrospectiva, na ficha do ano e na cerimônia da meta (sem escolha, valem as notas) | T, E |
@@ -66,13 +67,14 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
 | Recurso | Conferência |
 |---|---|
-| Vocabulário em seis dimensões (área, gênero, movimento, tradição, tema e estilo), com relações entre classificações: quem tem Soneto tem Poesia | T, E |
+| Vocabulário de 363 classificações em seis dimensões (área, gênero, movimento, tradição, tema e estilo), com relações entre classificações: quem tem Soneto tem Poesia | T, E |
 | Classificar um livro, vários de uma vez, ou a partir do país da ficha e dos outros livros de quem escreveu | T, E |
 | Criar, mudar, juntar, desativar, excluir e repor classificações, grupos e dimensões | T, E |
 | Explorar combinando classificações, com as contagens que restam; página de cada classificação ou combinação | T, E |
 | Filtro por classificação na Biblioteca; ao digitar o nome de uma, a busca oferece os livros dela | T, E |
 | Classificar com a ajuda de uma IA à escolha: o app faz o pedido com o vocabulário e lê a resposta, conferida livro por livro | T, E (o envio a uma IA de verdade, não) |
 | Números, Temas: o que mais aparece, cruzamentos com país, século, idioma, autor e ano, pares, notas e vontade de reler | T, E |
+| Números, Acervo: só os livros que a pessoa tem; por tema, gênero, movimento, tradição, estilo, país, idioma ou autor, quantos há e quantos já foram lidos; o que já foi lido por inteiro e o que nem foi aberto; sugestões do que ler, com o motivo | T |
 | O retrato da meta do ano e o resumo dela em PDF, com as mesmas classificações | T |
 
 ### Notas
@@ -99,7 +101,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | 21 temas, claros e escuros, cada um com o desenho do seu tecido, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |
 | Leitor de tela: tudo o que se toca tem nome e pode ser acionado por ele, e as estrelas se ajustam sem arrastar | T |
 | Nada que se toca fica embaixo dos botões de navegação do celular, conferido em todas as telas | T |
-| Banco v7, com migração a partir das versões 1 a 6 | T |
+| Banco v8, com migração a partir das versões 1 a 7; a passagem para a 8 traz as classificações novas sem mexer nas da pessoa | T |
 
 ## Fontes de dados, vistas ao vivo
 

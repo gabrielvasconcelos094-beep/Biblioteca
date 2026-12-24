@@ -432,6 +432,7 @@ class _AboutSectionState extends State<AboutSection> {
       'purchased' => 'Comprado',
       'rented' => 'Alugado',
       'borrowed' => 'Emprestado de alguém',
+      'none' => 'Não tenho',
       _ => 'Tenho',
     };
     return [

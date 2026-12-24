@@ -68,6 +68,71 @@ void main() {
       }
     });
 
+    test('a primeira versão do vocabulário está inteira na de hoje', () {
+      expect(kFirstVocabulary.length, 166);
+      expect(kFirstVocabulary.where((c) => !kSeedTags.containsKey(c)), isEmpty);
+      expect(kSeedTags.keys, containsAll(['pos_colonial', 'decolonial', 'quadrinhos', 'romance_grafico', 'manga', 'l_indigena', 'autoficcao', 'afrofuturismo', 'solarpunk', 'negritude', 'harlem']));
+    });
+
+    test('ao crescer, chega o que é novo e o que a pessoa excluiu ou mudou continua como está', () async {
+      // Um banco da 1.13: só as primeiras, com movimento, tradição e estilo sem grupos.
+      final s0 = store.snap;
+      int root(String d) => s0.dimensions.singleWhere((x) => x.code == d).id;
+      await (db.delete(db.tags)..where((t) => t.code.isNotIn(kFirstVocabulary))).go();
+      final mine = await store.saveTag(name: 'Literatura pós-colonial', categoryId: root(kDimMovement));
+      for (final d in [kDimMovement, kDimTradition, kDimStyle]) {
+        final groups = [for (final g in s0.groupsOf(root(d))) g.id];
+        await (db.update(db.tags)..where((t) => t.categoryId.isIn(groups))).write(TagsCompanion(categoryId: Value(root(d))));
+        await (db.delete(db.tagCategories)..where((c) => c.id.isIn(groups))).go();
+      }
+      await store.deleteTag(id('memoria'));
+      await store.addTags([await add('Um', classes: 'modernismo')], ['Manga', 'clube']);
+      await store.reload();
+      final moved = store.snap.tag(id('barroco'))!;
+      await store.saveTag(id: moved.id, name: 'Barrocos', categoryId: root(kDimTheme));
+
+      await seedVocabulary(db, growing: true);
+      await store.reload();
+      final s = store.snap;
+      expect(s.allTags.where((t) => t.code == 'memoria'), isEmpty);
+      expect(kSeedTags.keys.toSet().difference({for (final t in s.allTags) t.code}), {'memoria'});
+      expect((s.tag(moved.id)!.name, s.tag(moved.id)!.categoryId), ('Barrocos', root(kDimTheme)));
+      expect(s.tag(mine)!.code, 'pos_colonial', reason: 'a que a pessoa criou é a mesma');
+      final book = s.books.single.id;
+      expect(has(book), {'Modernismo', 'Mangá'}, reason: 'a tag livre de mesmo nome vira a classificação');
+      expect(s.freeTagsOf(book).map((t) => t.name), ['clube']);
+      expect(s.groupsOf(root(kDimMovement)).map((g) => g.name), ['Da Antiguidade ao século XVIII', 'Século XIX', 'Do século XX em diante']);
+      expect(s.allCategories.singleWhere((c) => c.id == s.tag(id('realismo'))!.categoryId).name, 'Século XIX');
+      expect(s.tag(id('manga'))!.broaderId, id('quadrinhos'));
+      // Duas vezes dá no mesmo.
+      final n = s.allTags.length;
+      await seedVocabulary(db, growing: true);
+      await store.reload();
+      expect(store.snap.allTags.length, n);
+    });
+
+    test('dimensão excluída não volta com a ampliação', () async {
+      final style = store.snap.dimensions.singleWhere((d) => d.code == kDimStyle).id;
+      final cats = [style, for (final g in store.snap.groupsOf(style)) g.id];
+      await (db.delete(db.tags)..where((t) => t.categoryId.isIn(cats))).go();
+      await (db.delete(db.tagCategories)..where((c) => c.id.isIn(cats))).go();
+      await seedVocabulary(db, growing: true);
+      await store.reload();
+      expect(store.snap.dimensions.map((d) => d.code), isNot(contains(kDimStyle)));
+    });
+
+    test('a tradição combina com o país quando é a dele, uma mais ampla ou uma parte dela', () async {
+      final a = await add('Um', country: 'BR'), b = await add('Dois', country: 'FR');
+      final br = store.snap.book(a)!, fr = store.snap.book(b)!;
+      String? odd(BookRow b, String c) => classMismatch(store.snap, b, store.snap.tag(id(c))!);
+      for (final c in ['l_brasileira', 'l_latino_americana', 'l_afro_brasileira', 'l_indigena']) {
+        expect(odd(br, c), isNull, reason: c);
+      }
+      expect(odd(br, 'l_europeia'), isNotNull);
+      expect((odd(fr, 'l_europeia'), odd(fr, 'l_francesa')), (null, null));
+      expect(odd(fr, 'l_alema'), isNotNull);
+    });
+
     test('entra uma vez só, nas seis dimensões; o que a pessoa mudou não volta atrás', () async {
       final n = store.snap.allTags.length;
       expect(store.snap.dimensions.map((d) => d.name), [for (final d in kVocabulary) d.name]);
@@ -310,12 +375,12 @@ void main() {
 
     test('só entra o que existe; nome novo vira sugestão, e dúvida fica desmarcada', () async {
       final a = await add('Úrsula', author: 'Maria Firmina dos Reis');
-      final r = read('Claro! Aqui está:\n```json\n{"livros": [{"id": $a, "título": "Úrsula", "classificações": ["ficcao", "ROMANCE", "Escravidão",], "dúvidas": ["Romantismo"]}],\n'
-          '"sugestoes": [{"nome": "Escravidão", "dimensao": "Temas e assuntos", "motivo": "central", "livros": [$a]}]}\n```');
+      final r = read('Claro! Aqui está:\n```json\n{"livros": [{"id": $a, "título": "Úrsula", "classificações": ["ficcao", "ROMANCE", "Cartografia",], "dúvidas": ["Romantismo"]}],\n'
+          '"sugestoes": [{"nome": "Cartografia", "dimensao": "Temas e assuntos", "motivo": "central", "livros": [$a]}]}\n```');
       expect(names(r.found.single.add), ['Ficção', 'Romance']);
       expect(names(r.found.single.maybe), ['Romantismo']);
-      expect(r.ideas.map((x) => (x.name, x.dimension, x.books)).toList().toString(), [('Escravidão', 'Temas e assuntos', {a})].toString());
-      expect(store.snap.allTags.any((t) => t.name == 'Escravidão'), isFalse);
+      expect(r.ideas.map((x) => (x.name, x.dimension, x.books)).toList().toString(), [('Cartografia', 'Temas e assuntos', {a})].toString());
+      expect(store.snap.allTags.any((t) => t.name == 'Cartografia'), isFalse);
       expect(has(a), isEmpty);
     });
 
@@ -354,7 +419,7 @@ void main() {
     final b = s.ids['Siddhartha']!;
     final answer = jsonEncode({
       'livros': [{'id': b, 'titulo': 'Siddhartha', 'classificacoes': ['Romance', 'Espiritualidade'], 'duvidas': ['Existência']}],
-      'sugestoes': [{'nome': 'Budismo', 'dimensao': 'Temas e assuntos', 'motivo': 'o caminho', 'livros': [b]}],
+      'sugestoes': [{'nome': 'Iluminação', 'dimensao': 'Temas e assuntos', 'motivo': 'o caminho', 'livros': [b]}],
     });
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async => c.method == 'Clipboard.getData' ? {'text': answer} : null);
     await s.show(t, const AiClassesPage());
@@ -374,7 +439,7 @@ void main() {
     await tap(find.text('Classificar 1 livro'));
     Set<String> now() => {for (final x in s.store.snap.classesOf(b)) x.name};
     await t.runAsync(s.store.reload);
-    expect(now(), {'Espiritualidade', 'Existência', 'Budismo'});
+    expect(now(), {'Espiritualidade', 'Existência', 'Iluminação'});
     await s.settle(t, 4);
     await t.tap(find.text('Desfazer'));
     await s.settle(t, 4);

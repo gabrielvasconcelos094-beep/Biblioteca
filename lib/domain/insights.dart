@@ -180,11 +180,12 @@ class UnreadPile {
   final Map<String?, int> byLanguage = {};
 }
 
-UnreadPile unreadPile(Snapshot s, {required int fallback}) {
+/// Só os de [books], quando vem; se não, a biblioteca inteira.
+UnreadPile unreadPile(Snapshot s, {required int fallback, Iterable<BookRow>? books}) {
   final out = UnreadPile();
   // a velocidade só depende do idioma para um livro ainda sem sessões
   final speeds = <String?, ReadingSpeed>{};
-  for (final b in s.books) {
+  for (final b in books ?? s.books) {
     if (s.statusOf(b) != BookStatus.notStarted) continue;
     out.books++;
     out.byLanguage[b.languageCode] = (out.byLanguage[b.languageCode] ?? 0) + 1;

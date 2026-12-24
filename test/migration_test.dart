@@ -100,6 +100,25 @@ PRAGMA user_version = 6;''')
     await expectCurrentSchema(db);
   });
 
+  test('migração v7→v8: o vocabulário cresce, e o que foi excluído não volta', () async {
+    final dir = Directory.systemTemp.createTempSync('bib_mig8');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = v3File(dir);
+    final up = AppDatabase(NativeDatabase(file));
+    final all = (await up.select(up.tags).get()).length;
+    await up.close();
+    raw.sqlite3.open(file.path)
+      ..execute("DELETE FROM tags WHERE code IN ('solarpunk','negritude','soneto'); PRAGMA user_version = 7;")
+      ..dispose();
+    final db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    final codes = {for (final t in await db.select(db.tags).get()) t.code};
+    expect(codes, containsAll(['solarpunk', 'negritude']));
+    expect(codes, isNot(contains('soneto')));
+    expect(codes.length, all - 1);
+    await expectCurrentSchema(db);
+  });
+
   test('migração v5→v6: marcas e sessões da 1.11 viram o diário, sem perder nada', () async {
     final dir = Directory.systemTemp.createTempSync('bib_mig6');
     addTearDown(() => dir.deleteSync(recursive: true));

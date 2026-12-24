@@ -169,10 +169,13 @@ class BarRow extends StatelessWidget {
 
   /// 0 a 1.
   final double fraction;
+
+  /// Até onde vai a barra clara, atrás da cheia: 12 livros, 7 lidos.
+  final double? whole;
   final Color? color;
   final Widget? leading;
   final VoidCallback? onTap;
-  const BarRow({super.key, required this.label, required this.value, required this.fraction, this.detail, this.color, this.leading, this.onTap});
+  const BarRow({super.key, required this.label, required this.value, required this.fraction, this.whole, this.detail, this.color, this.leading, this.onTap});
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
@@ -195,12 +198,25 @@ class BarRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
                 // O valor já está escrito em cima: o leitor de tela não precisa da porcentagem da barra.
                 child: ExcludeSemantics(
-                  child: LinearProgressIndicator(
-                    value: fraction.clamp(0.0, 1.0),
-                    minHeight: 7,
-                    backgroundColor: p.muted.withValues(alpha: .16),
-                    color: color ?? dataColor(p),
-                  ),
+                  child: whole == null
+                      ? LinearProgressIndicator(
+                          value: fraction.clamp(0.0, 1.0),
+                          minHeight: 7,
+                          backgroundColor: p.muted.withValues(alpha: .16),
+                          color: color ?? dataColor(p),
+                        )
+                      : FractionallySizedBox(
+                          widthFactor: whole!.clamp(.02, 1.0),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: (fraction / whole!).clamp(0.0, 1.0),
+                              minHeight: 7,
+                              backgroundColor: (color ?? dataColor(p)).withValues(alpha: .26),
+                              color: color ?? dataColor(p),
+                            ),
+                          ),
+                        ),
                 ),
               ),
               if (detail != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(detail!, style: TextStyle(color: p.muted, fontSize: 12.5))),

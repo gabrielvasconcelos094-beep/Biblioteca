@@ -406,6 +406,7 @@ class _BookEditPageState extends State<BookEditPage> {
             ('purchased', 'Comprei'),
             ('borrowed', 'Peguei emprestado'),
             ('rented', 'Aluguei'),
+            ('none', 'Não tenho'),
           ])
             ChoiceChip(label: Text(label), selected: _acq == v, onSelected: (_) => _set(() => _acq = v)),
         ]),

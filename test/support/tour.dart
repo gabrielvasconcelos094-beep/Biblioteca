@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/domain/origin_answer.dart';
 import 'package:biblioteca/features/profile/about_page.dart';
 import 'package:biblioteca/features/stats/ai_origins_page.dart';
@@ -315,6 +316,16 @@ Future<void> _pickFive(Screens s) async {
   await s.store.reload();
 }
 
+/// Leituras de anos atrás: só com um antes há o que ler pela primeira vez.
+Future<void> _readBefore(Screens s) async {
+  final y = DateTime.now().year;
+  await s.store.setReaderName('Ana Clara');
+  for (final (i, t) in ['Memórias Póstumas de Brás Cubas', 'Grande Sertão: Veredas', 'Ensaio sobre a Cegueira', 'Pride and Prejudice', 'Der Prozess'].indexed) {
+    await s.store.setStatus(s.ids[t]!, BookStatus.done, now: DateTime(y - 1, 3 + i, 10));
+  }
+  await s.store.reload();
+}
+
 final tourScreens = <TourScreen>[
   TourScreen('leitura_em_serie', (s) => ShelfScanPage(shelfId: s.store.snap.shelves.first.id), before: _scanDraft, then: (t, s) async {
     await t.tap(find.text('Conferir'));
@@ -541,9 +552,21 @@ final tourScreens = <TourScreen>[
     await t.tap(find.text('Acervo'));
     await s.settle(t);
     await s.shot(t, 'acervo');
-    await t.drag(find.byType(Scrollable).first, const Offset(0, -800));
-    await s.settle(t, 3);
-    await s.shot(t, 'acervo_2');
+    for (final i in [2, 3, 4]) {
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -620));
+      await s.settle(t, 3);
+      await s.shot(t, 'acervo_$i');
+    }
+  }),
+  TourScreen('acervo_paises', (_) => const StatsPage(), before: (s) async {
+    await s.store.setAcquisition([s.ids['Vidas Secas']!, s.ids['Dubliners']!], 'none');
+    await s.store.reload();
+  }, then: (t, s) async {
+    await t.tap(find.text('Acervo'));
+    await s.settle(t);
+    await t.tap(find.widgetWithText(ChoiceChip, 'País'));
+    await s.settle(t, 4);
+    await s.shot(t, 'acervo_paises_2');
   }),
   TourScreen('calendario', (_) => const CalendarPage(), then: (t, s) async {
     await t.drag(find.byType(ListView).first, const Offset(0, -500));
@@ -570,7 +593,7 @@ final tourScreens = <TourScreen>[
   }),
   TourScreen('retrospectiva', (_) => RewindPage(year: DateTime.now().year, now: DateTime(DateTime.now().year, 12, 20)), then: (t, s) async {
     await t.tap(find.byTooltip('Pausar'));
-    for (var i = 2; i <= 20; i++) {
+    for (var i = 2; i <= 30; i++) {
       final n = RegExp(r'de (\d+)').firstMatch(t.getSemantics(find.bySemanticsLabel(RegExp('^Quadro '))).label)!.group(1)!;
       if (i > int.parse(n)) break;
       await t.tapAt(const Offset(300, 420));
@@ -601,7 +624,7 @@ final tourScreens = <TourScreen>[
   }),
   TourScreen('retro_escolhida', (_) => RewindPage(year: DateTime.now().year, now: DateTime(DateTime.now().year, 12, 20)), before: _pickFive, then: (t, s) async {
     await t.tap(find.byTooltip('Pausar'));
-    for (var i = 0; i < 20 && find.text('Trocar os favoritos').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 30 && find.text('Trocar os favoritos').evaluate().isEmpty; i++) {
       await t.tapAt(const Offset(300, 420));
       await t.pump();
       await t.pump(const Duration(milliseconds: 900));
@@ -609,6 +632,19 @@ final tourScreens = <TourScreen>[
     }
     await t.pump(const Duration(seconds: 4));
     await s.shot(t, 'retro_escolhida_quadro');
+  }),
+  TourScreen('retro_portas', (_) => RewindPage(year: DateTime.now().year, now: DateTime(DateTime.now().year, 12, 20)), before: _readBefore, then: (t, s) async {
+    await t.tap(find.byTooltip('Pausar'));
+    for (var i = 0; i < 30 && find.textContaining('portas novas').evaluate().isEmpty; i++) {
+      await t.tapAt(const Offset(300, 420));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 900));
+      await t.pump();
+    }
+    await t.pump(const Duration(seconds: 1));
+    await s.shot(t, 'retro_portas_abrindo');
+    await t.pump(const Duration(seconds: 4));
+    await s.shot(t, 'retro_portas_quadro');
   }),
   TourScreen('medalhas', (_) => const MedalsPage(), scroll: [620], then: (t, s) async {
     await t.drag(find.byType(Scrollable).first, const Offset(0, 900));

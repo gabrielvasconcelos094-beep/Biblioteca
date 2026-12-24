@@ -8,8 +8,10 @@ import 'package:biblioteca/domain/goals.dart';
 import 'package:biblioteca/domain/rewind.dart';
 import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/features/rewind/rewind_page.dart';
-import 'package:biblioteca/features/stats/stats_page.dart';
+import 'package:biblioteca/features/rewind/scenes_classes.dart';
 import 'package:biblioteca/features/rewind/stage.dart';
+import 'package:biblioteca/features/stats/stats_page.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -138,6 +140,20 @@ void main() {
       final s = await Screens.open(t, sample: false);
       await t.runAsync(() async {
         final repo = BookRepository(s.db);
+        await s.store.reload();
+        // As classificações de nome mais comprido, de todo tipo.
+        final long = [
+          for (final d in s.store.snap.dimensions)
+            ([for (final x in s.store.snap.allTags) if (s.store.snap.rootOf(x)?.id == d.id) x]..sort((a, b) => b.name.length.compareTo(a.name.length))).take(12).toList(),
+        ];
+        Future<void> classify(int id, int i) => s.store.changeTags({
+              id: (add: {for (final l in long) if (l.isNotEmpty) ...{l[i % l.length].id, l[i ~/ 3 % l.length].id}}, remove: const <int>{}),
+            });
+        for (var i = 0; many && i < 6; i++) {
+          final id = await repo.insert(BookDraft(isbn13: null, title: 'Antes $i', authors: ['A'], status: MetadataStatus.manual));
+          await s.store.setStatus(id, BookStatus.done, now: DateTime(_year - 2, 3, 1 + i));
+          await classify(id, 0);
+        }
         for (var i = 0; i < (many ? 80 : 1); i++) {
           final id = await repo.insert(BookDraft(
             isbn13: null,
@@ -148,7 +164,10 @@ void main() {
             status: MetadataStatus.manual,
           ));
           await s.store.setStatus(id, BookStatus.done, now: DateTime(_year - 1, i % 12 + 1, i % 28 + 1));
-          if (many) await s.store.setRating(id, (i % 10 + 1) / 2);
+          if (!many) continue;
+          await classify(id, i);
+          await s.store.updateBook(id, BooksCompanion(originCountry: Value(['GB', 'BR', 'CD', 'BA'][i % 4]), originalYear: Value(1500 + i * 6)));
+          await s.store.setRating(id, (i % 10 + 1) / 2);
         }
         if (many) await s.store.saveYearGoal(YearGoal(year: _year - 1, books: 100));
         await s.store.reload();
@@ -156,12 +175,17 @@ void main() {
       final spoken = t.ensureSemantics();
       await s.show(t, RewindPage(year: _year - 1));
       final n = _where(t).$2;
+      final seen = <Type>{};
       for (var i = 1; i <= n; i++) {
+        for (final x in [ShelvesScene, CurrentsScene, ThreadScene, EncounterScene, VoicesScene, DoorsScene, CardScene]) {
+          if (find.byType(x).evaluate().isNotEmpty) seen.add(x);
+        }
         await s.shot(t, 'retro_${many ? 'muitos' : 'um'}_$i');
         expect(t.takeException(), isNull, reason: 'quadro $i');
         await t.tapAt(const Offset(300, 300));
         await t.pump();
       }
+      expect(seen, hasLength(many ? 7 : 0), reason: '$seen');
       spoken.dispose();
       await s.close(t);
     }

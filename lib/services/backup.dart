@@ -61,6 +61,8 @@ class BackupService {
         'loans': [for (final r in await db.select(db.loans).get()) r.toJson()],
         'notes': [for (final r in await db.select(db.notes).get()) r.toJson()],
         'tags': [for (final r in await db.select(db.tags).get()) r.toJson()],
+        // Até onde o vocabulário tinha crescido quando a cópia foi feita.
+        'vocabulary': 2,
         'tagCategories': [for (final r in await db.select(db.tagCategories).get()) r.toJson()],
         'bookTags': [for (final r in await db.select(db.bookTags).get()) r.toJson()],
         'collections': [for (final r in await db.select(db.collections).get()) r.toJson()],
@@ -211,7 +213,11 @@ class BackupService {
           batch.insertAll(db.appSettings, settings, mode: InsertMode.insertOrReplace);
         });
         // Cópia de antes das classificações: o vocabulário entra agora.
-        if (m['tagCategories'] == null) await seedVocabulary(db);
+        if (m['tagCategories'] == null) {
+          await seedVocabulary(db);
+        } else if ((m['vocabulary'] as int? ?? 1) < 2) {
+          await seedVocabulary(db, growing: true);
+        }
       });
       await for (final f in staging.list()) {
         final to = covers.resolve(p.basename(f.path));

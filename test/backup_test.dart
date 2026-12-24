@@ -117,6 +117,18 @@ void main() {
     expect(covers.resolve(store.snap.books.single.coverFile!).existsSync(), isTrue);
   });
 
+  test('a cópia da 1.13 recebe as classificações novas, sem as que a pessoa tinha excluído', () async {
+    Future<Set<String?>> codes() async => {for (final t in await db.select(db.tags).get()) t.code};
+    await (db.delete(db.tags)..where((t) => t.code.isIn(['solarpunk', 'soneto']))).go();
+    final now = await BackupService.open((await svc.exportToFile(dir)).readAsBytesSync());
+    await svc.restore(BackupContent({...now.data}..remove('vocabulary'), const {}));
+    expect(await codes(), contains('solarpunk'));
+    expect(await codes(), isNot(contains('soneto')));
+    // A de hoje já diz tudo: o que falta nela foi escolha.
+    await svc.restore(now);
+    expect(await codes(), isNot(contains('solarpunk')));
+  });
+
   test('arquivo adulterado não escreve fora da pasta de capas', () {
     final z = Archive()
       ..addFile(ArchiveFile.string('biblioteca.json', '{"format":"biblioteca-backup","version":3,"books":[]}'))

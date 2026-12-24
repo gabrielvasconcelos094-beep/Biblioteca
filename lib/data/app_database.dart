@@ -53,7 +53,7 @@ class Books extends Table {
   /// Lista de desejos (ainda não possuo).
   BoolColumn get wishlist => boolean().withDefault(const Constant(false))();
 
-  /// owned | purchased | rented | borrowed
+  /// owned | purchased | rented | borrowed | none (lido, mas não está com a pessoa)
   TextColumn get acquisition => text().withDefault(const Constant('owned'))();
   RealColumn get price => real().nullable()();
   DateTimeColumn get acquiredAt => dateTime().nullable()();
@@ -329,7 +329,7 @@ class AppDatabase extends _$AppDatabase {
       });
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -408,6 +408,9 @@ class AppDatabase extends _$AppDatabase {
               }
             }
             await seedVocabulary(this);
+          } else if (from < 8) {
+            // Nada muda nas tabelas: o vocabulário cresceu.
+            await seedVocabulary(this, growing: true);
           }
         },
       );
