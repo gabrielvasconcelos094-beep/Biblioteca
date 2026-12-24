@@ -28,6 +28,7 @@ Funciona sem conta, sem anúncio e sem servidor próprio. A internet só é usad
 - **Trata a meta do ano como um projeto**: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, sugestões e recuperação.
 - **Mostra a leitura por idioma, país e época**: ritmo em cada língua, mapa-múndi de toque, linha do tempo das obras e, na mesma guia, a relação dos livros sem país ou ano para completar em sequência.
 - **Olha as notas de perto**: o melhor e o pior do ano, médias por país, continente, época, idioma e autor, e o que dá vontade de reler.
+- **Classifica por gênero, movimento, tradição, tema e estilo**, com um vocabulário que é seu: combina classificações para explorar a biblioteca e mostra o que anda junto, de onde vem e o que você avalia melhor.
 - **Conta o ano numa retrospectiva** de até 17 quadros, que abre em 1º de dezembro, com um emblema para o jeito do ano.
 - **Imprime**: cada meta, o catálogo e as leituras do ano em PDF, com a bandeira de cada livro.
 - **Muda de encadernação**: 21 temas claros e escuros, cada um com o seu tecido.

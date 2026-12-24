@@ -11,10 +11,13 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
+import '../../domain/classes.dart' show shortName;
 import '../../domain/days.dart';
 import '../../domain/found_data.dart';
 import '../../domain/origins.dart' show originalYearText;
 import '../../domain/snapshot.dart';
+import '../classes/class_page.dart';
+import '../classes/class_picker.dart';
 import '../notes/note_edit_page.dart';
 import '../notes/note_page.dart';
 import '../notes/note_tile.dart';
@@ -267,6 +270,50 @@ class _DatesSheetState extends State<_DatesSheet> {
 
 // ── sobre o livro ─────────────────────────────────────────────────────────
 
+/// As classificações do livro, uma linha por dimensão. Sem nenhuma, não ocupa
+/// lugar: o convite fica entre as tags, em "Sobre o livro".
+class ClassesSection extends StatelessWidget {
+  final BookRow book;
+  const ClassesSection({super.key, required this.book});
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<LibraryStore>().snap;
+    final p = context.pal;
+    final mine = s.classesOf(book.id);
+    if (mine.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      BookHeading('Classificações', action: 'Editar', onAction: () => openPage(context, ClassifyPage(bookId: book.id))),
+      SoftCard(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final d in s.dimensions)
+            if ([for (final t in mine) if (s.rootOf(t)!.id == d.id) t] case final l when l.isNotEmpty)
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(
+                  width: 92,
+                  child: Padding(padding: const EdgeInsets.only(top: 9, right: 8), child: Text(shortName(d), style: TextStyle(color: p.muted))),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Wrap(spacing: 8, runSpacing: 6, children: [
+                      for (final t in l)
+                        ActionChip(
+                          label: Text(t.name),
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          onPressed: () => openPage(context, ClassPage(ids: {t.id})),
+                        ),
+                    ]),
+                  ),
+                ),
+              ]),
+        ]),
+      ),
+    ]);
+  }
+}
+
 class AboutSection extends StatefulWidget {
   final BookRow book;
   const AboutSection({super.key, required this.book});
@@ -285,7 +332,7 @@ class _AboutSectionState extends State<AboutSection> {
     final p = context.pal;
     final fmt = Fmt.of(store);
     final translators = s.translatorsOf(b);
-    final tags = [for (final name in s.tagNamesOf(b.id)) for (final t in s.tags) if (t.name == name) t];
+    final tags = s.freeTagsOf(b.id);
     final cols = [for (final id in s.collectionIdsOf(b.id)) for (final c in s.collections) if (c.id == id) c];
     void list(BookFilter filter, String title) =>
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookListPage(filter: filter, title: title)));
@@ -366,6 +413,9 @@ class _AboutSectionState extends State<AboutSection> {
                 onPressed: () => list(BookFilter(collectionId: c.id), c.name),
               ),
             for (final t in tags) ActionChip(label: Text('#${t.name}'), onPressed: () => list(BookFilter(tagId: t.id), '#${t.name}')),
+            if (s.classesOf(b.id).isEmpty)
+              ActionChip(
+                  avatar: const Icon(Icons.category_outlined, size: 16), label: const Text('Classificar'), onPressed: () => openPage(context, ClassifyPage(bookId: b.id))),
             ActionChip(
               avatar: const Icon(Icons.add, size: 16),
               label: Text(tags.isEmpty && cols.isEmpty ? 'Tags e coleções' : 'Editar'),

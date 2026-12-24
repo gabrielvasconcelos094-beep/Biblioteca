@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/text.dart' show fold;
 import '../domain/days.dart';
 import '../domain/reading_events.dart' show pageAt;
 import '../domain/reread.dart';
@@ -12,6 +13,7 @@ import '../domain/snapshot.dart';
 import 'app_database.dart';
 import 'book_repository.dart';
 import 'cover_store.dart';
+import 'vocabulary_seed.dart';
 
 /// Mantém um [Snapshot] sempre atualizado e concentra TODAS as operações de
 /// escrita do domínio (leituras, notas, estantes, etc.), cada uma atômica.
@@ -73,6 +75,7 @@ class LibraryStore extends ChangeNotifier {
         loans: await (db.select(db.loans)..orderBy([(l) => OrderingTerm.desc(l.lentAt)])).get(),
         notes: await (db.select(db.notes)..orderBy([(n) => OrderingTerm.desc(n.createdAt)])).get(),
         tags: await db.select(db.tags).get(),
+        categories: await db.select(db.tagCategories).get(),
         bookTags: await db.select(db.bookTags).get(),
         collections: await db.select(db.collections).get(),
         collectionBooks: await db.select(db.collectionBooks).get(),
@@ -626,17 +629,30 @@ class LibraryStore extends ChangeNotifier {
       reviewLevel: Value(on ? 0 : kNeverReview), reviewedAt: const Value(null), nextReviewAt: const Value(null)));
 
   // ── tags e coleções ─────────────────────────────────────────────────────
+  /// A tag com este nome. Se só há uma classificação que difere no acento ou na
+  /// maiúscula, é ela: "morte" não cria outra ao lado de Morte.
+  Future<int> _tagId(String name) async {
+    final all = await db.select(db.tags).get();
+    final f = fold(name);
+    final t = all.where((t) => t.name == name).firstOrNull ?? all.where((t) => t.categoryId != null && fold(t.name) == f).firstOrNull;
+    return t?.id ?? await db.into(db.tags).insert(TagsCompanion.insert(name: name));
+  }
+
+  /// Deixa o livro com estas tags e classificações, e só elas. As desativadas não
+  /// aparecem para quem escolhe, então continuam ligadas ao livro.
   Future<void> setBookTags(int bookId, Iterable<String> names) => db.transaction(() async {
         final wanted = names.map((n) => n.trim()).where((n) => n.isNotEmpty).toSet();
-        await (db.delete(db.bookTags)..where((t) => t.bookId.equals(bookId))).go();
+        final gone = await db.customSelect(
+          'SELECT t.id FROM tags t LEFT JOIN tag_categories c ON c.id = t.category_id LEFT JOIN tag_categories r ON r.id = c.parent_id '
+          'WHERE t.hidden = 1 OR c.hidden = 1 OR r.hidden = 1',
+        ).get();
+        await (db.delete(db.bookTags)..where((t) => t.bookId.equals(bookId) & t.tagId.isNotIn([for (final r in gone) r.read<int>('id')]))).go();
         for (final n in wanted) {
-          await db.into(db.tags).insert(TagsCompanion.insert(name: n), mode: InsertMode.insertOrIgnore);
-          final tag = await (db.select(db.tags)..where((t) => t.name.equals(n))).getSingle();
-          await db.into(db.bookTags).insert(BookTagsCompanion.insert(bookId: bookId, tagId: tag.id),
+          await db.into(db.bookTags).insert(BookTagsCompanion.insert(bookId: bookId, tagId: await _tagId(n)),
               mode: InsertMode.insertOrIgnore);
         }
-        // remove tags órfãs
-        await db.customStatement('DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM book_tags)');
+        // Tag livre sem livro nenhum some; classificação é vocabulário e fica.
+        await db.customStatement('DELETE FROM tags WHERE category_id IS NULL AND id NOT IN (SELECT tag_id FROM book_tags)');
       });
 
   /// Marca (ou desmarca) a vontade de reler com a etiqueta que a pessoa já usa
@@ -691,11 +707,10 @@ class LibraryStore extends ChangeNotifier {
   /// Acrescenta tags sem mexer nas que cada livro já tem.
   Future<void> addTags(Iterable<int> bookIds, Iterable<String> names) => db.transaction(() async {
         for (final n in names.map((n) => n.trim()).where((n) => n.isNotEmpty).toSet()) {
-          await db.into(db.tags).insert(TagsCompanion.insert(name: n), mode: InsertMode.insertOrIgnore);
-          final tag = await (db.select(db.tags)..where((t) => t.name.equals(n))).getSingle();
+          final tag = await _tagId(n);
           for (final b in bookIds) {
             await db.into(db.bookTags)
-                .insert(BookTagsCompanion.insert(bookId: b, tagId: tag.id), mode: InsertMode.insertOrIgnore);
+                .insert(BookTagsCompanion.insert(bookId: b, tagId: tag), mode: InsertMode.insertOrIgnore);
           }
         }
       });
@@ -704,7 +719,8 @@ class LibraryStore extends ChangeNotifier {
   Future<Undo> renameTag(int id, String name) async {
     final to = name.trim();
     final all = await db.select(db.tags).get();
-    final other = all.where((t) => t.name == to).firstOrNull;
+    final other = all.where((t) => t.name == to).firstOrNull ??
+        all.where((t) => t.id != id && t.categoryId != null && fold(t.name) == fold(to)).firstOrNull;
     if (to.isEmpty || other?.id == id) return () async {};
     if (other == null) {
       final was = all.firstWhere((t) => t.id == id).name;
@@ -727,14 +743,95 @@ class LibraryStore extends ChangeNotifier {
   Future<Undo> deleteTag(int id) async {
     final row = await (db.select(db.tags)..where((t) => t.id.equals(id))).getSingleOrNull();
     final books = await (db.select(db.bookTags)..where((t) => t.tagId.equals(id))).get();
+    // As que faziam parte dela passam a fazer parte da que vinha acima.
+    final under = await (db.select(db.tags)..where((t) => t.broaderId.equals(id))).get();
+    Future<void> hang(int? on) => (db.update(db.tags)..where((t) => t.id.isIn([for (final u in under) u.id]))).write(TagsCompanion(broaderId: Value(on)));
     await db.transaction(() async {
+      await hang(row?.broaderId);
       await (db.delete(db.bookTags)..where((t) => t.tagId.equals(id))).go();
       await (db.delete(db.tags)..where((t) => t.id.equals(id))).go();
     });
-    return () async {
-      if (row != null) await addTags([for (final b in books) b.bookId], [row.name]);
-    };
+    return () => db.transaction(() async {
+          if (row == null) return;
+          final there = await (db.select(db.tags)..where((t) => t.name.equals(row.name))).getSingleOrNull();
+          if (there == null) await db.into(db.tags).insert(row);
+          await hang(there?.id ?? id);
+          for (final b in books) {
+            if (await (db.select(db.books)..where((x) => x.id.equals(b.bookId))).getSingleOrNull() == null) continue;
+            await db.into(db.bookTags).insert(BookTagsCompanion.insert(bookId: b.bookId, tagId: there?.id ?? id), mode: InsertMode.insertOrIgnore);
+          }
+        });
   }
+
+  // ── classificações ──────────────────────────────────────────────────────
+  /// Põe e tira tags de vários livros. Desfazer volta só o que mudou aqui.
+  Future<Undo> changeTags(Map<int, ({Set<int> add, Set<int> remove})> books) async {
+    Future<void> link(int b, int t) => db.into(db.bookTags).insert(BookTagsCompanion.insert(bookId: b, tagId: t), mode: InsertMode.insertOrIgnore);
+    Future<int> unlink(int b, int t) => (db.delete(db.bookTags)..where((x) => x.bookId.equals(b) & x.tagId.equals(t))).go();
+    final put = <(int, int)>[], took = <(int, int)>[];
+    await db.transaction(() async {
+      final now = {for (final l in await (db.select(db.bookTags)..where((x) => x.bookId.isIn(books.keys))).get()) (l.bookId, l.tagId)};
+      for (final MapEntry(key: b, value: v) in books.entries) {
+        for (final t in v.add) {
+          if (now.contains((b, t))) continue;
+          await link(b, t);
+          put.add((b, t));
+        }
+        for (final t in v.remove.difference(v.add)) {
+          if (await unlink(b, t) > 0) took.add((b, t));
+        }
+      }
+    });
+    return () => db.transaction(() async {
+          for (final (b, t) in put) {
+            await unlink(b, t);
+          }
+          final live = {for (final x in await (db.select(db.books)..where((x) => x.id.isIn([for (final (b, _) in took) b]))).get()) x.id};
+          final tags = {for (final x in await db.select(db.tags).get()) x.id};
+          for (final (b, t) in took) {
+            if (live.contains(b) && tags.contains(t)) await link(b, t);
+          }
+        });
+  }
+
+  /// Cria ou muda uma classificação. O nome já foi conferido por quem chama: não
+  /// pode ser o de outra. Sem [categoryId], volta a ser tag livre.
+  Future<int> saveTag({int? id, required String name, required int? categoryId, int? broaderId, String? hint, bool hidden = false}) async {
+    final about = hint?.trim() ?? '';
+    final row = TagsCompanion(
+      name: Value(name.trim()),
+      categoryId: Value(categoryId),
+      broaderId: Value(categoryId == null ? null : broaderId),
+      hint: Value(about.isEmpty ? null : about),
+      hidden: Value(categoryId != null && hidden),
+    );
+    if (id != null) {
+      await (db.update(db.tags)..where((t) => t.id.equals(id))).write(row);
+      return id;
+    }
+    final last = await db.customSelect('SELECT coalesce(max(sort_order), 0) AS n FROM tags').getSingle();
+    return db.into(db.tags).insert(row.copyWith(sortOrder: Value(last.read<int>('n') + 1)));
+  }
+
+  Future<int> saveCategory({int? id, required String name, int? parentId, bool hidden = false}) async {
+    if (id != null) {
+      await (db.update(db.tagCategories)..where((c) => c.id.equals(id))).write(TagCategoriesCompanion(name: Value(name.trim()), hidden: Value(hidden)));
+      return id;
+    }
+    final last = await db.customSelect('SELECT coalesce(max(sort_order), 0) AS n FROM tag_categories').getSingle();
+    return db.into(db.tagCategories).insert(TagCategoriesCompanion.insert(name: name.trim(), parentId: Value(parentId), sortOrder: Value(last.read<int>('n') + 1)));
+  }
+
+  /// Só categoria vazia se exclui: sem grupos e sem classificações.
+  Future<void> deleteCategory(int id) => (db.delete(db.tagCategories)
+        ..where((c) =>
+            c.id.equals(id) &
+            c.id.isNotInQuery(db.selectOnly(db.tags)..addColumns([db.tags.categoryId])..where(db.tags.categoryId.isNotNull())) &
+            const CustomExpression<bool>('id NOT IN (SELECT parent_id FROM tag_categories WHERE parent_id IS NOT NULL)')))
+      .go();
+
+  /// Traz de volta o que veio com o app e foi excluído. O que existe não muda.
+  Future<void> restoreVocabulary() => seedVocabulary(db);
 
   /// Grava uma série inteira: cada livro com o seu volume. Os que estavam em
   /// [was] e não estão em [volumes] saem dela.

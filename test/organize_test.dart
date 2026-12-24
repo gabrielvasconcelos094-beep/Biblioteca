@@ -88,24 +88,24 @@ void main() {
 
     test('tags: renomear, juntar com outra e excluir, com desfazer', () async {
       final a = await book('A'), b = await book('B');
-      await store.setBookTags(a, ['ficção', 'russos']);
-      await store.setBookTags(b, ['ficcao']);
+      await store.setBookTags(a, ['coração', 'russos']);
+      await store.setBookTags(b, ['coracao']);
       await store.reload();
       int tag(String n) => store.snap.tags.firstWhere((t) => t.name == n).id;
       String names(int id) => store.snap.tagNamesOf(id).join(' ');
-      final undo = await store.renameTag(tag('ficcao'), 'ficção');
+      final undo = await store.renameTag(tag('coracao'), 'coração');
       await store.reload();
-      expect((names(a), names(b)), ('ficção russos', 'ficção'));
-      expect(store.snap.tags, hasLength(2));
+      expect((names(a), names(b)), ('coração russos', 'coração'));
+      expect(store.snap.freeTags, hasLength(2));
       await undo();
       await store.reload();
-      expect((names(a), names(b)), ('ficção russos', 'ficcao'));
+      expect((names(a), names(b)), ('coração russos', 'coracao'));
       final back = await store.deleteTag(tag('russos'));
       await store.reload();
-      expect(names(a), 'ficção');
+      expect(names(a), 'coração');
       await back();
       await store.reload();
-      expect(names(a), 'ficção russos');
+      expect(names(a), 'coração russos');
     });
 
     test('medalhas: a data e o livro vêm do histórico', () async {

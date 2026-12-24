@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/cloth.dart';
@@ -9,13 +8,11 @@ import '../../core/country_field.dart';
 import '../../core/countries.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
-import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/origin_answer.dart';
 import '../../domain/origins.dart';
-import '../../services/import/open_file.dart' show decodeText;
-import '../settings/files.dart';
+import '../settings/ai_exchange.dart';
 
 /// O que a pessoa conferiu: país e ano por livro, e quais ela mesma corrigiu.
 typedef CheckedOrigins = ({Map<int, (String?, int?)> found, Set<int> byHand});
@@ -29,113 +26,36 @@ class AiOriginsPage extends StatefulWidget {
 }
 
 class _AiOriginsPageState extends State<AiOriginsPage> {
-  int _part = 0;
-  String? _error;
-
-  void _say(String text) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
-
-  Future<void> _paste() async {
-    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
-    if (!mounted) return;
-    if (text == null || text.trim().isEmpty) return setState(() => _error = 'Não há texto copiado. Copie a resposta da IA e toque aqui de novo.');
-    await _read(text);
-  }
-
-  Future<void> _file() async {
-    final bytes = await pickFileBytes();
-    if (bytes == null || !mounted) return;
-    await _read(decodeText(bytes));
-  }
-
-  Future<void> _read(String text) async {
+  Future<String?> _read(String text) async {
     final a = readOriginAnswer(context.read<LibraryStore>().snap, text);
-    final error = a.total == 0
-        ? 'Não encontrei a lista de livros nesta resposta. Peça à IA: “devolva a lista inteira em JSON”.'
-        : a.found.isEmpty
-            ? (a.blank > 0
-                ? 'Os livros vieram sem país nem ano. Este deve ser o arquivo do pedido: escolha o que a IA devolveu.'
-                : a.unknown.isNotEmpty
-                    ? 'Nenhum livro desta resposta foi reconhecido na sua biblioteca.'
-                    : 'Os livros desta resposta já estão completos.')
-            : null;
-    setState(() => _error = error);
-    if (error != null) return;
+    if (a.total == 0) return 'Não encontrei a lista de livros nesta resposta. Peça à IA: “devolva a lista inteira em JSON”.';
+    if (a.found.isEmpty) {
+      return a.blank > 0
+          ? 'Os livros vieram sem país nem ano. Este deve ser o arquivo do pedido: escolha o que a IA devolveu.'
+          : a.unknown.isNotEmpty
+              ? 'Nenhum livro desta resposta foi reconhecido na sua biblioteca.'
+              : 'Os livros desta resposta já estão completos.';
+    }
     final ok = await Navigator.of(context).push(MaterialPageRoute<CheckedOrigins>(builder: (_) => CheckOriginsPage(answers: a)));
     if (ok != null && mounted) Navigator.pop(context, ok);
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
     final s = context.watch<LibraryStore>().snap;
     final all = withoutOrigin(s);
-    final parts = (all.length / kBooksPerRequest).ceil();
-    final part = math.max(0, math.min(_part, parts - 1));
-    final books = all.skip(part * kBooksPerRequest).take(kBooksPerRequest).toList();
-    Widget step(int n, String title, List<Widget> children) => SoftCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('$n. $title', style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
-            const SizedBox(height: 6),
-            ...children,
-          ]),
-        );
     return Scaffold(
       appBar: ClothBar(title: const Text('Ajuda de uma IA')),
-      body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context)), children: [
-        Text(
-            'Use a IA que você preferir. O Biblio prepara o pedido e lê a resposta, mas não se conecta a nenhuma: quem leva e traz é você. Nada é gravado sem a sua conferência.',
-            style: TextStyle(color: p.text, height: 1.4)),
-        const SizedBox(height: 16),
-        step(1, 'Leve o pedido', [
-          Text('Um texto com as instruções prontas, os títulos e os autores de ${plural(books.length, 'livro', 'livros')} sem país ou ano. Anexe na conversa com a IA, ou cole.',
-              style: TextStyle(color: p.muted, height: 1.4)),
-          if (parts > 1)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('São ${all.length} livros, em pedidos de até $kBooksPerRequest', style: TextStyle(color: p.muted, fontSize: 13)),
-                const SizedBox(height: 6),
-                Wrap(spacing: 8, runSpacing: 4, children: [
-                  for (var i = 0; i < parts; i++)
-                    ChoiceChip(
-                      label: Text('${i * kBooksPerRequest + 1} a ${math.min(all.length, (i + 1) * kBooksPerRequest)}'),
-                      selected: i == part,
-                      showCheckmark: false,
-                      onSelected: (_) => setState(() => _part = i),
-                    ),
-                ]),
-              ]),
-            ),
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: books.isEmpty ? null : () async => shareFile(await fileToShare('biblio-pais-e-ano.txt', originRequest(s, books)), subject: 'País e ano dos livros'),
-            icon: const Icon(Icons.ios_share, size: 19),
-            label: const Text('Compartilhar o arquivo'),
-          ),
-          const SizedBox(height: 4),
-          TextButton(
-            onPressed: books.isEmpty
-                ? null
-                : () async {
-                    await Clipboard.setData(ClipboardData(text: originRequest(s, books)));
-                    if (mounted) _say('Pedido copiado. Cole na conversa com a IA.');
-                  },
-            child: const Text('Copiar o texto'),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        step(2, 'Traga a resposta', [
-          Text('O arquivo que a IA devolver, ou o texto copiado da conversa.', style: TextStyle(color: p.muted, height: 1.4)),
-          const SizedBox(height: 14),
-          OutlinedButton.icon(onPressed: _file, icon: const Icon(Icons.file_open_outlined, size: 19), label: const Text('Escolher o arquivo')),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(onPressed: _paste, icon: const Icon(Icons.content_paste, size: 19), label: const Text('Colar a resposta copiada')),
-          if (_error != null)
-            Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: TextStyle(color: p.danger, height: 1.35))),
-        ]),
-      ]),
+      body: AiExchange(
+        books: all,
+        perRequest: kBooksPerRequest,
+        about: 'os títulos e os autores de ${plural(math.min(all.length, kBooksPerRequest), 'livro', 'livros')} sem país ou ano',
+        fileName: 'biblio-pais-e-ano.txt',
+        subject: 'País e ano dos livros',
+        request: (l) => originRequest(s, l),
+        onAnswer: _read,
+      ),
     );
   }
 }
@@ -219,25 +139,16 @@ class _CheckOriginsPageState extends State<CheckOriginsPage> {
     final p = context.pal;
     final a = widget.answers;
     final ids = [for (final x in a.found) if (_use.contains(x.book.id) && _useful(x.book)) x.book.id];
-    Widget head(String t, String about) => Padding(
-          padding: const EdgeInsets.fromLTRB(4, 18, 4, 12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t, style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
-            const SizedBox(height: 2),
-            Text(about, style: TextStyle(color: p.muted, height: 1.35)),
-          ]),
-        );
     final rest = [
       if (a.blank > 0) '${plural(a.blank, 'livro veio', 'livros vieram')} sem resposta e ${a.blank == 1 ? 'continua' : 'continuam'} na lista.',
       if (a.complete > 0) '${plural(a.complete, 'já estava completo', 'já estavam completos')} e não ${a.complete == 1 ? 'muda' : 'mudam'}.',
-      if (a.unknown.isNotEmpty)
-        '${a.unknown.length == 1 ? 'Um título não foi reconhecido' : '${a.unknown.length} títulos não foram reconhecidos'} na sua biblioteca: ${a.unknown.take(5).join('; ')}${a.unknown.length > 5 ? '…' : '.'}',
+      if (a.unknown.isNotEmpty) unknownTitles(a.unknown),
     ];
     final rows = <Widget Function()>[
       if (_doubtful.isNotEmpty)
-        () => head('Olhe com atenção', '${plural(_doubtful.length, 'livro tem', 'livros têm')} algo a estranhar. Marque só o que estiver certo.'),
+        () => CheckHead('Olhe com atenção', '${plural(_doubtful.length, 'livro tem', 'livros têm')} algo a estranhar. Marque só o que estiver certo.'),
       for (final x in _doubtful) () => _row(x),
-      if (_sure.isNotEmpty) () => head('Prontos para preencher', plural(_sure.length, 'livro', 'livros')),
+      if (_sure.isNotEmpty) () => CheckHead('Prontos para preencher', plural(_sure.length, 'livro', 'livros')),
       for (final x in _sure) () => _row(x),
       if (rest.isNotEmpty) () => Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 0), child: Text(rest.join('\n'), style: TextStyle(color: p.muted, height: 1.4))),
     ];

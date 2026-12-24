@@ -8,6 +8,7 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/library_query.dart';
+import '../classes/class_picker.dart' show pickClasses;
 
 export '../../core/text.dart' show plural;
 
@@ -57,6 +58,19 @@ Future<void> showFilterSheet(
                     const SizedBox(height: 4),
                     _Options(
                       options: o,
+                      onAll: f != Facet.classes
+                          ? null
+                          : () async {
+                              final was = {for (final k in picked[f] ?? const <String>{}) int.parse(k)};
+                              final rest = LibraryQuery(text: text(), picked: {for (final e in picked.entries) if (e.key != f) e.key: e.value}).run(s, base);
+                              final now = await pickClasses(ctx,
+                                  title: 'Filtrar', picked: was, within: rest, ok: (n) => n == 0 ? 'Nenhum livro' : 'Ficar com ${plural(n, 'livro', 'livros')}');
+                              if (now == null) return;
+                              for (final id in {...was.difference(now), ...now.difference(was)}) {
+                                onToggle(f, '$id');
+                              }
+                              if (ctx.mounted) set(() {});
+                            },
                       picked: picked[f] ?? const {},
                       onTap: (k) {
                         onToggle(f, k);
@@ -89,7 +103,10 @@ class _Options extends StatefulWidget {
   final List<FacetOption> options;
   final Set<String> picked;
   final ValueChanged<String> onTap;
-  const _Options({required this.options, required this.picked, required this.onTap});
+
+  /// Abre a escolha completa em vez de mostrar todas aqui.
+  final VoidCallback? onAll;
+  const _Options({required this.options, required this.picked, required this.onTap, this.onAll});
   @override
   State<_Options> createState() => _OptionsState();
 }
@@ -110,7 +127,9 @@ class _OptionsState extends State<_Options> {
           onSelected: (_) => widget.onTap(x.key),
         ),
       if (shown.length < o.length)
-        ActionChip(label: Text('Mais ${o.length - shown.length}'), onPressed: () => setState(() => _all = true)),
+        ActionChip(
+            label: Text(widget.onAll == null ? 'Mais ${o.length - shown.length}' : 'Ver as ${o.length}'),
+            onPressed: widget.onAll ?? () => setState(() => _all = true)),
     ]);
   }
 }

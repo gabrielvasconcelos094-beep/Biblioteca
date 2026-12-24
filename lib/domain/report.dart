@@ -3,6 +3,7 @@ import '../core/languages.dart';
 import '../core/prefs.dart' show Fmt;
 import '../core/text.dart';
 import '../data/app_database.dart';
+import 'classes.dart';
 import 'goals.dart';
 import 'insights.dart';
 import 'origins.dart';
@@ -10,6 +11,7 @@ import 'ratings.dart';
 import 'reading_plan.dart';
 import 'snapshot.dart';
 import 'stats.dart';
+import 'vocabulary.dart';
 
 /// O que vai num documento, antes de virar folha: quem desenha é
 /// `services/report_pdf.dart`.
@@ -82,6 +84,7 @@ List<(String, String)> makeup(Snapshot s, List<BookRow> books) {
     return [for (final e in n.entries) (e.key, e.value)]..sort((a, b) => a.$2 != b.$2 ? b.$2.compareTo(a.$2) : a.$1.compareTo(b.$1));
   }
 
+  final pic = classPicture(s, books);
   final languages = tally((b) => [if (b.languageCode != null) languageLabel(b.languageCode)]);
   final originals = tally((b) => [if (b.originalLanguage != null) languageLabel(b.originalLanguage)]);
   final authors = tally(s.authorsOf);
@@ -98,6 +101,9 @@ List<(String, String)> makeup(Snapshot s, List<BookRow> books) {
     if (originals.isNotEmpty) ('Idiomas originais', most(originals)),
     if (authors.isNotEmpty)
       ('Autores', repeated.isEmpty ? (authors.length == 1 ? authors.single.$1 : '${authors.length} autores diferentes') : '${authors.length}; mais de um livro de ${most(repeated, 4)}'),
+    for (final (code, name) in const [(kDimForm, 'Gêneros e formas'), (kDimMovement, 'Movimentos'), (kDimTradition, 'Tradições'), (kDimTheme, 'Temas')])
+      if (s.dimensions.where((d) => d.code == code).firstOrNull case final d?)
+        if (pic.of(d) case final l when l.isNotEmpty) (name, most([for (final t in l) (t.tag.name, t.books.length)])),
     if (centuries.isNotEmpty) ('Épocas', most([for (final c in centuries.keys.toList()..sort()) (centuryLabel(c), centuries[c]!)], 12)),
   ];
 }
@@ -105,6 +111,15 @@ List<(String, String)> makeup(Snapshot s, List<BookRow> books) {
 const _months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 String _nota(BookRow b) => b.rating == null ? '' : 'Nota ${_dec(b.rating!)}';
+
+/// Os livros de uma meta: os escolhidos e os outros que se leram no ano.
+List<BookRow> goalBooks(Snapshot s, YearPlan plan) {
+  final seen = <int>{};
+  return [
+    for (final b in [for (final e in plan.entries) e.book, for (final f in finishedIn(s, DateRange.year(plan.year))) f.book])
+      if (seen.add(b.id)) b,
+  ];
+}
 
 /// Uma meta de leitura: a lista escolhida, o que mais se leu no ano e do que tudo é feito.
 Report goalReport(Snapshot s, YearGoal goal, DateTime now, {String reader = '', int pagesPerHour = 40}) {

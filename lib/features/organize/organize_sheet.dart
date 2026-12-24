@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
+import '../../domain/classes.dart' show tagNamed;
 
 /// Tags e coleções de um livro, numa folha só: marca as que existem e cria as
 /// que faltam sem sair dali.
@@ -41,11 +42,13 @@ class _OrganizeSheetState extends State<_OrganizeSheet> {
   void initState() {
     super.initState();
     final s = context.read<LibraryStore>().snap;
+    // As classificações do livro vão junto, para não se perderem ao salvar; quem as
+    // escolhe é outra tela.
     _oldTags = s.tagNamesOf(widget.bookId).toSet();
     _tags = {..._oldTags};
     _oldCols = s.collectionIdsOf(widget.bookId).toSet();
     _cols = {..._oldCols};
-    final uses = {for (final t in s.tags) t.name: s.booksWithTag(t.id).length};
+    final uses = {for (final t in s.freeTags) t.name: s.booksWithTag(t.id).length};
     _known = uses.keys.toList()
       ..sort((a, b) {
         final on = (_oldTags.contains(b) ? 1 : 0) - (_oldTags.contains(a) ? 1 : 0);
@@ -65,7 +68,10 @@ class _OrganizeSheetState extends State<_OrganizeSheet> {
   void _addTyped() {
     final t = _new.text.trim().replaceFirst(RegExp('^#+'), '').trim();
     if (t.isEmpty) return;
-    final same = _known.where((k) => fold(k) == fold(t)).firstOrNull;
+    final there = tagNamed(context.read<LibraryStore>().snap, t);
+    final same = _known.where((k) => fold(k) == fold(t)).firstOrNull ?? there?.name;
+    // Uma classificação com esse nome: marca-se ela, e o chip aparece aqui.
+    if (same != null && !_known.contains(same)) _known.insert(0, same);
     setState(() {
       if (same == null) _known.insert(0, t);
       _tags.add(same ?? t);

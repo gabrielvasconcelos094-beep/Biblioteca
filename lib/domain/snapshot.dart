@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../data/app_database.dart';
 import 'days.dart';
 import 'reading_events.dart';
+import '../core/text.dart';
 
 /// Estado derivado de um livro (Consulta 6: derivado da leitura mais recente).
 enum BookStatus { wishlist, notStarted, reading, paused, done, gaveUp }
@@ -43,7 +44,10 @@ class Snapshot {
   final List<PageMarkRow> marks;
   final List<LoanRow> loans;
   final List<NoteRow> notes;
-  final List<TagRow> tags;
+
+  /// Todas, inclusive as desativadas (para a administração e as cópias).
+  final List<TagRow> allTags;
+  final List<TagCategoryRow> allCategories;
   final List<BookTagRow> bookTags;
   final List<CollectionRow> collections;
   final List<CollectionBookRow> collectionBooks;
@@ -59,7 +63,8 @@ class Snapshot {
     this.marks = const [],
     this.loans = const [],
     this.notes = const [],
-    this.tags = const [],
+    List<TagRow> tags = const [],
+    List<TagCategoryRow> categories = const [],
     this.bookTags = const [],
     this.collections = const [],
     this.collectionBooks = const [],
@@ -67,7 +72,8 @@ class Snapshot {
     this.shelves = const [],
     this.locations = const [],
     this.settings = const {},
-  }) {
+  })  : allTags = tags,
+        allCategories = categories {
     for (final b in books) {
       _byId[b.id] = b;
     }
@@ -101,12 +107,19 @@ class Snapshot {
     for (final b in bookcases) {
       _caseById[b.id] = b;
     }
+    for (final c in categories) {
+      _categoryById[c.id] = c;
+    }
     for (final t in tags) {
-      _tagById[t.id] = t;
+      if (!tagHidden(t)) _tagById[t.id] = t;
     }
     for (final t in bookTags) {
+      _uses[t.tagId] = (_uses[t.tagId] ?? 0) + 1;
+      if (!_tagById.containsKey(t.tagId)) continue;
       (_tagsByBook[t.bookId] ??= {}).add(t.tagId);
-      (_booksByTag[t.tagId] ??= {}).add(t.bookId);
+      for (final id in withBroader(t.tagId)) {
+        (_booksByTag[id] ??= {}).add(t.bookId);
+      }
     }
     for (final c in collectionBooks) {
       (_booksByCollection[c.collectionId] ??= {}).add(c.bookId);
@@ -133,6 +146,8 @@ class Snapshot {
   final Map<int, List<ShelfRow>> _shelvesByCase = {};
   final Map<int, BookcaseRow> _caseById = {};
   final Map<int, TagRow> _tagById = {};
+  final Map<int, TagCategoryRow> _categoryById = {};
+  final Map<int, int> _uses = {};
   final Map<int, Set<int>> _tagsByBook = {};
   final Map<int, Set<int>> _booksByTag = {};
   final Map<int, Set<int>> _booksByCollection = {};
@@ -246,8 +261,68 @@ class Snapshot {
         _ => 'Página ${currentPage(b)}',
       };
 
+  /// Nomes de tudo o que foi marcado no livro: tags livres e classificações.
   List<String> tagNamesOf(int bookId) =>
-      [for (final id in _tagsByBook[bookId] ?? const <int>{}) ?_tagById[id]?.name]..sort();
+      [for (final id in _tagsByBook[bookId] ?? const <int>{}) ?_tagById[id]?.name]..sort((a, b) => fold(a).compareTo(fold(b)));
+
+  // ── tags e classificações ───────────────────────────────────────────────
+  /// As em uso no app (sem as desativadas).
+  late final List<TagRow> tags = [for (final t in allTags) if (_tagById.containsKey(t.id)) t];
+
+  /// Tags livres: sem categoria, criadas como a pessoa quis.
+  late final List<TagRow> freeTags = [for (final t in tags) if (rootOf(t) == null) t];
+
+  /// Classificações, na ordem das dimensões e, em cada uma, na do vocabulário.
+  late final List<TagRow> classes = [for (final t in tags) if (rootOf(t) != null) t]..sort(_classOrder);
+
+  /// As dimensões à mostra, em ordem.
+  late final List<TagCategoryRow> dimensions = [for (final c in allCategories) if (c.parentId == null && !c.hidden) c]..sort(_catOrder);
+
+  /// Os grupos à mostra de uma dimensão.
+  List<TagCategoryRow> groupsOf(int dimensionId) =>
+      [for (final c in allCategories) if (c.parentId == dimensionId && !c.hidden) c]..sort(_catOrder);
+
+  static int _catOrder(TagCategoryRow a, TagCategoryRow b) => a.sortOrder != b.sortOrder ? a.sortOrder.compareTo(b.sortOrder) : a.id.compareTo(b.id);
+
+  int _classOrder(TagRow a, TagRow b) {
+    final x = rootOf(a)!, y = rootOf(b)!;
+    if (x.id != y.id) return _catOrder(x, y);
+    final g = _categoryById[a.categoryId]!, h = _categoryById[b.categoryId]!;
+    if (g.id != h.id) return g.id == x.id ? -1 : h.id == x.id ? 1 : _catOrder(g, h);
+    return a.sortOrder != b.sortOrder ? a.sortOrder.compareTo(b.sortOrder) : a.id.compareTo(b.id);
+  }
+
+  TagRow? tag(int id) => _tagById[id];
+  TagCategoryRow? category(int? id) => _categoryById[id];
+
+  /// A dimensão de uma classificação; nulo se é tag livre.
+  TagCategoryRow? rootOf(TagRow t) {
+    final c = _categoryById[t.categoryId];
+    return c?.parentId == null ? c : _categoryById[c!.parentId] ?? c;
+  }
+
+  /// Desativada, ela ou a categoria em que está.
+  bool tagHidden(TagRow t) => t.hidden || (_categoryById[t.categoryId]?.hidden ?? false) || (rootOf(t)?.hidden ?? false);
+
+  /// A classificação e as mais amplas de que ela faz parte.
+  Iterable<int> withBroader(int id) {
+    final out = <int>{};
+    for (int? at = id; at != null && _tagById.containsKey(at) && out.add(at);) {
+      at = _tagById[at]!.broaderId;
+    }
+    return out;
+  }
+
+  /// O que foi marcado no livro, na ordem das dimensões.
+  List<TagRow> classesOf(int bookId) =>
+      [for (final id in _tagsByBook[bookId] ?? const <int>{}) ?_tagById[id]].where((t) => rootOf(t) != null).toList()..sort(_classOrder);
+
+  /// O mesmo, com as mais amplas: é o que vale nas contas.
+  Set<int> allClassesOf(int bookId) => {for (final t in classesOf(bookId)) ...withBroader(t.id)};
+
+  List<TagRow> freeTagsOf(int bookId) =>
+      [for (final id in _tagsByBook[bookId] ?? const <int>{}) ?_tagById[id]].where((t) => rootOf(t) == null).toList()
+        ..sort((a, b) => fold(a.name).compareTo(fold(b.name)));
 
   Set<int> collectionIdsOf(int bookId) => _collectionsByBook[bookId] ?? const {};
 
@@ -256,7 +331,13 @@ class Snapshot {
       ids == null || ids.isEmpty ? const [] : [for (final b in books) if (ids.contains(b.id)) b];
 
   List<BookRow> booksInCollection(int collectionId) => _inOrder(_booksByCollection[collectionId]);
+
+  /// Com esta tag ou, numa classificação, com alguma que faça parte dela.
   List<BookRow> booksWithTag(int tagId) => _inOrder(_booksByTag[tagId]);
+
+  /// Em quantos livros foi marcada, também se está desativada.
+  int bookTagCount(int tagId) => _uses[tagId] ?? 0;
+  Set<int> bookIdsWithTag(int tagId) => _booksByTag[tagId] ?? const {};
 
   ShelfRow? shelf(int id) => _shelfById[id];
   BookcaseRow? bookcase(int id) => _caseById[id];

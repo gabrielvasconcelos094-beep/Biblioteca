@@ -424,3 +424,42 @@ Cada defeito virou um caso em `test/logic_review_test.dart` ou no teste da tela,
 |---|---|
 | "Salvar progresso" e "Guardar sessão" ficam sempre à vista, também com o teclado aberto | Com o comentário e a escolha de medida, o botão desceria para trás do teclado: marcar a página ficaria mais demorado que antes |
 | A despedida do livro e a festa da meta abrem sobre o navegador, e não sobre o cartão onde se tocou | Terminado pelo Início, o cartão some, e no aparelho elas não abriam |
+
+## v1.13.0 — Classificações, exploração e estatísticas temáticas (sem Advisor)
+
+### Dados
+| Decisão | Por quê |
+|---|---|
+| Classificações e tags livres são a mesma tabela; ter categoria é o que faz de uma tag uma classificação | Um sistema só para livro, busca, metas e números, e as tags antigas continuam onde estavam |
+| Seis dimensões aprovadas, com grupos dentro; Metaficção ficou só em Narrativa e estilo | Estava em dois lugares, e o nome é um só |
+| As áreas Religião e Educação chamam-se Ciências da religião e Pedagogia | Os temas têm os mesmos nomes; duas "Religião" fariam escolher ao acaso |
+| "Faz parte de": Soneto, Poesia lírica, Poesia. Marca-se a mais específica, e as mais amplas valem nas contas e nos filtros | Quem procura Poesia quer os sonetos, e marcar as três em cada livro seria trabalho repetido |
+| Tag livre com o nome de uma classificação vira a classificação, com os livros dela | Sem isso haveria "poesia" e Poesia lado a lado |
+| Desativar esconde e guarda a ligação com os livros; excluir tem desfazer; as originais podem ser repostas | Arrumar o vocabulário não pode custar o que já foi classificado |
+| O país e o ano da ficha não mudam com a tradição nem com o movimento | São dados independentes; a contradição só aparece como aviso na conferência da IA |
+
+### Uso
+| Decisão | Por quê |
+|---|---|
+| Uma dimensão de cada vez, com busca no alto | São mais de cem nomes; todos juntos seriam uma parede |
+| O que se marca vale ao sair da tela, com desfazer | Um botão a menos para esquecer |
+| O país e os outros livros do autor viram sugestões de um toque, nunca gravadas sozinhas | Adianta o trabalho sem classificar por associação |
+| A busca da Biblioteca não procura dentro das classificações; oferece a classificação à parte | "Morte" traria todos os livros sobre morte antes de A Morte de Ivan Ilitch |
+| Explorar fica na Biblioteca, no Início e no Perfil, sem aba nova embaixo | A barra já tem as cinco coisas de todo dia |
+
+### Números
+| Decisão | Por quê |
+|---|---|
+| Guia Temas dentro de Números, com a escolha entre lidos no período e toda a biblioteca | A pergunta "o que leio" é diferente de "o que tenho" |
+| O cruzamento é uma grade só, com linhas e colunas à escolha | Responde a dezenas de perguntas sem dezenas de gráficos |
+| Pares pelo que passa do acaso, sem os que andam juntos por definição | Ficção com Romance não é descoberta |
+| Médias só com três notas ou mais, sempre com quantas; na ordem, poucas notas pesam menos | Um livro com 5 não faz de um tema o preferido |
+| Na retrospectiva entram temas e tags livres, e não gêneros nem áreas | "Romance" no ano inteiro não conta nada |
+
+### Ajuda de uma IA
+| Decisão | Por quê |
+|---|---|
+| Quarenta livros por pedido, com o vocabulário e o sentido das ambíguas | Cada resposta é longa, e Memória não é Memórias |
+| Nome fora do vocabulário vira sugestão, que só existe se a pessoa criar | O vocabulário é dela |
+| Ao reavaliar, a IA pode propor tirar, desmarcado; o que já estava não sai sozinho | O que a pessoa marcou vale mais |
+| Movimento anterior ao seu tempo e tradição diferente do país vão para "Talvez", com o motivo | São os erros mais comuns de uma classificação apressada |

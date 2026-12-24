@@ -5,6 +5,8 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'vocabulary_seed.dart';
+
 part 'app_database.g.dart';
 
 /// Estado dos metadados de um livro.
@@ -179,6 +181,32 @@ class Notes extends Table {
 class Tags extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().unique()();
+
+  /// Código das que vieram com o app: continua o mesmo se a pessoa muda o nome.
+  TextColumn get code => text().nullable()();
+
+  /// Dimensão ou grupo. Nulo = tag livre, das que a pessoa cria como quer; com
+  /// categoria, é uma classificação.
+  IntColumn get categoryId => integer().nullable()();
+
+  /// A mais ampla de que esta faz parte (Soneto faz parte de Poesia).
+  IntColumn get broaderId => integer().nullable()();
+  TextColumn get hint => text().nullable()();
+
+  /// Desativada: some do app, mas os livros guardam a ligação.
+  BoolColumn get hidden => boolean().withDefault(const Constant(false))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+}
+
+/// Dimensões das classificações (sem [parentId]) e os grupos dentro delas.
+@DataClassName('TagCategoryRow')
+class TagCategories extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get code => text().nullable()();
+  TextColumn get name => text()();
+  IntColumn get parentId => integer().nullable()();
+  BoolColumn get hidden => boolean().withDefault(const Constant(false))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
 }
 
 @DataClassName('BookTagRow')
@@ -278,6 +306,7 @@ class PendingLookups extends Table {
   Loans,
   Notes,
   Tags,
+  TagCategories,
   BookTags,
   Collections,
   CollectionBooks,
@@ -300,7 +329,7 @@ class AppDatabase extends _$AppDatabase {
       });
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -314,6 +343,7 @@ class AppDatabase extends _$AppDatabase {
             'WHERE isbn13 IS NOT NULL',
           );
           await _createLocationIndex();
+          await seedVocabulary(this);
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
@@ -369,6 +399,15 @@ class AppDatabase extends _$AppDatabase {
             }
             // A leitura de uma marca passa a poder faltar: só refazendo a tabela.
             if (from >= 3) await m.alterTable(TableMigration(pageMarks, newColumns: [pageMarks.percent, pageMarks.comment]));
+          }
+          if (from < 7) {
+            await m.createTable(tagCategories);
+            if (from >= 2) {
+              for (final c in [tags.code, tags.categoryId, tags.broaderId, tags.hint, tags.hidden, tags.sortOrder]) {
+                await m.addColumn(tags, c);
+              }
+            }
+            await seedVocabulary(this);
           }
         },
       );

@@ -83,12 +83,12 @@ class LibraryImporter {
     final rep = ImportReport();
     final index = _Index.of(store.snap);
     final known = plan(store.snap, lib.books, join: joinEditions).known.values.toSet();
-    final hadTags = {for (final t in store.snap.tags) t.id};
+    final hadTags = {for (final t in store.snap.allTags) t.id};
     final hadCollections = {for (final c in store.snap.collections) c.id};
     final goals = {for (final y in lib.yearGoals.keys) goalKey('books', y): store.setting(goalKey('books', y))};
 
     final undoKnown = await store.undoableAll(complete ? known : const <int>{}, () => db.transaction(() async {
-          final tagIds = {for (final t in store.snap.tags) fold(t.name): t.id};
+          final tagIds = {for (final t in store.snap.allTags) fold(t.name): t.id};
           final collectionIds = {for (final c in store.snap.collections) fold(c.name): c.id};
           for (final (i, b) in lib.books.indexed) {
             if (i % 5 == 0) onProgress?.call(i);

@@ -10,9 +10,11 @@ import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
+import '../../domain/classes.dart' show classCounts;
 import '../../domain/goals.dart';
 import '../../domain/review.dart';
 import '../books/book_list_page.dart';
+import '../classes/explore_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../notes/day_note_card.dart';
 import '../organize/index_page.dart';
@@ -90,6 +92,7 @@ class _HomePageState extends State<HomePage> {
         if (!hidden.contains('collections')) const CollectionsStrip(),
         if (!hidden.contains('tags'))
           _Pills(title: 'Explorar por', items: [
+            if (classCounts(s, s.books).length case final n when n > 0) ('Classificações', '$n', () => _go(const ExplorePage())),
             for (final k in LibraryIndex.values)
               if (indexEntries(k, s).length case final n when n > 0) (k.label, '$n', () => _go(IndexPage(start: k))),
           ]),

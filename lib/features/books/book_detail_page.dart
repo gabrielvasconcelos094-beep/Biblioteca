@@ -147,6 +147,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                           _PlanMembership(book: b, status: status),
                           DiarySection(book: b),
                           NotesSection(book: b),
+                          ClassesSection(book: b),
                           AboutSection(book: b),
                         ],
                       ),

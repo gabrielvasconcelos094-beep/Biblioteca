@@ -7,6 +7,7 @@ import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/snapshot.dart';
 import '../add_book/add_book_launcher.dart';
+import '../classes/explore_page.dart';
 import '../organize/index_page.dart';
 import '../shelves/locator_page.dart';
 import 'library_view.dart';
@@ -32,6 +33,11 @@ class LibraryPage extends StatelessWidget {
               title: 'Biblioteca',
               subtitle: s.books.isEmpty ? 'Nenhum livro ainda' : '${plural(owned, 'livro', 'livros')}, ${plural(done, 'lido', 'lidos')}',
               actions: [
+                IconButton(
+                  tooltip: 'Classificações',
+                  icon: const Icon(Icons.category_outlined),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ExplorePage())),
+                ),
                 IconButton(
                   tooltip: 'Índices: autores, séries, tags, idiomas',
                   icon: const Icon(Icons.sort_by_alpha),

@@ -21,6 +21,7 @@ import '../../domain/snapshot.dart';
 import '../books/book_detail_page.dart';
 import '../books/page_sheet.dart';
 import '../shelves/shelves_page.dart' show CodePlate;
+import '../stats/stats_themes.dart' show GoalPortrait;
 import '../timer/reading_timer_page.dart';
 import 'goal_widgets.dart';
 import 'goals_page.dart';
@@ -97,6 +98,7 @@ class ReadingPlanPage extends StatelessWidget {
           _Route(plan: plan, now: now),
           const SizedBox(height: 14),
           _Months(plan),
+          GoalPortrait(goalBooks(store.snap, plan)),
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 16, 6, 0),
             child: Text(

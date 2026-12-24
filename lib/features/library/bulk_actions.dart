@@ -15,6 +15,7 @@ import '../../domain/found_data.dart';
 import '../../domain/snapshot.dart';
 import '../../services/catch_up.dart';
 import '../books/finish_sheet.dart';
+import '../classes/class_picker.dart';
 import '../goals/goals_page.dart' show maybeCelebrateYearGoal;
 import '../shelves/shelf_picker.dart';
 
@@ -112,6 +113,15 @@ class BulkBar extends StatelessWidget {
           context: context, builder: (_) => _TagSheet(title: 'Tags para $n'));
       if (names == null || names.isEmpty) return;
       await apply('${names.map((t) => '#$t').join(', ')} em $n.', () => store.addTags(ids, names));
+    }
+
+    Future<void> classes() async {
+      final picked = await pickClasses(context, title: 'Classificar $n', canCreate: true, ok: (_) => 'Pôr em $n');
+      if (picked == null || picked.isEmpty || !context.mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      final undo = await store.changeTags({for (final id in ids) id: (add: picked, remove: const <int>{})});
+      onClear();
+      undoSnack(messenger, '${plural(picked.length, 'classificação', 'classificações')} em $n.', undo);
     }
 
     Future<void> collection() async {
@@ -220,6 +230,7 @@ class BulkBar extends StatelessWidget {
             for (final (icon, label, go) in [
               (Icons.swap_horiz, 'Situação', status),
               (Icons.place_outlined, 'Lugar', place),
+              (Icons.category_outlined, 'Classificar', classes),
               (Icons.sell_outlined, 'Tags', tags),
               (Icons.collections_bookmark_outlined, 'Coleção', collection),
               if (goalYear != null) (Icons.flag_outlined, 'Meta de $goalYear', goal),
@@ -266,7 +277,7 @@ class _TagSheetState extends State<_TagSheet> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
-    final names = {for (final t in s.tags) t.name, ..._picked};
+    final names = {for (final t in s.freeTags) t.name, ..._picked};
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 18, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
       child: SingleChildScrollView(

@@ -24,6 +24,7 @@ import 'package:biblioteca/features/goals/goal_ceremony_page.dart';
 import 'package:biblioteca/features/goals/goal_widgets.dart' show HoldToConfirm;
 import 'package:biblioteca/features/goals/goals_page.dart';
 import 'package:biblioteca/features/goals/plan_page.dart';
+import 'package:biblioteca/features/library/library_page.dart';
 import 'package:biblioteca/features/goals/plan_widgets.dart' show PlanEditPage;
 import 'package:biblioteca/features/notes/memorize_page.dart';
 import 'package:biblioteca/domain/page_text.dart';
@@ -57,8 +58,15 @@ import 'package:biblioteca/features/shelves/shelf_page.dart';
 import 'package:biblioteca/features/shelves/shelves_page.dart';
 import 'package:biblioteca/domain/favorites.dart';
 import 'package:biblioteca/domain/origins.dart';
+import 'package:biblioteca/domain/classes.dart' show CrossAxis;
 import 'package:biblioteca/domain/stats.dart';
 import 'package:biblioteca/domain/reread.dart';
+import 'package:biblioteca/domain/class_answer.dart';
+import 'package:biblioteca/features/classes/ai_classes_page.dart';
+import 'package:biblioteca/features/classes/class_page.dart';
+import 'package:biblioteca/features/classes/class_picker.dart';
+import 'package:biblioteca/features/classes/explore_page.dart';
+import 'package:biblioteca/features/classes/manage_classes_page.dart';
 import 'package:biblioteca/features/stats/language_page.dart';
 import 'package:biblioteca/features/stats/ratings_page.dart';
 import 'package:biblioteca/features/stats/stats_origins.dart';
@@ -72,6 +80,12 @@ import 'package:isbn_core/isbn_core.dart' show IsbnAccepted, parseManual;
 import 'sample_incoming.dart';
 import 'sample_page.dart';
 import 'screens.dart';
+
+Future<void> _noClasses(Screens s) async {
+  final all = {for (final t in s.store.snap.classes) t.id};
+  await s.store.changeTags({for (final b in s.store.snap.books) b.id: (add: const <int>{}, remove: all)});
+  await s.store.reload();
+}
 
 class TourScreen {
   final String name;
@@ -103,6 +117,25 @@ class TourScreen {
     await then?.call(t, s);
     await s.close(t);
   }
+}
+
+int _tag(Screens s, String code) => s.store.snap.allTags.firstWhere((t) => t.code == code).id;
+
+/// Uma resposta com um pouco de tudo: certezas, dúvidas, algo a estranhar, o que
+/// sairia e uma sugestão.
+ClassAnswers _aiClasses(Screens s) {
+  final ids = s.ids;
+  return readClassAnswer(s.store.snap, jsonEncode({
+    'livros': [
+      {'id': ids['Siddhartha'], 'titulo': 'Siddhartha', 'classificacoes': ['Ficção', 'Romance', 'Modernismo', 'Literatura europeia', 'Espiritualidade', 'Religião'], 'duvidas': ['Existência'], 'confianca': 'alta'},
+      {'id': ids['A Study in Scarlet'], 'titulo': 'A Study in Scarlet', 'classificacoes': ['Ficção', 'Romance policial', 'Justiça'], 'duvidas': [], 'confianca': 'media'},
+      {'id': ids['Candide'], 'titulo': 'Candide', 'classificacoes': ['Ficção', 'Novela', 'Sátira', 'Literatura europeia', 'Realismo', 'Filosofia'], 'duvidas': []},
+      {'id': ids['Madame Bovary'], 'titulo': 'Madame Bovary', 'classificacoes': ['Ficção', 'Romance psicológico', 'Realismo', 'Literatura europeia'], 'duvidas': [], 'confianca': 'alta'},
+    ],
+    'sugestoes': [
+      {'nome': 'Adultério', 'dimensao': 'Temas e assuntos', 'motivo': 'central em Madame Bovary', 'livros': [ids['Madame Bovary']]},
+    ],
+  }), again: true);
 }
 
 /// Rola a página até [f] aparecer (com letra grande, os botões descem).
@@ -415,6 +448,77 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 6);
     await s.shot(t, 'preencher_origens_lista');
   }),
+  TourScreen('num_temas', (_) => const StatsPage(start: StatsSection.themes), scroll: [600, 600, 600, 700]),
+  TourScreen('num_temas_tudo', (_) => const StatsPage(start: StatsSection.themes), theme: 'lamp', then: (t, s) async {
+    await t.tap(find.text('Toda a biblioteca'));
+    await s.settle(t, 3);
+    await s.shot(t, 'num_temas_tudo_2');
+    await _reach(t, find.byType(DropdownButtonFormField<CrossAxis>).first);
+    await t.tap(find.byType(DropdownButtonFormField<CrossAxis>).last);
+    await s.settle(t, 3);
+    await t.tap(find.text('Século').last);
+    await s.settle(t, 3);
+    await s.shot(t, 'num_temas_tudo_cruzar');
+  }),
+  TourScreen('num_temas_vazio', (_) => const StatsPage(start: StatsSection.themes), before: _noClasses),
+  TourScreen('explorar', (_) => const ExplorePage(), then: (t, s) async {
+    await t.tap(find.text('Tema'));
+    await s.settle(t, 3);
+    await s.shot(t, 'explorar_tema');
+    await _reach(t, find.widgetWithText(FilterChip, 'Memória  5'));
+    await t.tap(find.widgetWithText(FilterChip, 'Memória  5'));
+    await s.settle(t, 4);
+    await s.shot(t, 'explorar_combinar');
+  }),
+  TourScreen('meta_temas', (_) => ReadingPlanPage(year: DateTime.now().year), then: (t, s) async {
+    await _reach(t, find.text('Do que é feita esta meta'));
+    await s.shot(t, 'meta_temas_2');
+  }),
+  TourScreen('biblioteca_classe', (_) => const Scaffold(body: LibraryPage()), then: (t, s) async {
+    await t.enterText(find.byType(TextField).first, 'memó');
+    await s.settle(t, 3);
+    await s.shot(t, 'biblioteca_classe_2');
+    await t.tap(find.widgetWithIcon(ActionChip, Icons.category_outlined).first);
+    await s.settle(t, 3);
+    await s.shot(t, 'biblioteca_classe_3');
+    await t.tap(find.byTooltip('Filtrar'));
+    await s.settle(t, 5);
+    await _reach(t, find.textContaining('Ver as '));
+    await t.tap(find.textContaining('Ver as '));
+    await s.settle(t, 5);
+    await s.shot(t, 'biblioteca_classe_4');
+  }),
+  TourScreen('explorar_vazio', (_) => const ExplorePage(), before: _noClasses),
+  TourScreen('a_classificar', (_) => const ToClassifyPage()),
+  TourScreen('classificacao', (s) => ClassPage(ids: {_tag(s, 'solidao')}), scroll: [600, 700]),
+  TourScreen('classificacao_ampla', (s) => ClassPage(ids: {_tag(s, 'poesia')})),
+  TourScreen('combinacao', (s) => ClassPage(ids: {_tag(s, 'memoria'), _tag(s, 'l_brasileira')})),
+  TourScreen('classificar', (s) => ClassifyPage(bookId: s.ids['Siddhartha']!), then: (t, s) async {
+    await t.enterText(find.byType(TextField).first, 'relig');
+    await s.settle(t, 3);
+    await s.shot(t, 'classificar_busca');
+  }),
+  TourScreen('livro_classes', (s) => BookDetailPage(bookId: s.ids['Grande Sertão: Veredas']!), then: (t, s) async {
+    await _reach(t, find.text('Classificações'));
+    await s.shot(t, 'livro_classes_2');
+  }),
+  TourScreen('administrar', (_) => const ManageClassesPage(), before: (s) async {
+    await s.store.saveTag(id: _tag(s, 'microconto'), name: 'Microconto', categoryId: s.store.snap.allTags.firstWhere((t) => t.code == 'conto').categoryId, hidden: true);
+    await s.store.reload();
+  }, then: (t, s) async {
+    await t.tap(find.text('Gênero'));
+    await s.settle(t, 3);
+    await s.shot(t, 'administrar_genero');
+    await t.tap(find.text('Soneto'));
+    await s.settle(t, 5);
+    await s.shot(t, 'administrar_editar');
+  }),
+  TourScreen('ia_classes', (_) => const AiClassesPage(), then: (t, s) async {
+    await t.tap(find.textContaining('Avaliar de novo'));
+    await s.settle(t, 3);
+    await s.shot(t, 'ia_classes_de_novo');
+  }),
+  TourScreen('ia_classes_conferir', (s) => CheckClassesPage(answers: _aiClasses(s)), scroll: [600, 500]),
   TourScreen('sobre', (_) => const AboutPage(), scroll: [700]),
   TourScreen('ia', (_) => const AiOriginsPage()),
   TourScreen('ia_conferir', (s) => CheckOriginsPage(answers: _aiAnswer(s)), then: (t, s) async {

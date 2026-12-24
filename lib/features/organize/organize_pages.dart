@@ -11,6 +11,7 @@ import '../../data/library_store.dart';
 import '../../domain/snapshot.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_list_page.dart';
+import '../classes/class_editor.dart';
 import '../books/book_picker.dart';
 import '../shelves/spines.dart';
 import 'index_page.dart' show FannedCovers;
@@ -147,18 +148,22 @@ class TagsPage extends StatelessWidget {
   Future<void> _act(BuildContext context, String v, TagRow t) async {
     final store = context.read<LibraryStore>();
     final messenger = ScaffoldMessenger.of(context);
+    if (v == 'class') {
+      await editClass(context, tag: t);
+      return;
+    }
     if (v == 'delete') return undoSnack(messenger, 'Tag excluída.', await store.deleteTag(t.id));
     final n = await askText(context, 'Mudar o nome', initial: t.name);
     if (n == null || n.trim() == t.name) return;
-    final joins = store.snap.tags.any((x) => x.name == n.trim());
-    undoSnack(messenger, joins ? 'As duas tags agora são #${n.trim()}.' : 'Tag renomeada.', await store.renameTag(t.id, n));
+    final joins = store.snap.tags.any((x) => x.id != t.id && (x.name == n.trim() || (x.categoryId != null && fold(x.name) == fold(n))));
+    undoSnack(messenger, joins ? 'As duas agora são ${n.trim()}.' : 'Tag renomeada.', await store.renameTag(t.id, n));
   }
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
     final p = context.pal;
-    final tags = [for (final t in s.tags) (t, s.booksWithTag(t.id))]
+    final tags = [for (final t in s.freeTags) (t, s.booksWithTag(t.id))]
       ..sort((a, b) => a.$2.length != b.$2.length ? b.$2.length.compareTo(a.$2.length) : fold(a.$1.name).compareTo(fold(b.$1.name)));
     return Scaffold(
       appBar: ClothBar(title: const Text('Tags')),
@@ -198,6 +203,7 @@ class TagsPage extends StatelessWidget {
                             onSelected: (v) => _act(context, v, t),
                             itemBuilder: (_) => const [
                               PopupMenuItem(value: 'rename', child: Text('Mudar o nome')),
+                              PopupMenuItem(value: 'class', child: Text('Transformar em classificação')),
                               PopupMenuItem(value: 'delete', child: Text('Excluir tag')),
                             ],
                           ),

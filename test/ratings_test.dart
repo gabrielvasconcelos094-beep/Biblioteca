@@ -40,7 +40,11 @@ void main() {
 
   test('a vontade de reler reconhece as etiquetas e as coleções que já existem', () {
     final books = [for (var i = 1; i <= 5; i++) _b(i, rating: i.toDouble(), country: 'BR', author: i < 4 ? 'X' : 'Y')];
-    final s = Snapshot(books: books, tags: const [TagRow(id: 1, name: '#pretendo reler'), TagRow(id: 2, name: 'Nunca Mais'), TagRow(id: 3, name: 'poesia')], bookTags: const [
+    final s = Snapshot(books: books, tags: const [
+      TagRow(id: 1, name: '#pretendo reler', hidden: false, sortOrder: 0),
+      TagRow(id: 2, name: 'Nunca Mais', hidden: false, sortOrder: 0),
+      TagRow(id: 3, name: 'poesia', hidden: false, sortOrder: 0),
+    ], bookTags: const [
       BookTagRow(bookId: 1, tagId: 1), BookTagRow(bookId: 2, tagId: 1), BookTagRow(bookId: 5, tagId: 2), BookTagRow(bookId: 3, tagId: 3), //
       BookTagRow(bookId: 4, tagId: 1), BookTagRow(bookId: 4, tagId: 2),
     ]);
@@ -65,20 +69,20 @@ void main() {
     await store.reload();
     Set<String> tags() => store.snap.tagNamesOf(id).toSet();
     await store.setReread(id, Reread.again);
-    expect(tags(), {'poesia', 'quero reler'});
+    expect(tags(), {'Poesia', 'quero reler'});
     await store.setReread(id, Reread.never);
-    expect(tags(), {'poesia', 'Nunca mais'});
+    expect(tags(), {'Poesia', 'Nunca mais'});
     await store.setReread(id, null);
-    expect(tags(), {'poesia'});
+    expect(tags(), {'Poesia'});
     // quem usa coleção: sai da que deixou de valer
     final c = await store.createCollection('Pretendo reler');
     await db.into(db.collectionBooks).insert(CollectionBooksCompanion.insert(collectionId: c, bookId: id));
     await store.reload();
     await store.setReread(id, Reread.again);
-    expect(tags(), {'poesia'});
+    expect(tags(), {'Poesia'});
     expect(store.snap.collectionIdsOf(id), [c]);
     await store.setReread(id, Reread.never);
-    expect(tags(), {'poesia', 'Nunca mais'});
+    expect(tags(), {'Poesia', 'Nunca mais'});
     expect(store.snap.collectionIdsOf(id), isEmpty);
   });
 }

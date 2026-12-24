@@ -112,10 +112,12 @@ void main() {
   test('tags e coleções; edição do usuário protege campos', () async {
     await store.setBookTags(a, ['ficção', ' clássico ', 'ficção']);
     await store.reload();
-    expect(store.snap.tagNamesOf(a), ['clássico', 'ficção']);
+    // "ficção" é a classificação do vocabulário; "clássico", uma tag livre.
+    expect(store.snap.tagNamesOf(a), ['clássico', 'Ficção']);
     await store.setBookTags(a, ['ficção']);
     await store.reload();
-    expect(store.snap.tags, hasLength(1));
+    expect(store.snap.freeTags, isEmpty);
+    expect(store.snap.tagNamesOf(a), ['Ficção']);
     final col = await store.createCollection('Favoritos');
     await store.setBookCollections(a, {col});
     await store.reload();

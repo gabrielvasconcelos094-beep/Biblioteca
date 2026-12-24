@@ -1,4 +1,4 @@
-# Estado do projeto (v1.12.0)
+# Estado do projeto (v1.13.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -62,6 +62,19 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | "Pretendo reler" e "Nunca mais", guardados como etiquetas, com o retrato de quem você quer reencontrar | T, E |
 | Números por leitura, idioma e acervo; livros, páginas, horas e ritmo em cada língua | T, E |
 
+### Classificações
+
+| Recurso | Conferência |
+|---|---|
+| Vocabulário em seis dimensões (área, gênero, movimento, tradição, tema e estilo), com relações entre classificações: quem tem Soneto tem Poesia | T, E |
+| Classificar um livro, vários de uma vez, ou a partir do país da ficha e dos outros livros de quem escreveu | T, E |
+| Criar, mudar, juntar, desativar, excluir e repor classificações, grupos e dimensões | T, E |
+| Explorar combinando classificações, com as contagens que restam; página de cada classificação ou combinação | T, E |
+| Filtro por classificação na Biblioteca; ao digitar o nome de uma, a busca oferece os livros dela | T, E |
+| Classificar com a ajuda de uma IA à escolha: o app faz o pedido com o vocabulário e lê a resposta, conferida livro por livro | T, E (o envio a uma IA de verdade, não) |
+| Números, Temas: o que mais aparece, cruzamentos com país, século, idioma, autor e ano, pares, notas e vontade de reler | T, E |
+| O retrato da meta do ano e o resumo dela em PDF, com as mesmas classificações | T |
+
 ### Notas
 
 | Recurso | Conferência |
@@ -86,7 +99,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | 21 temas, claros e escuros, cada um com o desenho do seu tecido, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |
 | Leitor de tela: tudo o que se toca tem nome e pode ser acionado por ele, e as estrelas se ajustam sem arrastar | T |
 | Nada que se toca fica embaixo dos botões de navegação do celular, conferido em todas as telas | T |
-| Banco v6, com migração a partir das versões 1 a 5 | T |
+| Banco v7, com migração a partir das versões 1 a 6 | T |
 
 ## Fontes de dados, vistas ao vivo
 
@@ -114,6 +127,8 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Países e épocas:** só contam os livros em que alguém preencheu a origem. O app sugere, a partir de outro livro da mesma autoria, mas não busca.
 - **Diário em %:** num livro sem o número de páginas, o dia conta como de leitura, mas não soma páginas até que o total seja informado.
 - **Ajuda de uma IA:** a qualidade das respostas é da IA usada. O app confere formato, título, datas impossíveis e contradições com a biblioteca, não se o ano está certo.
+- **Classificações:** as contas valem para os livros classificados, e o app diz quantos são. A ficha de origem não muda com a tradição literária, nem o contrário.
+- **Cópia de segurança:** a desta versão (formato 5) não abre em versões anteriores do app.
 - **PDF:** títulos em escritas que a fonte do app não tem (japonês, cirílico, grego) entram como imagem e não podem ser pesquisados no arquivo.
 - **Nota e releitura:** a nota é do livro, não de cada leitura: reler e mudar a nota muda também a média dos anos anteriores.
 - **Um lugar por livro:** dois exemplares da mesma edição em lugares diferentes são dois cadastros.

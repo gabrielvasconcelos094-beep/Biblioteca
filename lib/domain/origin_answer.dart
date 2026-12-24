@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import '../core/countries.dart';
 import '../core/languages.dart';
-import '../core/text.dart';
 import '../data/app_database.dart';
+import 'ai_text.dart';
 import 'snapshot.dart';
 
 /// País e ano com a ajuda de uma IA qualquer: o app escreve o pedido, a pessoa o
@@ -76,37 +76,6 @@ class OriginAnswers {
   const OriginAnswers(this.found, {this.unknown = const [], this.blank = 0, this.complete = 0, this.total = 0});
 }
 
-/// Cada objeto `{…}` sem outro dentro, mesmo com texto em volta, com o arquivo
-/// cortado no fim ou com vírgulas sobrando.
-List<Map<String, Object?>> _objects(String text) {
-  final out = <Map<String, Object?>>[];
-  int? start;
-  var quoted = false;
-  for (var i = 0; i < text.length; i++) {
-    final c = text[i];
-    if (quoted && start != null) {
-      if (c == r'\') {
-        i++;
-      } else if (c == '"') {
-        quoted = false;
-      }
-    } else if (c == '"') {
-      quoted = start != null;
-    } else if (c == '{') {
-      start = i;
-    } else if (c == '}' && start != null) {
-      final raw = text.substring(start, i + 1).replaceAll(RegExp(r',(?=\s*[}\]])'), '');
-      start = null;
-      try {
-        if (jsonDecode(raw) case final Map<String, Object?> m) out.add({for (final e in m.entries) fold(e.key): e.value});
-      } on FormatException {
-        // Um livro ilegível não derruba os outros.
-      }
-    }
-  }
-  return out;
-}
-
 int? _yearOf(Object? v) => switch (v) {
       final num n when n.isFinite => n.round(),
       final String t => switch (RegExp(r'^\s*(-?)\s*(\d{1,4})\s*(a\.? ?c\.?|b\.?c\.?(?:e\.?)?)?\s*(d\.? ?c\.?|a\.?d\.?)?\s*$', caseSensitive: false).firstMatch(t)) {
@@ -116,38 +85,24 @@ int? _yearOf(Object? v) => switch (v) {
       _ => null,
     };
 
-bool _sameTitle(BookRow b, String title) {
-  final got = fold(title).trim(), mine = fold(b.title).trim(), whole = fold('${b.title}: ${b.subtitle ?? ''}').trim();
-  if (got.isEmpty) return false;
-  // Com ou sem o subtítulo.
-  return got == mine || got == whole || got.startsWith('$mine:') || mine.startsWith('$got:');
-}
-
 /// Lê a resposta e a compara com a biblioteca. Nada é gravado aqui.
 OriginAnswers readOriginAnswer(Snapshot s, String text, {DateTime? now}) {
-  var items = _objects(text);
-  if (items.isEmpty) items = _objects(text.replaceAll(RegExp('[“”„]'), '"'));
-  items = [for (final m in items) if ((m['id'] ?? m['titulo'] ?? m['title']) != null && (m.containsKey('pais') || m.containsKey('ano'))) m];
+  final items = [for (final m in looseObjects(text)) if ((m['id'] ?? m['titulo'] ?? m['title']) != null && (m.containsKey('pais') || m.containsKey('ano'))) m];
   final today = (now ?? DateTime.now()).year;
   final found = <int, OriginAnswer>{};
   final unknown = <String>[];
   var blank = 0, complete = 0;
   for (final m in items) {
-    final id = switch (m['id']) { final num n => n.round(), final String t => int.tryParse(t.trim()), _ => null };
-    final title = '${m['titulo'] ?? m['title'] ?? ''}';
     final doubts = <String>[];
-    var b = id == null ? null : s.book(id);
-    if (b == null || !_sameTitle(b, title)) {
-      final byTitle = [for (final x in s.books) if (_sameTitle(x, title)) x];
-      if (byTitle.length == 1) {
-        b = byTitle.single;
-        doubts.add('Encontrado pelo título, não pelo número do pedido');
-      } else {
-        // Título trocado: não dá para saber de que livro a IA está falando.
-        unknown.add(title.isEmpty ? 'Livro sem título' : title);
-        continue;
-      }
+    final hit = bookOfAnswer(s, m);
+    if (hit == null) {
+      // Título trocado: não dá para saber de que livro a IA está falando.
+      final title = answerTitle(m);
+      unknown.add(title.isEmpty ? 'Livro sem título' : title);
+      continue;
     }
+    final b = hit.book;
+    if (hit.byTitle) doubts.add(kFoundByTitle);
     if (b.originCountry != null && b.originalYear != null) {
       complete++;
       continue;
@@ -173,8 +128,7 @@ OriginAnswers readOriginAnswer(Snapshot s, String text, {DateTime? now}) {
         break;
       }
     }
-    final trust = fold('${m['confianca'] ?? ''}');
-    if (trust.startsWith('m') || trust.startsWith('b') || trust == 'low') doubts.add('A IA não tem certeza');
+    if (unsure(m['confianca'])) doubts.add('A IA não tem certeza');
     // Duas respostas para o mesmo livro que não combinam.
     final before = found[b.id];
     if (before != null) {

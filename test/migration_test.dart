@@ -9,6 +9,11 @@ import 'package:sqlite3/sqlite3.dart' as raw;
 /// Bancos antigos existem de verdade no aparelho do usuário: cada migração é
 /// testada a partir do esquema EXATO da versão (o da v3 foi extraído do código
 /// publicado na 1.7.0 e está em `fixtures/schema_v3.sql`).
+/// Tira do banco de hoje o que a versão 7 acrescentou.
+const _before7 = 'DELETE FROM book_tags; DELETE FROM tags; DROP TABLE tag_categories;'
+    'ALTER TABLE tags DROP COLUMN code; ALTER TABLE tags DROP COLUMN category_id; ALTER TABLE tags DROP COLUMN broader_id;'
+    'ALTER TABLE tags DROP COLUMN hint; ALTER TABLE tags DROP COLUMN hidden; ALTER TABLE tags DROP COLUMN sort_order;';
+
 void main() {
   Future<Map<String, Set<String>>> columns(AppDatabase db) async => {
         for (final t in db.allTables)
@@ -56,6 +61,7 @@ INSERT INTO app_settings VALUES ('goal_books_2027','30');
     await up.select(up.books).get();
     await up.close();
     raw.sqlite3.open(file.path)
+      ..execute(_before7)
       ..execute('ALTER TABLE books DROP COLUMN origin_country; ALTER TABLE books DROP COLUMN original_year;'
           'ALTER TABLE reads DROP COLUMN year_only;'
           'ALTER TABLE reading_sessions DROP COLUMN percent; ALTER TABLE reading_sessions DROP COLUMN comment;'
@@ -69,6 +75,31 @@ INSERT INTO app_settings VALUES ('goal_books_2027','30');
     await expectCurrentSchema(db);
   });
 
+  test('migração v6→v7: chega o vocabulário, e as tags que já existiam continuam nos seus livros', () async {
+    final dir = Directory.systemTemp.createTempSync('bib_mig7');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = v3File(dir);
+    final up = AppDatabase(NativeDatabase(file));
+    await up.select(up.books).get();
+    await up.close();
+    raw.sqlite3.open(file.path)
+      ..execute(_before7)
+      ..execute('''
+INSERT INTO books (id,title,authors,metadata_status,created_at,updated_at) VALUES (2,'Outro','["B"]','manual',1700000000,1700000000);
+INSERT INTO tags (id,name) VALUES (1,'infancia'),(2,'Infância'),(3,'clube'),(4,'Pretendo reler');
+INSERT INTO book_tags (book_id,tag_id) VALUES (1,1),(1,3),(2,2),(2,1),(1,4);
+PRAGMA user_version = 6;''')
+      ..dispose();
+    final db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    final tags = await db.select(db.tags).get();
+    final kid = tags.singleWhere((t) => t.name == 'Infância');
+    expect((kid.code, kid.categoryId != null), ('infancia', true));
+    expect(tags.where((t) => t.categoryId == null).map((t) => t.name).toSet(), {'clube', 'Pretendo reler'});
+    expect({for (final l in await db.select(db.bookTags).get()) (l.bookId, l.tagId)}, {(1, kid.id), (2, kid.id), (1, 3), (1, 4)});
+    await expectCurrentSchema(db);
+  });
+
   test('migração v5→v6: marcas e sessões da 1.11 viram o diário, sem perder nada', () async {
     final dir = Directory.systemTemp.createTempSync('bib_mig6');
     addTearDown(() => dir.deleteSync(recursive: true));
@@ -79,6 +110,7 @@ INSERT INTO app_settings VALUES ('goal_books_2027','30');
     // O que a 1.11.1 deixa no aparelho: sem os campos do diário, e a leitura de
     // cada marca obrigatória.
     raw.sqlite3.open(file.path)
+      ..execute(_before7)
       ..execute('''
 ALTER TABLE reading_sessions DROP COLUMN percent; ALTER TABLE reading_sessions DROP COLUMN comment;
 DROP TABLE page_marks;

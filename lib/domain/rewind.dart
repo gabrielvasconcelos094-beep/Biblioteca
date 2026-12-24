@@ -3,6 +3,7 @@ import 'favorites.dart';
 import 'insights.dart';
 import 'origins.dart';
 import 'snapshot.dart';
+import 'vocabulary.dart';
 import 'reread.dart';
 import 'stats.dart';
 import 'year_style.dart';
@@ -141,8 +142,9 @@ YearStory yearStory(Snapshot s, int year, {DateTime? now}) {
   final end = now != null && now.year == year ? addDays(dayOf(now), 1) : DateTime(year + 1);
   final byTag = <String, List<BookRow>>{};
   for (final b in books) {
-    for (final t in s.tagNamesOf(b.id)) {
-      (byTag[t] ??= []).add(b);
+    // Os assuntos do ano: temas e tags livres. "Romance" em quase todos não conta nada.
+    for (final t in {for (final id in s.allClassesOf(b.id)) if (s.rootOf(s.tag(id)!)?.code == kDimTheme) s.tag(id)!, ...s.freeTagsOf(b.id)}) {
+      (byTag[t.name] ??= []).add(b);
     }
   }
 

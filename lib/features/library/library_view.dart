@@ -7,9 +7,11 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
+import '../../domain/classes.dart' show classCounts;
 import '../../domain/library_query.dart';
 import '../../domain/snapshot.dart';
 import '../books/book_detail_page.dart';
+import '../classes/class_picker.dart' show classesNamed;
 import '../shelves/spines.dart';
 import 'bulk_actions.dart';
 import 'filter_sheet.dart';
@@ -150,6 +152,11 @@ class _LibraryViewState extends State<LibraryView> {
           for (final o in query.options(e.key, s, base))
             if (e.value.contains(o.key)) (e.key, o),
     ];
+    // O que foi digitado é o nome de uma classificação? Oferece os livros dela.
+    final has = _q.text.trim().length < 2 ? const <int, int>{} : classCounts(s, base);
+    final named = has.isEmpty
+        ? const <TagRow>[]
+        : [for (final t in classesNamed(s, _q.text)) if (has.containsKey(t.id) && !(_picked[Facet.classes]?.contains('${t.id}') ?? false)) t].take(4).toList();
     final extra = query.activeCount - (_picked[Facet.status]?.length ?? 0);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
@@ -189,7 +196,7 @@ class _LibraryViewState extends State<LibraryView> {
           ),
         ]),
       ),
-      if (chips.length > 1 || active.isNotEmpty)
+      if (chips.length > 1 || active.isNotEmpty || named.isNotEmpty)
         SizedBox(
           height: 46,
           child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
@@ -202,6 +209,18 @@ class _LibraryViewState extends State<LibraryView> {
                   showCheckmark: false,
                   onDeleted: () => _toggle(f, o.key),
                   onPressed: () => _toggle(f, o.key),
+                ),
+              ),
+            for (final t in named)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ActionChip(
+                  avatar: const Icon(Icons.category_outlined, size: 16),
+                  label: CountLabel(t.name, has[t.id]!),
+                  onPressed: () {
+                    _q.clear();
+                    _toggle(Facet.classes, '${t.id}');
+                  },
                 ),
               ),
             for (final o in chips)

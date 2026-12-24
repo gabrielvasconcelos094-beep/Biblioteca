@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import '../data/app_database.dart';
 import '../data/cover_store.dart';
+import '../data/vocabulary_seed.dart';
 
 /// Conteúdo de um arquivo de backup já aberto e conferido.
 class BackupContent {
@@ -22,13 +23,13 @@ class BackupContent {
   DateTime? get exportedAt => DateTime.tryParse(data['exportedAt'] as String? ?? '');
 }
 
-/// Backup de TODAS as tabelas e capas. Formato atual (`.zip` desde a v3; a v4 traz o diário): `.zip` com
+/// Backup de TODAS as tabelas e capas. Formato atual (`.zip` desde a v3; a v4 traz o diário, a v5 as classificações): `.zip` com
 /// `biblioteca.json` + `covers/…`; os `.json` das versões 1 e 2 (capas em base64)
 /// continuam sendo aceitos. A senha de bloqueio e o cronômetro em andamento não
 /// entram no arquivo — e restaurar não mexe nos deste aparelho.
 class BackupService {
   static const format = 'biblioteca-backup';
-  static const version = 4;
+  static const version = 5;
   final AppDatabase db;
   final CoverStore covers;
   BackupService(this.db, this.covers);
@@ -60,6 +61,7 @@ class BackupService {
         'loans': [for (final r in await db.select(db.loans).get()) r.toJson()],
         'notes': [for (final r in await db.select(db.notes).get()) r.toJson()],
         'tags': [for (final r in await db.select(db.tags).get()) r.toJson()],
+        'tagCategories': [for (final r in await db.select(db.tagCategories).get()) r.toJson()],
         'bookTags': [for (final r in await db.select(db.bookTags).get()) r.toJson()],
         'collections': [for (final r in await db.select(db.collections).get()) r.toJson()],
         'collectionBooks': [for (final r in await db.select(db.collectionBooks).get()) r.toJson()],
@@ -154,6 +156,7 @@ class BackupService {
     'books': {'translators': '[]'},
     'pageMarks': {'undated': false},
     'notes': {'reviewLevel': 0},
+    'tags': {'hidden': false, 'sortOrder': 0},
   };
 
   /// Restaura SUBSTITUINDO todos os dados (ou tudo, ou nada). As capas novas só
@@ -174,6 +177,7 @@ class BackupService {
       db.pageMarks: l('pageMarks').map(PageMarkRow.fromJson).toList(),
       db.loans: l('loans').map(LoanRow.fromJson).toList(),
       db.notes: l('notes').map(NoteRow.fromJson).toList(),
+      db.tagCategories: l('tagCategories').map(TagCategoryRow.fromJson).toList(),
       db.tags: l('tags').map(TagRow.fromJson).toList(),
       db.bookTags: l('bookTags').map(BookTagRow.fromJson).toList(),
       db.collections: l('collections').map(CollectionRow.fromJson).toList(),
@@ -206,6 +210,8 @@ class BackupService {
           }
           batch.insertAll(db.appSettings, settings, mode: InsertMode.insertOrReplace);
         });
+        // Cópia de antes das classificações: o vocabulário entra agora.
+        if (m['tagCategories'] == null) await seedVocabulary(db);
       });
       await for (final f in staging.list()) {
         final to = covers.resolve(p.basename(f.path));

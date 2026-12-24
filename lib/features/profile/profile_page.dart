@@ -21,6 +21,7 @@ import '../../domain/favorites.dart';
 import '../home/home_rewind.dart';
 import '../rewind/favorites_page.dart';
 import '../rewind/rewind_page.dart';
+import '../classes/explore_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../goals/goals_page.dart';
 import '../organize/index_page.dart';
@@ -111,7 +112,12 @@ class ProfilePage extends StatelessWidget {
                 sub: underway > 0 ? '$underway em andamento' : count(series.length, 'série', 'séries') ?? 'Volumes em ordem e os que faltam'),
             _Line(Icons.collections_bookmark_outlined, 'Coleções', const CollectionsPage(),
                 sub: count(s.collections.length, 'coleção', 'coleções') ?? 'Livros juntos do seu jeito'),
-            _Line(Icons.sell_outlined, 'Tags', const TagsPage(), sub: count(s.tags.length, 'tag', 'tags') ?? 'Assuntos, indicações e o que mais quiser'),
+            _Line(Icons.category_outlined, 'Classificações', const ExplorePage(),
+                sub: switch (s.books.where((b) => s.classesOf(b.id).isNotEmpty).length) {
+                  0 => 'Gêneros, movimentos, temas e estilos',
+                  final n => plural(n, 'livro classificado', 'livros classificados'),
+                }),
+            _Line(Icons.sell_outlined, 'Tags', const TagsPage(), sub: count(s.freeTags.length, 'tag', 'tags') ?? 'Assuntos, indicações e o que mais quiser'),
             const _Line(Icons.sort_by_alpha, 'Autores, editoras e idiomas', IndexPage(), sub: 'O índice da biblioteca'),
           ]),
           _Group('Dados', [

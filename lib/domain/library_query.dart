@@ -10,6 +10,9 @@ class BookFilter {
   final BookStatus? status;
   final String? acquisition; // purchased | rented (inclui borrowed)
   final int? tagId;
+
+  /// Classificações: só os livros que têm todas.
+  final Set<int>? classes;
   final int? collectionId;
   final String? series;
   final String? languageCode;
@@ -34,6 +37,7 @@ class BookFilter {
     this.status,
     this.acquisition,
     this.tagId,
+    this.classes,
     this.collectionId,
     this.series,
     this.languageCode,
@@ -48,12 +52,15 @@ class BookFilter {
 
   /// A biblioteca inteira, sem recorte.
   bool get isWhole =>
-      status == null && acquisition == null && tagId == null && collectionId == null && series == null && languageCode == null &&
+      status == null && acquisition == null && tagId == null && classes == null && collectionId == null && series == null && languageCode == null &&
       author == null && publisher == null && country == null && only == null && !lent && !unplaced && !pending;
 
   List<BookRow> apply(Snapshot s) {
     Iterable<BookRow> l = s.books;
     if (tagId != null) l = s.booksWithTag(tagId!);
+    for (final id in classes ?? const <int>{}) {
+      l = l.where((b) => s.bookIdsWithTag(id).contains(b.id));
+    }
     if (collectionId != null) {
       final ids = {for (final b in s.booksInCollection(collectionId!)) b.id};
       l = l.where((b) => ids.contains(b.id));
@@ -75,7 +82,8 @@ class BookFilter {
 }
 
 /// Critérios de filtro da biblioteca. Dentro de um critério as opções somam
-/// (português ou francês); entre critérios, restringem.
+/// (português ou francês); entre critérios, restringem. As classificações
+/// restringem também entre si: Memória e Morte são os livros que têm as duas.
 enum Facet {
   status('Situação'),
   language('Idioma'),
@@ -83,6 +91,7 @@ enum Facet {
   rating('Nota'),
   translation('Edição'),
   place('Lugar'),
+  classes('Classificações'),
   tag('Tags'),
   collection('Coleções'),
   format('Formato'),
@@ -133,8 +142,12 @@ Iterable<(String, String)> facetValues(Facet f, Snapshot s, BookRow b) sync* {
         yield ('', 'Sem lugar');
       }
     case Facet.tag:
-      for (final t in s.tagNamesOf(b.id)) {
-        yield (t, '#$t');
+      for (final t in s.freeTagsOf(b.id)) {
+        yield (t.name, '#${t.name}');
+      }
+    case Facet.classes:
+      for (final id in s.allClassesOf(b.id)) {
+        yield ('$id', s.tag(id)!.name);
       }
     case Facet.collection:
       for (final id in s.collectionIdsOf(b.id)) {
@@ -206,7 +219,7 @@ class LibraryQuery {
   int get activeCount => picked.values.fold(0, (a, x) => a + x.length);
 
   static bool _fits(Facet f, Set<String> keys, Snapshot s, BookRow b) =>
-      facetValues(f, s, b).any((v) => keys.contains(v.$1));
+      f == Facet.classes ? {for (final v in facetValues(f, s, b)) v.$1}.containsAll(keys) : facetValues(f, s, b).any((v) => keys.contains(v.$1));
 
   static bool matchesText(Snapshot s, BookRow b, String text) {
     final q = fold(text.trim());
@@ -224,7 +237,9 @@ class LibraryQuery {
       ...s.translatorsOf(b),
       b.publisher ?? '',
       b.seriesName ?? '',
-      ...s.tagNamesOf(b.id),
+      // Classificação não entra: "morte" traria todos os que tratam dela, e não A
+      // Morte de Ivan Ilitch. A busca as oferece à parte.
+      for (final t in s.freeTagsOf(b.id)) t.name,
       s.locationCode(b.id) ?? '',
     ].join(' '));
     // todas as palavras, em qualquer ordem: "assis casmurro"
@@ -246,7 +261,7 @@ class LibraryQuery {
   /// Opções de um critério com a contagem que cada uma teria agora.
   List<FacetOption> options(Facet f, Snapshot s, List<BookRow> base) {
     final n = <String, int>{}, label = <String, String>{};
-    for (final b in _filtered(s, base, except: f)) {
+    for (final b in _filtered(s, base, except: f == Facet.classes ? null : f)) {
       for (final (k, l) in facetValues(f, s, b)) {
         n[k] = (n[k] ?? 0) + 1;
         label[k] = l;

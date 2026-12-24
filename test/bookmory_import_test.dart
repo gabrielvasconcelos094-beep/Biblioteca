@@ -123,7 +123,10 @@ void main() {
     expect((h.currentPage, h.startedAt), (150, h.finishedAt));
     expect((await (db.select(db.pageMarks)..where((m) => m.readId.equals(h.id))).getSingle()).toPage, 75);
 
-    expect((await db.select(db.tags).get()).single.name, 'Ficção');
+    // "Ficção" já existe no vocabulário: os livros entram nela, sem uma tag repetida.
+    final linked = {for (final l in await db.select(db.bookTags).get()) l.tagId};
+    final tag = (await db.select(db.tags).get()).singleWhere((t) => t.name == 'Ficção');
+    expect((tag.code, linked.single), ('ficcao', tag.id));
     expect((await db.select(db.bookTags).get()).length, 2);
     expect((await db.select(db.collectionBooks).get()).single.bookId, books['Livro Lido']!.id);
     final notes = {for (final n in await db.select(db.notes).get()) n.kind: n};
@@ -162,7 +165,8 @@ void main() {
     expect(store.snap.books.single.id, own);
     expect(store.snap.book(own)!.rating, isNull);
     expect(isKnownDate(store.snap.readsOf(own).single.startedAt), isFalse);
-    expect([...store.snap.notes, ...store.snap.tags, ...store.snap.collections], isEmpty);
+    expect([...store.snap.notes, ...store.snap.freeTags, ...store.snap.collections], isEmpty);
+    expect(await db.select(db.bookTags).get(), isEmpty);
     expect(store.setting(goalKey('books', DateTime.now().year)), isNull);
     expect(await db.select(db.pendingLookups).get(), isEmpty);
   });

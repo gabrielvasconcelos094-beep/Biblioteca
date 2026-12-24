@@ -55,7 +55,7 @@ void main() {
     expect(codes(), ['LF-A1-01', 'LF-A1-02', 'LF-A1-03']);
     expect(s.book(b)!.isbn13, '9788535914849');
     expect((s.sessionsOf(b).length, s.marksOf(b).length, s.notesOf(b).length), (1, 1, 1));
-    expect(s.tagNamesOf(b), ['brasil', 'ficção']);
+    expect(s.tagNamesOf(b), ['brasil', 'Ficção']);
     expect(s.collectionIdsOf(b), hasLength(1));
     expect(s.openLoan(b)!.person, 'Ana');
     expect(s.currentPage(s.book(b)!), 50);

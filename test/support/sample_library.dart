@@ -92,6 +92,39 @@ const _origins = {
   'Wuthering Heights': ('GB', 1847),
 };
 
+/// Classificações, pelos códigos do vocabulário; Siddhartha e as de Sherlock Holmes
+/// ficam sem nenhuma, de propósito.
+const kSampleClasses = {
+  'Dom Casmurro': 'ficcao romance romance_psicologico realismo l_brasileira memoria amor nao_confiavel',
+  'Memórias Póstumas de Brás Cubas': 'ficcao romance realismo l_brasileira memoria morte nao_confiavel satira metaficcao',
+  'O Cortiço': 'ficcao romance naturalismo l_brasileira desigualdade urbanizacao trabalho',
+  'Vidas Secas': 'ficcao romance modernismo l_brasileira desigualdade familia migracao natureza_tema',
+  'Grande Sertão: Veredas': 'ficcao romance modernismo l_brasileira memoria amor violencia experimentalismo oral',
+  'A Hora da Estrela': 'ficcao novela modernismo l_brasileira identidade solidao desigualdade metaficcao',
+  'Capitães da Areia': 'ficcao romance modernismo l_brasileira infancia desigualdade violencia amizade',
+  'Quarto de Despejo': 'nao_ficcao diario l_brasileira desigualdade trabalho familia autobiografica',
+  'Ensaio sobre a Cegueira': 'ficcao romance distopia contemporanea l_portuguesa violencia poder alegoria',
+  'Mensagem': 'ficcao poesia modernismo l_portuguesa mitologia',
+  'Crime e Castigo': 'ficcao romance_psicologico realismo l_russa justica solidao existencia_tema realismo_psicologico',
+  'Cem Anos de Solidão': 'ficcao romance realismo_magico l_hispano_americana memoria solidao familia tempo',
+  'L’Étranger': 'ficcao novela existencialismo l_europeia existencia_tema morte solidao',
+  'La Peste': 'ficcao romance existencialismo l_europeia existencia_tema morte saude alegoria',
+  'Madame Bovary': 'ficcao romance realismo l_europeia amor',
+  'Le Petit Prince': 'ficcao fabula l_europeia infancia amizade alegoria',
+  'Candide': 'ficcao novela l_europeia satira',
+  'Les Fleurs du mal': 'ficcao lirica simbolismo l_europeia morte amor',
+  'Die Verwandlung': 'ficcao novela modernismo expressionismo l_europeia identidade familia solidao alegoria',
+  'Der Prozess': 'ficcao romance modernismo l_europeia justica poder existencia_tema alegoria',
+  'Der Steppenwolf': 'ficcao romance_psicologico modernismo l_europeia solidao identidade existencia_tema',
+  'Im Westen nichts Neues': 'ficcao romance l_europeia guerra morte amizade',
+  'Pride and Prejudice': 'ficcao romance l_europeia amor familia satira',
+  'Frankenstein': 'ficcao romance gotico ficcao_cientifica romantismo l_europeia ciencia solidao',
+  'To the Lighthouse': 'ficcao romance modernismo l_europeia memoria tempo familia fluxo',
+  'Moby-Dick': 'ficcao romance aventura l_norte_americana natureza_tema animais',
+  'Dubliners': 'ficcao conto modernismo l_europeia morte',
+  'Wuthering Heights': 'ficcao romance gotico romantismo l_europeia amor violencia',
+};
+
 String _isbn(String lang, int i) {
   final base = '${switch (lang) { 'pt' => '97885', 'fr' => '97820', 'de' => '97831', _ => '97801' }}${(4000000 + i * 7919).toString().padLeft(7, '0')}';
   var sum = 0;
@@ -210,6 +243,10 @@ Future<Map<String, int>> fillSampleLibrary(AppDatabase db, LibraryStore store, {
   await store.setBookTags(cc, ['clássico russo', 'relido com calma']);
   await store.setBookTags(ids['La Peste']!, ['clube de leitura']);
   await store.setBookTags(ids['Vidas Secas']!, ['clube de leitura', 'sertão']);
+  final code = {for (final x in await db.select(db.tags).get()) if (x.code != null) x.code!: x.id};
+  await store.changeTags({
+    for (final e in kSampleClasses.entries) ids[e.key]!: (add: {for (final c in e.value.split(' ')) code[c]!}, remove: const <int>{}),
+  });
   final col = await store.createCollection('Prateleira de poesia');
   await store.setBookCollections(ids['Mensagem']!, {col});
   await store.setBookCollections(ids['Les Fleurs du mal']!, {col});

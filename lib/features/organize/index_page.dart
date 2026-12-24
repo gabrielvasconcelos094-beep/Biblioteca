@@ -51,7 +51,7 @@ List<IndexEntry> indexEntries(LibraryIndex kind, Snapshot s, {bool lastFirst = f
     case LibraryIndex.series:
       m.addAll(s.series);
     case LibraryIndex.tags:
-      for (final t in s.tags) {
+      for (final t in s.freeTags) {
         final l = s.booksWithTag(t.id);
         if (l.isNotEmpty) m['${t.id}'] = l;
       }

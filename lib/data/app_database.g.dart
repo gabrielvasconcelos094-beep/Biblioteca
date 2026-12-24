@@ -4858,8 +4858,82 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, TagRow> {
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
+  static const VerificationMeta _codeMeta = const VerificationMeta('code');
   @override
-  List<GeneratedColumn> get $columns => [id, name];
+  late final GeneratedColumn<String> code = GeneratedColumn<String>(
+    'code',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<int> categoryId = GeneratedColumn<int>(
+    'category_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _broaderIdMeta = const VerificationMeta(
+    'broaderId',
+  );
+  @override
+  late final GeneratedColumn<int> broaderId = GeneratedColumn<int>(
+    'broader_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _hintMeta = const VerificationMeta('hint');
+  @override
+  late final GeneratedColumn<String> hint = GeneratedColumn<String>(
+    'hint',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _hiddenMeta = const VerificationMeta('hidden');
+  @override
+  late final GeneratedColumn<bool> hidden = GeneratedColumn<bool>(
+    'hidden',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("hidden" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    code,
+    categoryId,
+    broaderId,
+    hint,
+    hidden,
+    sortOrder,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4883,6 +4957,42 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, TagRow> {
     } else if (isInserting) {
       context.missing(_nameMeta);
     }
+    if (data.containsKey('code')) {
+      context.handle(
+        _codeMeta,
+        code.isAcceptableOrUnknown(data['code']!, _codeMeta),
+      );
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    }
+    if (data.containsKey('broader_id')) {
+      context.handle(
+        _broaderIdMeta,
+        broaderId.isAcceptableOrUnknown(data['broader_id']!, _broaderIdMeta),
+      );
+    }
+    if (data.containsKey('hint')) {
+      context.handle(
+        _hintMeta,
+        hint.isAcceptableOrUnknown(data['hint']!, _hintMeta),
+      );
+    }
+    if (data.containsKey('hidden')) {
+      context.handle(
+        _hiddenMeta,
+        hidden.isAcceptableOrUnknown(data['hidden']!, _hiddenMeta),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
     return context;
   }
 
@@ -4900,6 +5010,30 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, TagRow> {
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      ),
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}category_id'],
+      ),
+      broaderId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}broader_id'],
+      ),
+      hint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}hint'],
+      ),
+      hidden: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}hidden'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
     );
   }
 
@@ -4912,17 +5046,68 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, TagRow> {
 class TagRow extends DataClass implements Insertable<TagRow> {
   final int id;
   final String name;
-  const TagRow({required this.id, required this.name});
+
+  /// Código das que vieram com o app: continua o mesmo se a pessoa muda o nome.
+  final String? code;
+
+  /// Dimensão ou grupo. Nulo = tag livre, das que a pessoa cria como quer; com
+  /// categoria, é uma classificação.
+  final int? categoryId;
+
+  /// A mais ampla de que esta faz parte (Soneto faz parte de Poesia).
+  final int? broaderId;
+  final String? hint;
+
+  /// Desativada: some do app, mas os livros guardam a ligação.
+  final bool hidden;
+  final int sortOrder;
+  const TagRow({
+    required this.id,
+    required this.name,
+    this.code,
+    this.categoryId,
+    this.broaderId,
+    this.hint,
+    required this.hidden,
+    required this.sortOrder,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['name'] = Variable<String>(name);
+    if (!nullToAbsent || code != null) {
+      map['code'] = Variable<String>(code);
+    }
+    if (!nullToAbsent || categoryId != null) {
+      map['category_id'] = Variable<int>(categoryId);
+    }
+    if (!nullToAbsent || broaderId != null) {
+      map['broader_id'] = Variable<int>(broaderId);
+    }
+    if (!nullToAbsent || hint != null) {
+      map['hint'] = Variable<String>(hint);
+    }
+    map['hidden'] = Variable<bool>(hidden);
+    map['sort_order'] = Variable<int>(sortOrder);
     return map;
   }
 
   TagsCompanion toCompanion(bool nullToAbsent) {
-    return TagsCompanion(id: Value(id), name: Value(name));
+    return TagsCompanion(
+      id: Value(id),
+      name: Value(name),
+      code: code == null && nullToAbsent ? const Value.absent() : Value(code),
+      categoryId: categoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryId),
+      broaderId: broaderId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(broaderId),
+      hint: hint == null && nullToAbsent ? const Value.absent() : Value(hint),
+      hidden: Value(hidden),
+      sortOrder: Value(sortOrder),
+    );
   }
 
   factory TagRow.fromJson(
@@ -4933,6 +5118,12 @@ class TagRow extends DataClass implements Insertable<TagRow> {
     return TagRow(
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String>(json['name']),
+      code: serializer.fromJson<String?>(json['code']),
+      categoryId: serializer.fromJson<int?>(json['categoryId']),
+      broaderId: serializer.fromJson<int?>(json['broaderId']),
+      hint: serializer.fromJson<String?>(json['hint']),
+      hidden: serializer.fromJson<bool>(json['hidden']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
     );
   }
   @override
@@ -4941,15 +5132,46 @@ class TagRow extends DataClass implements Insertable<TagRow> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String>(name),
+      'code': serializer.toJson<String?>(code),
+      'categoryId': serializer.toJson<int?>(categoryId),
+      'broaderId': serializer.toJson<int?>(broaderId),
+      'hint': serializer.toJson<String?>(hint),
+      'hidden': serializer.toJson<bool>(hidden),
+      'sortOrder': serializer.toJson<int>(sortOrder),
     };
   }
 
-  TagRow copyWith({int? id, String? name}) =>
-      TagRow(id: id ?? this.id, name: name ?? this.name);
+  TagRow copyWith({
+    int? id,
+    String? name,
+    Value<String?> code = const Value.absent(),
+    Value<int?> categoryId = const Value.absent(),
+    Value<int?> broaderId = const Value.absent(),
+    Value<String?> hint = const Value.absent(),
+    bool? hidden,
+    int? sortOrder,
+  }) => TagRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    code: code.present ? code.value : this.code,
+    categoryId: categoryId.present ? categoryId.value : this.categoryId,
+    broaderId: broaderId.present ? broaderId.value : this.broaderId,
+    hint: hint.present ? hint.value : this.hint,
+    hidden: hidden ?? this.hidden,
+    sortOrder: sortOrder ?? this.sortOrder,
+  );
   TagRow copyWithCompanion(TagsCompanion data) {
     return TagRow(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
+      code: data.code.present ? data.code.value : this.code,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      broaderId: data.broaderId.present ? data.broaderId.value : this.broaderId,
+      hint: data.hint.present ? data.hint.value : this.hint,
+      hidden: data.hidden.present ? data.hidden.value : this.hidden,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
     );
   }
 
@@ -4957,40 +5179,113 @@ class TagRow extends DataClass implements Insertable<TagRow> {
   String toString() {
     return (StringBuffer('TagRow(')
           ..write('id: $id, ')
-          ..write('name: $name')
+          ..write('name: $name, ')
+          ..write('code: $code, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('broaderId: $broaderId, ')
+          ..write('hint: $hint, ')
+          ..write('hidden: $hidden, ')
+          ..write('sortOrder: $sortOrder')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    code,
+    categoryId,
+    broaderId,
+    hint,
+    hidden,
+    sortOrder,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is TagRow && other.id == this.id && other.name == this.name);
+      (other is TagRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.code == this.code &&
+          other.categoryId == this.categoryId &&
+          other.broaderId == this.broaderId &&
+          other.hint == this.hint &&
+          other.hidden == this.hidden &&
+          other.sortOrder == this.sortOrder);
 }
 
 class TagsCompanion extends UpdateCompanion<TagRow> {
   final Value<int> id;
   final Value<String> name;
+  final Value<String?> code;
+  final Value<int?> categoryId;
+  final Value<int?> broaderId;
+  final Value<String?> hint;
+  final Value<bool> hidden;
+  final Value<int> sortOrder;
   const TagsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
+    this.code = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.broaderId = const Value.absent(),
+    this.hint = const Value.absent(),
+    this.hidden = const Value.absent(),
+    this.sortOrder = const Value.absent(),
   });
-  TagsCompanion.insert({this.id = const Value.absent(), required String name})
-    : name = Value(name);
+  TagsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    this.code = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.broaderId = const Value.absent(),
+    this.hint = const Value.absent(),
+    this.hidden = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+  }) : name = Value(name);
   static Insertable<TagRow> custom({
     Expression<int>? id,
     Expression<String>? name,
+    Expression<String>? code,
+    Expression<int>? categoryId,
+    Expression<int>? broaderId,
+    Expression<String>? hint,
+    Expression<bool>? hidden,
+    Expression<int>? sortOrder,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
+      if (code != null) 'code': code,
+      if (categoryId != null) 'category_id': categoryId,
+      if (broaderId != null) 'broader_id': broaderId,
+      if (hint != null) 'hint': hint,
+      if (hidden != null) 'hidden': hidden,
+      if (sortOrder != null) 'sort_order': sortOrder,
     });
   }
 
-  TagsCompanion copyWith({Value<int>? id, Value<String>? name}) {
-    return TagsCompanion(id: id ?? this.id, name: name ?? this.name);
+  TagsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<String?>? code,
+    Value<int?>? categoryId,
+    Value<int?>? broaderId,
+    Value<String?>? hint,
+    Value<bool>? hidden,
+    Value<int>? sortOrder,
+  }) {
+    return TagsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      code: code ?? this.code,
+      categoryId: categoryId ?? this.categoryId,
+      broaderId: broaderId ?? this.broaderId,
+      hint: hint ?? this.hint,
+      hidden: hidden ?? this.hidden,
+      sortOrder: sortOrder ?? this.sortOrder,
+    );
   }
 
   @override
@@ -5002,6 +5297,24 @@ class TagsCompanion extends UpdateCompanion<TagRow> {
     if (name.present) {
       map['name'] = Variable<String>(name.value);
     }
+    if (code.present) {
+      map['code'] = Variable<String>(code.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<int>(categoryId.value);
+    }
+    if (broaderId.present) {
+      map['broader_id'] = Variable<int>(broaderId.value);
+    }
+    if (hint.present) {
+      map['hint'] = Variable<String>(hint.value);
+    }
+    if (hidden.present) {
+      map['hidden'] = Variable<bool>(hidden.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
     return map;
   }
 
@@ -5009,7 +5322,405 @@ class TagsCompanion extends UpdateCompanion<TagRow> {
   String toString() {
     return (StringBuffer('TagsCompanion(')
           ..write('id: $id, ')
-          ..write('name: $name')
+          ..write('name: $name, ')
+          ..write('code: $code, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('broaderId: $broaderId, ')
+          ..write('hint: $hint, ')
+          ..write('hidden: $hidden, ')
+          ..write('sortOrder: $sortOrder')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TagCategoriesTable extends TagCategories
+    with TableInfo<$TagCategoriesTable, TagCategoryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TagCategoriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _codeMeta = const VerificationMeta('code');
+  @override
+  late final GeneratedColumn<String> code = GeneratedColumn<String>(
+    'code',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _parentIdMeta = const VerificationMeta(
+    'parentId',
+  );
+  @override
+  late final GeneratedColumn<int> parentId = GeneratedColumn<int>(
+    'parent_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _hiddenMeta = const VerificationMeta('hidden');
+  @override
+  late final GeneratedColumn<bool> hidden = GeneratedColumn<bool>(
+    'hidden',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("hidden" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    code,
+    name,
+    parentId,
+    hidden,
+    sortOrder,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'tag_categories';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TagCategoryRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('code')) {
+      context.handle(
+        _codeMeta,
+        code.isAcceptableOrUnknown(data['code']!, _codeMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('parent_id')) {
+      context.handle(
+        _parentIdMeta,
+        parentId.isAcceptableOrUnknown(data['parent_id']!, _parentIdMeta),
+      );
+    }
+    if (data.containsKey('hidden')) {
+      context.handle(
+        _hiddenMeta,
+        hidden.isAcceptableOrUnknown(data['hidden']!, _hiddenMeta),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TagCategoryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TagCategoryRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      parentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}parent_id'],
+      ),
+      hidden: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}hidden'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+    );
+  }
+
+  @override
+  $TagCategoriesTable createAlias(String alias) {
+    return $TagCategoriesTable(attachedDatabase, alias);
+  }
+}
+
+class TagCategoryRow extends DataClass implements Insertable<TagCategoryRow> {
+  final int id;
+  final String? code;
+  final String name;
+  final int? parentId;
+  final bool hidden;
+  final int sortOrder;
+  const TagCategoryRow({
+    required this.id,
+    this.code,
+    required this.name,
+    this.parentId,
+    required this.hidden,
+    required this.sortOrder,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    if (!nullToAbsent || code != null) {
+      map['code'] = Variable<String>(code);
+    }
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || parentId != null) {
+      map['parent_id'] = Variable<int>(parentId);
+    }
+    map['hidden'] = Variable<bool>(hidden);
+    map['sort_order'] = Variable<int>(sortOrder);
+    return map;
+  }
+
+  TagCategoriesCompanion toCompanion(bool nullToAbsent) {
+    return TagCategoriesCompanion(
+      id: Value(id),
+      code: code == null && nullToAbsent ? const Value.absent() : Value(code),
+      name: Value(name),
+      parentId: parentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentId),
+      hidden: Value(hidden),
+      sortOrder: Value(sortOrder),
+    );
+  }
+
+  factory TagCategoryRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TagCategoryRow(
+      id: serializer.fromJson<int>(json['id']),
+      code: serializer.fromJson<String?>(json['code']),
+      name: serializer.fromJson<String>(json['name']),
+      parentId: serializer.fromJson<int?>(json['parentId']),
+      hidden: serializer.fromJson<bool>(json['hidden']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'code': serializer.toJson<String?>(code),
+      'name': serializer.toJson<String>(name),
+      'parentId': serializer.toJson<int?>(parentId),
+      'hidden': serializer.toJson<bool>(hidden),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+    };
+  }
+
+  TagCategoryRow copyWith({
+    int? id,
+    Value<String?> code = const Value.absent(),
+    String? name,
+    Value<int?> parentId = const Value.absent(),
+    bool? hidden,
+    int? sortOrder,
+  }) => TagCategoryRow(
+    id: id ?? this.id,
+    code: code.present ? code.value : this.code,
+    name: name ?? this.name,
+    parentId: parentId.present ? parentId.value : this.parentId,
+    hidden: hidden ?? this.hidden,
+    sortOrder: sortOrder ?? this.sortOrder,
+  );
+  TagCategoryRow copyWithCompanion(TagCategoriesCompanion data) {
+    return TagCategoryRow(
+      id: data.id.present ? data.id.value : this.id,
+      code: data.code.present ? data.code.value : this.code,
+      name: data.name.present ? data.name.value : this.name,
+      parentId: data.parentId.present ? data.parentId.value : this.parentId,
+      hidden: data.hidden.present ? data.hidden.value : this.hidden,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TagCategoryRow(')
+          ..write('id: $id, ')
+          ..write('code: $code, ')
+          ..write('name: $name, ')
+          ..write('parentId: $parentId, ')
+          ..write('hidden: $hidden, ')
+          ..write('sortOrder: $sortOrder')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, code, name, parentId, hidden, sortOrder);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TagCategoryRow &&
+          other.id == this.id &&
+          other.code == this.code &&
+          other.name == this.name &&
+          other.parentId == this.parentId &&
+          other.hidden == this.hidden &&
+          other.sortOrder == this.sortOrder);
+}
+
+class TagCategoriesCompanion extends UpdateCompanion<TagCategoryRow> {
+  final Value<int> id;
+  final Value<String?> code;
+  final Value<String> name;
+  final Value<int?> parentId;
+  final Value<bool> hidden;
+  final Value<int> sortOrder;
+  const TagCategoriesCompanion({
+    this.id = const Value.absent(),
+    this.code = const Value.absent(),
+    this.name = const Value.absent(),
+    this.parentId = const Value.absent(),
+    this.hidden = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+  });
+  TagCategoriesCompanion.insert({
+    this.id = const Value.absent(),
+    this.code = const Value.absent(),
+    required String name,
+    this.parentId = const Value.absent(),
+    this.hidden = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+  }) : name = Value(name);
+  static Insertable<TagCategoryRow> custom({
+    Expression<int>? id,
+    Expression<String>? code,
+    Expression<String>? name,
+    Expression<int>? parentId,
+    Expression<bool>? hidden,
+    Expression<int>? sortOrder,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (code != null) 'code': code,
+      if (name != null) 'name': name,
+      if (parentId != null) 'parent_id': parentId,
+      if (hidden != null) 'hidden': hidden,
+      if (sortOrder != null) 'sort_order': sortOrder,
+    });
+  }
+
+  TagCategoriesCompanion copyWith({
+    Value<int>? id,
+    Value<String?>? code,
+    Value<String>? name,
+    Value<int?>? parentId,
+    Value<bool>? hidden,
+    Value<int>? sortOrder,
+  }) {
+    return TagCategoriesCompanion(
+      id: id ?? this.id,
+      code: code ?? this.code,
+      name: name ?? this.name,
+      parentId: parentId ?? this.parentId,
+      hidden: hidden ?? this.hidden,
+      sortOrder: sortOrder ?? this.sortOrder,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (code.present) {
+      map['code'] = Variable<String>(code.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (parentId.present) {
+      map['parent_id'] = Variable<int>(parentId.value);
+    }
+    if (hidden.present) {
+      map['hidden'] = Variable<bool>(hidden.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TagCategoriesCompanion(')
+          ..write('id: $id, ')
+          ..write('code: $code, ')
+          ..write('name: $name, ')
+          ..write('parentId: $parentId, ')
+          ..write('hidden: $hidden, ')
+          ..write('sortOrder: $sortOrder')
           ..write(')'))
         .toString();
   }
@@ -6779,6 +7490,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $LoansTable loans = $LoansTable(this);
   late final $NotesTable notes = $NotesTable(this);
   late final $TagsTable tags = $TagsTable(this);
+  late final $TagCategoriesTable tagCategories = $TagCategoriesTable(this);
   late final $BookTagsTable bookTags = $BookTagsTable(this);
   late final $CollectionsTable collections = $CollectionsTable(this);
   late final $CollectionBooksTable collectionBooks = $CollectionBooksTable(
@@ -6802,6 +7514,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     loans,
     notes,
     tags,
+    tagCategories,
     bookTags,
     collections,
     collectionBooks,
@@ -10955,9 +11668,27 @@ typedef $$NotesTableProcessedTableManager =
       PrefetchHooks Function({bool bookId})
     >;
 typedef $$TagsTableCreateCompanionBuilder =
-    TagsCompanion Function({Value<int> id, required String name});
+    TagsCompanion Function({
+      Value<int> id,
+      required String name,
+      Value<String?> code,
+      Value<int?> categoryId,
+      Value<int?> broaderId,
+      Value<String?> hint,
+      Value<bool> hidden,
+      Value<int> sortOrder,
+    });
 typedef $$TagsTableUpdateCompanionBuilder =
-    TagsCompanion Function({Value<int> id, Value<String> name});
+    TagsCompanion Function({
+      Value<int> id,
+      Value<String> name,
+      Value<String?> code,
+      Value<int?> categoryId,
+      Value<int?> broaderId,
+      Value<String?> hint,
+      Value<bool> hidden,
+      Value<int> sortOrder,
+    });
 
 final class $$TagsTableReferences
     extends BaseReferences<_$AppDatabase, $TagsTable, TagRow> {
@@ -10997,6 +11728,36 @@ class $$TagsTableFilterComposer extends Composer<_$AppDatabase, $TagsTable> {
 
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get broaderId => $composableBuilder(
+    column: $table.broaderId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get hint => $composableBuilder(
+    column: $table.hint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get hidden => $composableBuilder(
+    column: $table.hidden,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11043,6 +11804,36 @@ class $$TagsTableOrderingComposer extends Composer<_$AppDatabase, $TagsTable> {
     column: $table.name,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get broaderId => $composableBuilder(
+    column: $table.broaderId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get hint => $composableBuilder(
+    column: $table.hint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get hidden => $composableBuilder(
+    column: $table.hidden,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TagsTableAnnotationComposer
@@ -11059,6 +11850,26 @@ class $$TagsTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => column);
+
+  GeneratedColumn<int> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get broaderId =>
+      $composableBuilder(column: $table.broaderId, builder: (column) => column);
+
+  GeneratedColumn<String> get hint =>
+      $composableBuilder(column: $table.hint, builder: (column) => column);
+
+  GeneratedColumn<bool> get hidden =>
+      $composableBuilder(column: $table.hidden, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 
   Expression<T> bookTagsRefs<T extends Object>(
     Expression<T> Function($$BookTagsTableAnnotationComposer a) f,
@@ -11116,10 +11927,42 @@ class $$TagsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
-              }) => TagsCompanion(id: id, name: name),
+                Value<String?> code = const Value.absent(),
+                Value<int?> categoryId = const Value.absent(),
+                Value<int?> broaderId = const Value.absent(),
+                Value<String?> hint = const Value.absent(),
+                Value<bool> hidden = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+              }) => TagsCompanion(
+                id: id,
+                name: name,
+                code: code,
+                categoryId: categoryId,
+                broaderId: broaderId,
+                hint: hint,
+                hidden: hidden,
+                sortOrder: sortOrder,
+              ),
           createCompanionCallback:
-              ({Value<int> id = const Value.absent(), required String name}) =>
-                  TagsCompanion.insert(id: id, name: name),
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                Value<String?> code = const Value.absent(),
+                Value<int?> categoryId = const Value.absent(),
+                Value<int?> broaderId = const Value.absent(),
+                Value<String?> hint = const Value.absent(),
+                Value<bool> hidden = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+              }) => TagsCompanion.insert(
+                id: id,
+                name: name,
+                code: code,
+                categoryId: categoryId,
+                broaderId: broaderId,
+                hint: hint,
+                hidden: hidden,
+                sortOrder: sortOrder,
+              ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) =>
@@ -11166,6 +12009,219 @@ typedef $$TagsTableProcessedTableManager =
       (TagRow, $$TagsTableReferences),
       TagRow,
       PrefetchHooks Function({bool bookTagsRefs})
+    >;
+typedef $$TagCategoriesTableCreateCompanionBuilder =
+    TagCategoriesCompanion Function({
+      Value<int> id,
+      Value<String?> code,
+      required String name,
+      Value<int?> parentId,
+      Value<bool> hidden,
+      Value<int> sortOrder,
+    });
+typedef $$TagCategoriesTableUpdateCompanionBuilder =
+    TagCategoriesCompanion Function({
+      Value<int> id,
+      Value<String?> code,
+      Value<String> name,
+      Value<int?> parentId,
+      Value<bool> hidden,
+      Value<int> sortOrder,
+    });
+
+class $$TagCategoriesTableFilterComposer
+    extends Composer<_$AppDatabase, $TagCategoriesTable> {
+  $$TagCategoriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get parentId => $composableBuilder(
+    column: $table.parentId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get hidden => $composableBuilder(
+    column: $table.hidden,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TagCategoriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $TagCategoriesTable> {
+  $$TagCategoriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get parentId => $composableBuilder(
+    column: $table.parentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get hidden => $composableBuilder(
+    column: $table.hidden,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TagCategoriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TagCategoriesTable> {
+  $$TagCategoriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get parentId =>
+      $composableBuilder(column: $table.parentId, builder: (column) => column);
+
+  GeneratedColumn<bool> get hidden =>
+      $composableBuilder(column: $table.hidden, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+}
+
+class $$TagCategoriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TagCategoriesTable,
+          TagCategoryRow,
+          $$TagCategoriesTableFilterComposer,
+          $$TagCategoriesTableOrderingComposer,
+          $$TagCategoriesTableAnnotationComposer,
+          $$TagCategoriesTableCreateCompanionBuilder,
+          $$TagCategoriesTableUpdateCompanionBuilder,
+          (
+            TagCategoryRow,
+            BaseReferences<_$AppDatabase, $TagCategoriesTable, TagCategoryRow>,
+          ),
+          TagCategoryRow,
+          PrefetchHooks Function()
+        > {
+  $$TagCategoriesTableTableManager(_$AppDatabase db, $TagCategoriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TagCategoriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TagCategoriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TagCategoriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String?> code = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int?> parentId = const Value.absent(),
+                Value<bool> hidden = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+              }) => TagCategoriesCompanion(
+                id: id,
+                code: code,
+                name: name,
+                parentId: parentId,
+                hidden: hidden,
+                sortOrder: sortOrder,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String?> code = const Value.absent(),
+                required String name,
+                Value<int?> parentId = const Value.absent(),
+                Value<bool> hidden = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+              }) => TagCategoriesCompanion.insert(
+                id: id,
+                code: code,
+                name: name,
+                parentId: parentId,
+                hidden: hidden,
+                sortOrder: sortOrder,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TagCategoriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TagCategoriesTable,
+      TagCategoryRow,
+      $$TagCategoriesTableFilterComposer,
+      $$TagCategoriesTableOrderingComposer,
+      $$TagCategoriesTableAnnotationComposer,
+      $$TagCategoriesTableCreateCompanionBuilder,
+      $$TagCategoriesTableUpdateCompanionBuilder,
+      (
+        TagCategoryRow,
+        BaseReferences<_$AppDatabase, $TagCategoriesTable, TagCategoryRow>,
+      ),
+      TagCategoryRow,
+      PrefetchHooks Function()
     >;
 typedef $$BookTagsTableCreateCompanionBuilder =
     BookTagsCompanion Function({
@@ -13330,6 +14386,8 @@ class $AppDatabaseManager {
   $$NotesTableTableManager get notes =>
       $$NotesTableTableManager(_db, _db.notes);
   $$TagsTableTableManager get tags => $$TagsTableTableManager(_db, _db.tags);
+  $$TagCategoriesTableTableManager get tagCategories =>
+      $$TagCategoriesTableTableManager(_db, _db.tagCategories);
   $$BookTagsTableTableManager get bookTags =>
       $$BookTagsTableTableManager(_db, _db.bookTags);
   $$CollectionsTableTableManager get collections =>

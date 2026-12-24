@@ -15,6 +15,7 @@ import 'stats_collection.dart';
 import 'stats_languages.dart';
 import 'stats_origins.dart';
 import 'stats_reading.dart';
+import 'stats_themes.dart';
 
 enum PeriodKind { month, year, all }
 
@@ -50,7 +51,7 @@ class Period {
       };
 }
 
-enum StatsSection { reading, languages, origins, collection }
+enum StatsSection { reading, languages, origins, themes, collection }
 
 /// Aba Números: o que se leu, em que idiomas, de onde vieram os livros e o que há na biblioteca.
 class StatsPage extends StatefulWidget {
@@ -99,6 +100,7 @@ class _StatsPageState extends State<StatsPage> {
             ButtonSegment(value: StatsSection.reading, label: _Fit('Leitura')),
             ButtonSegment(value: StatsSection.languages, label: _Fit('Idiomas')),
             ButtonSegment(value: StatsSection.origins, label: _Fit('Origens')),
+            ButtonSegment(value: StatsSection.themes, label: _Fit('Temas')),
             ButtonSegment(value: StatsSection.collection, label: _Fit('Acervo')),
           ],
           selected: {_section},
@@ -145,6 +147,7 @@ class _StatsPageState extends State<StatsPage> {
             StatsSection.reading => readingSection(context, _period, _now),
             StatsSection.languages => [LanguagesSection(period: _period, now: _now)],
             StatsSection.origins => const [],
+            StatsSection.themes => [ThemesSection(period: _period)],
             StatsSection.collection => collectionSection(context, _now),
           },
         ]),
@@ -271,7 +274,7 @@ class StatCard extends StatelessWidget {
             Expanded(child: Text(title, style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text)))),
             ?trailing,
           ]),
-          if (says != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(says!, style: TextStyle(color: p.muted, height: 1.35))),
+          if (says != null && says!.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(says!, style: TextStyle(color: p.muted, height: 1.35))),
           if (child != null) ...[const SizedBox(height: 14), child!],
         ]),
       ),
