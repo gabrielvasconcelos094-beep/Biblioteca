@@ -93,6 +93,9 @@ flutter:
     # Mapa-múndi das estatísticas (Natural Earth, domínio público), feito por
     # tools/build_world_map.py.
     - assets/world.txt
+    # Bandeiras (flag-icons, licença MIT, ver assets/flags/LICENSE), em 96 por 72:
+    # o emoji de bandeira não aparece em todo celular.
+    - assets/flags/
 
   # Literata (SIL OFL 1.1, ver assets/fonts/Literata-OFL.txt): fonte feita para
   # leitura de livros; usada nos títulos. Pesos fixos extraídos da versão variável

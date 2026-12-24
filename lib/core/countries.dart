@@ -84,10 +84,6 @@ String fromCountry(String code) {
   return 'de $n';
 }
 
-/// Bandeira, pelas letras indicadoras de região (o celular desenha).
-String flagOf(String code) =>
-    code.length != 2 ? '' : String.fromCharCodes([for (final c in code.codeUnits) 0x1F1E6 + c - 65]);
-
 /// O país responde por este texto (sem acento, em minúsculas)?
 bool countryMatches(String code, String q) =>
     q.isEmpty || fold(countryName(code)).contains(q) || (_alsoCalled[code]?.contains(q) ?? false);

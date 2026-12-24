@@ -71,7 +71,7 @@ class AppearanceSettings extends StatelessWidget {
     return _page('Aparência', [
       Builder(builder: (context) {
         final pal = paletteById(store.themeId);
-        return ListTile(
+        return Semantics(container: true, child: ListTile(
           contentPadding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
           leading: ClipRRect(
             borderRadius: BorderRadius.circular(8),
@@ -83,7 +83,7 @@ class AppearanceSettings extends StatelessWidget {
               : '${pal.name}, um de ${kPalettes.length} temas claros e escuros'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ThemesPage())),
-        );
+        ));
       }),
       const Divider(),
       const Align(

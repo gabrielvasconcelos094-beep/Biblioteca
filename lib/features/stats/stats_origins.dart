@@ -110,7 +110,7 @@ class _OriginsSectionState extends State<OriginsSection> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final c in shown)
               BarRow(
-                leading: Flag(c.code, size: 26),
+                leading: Flag(c.code, size: 32),
                 label: c.name,
                 value: plural(c.books.length, 'livro', 'livros'),
                 fraction: c.books.length / top,
@@ -202,7 +202,7 @@ class _CountryBooks extends StatelessWidget {
       padding: const EdgeInsets.only(top: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Flag(code, size: 30),
+          Flag(code, size: 40),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -431,7 +431,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
-                      avatar: Flag(c.code, size: 16),
+                      avatar: Flag(c.code, size: 20),
                       label: CountLabel(c.name, c.books.length),
                       selected: c.code == _country,
                       showCheckmark: false,

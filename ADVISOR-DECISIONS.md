@@ -319,6 +319,7 @@ Somente consultas **realmente feitas** constam aqui.
 | País de origem e ano em que a obra foi escrita são preenchidos à mão, numa parte opcional do cadastro; a busca automática continua igual | Pedido expresso. As fontes dão o ano da edição, não o da obra, e mais consultas deixariam o cadastro lento |
 | O app sugere a origem só quando outro livro da mesma autoria já a tem | É um dado da própria pessoa, não um palpite |
 | Mapa próprio, desenhado a partir do Natural Earth 1:50m (domínio público), pelo pacote `world-atlas` (licença ISC), gerado por `tools/build_world_map.py` | Funciona sem internet e aceita toque. País pequeno demais para o dedo vira um ponto |
+| Bandeiras embutidas no app (pacote `flag-icons`, licença MIT), e não o emoji do celular | Visto no emulador: em Android 9 o emoji de bandeira saía em branco |
 | Uma cor só no mapa, mais forte onde há mais livros | A quantidade é uma grandeza: cores diferentes sugeririam categorias |
 | Depois de salvar, a folha para de esperar a rede: mostra que terminou e oferece o próximo passo | O giro sem fim era a folha esperando uma capa que podia nunca chegar |
 | O passeio de testes simula os três botões do Android e falha se algo que se toca ficar embaixo deles | O defeito aparecia em telas soltas; conferir todas a cada mudança impede que volte |

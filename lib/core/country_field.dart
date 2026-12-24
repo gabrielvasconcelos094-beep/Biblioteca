@@ -9,14 +9,26 @@ import 'text.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// A bandeira do país (o emoji do aparelho); o nome vem sempre ao lado.
+/// A bandeira do país, de largura [size]; o nome vem sempre ao lado.
 class Flag extends StatelessWidget {
   final String code;
   final double size;
-  const Flag(this.code, {super.key, this.size = 22});
+  const Flag(this.code, {super.key, this.size = 28});
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-        child: Text(flagOf(code), style: TextStyle(fontSize: size, height: 1.1, fontFamilyFallback: const ['emoji']), textScaler: TextScaler.noScaling),
+        child: Container(
+          width: size,
+          height: size * .75,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(size * .11)),
+          // o fio separa do fundo as bandeiras brancas
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(size * .11),
+            border: Border.all(color: const Color(0x29000000), width: .8),
+          ),
+          child: Image.asset('assets/flags/${code.toLowerCase()}.webp',
+              fit: BoxFit.cover, filterQuality: FilterQuality.medium, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox()),
+        ),
       );
 }
 
@@ -141,6 +153,9 @@ class _OriginFieldsState extends State<OriginFields> {
     super.dispose();
   }
 
+  /// Em tela estreita, o rótulo encolhe um pouco em vez de perder o fim.
+  static Widget _label(String t) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(t, maxLines: 1));
+
   static const _suffix = BoxConstraints(minWidth: 48, minHeight: 48, maxHeight: 48);
 
   bool get _future => !_bc && (int.tryParse(_year.text) ?? 0) > DateTime.now().year;
@@ -172,7 +187,7 @@ class _OriginFieldsState extends State<OriginFields> {
               },
               child: InputDecorator(
                 isEmpty: c.country == null,
-                decoration: const InputDecoration(labelText: 'País de origem', suffixIcon: Icon(Icons.expand_more), suffixIconConstraints: _suffix),
+                decoration: InputDecoration(label: _label('País de origem'), suffixIcon: const Icon(Icons.expand_more), suffixIconConstraints: _suffix),
                 child: c.country == null ? null : Text(countryName(c.country!), maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
             ),
@@ -187,7 +202,7 @@ class _OriginFieldsState extends State<OriginFields> {
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
             onChanged: (_) => _set(() {}),
             decoration: InputDecoration(
-              labelText: 'Escrito em',
+              label: _label('Escrito em'),
               hintText: 'Ano',
               errorText: _future ? 'Ano que ainda não chegou' : null,
               errorMaxLines: 2,
@@ -210,7 +225,7 @@ class _OriginFieldsState extends State<OriginFields> {
           child: Padding(
             padding: const EdgeInsets.only(top: 6),
             child: ActionChip(
-              avatar: Flag(like.country, size: 16),
+              avatar: Flag(like.country, size: 20),
               label: Text('${countryName(like.country)}, como outro livro de ${like.author}', overflow: TextOverflow.ellipsis),
               onPressed: () => _set(() => c.country = like.country),
             ),

@@ -1,4 +1,6 @@
 // Países e épocas das obras: contas, linha do tempo e o mapa que se toca.
+import 'dart:io';
+
 import 'package:biblioteca/core/countries.dart';
 import 'package:biblioteca/core/country_field.dart';
 import 'package:biblioteca/core/world_map.dart';
@@ -152,5 +154,11 @@ void main() {
     final r = back.reads.single;
     expect((r.status, r.end?.year, r.yearOnly), ('done', 2019, true));
     await s.close(t);
+  });
+
+  test('todo país da lista tem a sua bandeira no app', () {
+    for (final c in kCountryNames.keys) {
+      expect(File('assets/flags/${c.toLowerCase()}.webp').existsSync(), isTrue, reason: countryName(c));
+    }
   });
 }

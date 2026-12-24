@@ -560,7 +560,7 @@ class _World extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),
                 child: Row(children: [
-                  Flag(c.code, size: 26),
+                  Flag(c.code, size: 34),
                   const SizedBox(width: 12),
                   Expanded(child: Text(countryName(c.code), maxLines: 1, overflow: TextOverflow.ellipsis, style: _title(context, 20, paper))),
                   Text(plural(c.books.length, 'livro', 'livros'), style: TextStyle(fontSize: 16, color: st.soft)),
