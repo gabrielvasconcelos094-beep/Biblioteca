@@ -11,6 +11,8 @@ Funciona sem conta, sem anúncio e sem servidor próprio. A internet só é usad
 | ![Estante](docs/capturas/estante.png) | ![Localizador](docs/capturas/localizador.png) | ![Busca pelo nome](docs/capturas/busca.png) |
 | **Plano do ano** | **Números** | **Retrospectiva** |
 | ![Plano do ano](docs/capturas/plano.png) | ![Números](docs/capturas/numeros.png) | ![Retrospectiva](docs/capturas/retrospectiva.png) |
+| **Mapa das origens** | **Temas** | |
+| ![Mapa das origens](docs/capturas/mapa.png) | ![Temas](docs/capturas/temas.png) | |
 
 *As capturas usam uma biblioteca de exemplo, com leituras inventadas e capas desenhadas pelo próprio app.*
 
