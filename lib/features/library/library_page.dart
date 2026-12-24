@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/text.dart';
-import '../../core/theme.dart';
+import '../../core/cloth.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/snapshot.dart';
@@ -22,7 +22,7 @@ class LibraryPage extends StatelessWidget {
     final owned = s.books.length - s.withStatus(BookStatus.wishlist).length;
     return Column(children: [
       // Faixa fixa sob a barra de status: o cabeçalho rola, ela não.
-      ColoredBox(color: context.pal.primary, child: SizedBox(height: MediaQuery.paddingOf(context).top, width: double.infinity)),
+      Cloth(child: SizedBox(height: MediaQuery.paddingOf(context).top, width: double.infinity)),
       Expanded(
         child: MediaQuery.removePadding(
           context: context,

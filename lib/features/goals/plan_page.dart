@@ -59,7 +59,8 @@ class ReadingPlanPage extends StatelessWidget {
     final plan = buildPlan(store.snap, goal, t, pagesPerHour: store.pagesPerHour);
     return Scaffold(
       appBar: ClothBar(
-        title: Text('Plano de $year'),
+        titleSpacing: Navigator.canPop(context) ? 0 : null,
+        title: FittedBox(fit: BoxFit.scaleDown, child: Text('Plano de $year')),
         actions: [
           IconButton(
             tooltip: 'Meta em PDF',
