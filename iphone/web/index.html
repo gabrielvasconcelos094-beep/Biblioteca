@@ -4,18 +4,16 @@
   <base href="$FLUTTER_BASE_HREF">
   <meta charset="UTF-8">
   <title>Biblio</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Igual à que o Flutter põe ao abrir. Se mudasse no meio do caminho (era o caso com
+       viewport-fit=cover), o iPhone poderia desenhar num lugar e ouvir o toque em outro. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="description" content="Leitura, estantes e estatísticas">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#451A37">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Biblio">
   <meta name="format-detection" content="telephone=no">
   <link rel="apple-touch-icon" href="icons/icone-180.png">
   <link rel="icon" type="image/png" href="icons/icone-192.png">
-  <link rel="manifest" href="manifest.json">
+  <!-- O manifesto entra por biblio.js, e só onde não atrapalha o toque. -->
   <link rel="stylesheet" href="biblio.css">
 </head>
 <body>

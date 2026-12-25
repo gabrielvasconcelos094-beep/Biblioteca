@@ -54,3 +54,15 @@ Em 25/12/2026, sem nenhum iPhone:
 - **Testes de regras e dados** do app rodados dentro do navegador, com o SQLite de lá. Ficaram de fora os que dependem de arquivos ou do SQLite do Android (migração, segurança do banco, cópia automática) e os de tela.
 
 **Não foi conferido:** nada num iPhone de verdade nem no Netlify. O que mais depende disso é a câmera ao vivo, a folha de compartilhar, o teclado sobre os campos, o desempenho e as buscas que passam pelo desvio do Netlify (Google Books e K10plus).
+
+## Se o app não responder ao toque
+
+Aconteceu com a primeira versão (1.20.0) num iPhone. A causa provável, ainda sem confirmação no aparelho, é a página ser desenhada num lugar e o toque ser ouvido em outro. A 1.20.0-2 tirou o que pode causar isso:
+
+- o manifesto e as etiquetas de aplicativo não são usados do iOS 26 em diante, onde levam a um caminho com defeito (WebKit 301994);
+- a página não ocupa mais a faixa do relógio, e a etiqueta de tela já nasce igual à que o Flutter põe;
+- ao fechar o teclado, a rolagem que o iPhone deixa para trás é desfeita.
+
+O iPhone guarda parte disso no ícone: é preciso **apagar o ícone antigo e adicionar de novo**. Isso apaga a biblioteca daquele ícone; se houver livros, envie uma cópia antes. A versão aparece no pé da tela que ensina a instalar.
+
+Ao mudar só a parte do iPhone, aumente `REVISAO` em `montar.py`.

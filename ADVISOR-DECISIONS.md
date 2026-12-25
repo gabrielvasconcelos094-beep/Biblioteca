@@ -662,3 +662,5 @@ A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam mar
 | Leitor (ZXing) e texto da foto (Tesseract) vão junto do site | Funcionam sem internet e nenhuma foto sai do aparelho |
 | "Fotografar" ao lado da câmera ao vivo | A câmera ao vivo num site instalado é a parte menos garantida do iPhone |
 | Google Books e K10plus passam por um desvio no próprio endereço | Eles não respondem a pedidos feitos por outro site |
+| Do iOS 26 em diante, sem manifesto nem barra de status transparente; antes dele, com manifesto | No 26 eles podem deslocar o toque; antes, sem eles o ícone abriria uma aba do Safari |
+| Da 1.20.0 para a seguinte, a troca de versão é imediata, com recarga | Quem não consegue tocar em nada não tem como fechar e abrir para atualizar |

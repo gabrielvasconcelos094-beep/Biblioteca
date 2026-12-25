@@ -12,3 +12,4 @@ html, body { margin: 0; height: 100%; background: #451a37; overscroll-behavior: 
 .folha button { display: block; box-sizing: border-box; width: 100%; min-height: 50px; border: 0; border-radius: 25px; font: 600 17px -apple-system, system-ui, sans-serif; background: #6b2c5c; color: #fff; }
 .folha button.leve { margin-top: 6px; background: none; color: #6b2c5c; }
 .folha button:focus-visible { outline: 3px solid #e9b44c; outline-offset: 2px; }
+.folha .versao { margin: 12px 0 0; text-align: center; font-size: 13px; color: #69565f; }

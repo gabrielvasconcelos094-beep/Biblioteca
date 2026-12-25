@@ -6,6 +6,37 @@
   const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+  // Do iOS 26 em diante, qualquer site da Tela de Início abre como aplicativo. Com
+  // manifesto ou etiquetas de barra de status, ele usa um caminho antigo em que a
+  // página desce e o toque não (WebKit 301994). Antes do 26, sem isto ela abriria
+  // como uma aba. No app já instalado, nada disso é preciso.
+  const ios = +(/Version\/(\d+)/.exec(navigator.userAgent)?.[1] ?? /OS (\d+)_/.exec(navigator.userAgent)?.[1] ?? 0);
+  if (!installed && (!apple || (ios > 0 && ios < 26 && !(ios === 18 && !/Version\//.test(navigator.userAgent))))) {
+    const link = doc.createElement('link');
+    link.rel = 'manifest';
+    link.href = 'manifest.json';
+    const app = doc.createElement('meta');
+    app.name = 'apple-mobile-web-app-capable';
+    app.content = 'yes';
+    doc.head.append(link, app);
+  }
+
+  // Sem um ouvinte de toque, o Safari às vezes não entrega os toques à página.
+  for (const t of [window, doc, doc.body]) t.addEventListener('touchstart', () => {}, { passive: true, capture: true });
+
+  // Ao fechar o teclado, o iPhone pode deixar a página rolada: ela parece no lugar,
+  // mas o toque cai em outro ponto.
+  const typing = () => /^(INPUT|TEXTAREA)$/.test(doc.activeElement?.tagName ?? '');
+  function settle() {
+    if (typing()) return;
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+    for (const e of [doc.documentElement, doc.body]) if (e.scrollTop) e.scrollTop = 0;
+  }
+  const settleSoon = () => { for (const ms of [0, 100, 350, 800]) setTimeout(settle, ms); };
+  for (const type of ['pageshow', 'resize', 'orientationchange', 'focusout', 'scroll']) window.addEventListener(type, settleSoon, true);
+  doc.addEventListener('visibilitychange', settleSoon);
+  window.visualViewport?.addEventListener('resize', settleSoon);
+
   // Uma folha sobre o app, em HTML: o toque num botão dela vale, para o iPhone,
   // como pedido da pessoa (o compartilhar exige isso).
   function sheet(html, whole = false) {
@@ -30,7 +61,7 @@
       <li>Escolha <b>Adicionar à Tela de Início</b></li>
       <li>Abra o Biblio pelo ícone novo e comece por lá</li></ol>
       <p>O que for anotado aqui no navegador não aparece no aplicativo.</p>
-      <button class="leve">Só experimentar aqui</button>`, true);
+      <button class="leve">Só experimentar aqui</button><p class="versao">Versão {{VERSAO}}</p>`, true);
     el.querySelector('button').onclick = () => {
       sessionStorage.setItem('no-navegador', '1');
       el.remove();

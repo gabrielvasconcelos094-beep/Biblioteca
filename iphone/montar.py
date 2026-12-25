@@ -428,7 +428,11 @@ def letras(destino):
         shutil.copy(pasta / f'Roboto-{n}.ttf', destino / 'assets/fonts')
 
 
-def fechar(site):
+# Muda quando só a parte do iPhone muda; volta a 1 com uma versão nova do app.
+REVISAO = 2
+
+
+def fechar(site, versao):
     """Tira o que não se usa e escreve a lista do que fica guardado no aparelho."""
     for nome in ('flutter_service_worker.js', '.last_build_id'):
         (site / nome).unlink(missing_ok=True)
@@ -437,6 +441,8 @@ def fechar(site):
     for nome in ('skwasm.js', 'skwasm.wasm', 'skwasm_heavy.js', 'skwasm_heavy.wasm', 'skwasm_st.js', 'skwasm_st.wasm', 'wimp.js', 'wimp.wasm'):
         (site / 'canvaskit' / nome).unlink(missing_ok=True)
     shutil.rmtree(site / 'canvaskit/experimental_webparagraph', ignore_errors=True)
+    js = site / 'biblio.js'
+    js.write_text(js.read_text().replace('{{VERSAO}}', versao))
     fora = re.compile(r'^(sw\.js|_headers|_redirects|index\.html|canvaskit/chromium/.*|leitor/(tesseract|nucleo|idiomas).*|.*LICENSE.*)$')
     todos = sorted(f.relative_to(site).as_posix() for f in site.rglob('*') if f.is_file())
     marca = hashlib.sha256()
@@ -461,13 +467,13 @@ def main():
         sys.exit('O app Android mudou em pontos que esta receita ajusta. Reveja em iphone/montar.py:\n  ' + '\n  '.join(faltas))
     externos(destino, destino.parent / 'iphone-externos')
     letras(destino)
-    versao = re.search(r'(?m)^version: ([\d.]+)', (RAIZ / 'pubspec.yaml').read_text())[1]
+    versao = re.search(r'(?m)^version: ([\d.]+)', (RAIZ / 'pubspec.yaml').read_text())[1] + (f'-{REVISAO}' if REVISAO > 1 else '')
     subprocess.run([flutter(), 'pub', 'get'], cwd=destino, check=True, stdout=subprocess.DEVNULL)
     if o.so_codigo:
         return
     subprocess.run([flutter(), 'build', 'web', '--no-pub', '--release', '--no-web-resources-cdn', '--no-wasm-dry-run', f'--dart-define=VERSAO={versao}'], cwd=destino, check=True)
     site = destino / 'build/web'
-    fechar(site)
+    fechar(site, versao)
     zip_ = shutil.make_archive(str(destino.parent / f'Biblio-iPhone-{versao}'), 'zip', site)
     print(f'Pronto: {zip_} ({pathlib.Path(zip_).stat().st_size / 1e6:.1f} MB)')
 

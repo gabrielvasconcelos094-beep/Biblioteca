@@ -4,10 +4,21 @@
 const DRAWER = 'biblio-{{VERSAO}}';
 const CORE = {{LISTA}};
 
-self.addEventListener('install', (e) => e.waitUntil(caches.open(DRAWER).then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' }))))));
+// Versões em que o toque não funcionava em alguns iPhones: quem está nelas não
+// consegue usar o app, então a nova entra na hora e a página recarrega.
+const BROKEN = ['biblio-c75c6febd5ee'];
+const rescue = async () => (await caches.keys()).some((k) => BROKEN.includes(k));
+
+self.addEventListener('install', (e) => e.waitUntil((async () => {
+  const c = await caches.open(DRAWER);
+  await c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' })));
+  if (await rescue()) await self.skipWaiting();
+})()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  const again = await rescue();
   for (const k of await caches.keys()) if (k !== DRAWER && k !== 'biblio-letras') await caches.delete(k);
   await self.clients.claim();
+  if (again) for (const w of await self.clients.matchAll({ type: 'window' })) w.navigate(w.url).catch(() => {});
 })()));
 
 async function kept(request, drawer) {
