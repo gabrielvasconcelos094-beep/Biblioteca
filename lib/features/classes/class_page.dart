@@ -12,7 +12,6 @@ import '../../domain/classes.dart';
 import '../../domain/origins.dart';
 import '../../domain/ratings.dart';
 import '../../domain/reread.dart';
-import '../../domain/snapshot.dart';
 import '../books/book_list_page.dart';
 import '../stats/charts.dart';
 import '../stats/stats_page.dart' show StatCard;
@@ -40,7 +39,7 @@ class ClassPage extends StatelessWidget {
     final one = tags.length == 1 ? tags.single : null;
     final name = [for (final t in tags) t.name].join(' + ');
     final books = withAll(s, s.books, {for (final t in tags) t.id});
-    final done = [for (final b in books) if (s.statusOf(b) == BookStatus.done) b];
+    final done = [for (final b in books) if (s.wasRead(b)) b];
     final again = [for (final b in books) if (rereadOf(s, b) == Reread.again) b];
     final rated = [for (final b in books) if (b.rating != null) b];
     final mean = meanRating(rated);

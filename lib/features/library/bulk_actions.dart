@@ -62,7 +62,7 @@ class BulkBar extends StatelessWidget {
               (BookStatus.done, Icons.check, null),
               (BookStatus.notStarted, Icons.inventory_2_outlined, 'Apaga a leitura mais recente, se houver'),
               (BookStatus.paused, Icons.pause, 'Só os que estão em leitura'),
-              (BookStatus.gaveUp, Icons.flag_outlined, null),
+              (BookStatus.gaveUp, Icons.flag_outlined, 'Os já lidos ficam como estão'),
               (BookStatus.wishlist, Icons.bookmark_border, 'Só os que você ainda não começou'),
             ])
               ListTile(
@@ -104,9 +104,23 @@ class BulkBar extends StatelessWidget {
         );
         if (!ok || !context.mounted) return;
       }
-      final to = st == BookStatus.wishlist ? [for (final id in ids) if (store.snap.readsOf(id).isEmpty) id] : ids;
+      bool fits(int id) {
+        final now = store.snap.statusOf(store.snap.book(id)!);
+        return switch (st) {
+          BookStatus.wishlist => store.snap.readsOf(id).isEmpty,
+          BookStatus.paused => now == BookStatus.reading,
+          BookStatus.gaveUp => now != BookStatus.done,
+          _ => true,
+        };
+      }
+
+      final to = [for (final id in ids) if (fits(id)) id];
       if (to.isEmpty) {
-        toast(context, many ? 'Estes livros já foram começados: nada mudou.' : 'Este livro já foi começado: nada mudou.');
+        toast(context, switch (st) {
+          BookStatus.paused => many ? 'Nenhum destes livros está em leitura: nada mudou.' : 'Este livro não está em leitura: nada mudou.',
+          BookStatus.gaveUp => many ? 'Estes livros já foram lidos: nada mudou.' : 'Este livro já foi lido: nada mudou.',
+          _ => many ? 'Estes livros já foram começados: nada mudou.' : 'Este livro já foi começado: nada mudou.',
+        });
         return;
       }
       await apply('${plural(to.length, 'livro', 'livros')}: ${statusLabel(st).toLowerCase()}.', () async {

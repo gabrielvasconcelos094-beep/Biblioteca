@@ -97,6 +97,10 @@ class _LibraryViewState extends State<LibraryView> {
     final shown = [for (final x in sections) for (final b in x.books) b.id];
     _sel.removeWhere((id) => s.book(id) == null);
     final view = store.libraryView;
+    // Os anos em que se leu, logo abaixo da situação. Com eles à mão, a lista em
+    // ordem de leitura dispensa os títulos grandes.
+    final years = widget.filter.isWhole || widget.filter.status == BookStatus.done ? query.options(Facet.readYear, s, base) : const <FacetOption>[];
+    final byYear = years.length > 1 || (_picked[Facet.readYear]?.isNotEmpty ?? false);
 
     return PopScope(
       canPop: _sel.isEmpty,
@@ -115,7 +119,7 @@ class _LibraryViewState extends State<LibraryView> {
               child: ColoredBox(
                 color: context.pal.background,
                 child: _sel.isEmpty
-                    ? _controls(s, base, query, view, shown.length)
+                    ? _controls(s, base, query, view, shown.length, byYear ? years : const [])
                     : BulkBar(
                         ids: [for (final id in shown) if (_sel.contains(id)) id, for (final id in _sel) if (!shown.contains(id)) id],
                         total: shown.length,
@@ -127,9 +131,12 @@ class _LibraryViewState extends State<LibraryView> {
             if (shown.isEmpty)
               SliverFillRemaining(hasScrollBody: false, child: _nothing(base.isEmpty, query))
             else
-              for (final x in sections)
+              for (final (i, x) in sections.indexed)
                 SliverMainAxisGroup(slivers: [
-                  if (x.title.isNotEmpty) SliverToBoxAdapter(child: _SectionHead(x.title, x.books.length)),
+                  if (sort == LibrarySort.read) ...[
+                    if (i > 0 || !byYear || (sections.length > 1 && x.title != 'Em andamento')) SliverToBoxAdapter(child: _Divide(x.title)),
+                  ] else if (x.title.isNotEmpty)
+                    SliverToBoxAdapter(child: _SectionHead(x.title, x.books.length)),
                   switch (view) {
                     'list' => _list(x.books),
                     'spines' => _spines(x.books),
@@ -143,12 +150,12 @@ class _LibraryViewState extends State<LibraryView> {
     );
   }
 
-  Widget _controls(Snapshot s, List<BookRow> base, LibraryQuery query, String view, int count) {
+  Widget _controls(Snapshot s, List<BookRow> base, LibraryQuery query, String view, int count, List<FacetOption> years) {
     final p = context.pal;
     final chips = widget.filter.status == null ? query.options(Facet.status, s, base) : const <FacetOption>[];
     final active = [
       for (final e in _picked.entries)
-        if (e.key != Facet.status)
+        if (e.key != Facet.status && (e.key != Facet.readYear || years.isEmpty))
           for (final o in query.options(e.key, s, base))
             if (e.value.contains(o.key)) (e.key, o),
     ];
@@ -157,7 +164,8 @@ class _LibraryViewState extends State<LibraryView> {
     final named = has.isEmpty
         ? const <TagRow>[]
         : [for (final t in classesNamed(s, _q.text)) if (has.containsKey(t.id) && !(_picked[Facet.classes]?.contains('${t.id}') ?? false)) t].take(4).toList();
-    final extra = query.activeCount - (_picked[Facet.status]?.length ?? 0);
+    // O que já se vê marcado nas duas faixas não conta de novo no botão.
+    final extra = query.activeCount - (_picked[Facet.status]?.length ?? 0) - (years.isEmpty ? 0 : _picked[Facet.readYear]?.length ?? 0);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 6, 4),
@@ -196,7 +204,9 @@ class _LibraryViewState extends State<LibraryView> {
           ),
         ]),
       ),
-      if (chips.length > 1 || active.isNotEmpty || named.isNotEmpty)
+      // Com os anos embaixo, a faixa fica mesmo com uma situação só: sumindo, ela
+      // faria os anos subirem debaixo do dedo.
+      if (chips.length > 1 || (chips.isNotEmpty && years.isNotEmpty) || active.isNotEmpty || named.isNotEmpty)
         SizedBox(
           height: 46,
           child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
@@ -235,6 +245,7 @@ class _LibraryViewState extends State<LibraryView> {
               ),
           ]),
         ),
+      if (years.isNotEmpty) _YearStrip(years, picked: _picked[Facet.readYear] ?? const {}, onToggle: (k) => _toggle(Facet.readYear, k)),
       if (_q.text.trim().isNotEmpty || query.activeCount > 0)
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
@@ -318,6 +329,72 @@ class _LibraryViewState extends State<LibraryView> {
           child: SpineRow(books: rows[i], selected: _sel, onTap: _tap, onLongPress: _select),
         ),
       ),
+    );
+  }
+}
+
+/// Os anos em que se leu, na segunda cor do tema: é outra pergunta, e não mais uma
+/// situação. Mais de um pode ficar marcado.
+class _YearStrip extends StatelessWidget {
+  final List<FacetOption> years;
+  final Set<String> picked;
+  final ValueChanged<String> onToggle;
+  const _YearStrip(this.years, {required this.picked, required this.onToggle});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final tint = Color.alphaBlend(p.secondary.withValues(alpha: p.dark ? .16 : .24), p.background);
+    final ink = p.secondary.computeLuminance() > .3 ? const Color(0xFF2A1D05) : Colors.white;
+    return SizedBox(
+      height: 44,
+      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.only(right: 10, left: 2),
+            child: Text('Lido em', style: TextStyle(color: p.muted, fontSize: 13)),
+          ),
+        ),
+        for (final o in years)
+          if (picked.contains(o.key) case final on)
+            Padding(
+              padding: const EdgeInsets.only(right: 7),
+              child: FilterChip(
+                key: ValueKey('ano ${o.key}'),
+                visualDensity: VisualDensity.compact,
+                label: Text.rich(TextSpan(children: [
+                  TextSpan(text: o.label),
+                  TextSpan(text: '  ${o.count}', style: TextStyle(color: on ? ink.withValues(alpha: .75) : p.muted, fontWeight: FontWeight.w500)),
+                ])),
+                labelStyle: TextStyle(color: on ? ink : legible(p.text, tint), fontSize: 13.5, fontWeight: FontWeight.w600),
+                selected: on,
+                showCheckmark: false,
+                backgroundColor: tint,
+                selectedColor: p.secondary,
+                side: BorderSide(color: on ? p.secondary : p.secondary.withValues(alpha: .55)),
+                onSelected: (_) => onToggle(o.key),
+              ),
+            ),
+      ]),
+    );
+  }
+}
+
+/// Onde a lista em ordem de leitura muda de ano: um fio e o ano, sem tomar o lugar
+/// de um título.
+class _Divide extends StatelessWidget {
+  final String title;
+  const _Divide(this.title);
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
+      child: Row(children: [
+        Semantics(header: true, child: Text(title, style: TextStyle(color: p.muted, fontSize: 13.5, fontWeight: FontWeight.w600))),
+        const SizedBox(width: 12),
+        Expanded(child: Divider(height: 1, color: p.hairline)),
+      ]),
     );
   }
 }
@@ -467,19 +544,6 @@ class _Mark extends StatelessWidget {
       );
 }
 
-/// Nota em estrelas pequenas, só leitura.
-class MiniStars extends StatelessWidget {
-  final double value;
-  final double size;
-  const MiniStars(this.value, {super.key, this.size = 13});
-  @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        for (var i = 1; i <= 5; i++)
-          Icon(value >= i ? Icons.star : (value >= i - .5 ? Icons.star_half : Icons.star_border),
-              size: size, color: context.pal.dark ? BibliotecaColors.secondary : const Color(0xFFC79400)),
-      ]);
-}
-
 /// Livro em uma linha; linhas vizinhas formam um cartão só.
 class BookLine extends StatelessWidget {
   final BookRow book;
@@ -564,8 +628,8 @@ class _Grade extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(Icons.star, size: 16, color: p.dark ? BibliotecaColors.secondary : const Color(0xFFC79400)),
-      const SizedBox(width: 2),
+      const StarGlyph(size: 16),
+      const SizedBox(width: 3),
       Text(v % 1 == 0 ? '${v.toInt()}' : v.toStringAsFixed(1).replaceAll('.', ','),
           style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
     ]);

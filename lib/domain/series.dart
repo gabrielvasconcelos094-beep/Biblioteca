@@ -58,14 +58,12 @@ SeriesView seriesView(Snapshot s, String name, List<BookRow> books) {
   for (final (i, x) in slots.indexed) {
     final b = x.book;
     if (b == null) continue;
-    switch (s.statusOf(b)) {
-      case BookStatus.done:
-        read++;
-        after = i;
-      case BookStatus.reading || BookStatus.paused:
-        reading ??= b;
-      default:
+    // Um volume em releitura continua lido.
+    if (s.wasRead(b)) {
+      read++;
+      after = i;
     }
+    if (const {BookStatus.reading, BookStatus.paused}.contains(s.statusOf(b))) reading ??= b;
   }
   final rest = [
     for (final x in slots.skip(after + 1))

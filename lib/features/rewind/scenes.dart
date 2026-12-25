@@ -8,6 +8,7 @@ import '../../core/countries.dart';
 import '../../core/country_field.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
+import '../../core/stars.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/when.dart';
@@ -805,9 +806,7 @@ class _CoverFan extends StatelessWidget {
       });
 }
 
-Widget _stars(double r, Color c, {double size = 17}) => Row(mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 1; i <= 5; i++) Icon(r >= i ? Icons.star_rounded : (r >= i - .5 ? Icons.star_half_rounded : Icons.star_outline_rounded), color: c, size: size),
-    ]);
+Widget _stars(double r, Color c, {double size = 17}) => MiniStars(r, color: c, size: size);
 
 /// Os cinco mais, do quinto ao primeiro.
 class _Favorites extends StatelessWidget {

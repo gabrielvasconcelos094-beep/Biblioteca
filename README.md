@@ -42,7 +42,7 @@ Funciona sem conta, sem anúncio e sem servidor próprio. A internet só é usad
 - **Conta o ano numa retrospectiva** de até 23 quadros, que abre em 1º de dezembro, com um emblema para o jeito do ano.
 - **Imprime**: cada meta, o catálogo e as leituras do ano em PDF, com a bandeira de cada livro.
 - **Muda de encadernação**: 21 temas claros e escuros, cada um com o seu tecido.
-- **Guarda trechos e ideias**: texto pela câmera, revisão espaçada e imagens para compartilhar.
+- **Guarda trechos, ideias e lembranças**: texto pela câmera, revisão espaçada e imagens para compartilhar.
 - **Protege o que você registrou**: cópia automática diária, conferida depois de feita, cópia antes de cada atualização e de cada operação grande, desfazer em quase tudo e importação do Bookmory, do Goodreads, do StoryGraph e de planilhas.
 
 O que está feito, o que foi conferido e as limitações estão em [`docs/STATUS.md`](docs/STATUS.md).

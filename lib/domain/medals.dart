@@ -67,7 +67,10 @@ class MedalMark {
   final int value;
   final DateTime? at;
   final int? bookId;
-  const MedalMark(this.value, {this.at, this.bookId});
+
+  /// De [at] só vale o ano.
+  final bool yearOnly;
+  const MedalMark(this.value, {this.at, this.bookId, this.yearOnly = false});
 }
 
 class MedalState {
@@ -130,8 +133,8 @@ DateTime? _known(DateTime? d) => d == null || !isKnownDate(d) ? null : d;
 List<MedalMark> _track(Snapshot s, MedalKind kind) {
   final out = <MedalMark>[];
   var top = 0;
-  void mark(int value, DateTime? at, [int? book]) {
-    if (value > top) out.add(MedalMark(top = value, at: _known(at), bookId: book));
+  void mark(int value, DateTime? at, [int? book, bool yearOnly = false]) {
+    if (value > top) out.add(MedalMark(top = value, at: _known(at), bookId: book, yearOnly: yearOnly));
   }
 
   // Leituras concluídas em ordem; as sem data vêm antes, como em todo o app.
@@ -144,13 +147,13 @@ List<MedalMark> _track(Snapshot s, MedalKind kind) {
     case MedalKind.books:
       final seen = <int>{};
       for (final r in done()) {
-        if (seen.add(r.bookId)) mark(seen.length, r.finishedAt, r.bookId);
+        if (seen.add(r.bookId)) mark(seen.length, r.finishedAt, r.bookId, r.yearOnly);
       }
     case MedalKind.pages:
       var n = 0;
       for (final e in [...s.allEvents]..sort((a, b) => a.at.compareTo(b.at))) {
         n += e.pages;
-        mark(n, e.at, e.bookId);
+        mark(n, e.at, e.bookId, e.yearOnly);
       }
     case MedalKind.hours:
       var secs = 0;
@@ -178,7 +181,7 @@ List<MedalMark> _track(Snapshot s, MedalKind kind) {
       }
     case MedalKind.thick:
       for (final r in done()) {
-        mark(s.book(r.bookId)?.pageCount ?? 0, r.finishedAt, r.bookId);
+        mark(s.book(r.bookId)?.pageCount ?? 0, r.finishedAt, r.bookId, r.yearOnly);
       }
     case MedalKind.marathon:
       final days = <DateTime, Map<int, int>>{};
@@ -196,19 +199,19 @@ List<MedalMark> _track(Snapshot s, MedalKind kind) {
       final seen = <int>{};
       var n = 0;
       for (final r in done()) {
-        if (!seen.add(r.bookId)) mark(++n, r.finishedAt, r.bookId);
+        if (!seen.add(r.bookId)) mark(++n, r.finishedAt, r.bookId, r.yearOnly);
       }
     case MedalKind.series:
-      final ends = <(DateTime, int)>[];
+      final ends = <(DateTime, int, bool)>[];
       for (final e in s.series.entries) {
         final v = seriesView(s, e.key, e.value);
         if (v.books.length < 3 || !v.complete || v.books.any((b) => b.seriesIndex == null)) continue;
-        final last = [for (final b in v.books) (_firstDone(s, b.id), b.id)]..sort((a, b) => a.$1.compareTo(b.$1));
+        final last = [for (final b in v.books) if (_firstDone(s, b.id) case final r) (r.finishedAt ?? kUnknownDate, b.id, r.yearOnly)]..sort((a, b) => a.$1.compareTo(b.$1));
         ends.add(last.last);
       }
       ends.sort((a, b) => a.$1.compareTo(b.$1));
       for (final (i, e) in ends.indexed) {
-        mark(i + 1, e.$1, e.$2);
+        mark(i + 1, e.$1, e.$2, e.$3);
       }
     case MedalKind.goal:
       final years = goalYears(s.settings)..sort();
@@ -217,13 +220,13 @@ List<MedalMark> _track(Snapshot s, MedalKind kind) {
       for (final y in years) {
         final goal = readGoal(s.settings, y)!.books;
         final inYear = [for (final r in reads) if (r.finishedAt?.year == y) r];
-        if (inYear.length >= goal) mark(++n, inYear[goal - 1].finishedAt, inYear[goal - 1].bookId);
+        if (inYear.length >= goal) mark(++n, inYear[goal - 1].finishedAt, inYear[goal - 1].bookId, inYear[goal - 1].yearOnly);
       }
     case MedalKind.languages:
       final codes = <String>{};
       for (final r in done()) {
         final c = s.book(r.bookId)?.languageCode;
-        if (c != null && codes.add(c)) mark(codes.length, r.finishedAt, r.bookId);
+        if (c != null && codes.add(c)) mark(codes.length, r.finishedAt, r.bookId, r.yearOnly);
       }
     case MedalKind.notes:
       for (final (i, n) in ([...s.notes]..sort((a, b) => a.createdAt.compareTo(b.createdAt))).indexed) {
@@ -249,7 +252,8 @@ List<MedalMark> _track(Snapshot s, MedalKind kind) {
   return out;
 }
 
-DateTime _firstDone(Snapshot s, int bookId) => [
+/// A primeira vez que o livro foi lido até o fim.
+ReadRow _firstDone(Snapshot s, int bookId) => [
       for (final r in s.readsOf(bookId))
-        if (r.status == 'done') r.finishedAt ?? kUnknownDate,
-    ].reduce((a, b) => b.isBefore(a) ? b : a);
+        if (r.status == 'done') r,
+    ].reduce((a, b) => (b.finishedAt ?? kUnknownDate).isBefore(a.finishedAt ?? kUnknownDate) ? b : a);

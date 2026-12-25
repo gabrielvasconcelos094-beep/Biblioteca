@@ -76,6 +76,7 @@ class MedalsPage extends StatelessWidget {
 }
 
 String? _when(MedalState m, {bool long = false}) => switch (m.won?.at) {
+      final d? when m.won!.yearOnly => '${d.year}',
       final d? => DateFormat(long ? "d 'de' MMMM 'de' yyyy" : 'd MMM yyyy', 'pt_BR').format(d).replaceAll('.', ''),
       null => null,
     };

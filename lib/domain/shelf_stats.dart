@@ -24,9 +24,6 @@ enum Holdings {
   DateTime? since(BookRow b) => this == print ? b.acquiredAt : b.digitalAt;
 }
 
-/// Lido até o fim alguma vez.
-bool wasRead(Snapshot s, BookRow b) => s.readsOf(b.id).any((r) => r.status == 'done');
-
 /// Uma parte do acervo e quanto dela já foi lido.
 class ShelfSlice {
   final String key, name;
@@ -82,7 +79,7 @@ List<ShelfSlice> shelfSlices(Snapshot s, List<BookRow> books, ShelfAxis axis) {
     }
   }
   final least = axis == ShelfAxis.author ? 2 : 1;
-  return [for (final e in by.entries) if (e.value.$2.length >= least) ShelfSlice(e.key, e.value.$1, e.value.$2, e.value.$2.where((b) => wasRead(s, b)).length)]
+  return [for (final e in by.entries) if (e.value.$2.length >= least) ShelfSlice(e.key, e.value.$1, e.value.$2, e.value.$2.where((b) => s.wasRead(b)).length)]
     ..sort((a, b) => a.books.length != b.books.length ? b.books.length.compareTo(a.books.length) : fold(a.name).compareTo(fold(b.name)));
 }
 
@@ -126,10 +123,10 @@ List<ShelfMatch> shelfMatches(Snapshot s, List<BookRow> owned, {int max = 3}) {
         for (final id in s.allClassesOf(b.id))
           if (s.rootOf(s.tag(id)!)?.code != kDimNature) id,
       });
-  final loved = [for (final b in classified) if (wasRead(s, b) && ((b.rating ?? 0) >= 4 || rereadOf(s, b) == Reread.again)) (b, says(b))];
+  final loved = [for (final b in classified) if (s.wasRead(b) && ((b.rating ?? 0) >= 4 || rereadOf(s, b) == Reread.again)) (b, says(b))];
   final out = <(double, ShelfMatch)>[];
   for (final b in owned) {
-    if (!s.isWaiting(b) || wasRead(s, b)) continue;
+    if (!s.isWaiting(b) || s.wasRead(b)) continue;
     final mine = says(b);
     (double, ShelfMatch)? best;
     for (final (x, theirs) in loved) {

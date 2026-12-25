@@ -158,10 +158,10 @@ List<({String? code, double pagesPerHour, int pages})> speedByLanguage(Snapshot 
 }
 
 /// Quantos dias cada livro concluído levou, do mais rápido ao mais demorado. Só
-/// leituras com início conhecido.
+/// leituras com o dia do início e o do fim: do ano não se conta dia nenhum.
 List<({BookRow book, int days})> finishTimes(Snapshot s, DateRange r) => [
       for (final f in finishedIn(s, r))
-        if (startKnown(f.read) && !f.read.startedAt.isAfter(f.at))
+        if (startKnown(f.read) && !f.read.yearOnly && !f.read.startedAt.isAfter(f.at))
           (book: f.book, days: daysBetween(f.read.startedAt, f.at) + 1),
     ]..sort((a, b) => a.days.compareTo(b.days));
 

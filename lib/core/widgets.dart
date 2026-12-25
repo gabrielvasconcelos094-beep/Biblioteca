@@ -2,16 +2,17 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_database.dart';
 import '../data/book_repository.dart';
 import '../data/cover_store.dart';
 import '../domain/snapshot.dart';
-import 'text.dart';
 import 'cloth.dart';
+import 'text.dart';
 import 'theme.dart';
+
+export 'stars.dart';
 
 /// Capa do livro (arquivo local) ou uma encadernação gerada com o título.
 class CoverImage extends StatelessWidget {
@@ -257,74 +258,6 @@ class CurvedHeader extends StatelessWidget {
           if (bottom != null) ...[const SizedBox(height: 12), bottom!],
         ])),
       ),
-    );
-  }
-}
-
-/// A nota de meia em meia estrela. Toque numa estrela (metade esquerda = meia) ou
-/// arraste o dedo sobre elas; tocar de novo na mesma nota tira a nota. No leitor
-/// de tela é um controle de ajustar.
-class StarRating extends StatefulWidget {
-  final double? value;
-  final ValueChanged<double?>? onChanged;
-  final double size;
-  const StarRating({super.key, required this.value, this.onChanged, this.size = 28});
-  @override
-  State<StarRating> createState() => _StarRatingState();
-}
-
-class _StarRatingState extends State<StarRating> {
-  /// A nota sob o dedo, enquanto ele arrasta (0 = sem nota).
-  double? _drag;
-
-  /// A nota no ponto [dx]; antes da primeira estrela, nenhuma.
-  double _at(double dx) => dx <= 0 ? 0 : ((dx / widget.size * 2).floor() + 1).clamp(1, 10) / 2;
-
-  static String _say(double v) => v == 0 ? 'sem nota' : '${v == v.roundToDouble() ? '${v.round()}' : '$v'.replaceAll('.', ',')} de 5';
-
-  @override
-  Widget build(BuildContext context) {
-    final set = widget.onChanged;
-    final v = _drag ?? widget.value ?? 0;
-    void put(double x) => set!(x == 0 ? null : x);
-    final stars = Row(mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 1; i <= 5; i++)
-        Icon(
-          v >= i ? Icons.star : (v >= i - .5 ? Icons.star_half : Icons.star_border),
-          size: widget.size,
-          color: BibliotecaColors.secondary,
-        ),
-    ]);
-    return Semantics(
-      container: true,
-      label: 'Nota',
-      value: _say(v),
-      increasedValue: set == null || v >= 5 ? null : _say(v + .5),
-      decreasedValue: set == null || v <= 0 ? null : _say(v - .5),
-      onIncrease: set == null || v >= 5 ? null : () => put(v + .5),
-      onDecrease: set == null || v <= 0 ? null : () => put(v - .5),
-      excludeSemantics: true,
-      child: set == null
-          ? stars
-          : GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (d) {
-                final x = _at(d.localPosition.dx);
-                put(x == widget.value ? 0 : x);
-              },
-              onHorizontalDragUpdate: (d) {
-                final x = _at(d.localPosition.dx);
-                if (x == _drag) return;
-                unawaited(HapticFeedback.selectionClick());
-                setState(() => _drag = x);
-              },
-              onHorizontalDragEnd: (_) {
-                if (_drag case final x?) put(x);
-                setState(() => _drag = null);
-              },
-              onHorizontalDragCancel: () => setState(() => _drag = null),
-              child: stars,
-            ),
     );
   }
 }

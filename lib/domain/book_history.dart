@@ -103,7 +103,7 @@ List<HistoryEntry> bookHistory(Snapshot s, int bookId) {
     out.add((SessionDone(x.startedAt, x), 1));
   }
   for (final m in s.marksOf(bookId)) {
-    out.add((PageMarked(m.at, m, yearOnly: reads.any((r) => r.id == m.readId && r.yearOnly && r.finishedAt == m.at)), 2));
+    out.add((PageMarked(m.at, m, yearOnly: yearOnlyMark(reads, m)), 2));
   }
   for (final l in s.loansOf(bookId)) {
     out.add((LentOut(l.lentAt, l), 0));

@@ -292,6 +292,7 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
                   switch (_kind) {
                     'quote' => 'O trecho que você quer lembrar',
                     'question' => 'O que você quer se perguntar mais tarde?',
+                    'memory' => 'O que este livro traz de volta: um lugar, alguém, um dia',
                     'summary' => 'O livro em poucas palavras, do seu jeito',
                     _ => 'O que isso fez você pensar?',
                   },

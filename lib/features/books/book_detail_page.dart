@@ -341,7 +341,7 @@ class _Header extends StatelessWidget {
                       ),
                     ),
                   const SizedBox(height: 8),
-                  if (rated) StarRating(value: b.rating, size: 30, onChanged: (v) => store.setRating(b.id, v)),
+                  if (rated) StarRating(value: b.rating, size: 30, onDark: true, onChanged: (v) => store.setRating(b.id, v)),
                   if (facts.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
@@ -589,7 +589,7 @@ class _NowPanel extends StatelessWidget {
       case BookStatus.gaveUp:
         body = [
           title(percent != null ? 'Abandonado em $percent%' : page > 0 ? 'Abandonado na página $page' : 'Leitura abandonada'),
-          if (r?.finishedAt != null) line('Em ${fmt.date(r!.finishedAt!)}.'),
+          if (r?.finishedAt != null) line('Em ${fmt.finished(r!.finishedAt!, yearOnly: r.yearOnly)}.'),
           actions([
             main(Icons.play_arrow, 'Dar outra chance', () async {
               final messenger = ScaffoldMessenger.of(context);

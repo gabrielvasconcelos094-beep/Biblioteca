@@ -52,11 +52,53 @@ void main() {
     await g.moveBy(const Offset(30, 0));
     await g.moveTo(at(t, 4.5));
     await t.pump();
-    expect(find.byIcon(Icons.star_half), findsOneWidget);
+    expect(t.state<StarRatingState>(find.byType(StarRating)).shown, 4.5);
     expect(sent, isEmpty);
     await g.up();
     await t.pump();
     expect(sent, [4.5]);
+  });
+
+  testWidgets('dar a nota anima as estrelas, e a animação acaba', (t) async {
+    await show(t, null);
+    StarRatingState state() => t.state<StarRatingState>(find.byType(StarRating));
+    await t.tapAt(at(t, 5));
+    await t.pump(const Duration(milliseconds: 16));
+    await t.pump(const Duration(milliseconds: 60));
+    expect(state().moving, isTrue);
+    await t.pumpAndSettle();
+    expect(state().moving, isFalse);
+    expect(sent, [5]);
+    // Com o dedo parado em cima, espera sem gastar bateria.
+    final g = await t.startGesture(at(t, 1));
+    await g.moveBy(const Offset(30, 0));
+    await g.moveTo(at(t, 3));
+    await t.pumpAndSettle();
+    expect(state().moving, isFalse);
+    await g.up();
+    await t.pumpAndSettle();
+    expect(state().moving, isFalse);
+    expect(sent, [5, 3]);
+  });
+
+  testWidgets('com as animações do sistema desligadas, só o desenho muda', (t) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await show(t, null);
+    await t.tapAt(at(t, 5));
+    await t.pump();
+    final state = t.state<StarRatingState>(find.byType(StarRating));
+    expect(state.moving, isFalse);
+    expect(state.shown, 5);
+    expect(sent, [5]);
+  });
+
+  testWidgets('sair da tela no meio da animação não quebra', (t) async {
+    await show(t, 2);
+    await t.tapAt(at(t, 4));
+    await t.pump(const Duration(milliseconds: 40));
+    await t.pumpWidget(const SizedBox());
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('rolar a página com o dedo nas estrelas não muda a nota', (t) async {

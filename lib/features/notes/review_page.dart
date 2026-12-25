@@ -210,7 +210,7 @@ class _CardOf extends StatelessWidget {
     final q = n.kind == 'question' ? splitQuestion(n.body) : null;
     final bits = n.kind == 'quote' ? cloze(n.body.trim(), level: practice ? 2 : n.reviewLevel, seed: n.id) : const <ClozeBit>[];
     final gaps = bits.any((x) => x.hidden);
-    // Ideias e resumos: a pergunta é o próprio livro.
+    // Ideias e resumos: a pergunta é o próprio livro. Lembrança não é prova: vem inteira.
     final recall = (n.kind == 'thought' || n.kind == 'summary') && !first;
     final open = shown || (q != null ? q.answer.isEmpty : (!gaps && !recall));
     final size = n.body.length < 90 ? 25.0 : (n.body.length < 220 ? 21.0 : (n.body.length < 500 ? 18.5 : 16.5));

@@ -52,7 +52,7 @@ List<Widget> collectionSection(BuildContext context, DateTime now, Holdings kind
       ),
     ];
   }
-  final done = owned.where((b) => wasRead(s, b)).length;
+  final done = owned.where((b) => s.wasRead(b)).length;
   final thisYear = {for (final f in finishedIn(s, DateRange.year(now.year))) f.book.id: f.book}.values.toList();
   final fromHere = thisYear.where(kind.has).length;
   final pages = owned.fold(0, (a, b) => a + (b.pageCount ?? 0));
@@ -271,7 +271,7 @@ Future<void> _notMine(BuildContext context) async {
     title: 'O que não está com você?',
     hint: 'De biblioteca, vendidos ou dados. Eles saem do acervo físico e da estante, e as leituras continuam.',
     where: hasPrint,
-    first: (b) => wasRead(store.snap, b),
+    first: (b) => store.snap.wasRead(b),
     firstLabel: 'Já lidos',
     otherLabel: 'Os outros',
     ok: (n) => 'Tirar ${plural(n, 'livro', 'livros')} do acervo',

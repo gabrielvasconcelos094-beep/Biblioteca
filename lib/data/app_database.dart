@@ -187,7 +187,7 @@ class Notes extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get bookId => integer().references(Books, #id, onDelete: KeyAction.cascade)();
 
-  /// quote (trecho) | thought (reflexão) | summary (resumo) | question (pergunta)
+  /// quote (trecho) | thought (ideia) | memory (lembrança) | summary (resumo) | question (pergunta)
   TextColumn get kind => text().withDefault(const Constant('quote'))();
   TextColumn get body => text()();
   IntColumn get page => integer().nullable()();

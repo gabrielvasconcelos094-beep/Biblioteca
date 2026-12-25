@@ -341,12 +341,21 @@ class LibraryQuery {
       case LibrarySort.added:
         return books.isEmpty ? [] : [LibrarySection('', by((b) => b.createdAt.millisecondsSinceEpoch))];
       case LibrarySort.read:
-        DateTime? at(BookRow b) => lastReadDate(s, b);
-        return group(by((b) => at(b)?.millisecondsSinceEpoch), (b) {
-          final d = at(b);
-          if (d != null) return '${d.year}';
-          return s.statusOf(b) == BookStatus.done ? 'Lidos sem data' : 'Ainda não lidos';
+        // Com anos escolhidos, o livro fica no ano em que foi lido, e não no da
+        // última vez; sem eles, o que está aberto vem à parte.
+        final years = picked[Facet.readYear] ?? const <String>{};
+        final at = <int, (int, DateTime?)>{for (final b in books) b.id: _readPlace(s, b, years)};
+        const names = ['', 'Em andamento', 'Lidos sem data', 'Abandonados', 'Ainda não lidos'];
+        // O que está em andamento é o mais recente: acompanha o sentido da ordem.
+        int rank(BookRow b) => switch (at[b.id]!.$1) { 0 => 1, 1 => desc ? 0 : 2, final n => n + 1 };
+        books.sort((a, b) {
+          final r = rank(a).compareTo(rank(b));
+          if (r != 0) return r;
+          final x = at[a.id]!.$2, y = at[b.id]!.$2;
+          final c = x == null || y == null ? 0 : (desc ? y.compareTo(x) : x.compareTo(y));
+          return c != 0 ? c : byTitle(a, b);
         });
+        return group(books, (b) => switch (at[b.id]!) { (0, final d) => '${d!.year}', (final n, _) => names[n] });
       case LibrarySort.title:
         return group(by((b) => titles[b.id]), (b) => initial(titles[b.id]!));
       case LibrarySort.author:
@@ -403,12 +412,29 @@ class _Triple implements Comparable<Object?> {
   }
 }
 
-/// Quando o livro foi lido: o término mais recente ou, se em curso, o início.
-DateTime? lastReadDate(Snapshot s, BookRow b) {
+/// Quando o livro foi lido até o fim pela última vez. Largar não é ler.
+/// [years]: só nos anos escolhidos ("2024"; vazio = todos).
+DateTime? lastReadDate(Snapshot s, BookRow b, {Set<String> years = const {}}) {
   DateTime? best;
   for (final r in s.readsOf(b.id)) {
-    final d = r.finishedAt ?? (r.status == 'reading' || r.status == 'paused' ? r.startedAt : null);
-    if (d != null && isKnownDate(d) && (best == null || d.isAfter(best))) best = d;
+    final d = r.status == 'done' ? r.finishedAt : null;
+    if (d == null || !isKnownDate(d) || (years.isNotEmpty && !years.contains('${d.year}'))) continue;
+    if (best == null || d.isAfter(best)) best = d;
   }
   return best;
+}
+
+/// O lugar do livro na ordem de leitura: 0 num ano, 1 em andamento, 2 lido sem
+/// data, 3 abandonado, 4 por ler; e a data que o ordena.
+(int, DateTime?) _readPlace(Snapshot s, BookRow b, Set<String> years) {
+  final at = lastReadDate(s, b, years: years);
+  if (years.isNotEmpty) return at != null ? (0, at) : (2, null);
+  final last = s.latestRead(b.id);
+  return switch (s.statusOf(b)) {
+    BookStatus.reading || BookStatus.paused => (1, last!.startedAt),
+    _ when at != null => (0, at),
+    BookStatus.gaveUp => (3, last!.finishedAt),
+    _ when s.wasRead(b) => (2, null),
+    _ => (4, null),
+  };
 }

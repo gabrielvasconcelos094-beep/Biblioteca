@@ -8,7 +8,6 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
-import '../../domain/snapshot.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_list_page.dart';
 import '../classes/class_editor.dart';
@@ -69,7 +68,7 @@ class CollectionsPage extends StatelessWidget {
                     onTap: () => _open(context, BookListPage(filter: BookFilter(collectionId: c.id), title: c.name)),
                     child: Builder(builder: (context) {
                       final books = s.booksInCollection(c.id);
-                      final read = books.where((b) => s.statusOf(b) == BookStatus.done).length;
+                      final read = books.where(s.wasRead).length;
                       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 12, 4, 6),

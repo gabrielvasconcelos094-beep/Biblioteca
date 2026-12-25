@@ -560,3 +560,28 @@ Cada defeito virou um caso em `test/logic_review_test.dart` ou no teste da tela,
 |---|---|
 | Carinhas do Gostômetro: um rosto só, tinta cor de ameixa, e a cor que esquenta do lilás ao coral | Família com a cara do Biblio; a boca e as sobrancelhas dizem o mesmo a quem não distingue as cores |
 | Desenhadas já no tamanho final | Ampliadas, as bocas saíam quebradas em retas em alguns celulares |
+
+## v1.17.0 — Lembranças, anos à mão, estrelas e revisão da lógica (sem Advisor)
+
+### Pedidos
+| Decisão | Por quê |
+|---|---|
+| Lembrança é mais um tipo de nota, ao lado de trecho, ideia, pergunta e resumo | Já tem busca, curtir, revisão e exportação; não precisa de tela própria |
+| Na revisão, a lembrança vem inteira, sem pergunta antes | Não é coisa que se cobre de memória |
+| Os anos ficam numa segunda faixa, na segunda cor do tema, com a contagem de livros; dá para marcar mais de um | Foi o lugar pedido, e a cor diz que é outra pergunta |
+| A faixa da situação fica mesmo quando só resta uma opção | Sumindo, faria os anos subirem debaixo do dedo |
+| Em ordem de leitura, o ano na lista passa a ser um fio com o nome pequeno | O título grande repetia o que a faixa já diz |
+| Uma estrela desenhada pelo app, a mesma em todas as telas | Antes havia três desenhos de ícone diferentes |
+| A estrela sob o dedo cresce; ao soltar, elas saltam em onda, e as cinco soltam faíscas. Com as animações do Android desligadas, nada se mexe | Responde ao gesto e acaba sozinha, sem gastar bateria |
+
+### Erros de lógica corrigidos
+| O que acontecia | Como ficou |
+|---|---|
+| Reler um volume tirava a série de "completa" e apagava a medalha | O que se leu até o fim continua lido durante a releitura; vale para séries, índices, coleções e classificações |
+| Livro abandonado ou em andamento aparecia sob um ano de leitura, e a ficha curta dizia "Lido em" | Nos anos, só leituras terminadas; o resto vem em grupos próprios |
+| Livro relido aparecia no ano da última leitura, mesmo ao filtrar por outro | Fica no ano escolhido |
+| De quem só sabia o ano, contavam-se dias até 31 de dezembro: nos tempos de leitura, nas medalhas e no calendário | Do ano não se tira dia nenhum |
+| Marcar vários como abandonados mudava também os já lidos, e trocava a data do término | A leitura terminada fica como está, e o aviso conta só os que mudaram |
+| Na exportação em texto, toda nota própria saía como "reflexão" | Sai com o nome do seu tipo |
+
+A nova regra dos grupos muda de propósito um teste antigo: em ordem de leitura, do mais recente ao mais antigo, o que está em andamento vem primeiro.

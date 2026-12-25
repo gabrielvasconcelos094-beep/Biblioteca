@@ -230,7 +230,7 @@ class ThemePreview extends StatelessWidget {
                     ),
                     const Spacer(),
                     for (var i = 0; i < 4; i++)
-                      Icon(i < 3 ? Icons.star : Icons.star_border, size: 10, color: p.secondary),
+                      StarGlyph(size: 10, part: i < 3 ? 1 : 0, color: p.secondary),
                   ]),
                 ),
                 const Spacer(),

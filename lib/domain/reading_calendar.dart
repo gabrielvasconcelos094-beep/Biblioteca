@@ -39,7 +39,7 @@ List<BookTrail> bookTrails(Snapshot s, DateRange r) {
       if (x.readId == read.id) days.putIfAbsent(dayOf(x.startedAt), () => 0);
     }
     for (final m in s.marksOf(book.id)) {
-      if (m.readId == read.id && readWithoutPages(book, m)) days.putIfAbsent(dayOf(m.at), () => 0);
+      if (m.readId == read.id && readWithoutPages(s, book, m)) days.putIfAbsent(dayOf(m.at), () => 0);
     }
     final done = finishDay(read);
     if (done != null) days.putIfAbsent(done, () => 0);
@@ -121,7 +121,7 @@ List<({BookRow book, List<HistoryEntry> entries, int notes})> dayStory(Snapshot 
   final r = DateRange.day(day);
   final out = <({BookRow book, List<HistoryEntry> entries, int notes})>[];
   for (final b in s.books) {
-    final entries = [for (final e in bookHistory(s, b.id)) if (e.at != null && r.contains(e.at!) && !(e is ReadEnded && e.read.yearOnly)) e].reversed.toList();
+    final entries = [for (final e in bookHistory(s, b.id)) if (e.at != null && r.contains(e.at!) && !(e is ReadEnded && e.read.yearOnly) && !(e is PageMarked && e.yearOnly)) e].reversed.toList();
     final notes = s.notesOf(b.id).where((n) => r.contains(n.createdAt)).length;
     if (entries.isNotEmpty || notes > 0) out.add((book: b, entries: entries, notes: notes));
   }

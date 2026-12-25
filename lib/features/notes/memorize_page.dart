@@ -270,7 +270,7 @@ class ReviewInvite extends StatelessWidget {
     String peek(NoteRow x) => switch (x.kind) {
           'quote' => x.body.trim(),
           'question' => splitQuestion(x.body).question,
-          _ => 'Uma ${x.kind == 'summary' ? 'leitura resumida' : 'ideia'} sua',
+          _ => 'Uma ${switch (x.kind) { 'summary' => 'leitura resumida', 'memory' => 'lembrança', _ => 'ideia' }} sua',
         };
 
     return Padding(

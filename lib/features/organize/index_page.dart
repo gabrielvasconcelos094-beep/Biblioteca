@@ -147,7 +147,7 @@ class _IndexPageState extends State<IndexPage> {
                   itemCount: list.length,
                   itemBuilder: (_, i) {
                     final e = list[i];
-                    final read = e.books.where((b) => s.statusOf(b) == BookStatus.done).length;
+                    final read = e.books.where(s.wasRead).length;
                     final rated = [for (final b in e.books) ?b.rating];
                     final avg = rated.isEmpty ? null : rated.reduce((a, b) => a + b) / rated.length;
                     return Material(

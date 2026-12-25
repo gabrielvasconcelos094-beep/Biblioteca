@@ -178,6 +178,6 @@ void main() {
     expect(t.indexOf('Barco'), lessThan(t.indexOf('A Zebra'))); // sem o artigo, Zebra vem depois
     expect(t.indexOf('“Antes”'), lessThan(t.indexOf('“Depois”')));
     expect(t, contains('(página 9)'));
-    expect(t, contains('Minha ideia\n(reflexão)'));
+    expect(t, contains('Minha ideia\n(ideia)'));
   });
 }

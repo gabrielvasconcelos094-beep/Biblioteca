@@ -4,7 +4,7 @@ import 'package:biblioteca/domain/favorites.dart';
 import 'package:biblioteca/domain/goals.dart';
 import 'package:biblioteca/domain/rewind.dart';
 import 'package:biblioteca/features/books/book_detail_page.dart';
-import 'package:biblioteca/features/library/library_view.dart' show MiniStars;
+import 'package:biblioteca/core/stars.dart';
 import 'package:biblioteca/features/rewind/favorites_page.dart';
 import 'package:biblioteca/features/settings/settings_page.dart';
 import 'package:biblioteca/features/shell/main_shell.dart';

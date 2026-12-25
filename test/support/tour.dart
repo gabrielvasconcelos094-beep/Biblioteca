@@ -6,6 +6,7 @@ import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/domain/origin_answer.dart';
 import 'package:biblioteca/features/profile/about_page.dart';
 import 'package:biblioteca/features/stats/ai_origins_page.dart';
+import 'package:biblioteca/core/widgets.dart';
 import 'package:biblioteca/core/theme.dart';
 import 'package:biblioteca/core/world_map.dart';
 import 'package:biblioteca/data/app_database.dart';
@@ -385,6 +386,38 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 3);
     await s.shot(t, 'biblioteca_filtros');
   }),
+  // Em ordem de leitura: os anos sob a situação, e um marcado.
+  for (final theme in ['biblio', 'night'])
+    TourScreen('biblioteca_leitura_$theme', (_) => const Scaffold(body: LibraryPage()), theme: theme, before: (s) async {
+      await s.store.setLibrarySort('read:desc');
+      final now = DateTime.now();
+      for (final (i, b) in s.store.snap.books.where((b) => s.store.snap.statusOf(b) == BookStatus.notStarted).take(5).toList().indexed) {
+        await s.store.addPastRead(b.id, finishedAt: DateTime(now.year - 1 - i, 5, 9, 12));
+      }
+    }, then: (t, s) async {
+      await t.tap(find.byWidgetPredicate((w) => w is FilterChip && '${w.key}'.contains('ano ')).first);
+      await s.settle(t);
+      await s.shot(t, 'biblioteca_leitura_${theme}_ano');
+    }),
+  // As estrelas: paradas, sob o dedo e ao dar a nota.
+  for (final theme in ['biblio', 'night'])
+    TourScreen('estrelas_$theme', (_) => const _StarSheet(), theme: theme, then: (t, s) async {
+      final box = t.getRect(find.byKey(const ValueKey('estrelas')));
+      final g = await t.startGesture(box.centerLeft + const Offset(10, 0));
+      await g.moveBy(const Offset(30, 0));
+      await g.moveTo(box.centerLeft + Offset(box.width * .68, 0));
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      await s.shot(t, 'estrelas_${theme}_dedo');
+      await g.moveTo(box.centerRight - const Offset(4, 0));
+      await g.up();
+      for (var i = 0; i < 17; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      await s.shot(t, 'estrelas_${theme}_cinco');
+      await s.settle(t);
+    }),
   for (final v in ['list', 'spines'])
     TourScreen('lista_$v', (_) => const BookListPage(filter: BookFilter(), title: 'Minha biblioteca'),
         before: (s) => s.store.setLibraryView(v)),
@@ -1062,3 +1095,34 @@ final tourScreens = <TourScreen>[
   }),
   TourScreen('tags', (_) => const TagsPage()),
 ];
+
+/// As estrelas da nota nos fundos em que aparecem.
+class _StarSheet extends StatefulWidget {
+  const _StarSheet();
+  @override
+  State<_StarSheet> createState() => _StarSheetState();
+}
+
+class _StarSheetState extends State<_StarSheet> {
+  double? _v;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            SoftCard(
+              padding: const EdgeInsets.all(40),
+              child: StarRating(key: const ValueKey('estrelas'), value: _v, size: 40, onChanged: (x) => setState(() => _v = x)),
+            ),
+            const SizedBox(height: 24),
+            for (final v in <double?>[null, 2.5, 4, 5])
+              ColoredBox(
+                color: const Color(0xFF451A38),
+                child: Padding(padding: const EdgeInsets.all(12), child: StarRating(value: v, size: 30, onDark: true, onChanged: (_) {})),
+              ),
+            const SizedBox(height: 24),
+            for (final v in [1.5, 3.0, 4.5]) Padding(padding: const EdgeInsets.all(4), child: MiniStars(v)),
+            const MiniStars(3.5, size: 18),
+          ]),
+        ),
+      );
+}

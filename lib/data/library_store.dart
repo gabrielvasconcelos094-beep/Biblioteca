@@ -364,6 +364,8 @@ class LibraryStore extends ChangeNotifier {
         case BookStatus.done:
         case BookStatus.gaveUp:
           final status = target == BookStatus.done ? 'done' : 'gaveUp';
+          // Quem leu até o fim não abandonou: a leitura terminada fica como está.
+          if (target == BookStatus.gaveUp && last?.status == 'done') return;
           int id;
           int page = last?.currentPage ?? 0;
           if (last == null || last.status == 'done' || last.status == 'gaveUp') {

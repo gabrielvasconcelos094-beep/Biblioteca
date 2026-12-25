@@ -9,11 +9,12 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/review.dart';
 
-/// Os quatro tipos de nota: ícone, nome no singular e no plural.
+/// Os tipos de nota: ícone, nome no singular e no plural.
 const kNoteKinds = <String, (IconData, String, String)>{
   'quote': (Icons.format_quote, 'Trecho', 'Trechos'),
   'thought': (Icons.lightbulb_outline, 'Ideia', 'Ideias'),
   'question': (Icons.help_outline, 'Pergunta', 'Perguntas'),
+  'memory': (Icons.local_florist_outlined, 'Lembrança', 'Lembranças'),
   'summary': (Icons.subject, 'Resumo', 'Resumos'),
 };
 

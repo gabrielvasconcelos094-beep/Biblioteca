@@ -217,7 +217,7 @@ class _SeriesStripState extends State<SeriesStrip> {
                     child: Stack(clipBehavior: Clip.none, children: [
                       Opacity(opacity: s.onlyWished(b) ? .5 : 1, child: CoverImage(b, width: _w, radius: 5)),
                       if (s.onlyWished(b)) const Positioned(right: -4, top: -4, child: _Wished()),
-                      if (status == BookStatus.done) const Positioned(right: -4, top: -4, child: _Read()),
+                      if (s.wasRead(b)) const Positioned(right: -4, top: -4, child: _Read()),
                       if (status == BookStatus.reading || status == BookStatus.paused)
                         Positioned(
                           left: 5,

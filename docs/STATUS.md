@@ -1,4 +1,4 @@
-# Estado do projeto (v1.16.0)
+# Estado do projeto (v1.17.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -44,6 +44,8 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Recurso | Conferência |
 |---|---|
 | Situações, releituras, páginas, notas de 0,5 a 5, histórico editável | T, E |
+| Nota em estrelas: tocar ou arrastar as anima, com faíscas; com as animações do Android desligadas, só o desenho muda | T |
+| Biblioteca: os anos em que se leu numa faixa sob a situação, com quantos livros cada um tem; um ou mais marcados | T |
 | Cronômetro que continua com a tela apagada, com controles na notificação e no widget | T, E |
 | Meta do ano como projeto: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, previsão, dias de descanso, sugestões | T, E |
 | Cerimônia da meta do ano seguinte, com ficha selada para compartilhar | T, E |
@@ -84,7 +86,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
 | Recurso | Conferência |
 |---|---|
-| Trechos, ideias e perguntas; busca, curtir, revisão espaçada | T, E |
+| Trechos, ideias, perguntas, lembranças e resumos; busca, curtir, revisão espaçada | T, E (lembranças: T) |
 | Texto copiado da página pela câmera | T, E |
 | Trecho em imagem, para enviar ou guardar | T, E |
 | Corretor ortográfico no idioma de cada livro, também no texto que não foi digitado, com as sugestões ao lado da palavra | T, E |

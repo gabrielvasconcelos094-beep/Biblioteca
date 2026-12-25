@@ -43,6 +43,10 @@ int compareReads(ReadRow a, ReadRow b) {
   return c != 0 ? c : a.id.compareTo(b.id);
 }
 
+/// O que se escreveu ao terminar um livro de que só se sabe o ano: a data guardada
+/// serve para ordenar, e não diz o dia.
+bool yearOnlyMark(Iterable<ReadRow> reads, PageMarkRow m) => reads.any((r) => r.id == m.readId && r.yearOnly && r.finishedAt == m.at);
+
 /// O dia em que a leitura terminou; nulo se não terminou ou se dele só se sabe o
 /// ano (ou nem isso).
 DateTime? finishDay(ReadRow r) => r.status == 'done' && !r.yearOnly && r.finishedAt != null ? dayOf(r.finishedAt!) : null;
@@ -222,6 +226,9 @@ class Snapshot {
       _ => BookStatus.notStarted,
     };
   }
+
+  /// Lido até o fim alguma vez, também se agora está sendo relido.
+  bool wasRead(BookRow b) => readsOf(b.id).any((r) => r.status == 'done');
 
   /// Só desejado: quer ler e não tem, nem emprestado.
   bool onlyWished(BookRow b) => statusOf(b) == BookStatus.wishlist && !atHand(b);

@@ -414,16 +414,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
                     style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
                   ),
                   if ((fav.rating ?? 0) > 0)
-                    Row(
-                      children: [
-                        for (var i = 1; i <= 5; i++)
-                          Icon(
-                            fav.rating! >= i ? Icons.star : (fav.rating! >= i - .5 ? Icons.star_half : Icons.star_border),
-                            size: 18,
-                            color: GoalColors.gold,
-                          ),
-                      ],
-                    ),
+                    MiniStars(fav.rating!, size: 18, color: GoalColors.gold),
                 ],
               ),
             ),

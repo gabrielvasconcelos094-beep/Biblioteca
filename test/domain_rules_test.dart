@@ -138,7 +138,7 @@ void main() {
         expect([for (final x in l.take(2)) x.title], desc ? ['4,5 estrelas', '3 estrelas'] : ['3 estrelas', '4,5 estrelas']);
         final r = LibraryQuery(sort: LibrarySort.read, desc: desc).sections(s, s.books);
         expect(r.last.title, 'Ainda não lidos');
-        expect([for (final x in r) x.title].take(2), desc ? ['2026', '2024'] : ['2024', '2026']);
+        expect([for (final x in r) x.title].take(2), desc ? ['Em andamento', '2026'] : ['2024', '2026']);
       }
     });
 

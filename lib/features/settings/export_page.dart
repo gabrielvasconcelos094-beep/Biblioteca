@@ -16,6 +16,7 @@ import '../../core/when.dart';
 import '../../domain/book_history.dart';
 import '../../services/csv_service.dart';
 import '../books/history_text.dart';
+import '../notes/note_tile.dart' show noteKind;
 import 'backup_page.dart';
 import 'files.dart';
 import 'report_sheet.dart';
@@ -36,7 +37,7 @@ String notesText(Snapshot s) {
       b.writeln();
       b.writeln(n.kind == 'quote' ? '“${n.body}”' : n.body);
       final where = [
-        if (n.kind == 'summary') 'resumo' else if (n.kind != 'quote') 'reflexão',
+        if (n.kind != 'quote') noteKind(n.kind).$2.toLowerCase(),
         if (n.page != null) 'página ${n.page}',
       ];
       if (where.isNotEmpty) b.writeln('(${where.join(', ')})');

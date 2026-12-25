@@ -9,7 +9,6 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/favorites.dart';
-import '../library/library_view.dart' show MiniStars;
 
 Future<void> openFavorites(BuildContext context, int year) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FavoritesPage(year: year)));

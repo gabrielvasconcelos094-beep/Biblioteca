@@ -4865,7 +4865,7 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
   final int id;
   final int bookId;
 
-  /// quote (trecho) | thought (reflexão) | summary (resumo) | question (pergunta)
+  /// quote (trecho) | thought (ideia) | memory (lembrança) | summary (resumo) | question (pergunta)
   final String kind;
   final String body;
   final int? page;
