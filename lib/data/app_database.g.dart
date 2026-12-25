@@ -5197,6 +5197,890 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
   }
 }
 
+class $SkoobEntriesTable extends SkoobEntries
+    with TableInfo<$SkoobEntriesTable, SkoobRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SkoobEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _bookIdMeta = const VerificationMeta('bookId');
+  @override
+  late final GeneratedColumn<int> bookId = GeneratedColumn<int>(
+    'book_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES books (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _fileHashMeta = const VerificationMeta(
+    'fileHash',
+  );
+  @override
+  late final GeneratedColumn<String> fileHash = GeneratedColumn<String>(
+    'file_hash',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _importedAtMeta = const VerificationMeta(
+    'importedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> importedAt = GeneratedColumn<DateTime>(
+    'imported_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _timeMeta = const VerificationMeta('time');
+  @override
+  late final GeneratedColumn<String> time = GeneratedColumn<String>(
+    'time',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _whenTextMeta = const VerificationMeta(
+    'whenText',
+  );
+  @override
+  late final GeneratedColumn<String> whenText = GeneratedColumn<String>(
+    'when_text',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pageMeta = const VerificationMeta('page');
+  @override
+  late final GeneratedColumn<int> page = GeneratedColumn<int>(
+    'page',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pagesMeta = const VerificationMeta('pages');
+  @override
+  late final GeneratedColumn<int> pages = GeneratedColumn<int>(
+    'pages',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _percentMeta = const VerificationMeta(
+    'percent',
+  );
+  @override
+  late final GeneratedColumn<double> percent = GeneratedColumn<double>(
+    'percent',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reactionMeta = const VerificationMeta(
+    'reaction',
+  );
+  @override
+  late final GeneratedColumn<String> reaction = GeneratedColumn<String>(
+    'reaction',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _commentMeta = const VerificationMeta(
+    'comment',
+  );
+  @override
+  late final GeneratedColumn<String> comment = GeneratedColumn<String>(
+    'comment',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _partialMeta = const VerificationMeta(
+    'partial',
+  );
+  @override
+  late final GeneratedColumn<bool> partial = GeneratedColumn<bool>(
+    'partial',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("partial" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    bookId,
+    fileHash,
+    importedAt,
+    position,
+    day,
+    time,
+    whenText,
+    page,
+    pages,
+    percent,
+    status,
+    reaction,
+    comment,
+    partial,
+    note,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'skoob_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SkoobRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('book_id')) {
+      context.handle(
+        _bookIdMeta,
+        bookId.isAcceptableOrUnknown(data['book_id']!, _bookIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookIdMeta);
+    }
+    if (data.containsKey('file_hash')) {
+      context.handle(
+        _fileHashMeta,
+        fileHash.isAcceptableOrUnknown(data['file_hash']!, _fileHashMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileHashMeta);
+    }
+    if (data.containsKey('imported_at')) {
+      context.handle(
+        _importedAtMeta,
+        importedAt.isAcceptableOrUnknown(data['imported_at']!, _importedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_importedAtMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    }
+    if (data.containsKey('time')) {
+      context.handle(
+        _timeMeta,
+        time.isAcceptableOrUnknown(data['time']!, _timeMeta),
+      );
+    }
+    if (data.containsKey('when_text')) {
+      context.handle(
+        _whenTextMeta,
+        whenText.isAcceptableOrUnknown(data['when_text']!, _whenTextMeta),
+      );
+    }
+    if (data.containsKey('page')) {
+      context.handle(
+        _pageMeta,
+        page.isAcceptableOrUnknown(data['page']!, _pageMeta),
+      );
+    }
+    if (data.containsKey('pages')) {
+      context.handle(
+        _pagesMeta,
+        pages.isAcceptableOrUnknown(data['pages']!, _pagesMeta),
+      );
+    }
+    if (data.containsKey('percent')) {
+      context.handle(
+        _percentMeta,
+        percent.isAcceptableOrUnknown(data['percent']!, _percentMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('reaction')) {
+      context.handle(
+        _reactionMeta,
+        reaction.isAcceptableOrUnknown(data['reaction']!, _reactionMeta),
+      );
+    }
+    if (data.containsKey('comment')) {
+      context.handle(
+        _commentMeta,
+        comment.isAcceptableOrUnknown(data['comment']!, _commentMeta),
+      );
+    }
+    if (data.containsKey('partial')) {
+      context.handle(
+        _partialMeta,
+        partial.isAcceptableOrUnknown(data['partial']!, _partialMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SkoobRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SkoobRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      bookId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}book_id'],
+      )!,
+      fileHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_hash'],
+      )!,
+      importedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}imported_at'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      ),
+      time: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time'],
+      ),
+      whenText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}when_text'],
+      ),
+      page: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}page'],
+      ),
+      pages: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}pages'],
+      ),
+      percent: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}percent'],
+      ),
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      ),
+      reaction: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reaction'],
+      ),
+      comment: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}comment'],
+      ),
+      partial: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}partial'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+    );
+  }
+
+  @override
+  $SkoobEntriesTable createAlias(String alias) {
+    return $SkoobEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class SkoobRow extends DataClass implements Insertable<SkoobRow> {
+  final int id;
+  final int bookId;
+
+  /// O arquivo de que veio, e quando: juntos dizem de qual importação é.
+  final String fileHash;
+  final DateTime importedAt;
+
+  /// O lugar no arquivo.
+  final int position;
+
+  /// "2021-03-14", "2021-03" ou "2021". Texto, e não data: guarda só o que se sabia.
+  final String? day;
+  final String? time;
+  final String? whenText;
+  final int? page;
+  final int? pages;
+  final double? percent;
+  final String? status;
+  final String? reaction;
+  final String? comment;
+  final bool partial;
+  final String? note;
+  const SkoobRow({
+    required this.id,
+    required this.bookId,
+    required this.fileHash,
+    required this.importedAt,
+    required this.position,
+    this.day,
+    this.time,
+    this.whenText,
+    this.page,
+    this.pages,
+    this.percent,
+    this.status,
+    this.reaction,
+    this.comment,
+    required this.partial,
+    this.note,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['book_id'] = Variable<int>(bookId);
+    map['file_hash'] = Variable<String>(fileHash);
+    map['imported_at'] = Variable<DateTime>(importedAt);
+    map['position'] = Variable<int>(position);
+    if (!nullToAbsent || day != null) {
+      map['day'] = Variable<String>(day);
+    }
+    if (!nullToAbsent || time != null) {
+      map['time'] = Variable<String>(time);
+    }
+    if (!nullToAbsent || whenText != null) {
+      map['when_text'] = Variable<String>(whenText);
+    }
+    if (!nullToAbsent || page != null) {
+      map['page'] = Variable<int>(page);
+    }
+    if (!nullToAbsent || pages != null) {
+      map['pages'] = Variable<int>(pages);
+    }
+    if (!nullToAbsent || percent != null) {
+      map['percent'] = Variable<double>(percent);
+    }
+    if (!nullToAbsent || status != null) {
+      map['status'] = Variable<String>(status);
+    }
+    if (!nullToAbsent || reaction != null) {
+      map['reaction'] = Variable<String>(reaction);
+    }
+    if (!nullToAbsent || comment != null) {
+      map['comment'] = Variable<String>(comment);
+    }
+    map['partial'] = Variable<bool>(partial);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    return map;
+  }
+
+  SkoobEntriesCompanion toCompanion(bool nullToAbsent) {
+    return SkoobEntriesCompanion(
+      id: Value(id),
+      bookId: Value(bookId),
+      fileHash: Value(fileHash),
+      importedAt: Value(importedAt),
+      position: Value(position),
+      day: day == null && nullToAbsent ? const Value.absent() : Value(day),
+      time: time == null && nullToAbsent ? const Value.absent() : Value(time),
+      whenText: whenText == null && nullToAbsent
+          ? const Value.absent()
+          : Value(whenText),
+      page: page == null && nullToAbsent ? const Value.absent() : Value(page),
+      pages: pages == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pages),
+      percent: percent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(percent),
+      status: status == null && nullToAbsent
+          ? const Value.absent()
+          : Value(status),
+      reaction: reaction == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reaction),
+      comment: comment == null && nullToAbsent
+          ? const Value.absent()
+          : Value(comment),
+      partial: Value(partial),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+    );
+  }
+
+  factory SkoobRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SkoobRow(
+      id: serializer.fromJson<int>(json['id']),
+      bookId: serializer.fromJson<int>(json['bookId']),
+      fileHash: serializer.fromJson<String>(json['fileHash']),
+      importedAt: serializer.fromJson<DateTime>(json['importedAt']),
+      position: serializer.fromJson<int>(json['position']),
+      day: serializer.fromJson<String?>(json['day']),
+      time: serializer.fromJson<String?>(json['time']),
+      whenText: serializer.fromJson<String?>(json['whenText']),
+      page: serializer.fromJson<int?>(json['page']),
+      pages: serializer.fromJson<int?>(json['pages']),
+      percent: serializer.fromJson<double?>(json['percent']),
+      status: serializer.fromJson<String?>(json['status']),
+      reaction: serializer.fromJson<String?>(json['reaction']),
+      comment: serializer.fromJson<String?>(json['comment']),
+      partial: serializer.fromJson<bool>(json['partial']),
+      note: serializer.fromJson<String?>(json['note']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'bookId': serializer.toJson<int>(bookId),
+      'fileHash': serializer.toJson<String>(fileHash),
+      'importedAt': serializer.toJson<DateTime>(importedAt),
+      'position': serializer.toJson<int>(position),
+      'day': serializer.toJson<String?>(day),
+      'time': serializer.toJson<String?>(time),
+      'whenText': serializer.toJson<String?>(whenText),
+      'page': serializer.toJson<int?>(page),
+      'pages': serializer.toJson<int?>(pages),
+      'percent': serializer.toJson<double?>(percent),
+      'status': serializer.toJson<String?>(status),
+      'reaction': serializer.toJson<String?>(reaction),
+      'comment': serializer.toJson<String?>(comment),
+      'partial': serializer.toJson<bool>(partial),
+      'note': serializer.toJson<String?>(note),
+    };
+  }
+
+  SkoobRow copyWith({
+    int? id,
+    int? bookId,
+    String? fileHash,
+    DateTime? importedAt,
+    int? position,
+    Value<String?> day = const Value.absent(),
+    Value<String?> time = const Value.absent(),
+    Value<String?> whenText = const Value.absent(),
+    Value<int?> page = const Value.absent(),
+    Value<int?> pages = const Value.absent(),
+    Value<double?> percent = const Value.absent(),
+    Value<String?> status = const Value.absent(),
+    Value<String?> reaction = const Value.absent(),
+    Value<String?> comment = const Value.absent(),
+    bool? partial,
+    Value<String?> note = const Value.absent(),
+  }) => SkoobRow(
+    id: id ?? this.id,
+    bookId: bookId ?? this.bookId,
+    fileHash: fileHash ?? this.fileHash,
+    importedAt: importedAt ?? this.importedAt,
+    position: position ?? this.position,
+    day: day.present ? day.value : this.day,
+    time: time.present ? time.value : this.time,
+    whenText: whenText.present ? whenText.value : this.whenText,
+    page: page.present ? page.value : this.page,
+    pages: pages.present ? pages.value : this.pages,
+    percent: percent.present ? percent.value : this.percent,
+    status: status.present ? status.value : this.status,
+    reaction: reaction.present ? reaction.value : this.reaction,
+    comment: comment.present ? comment.value : this.comment,
+    partial: partial ?? this.partial,
+    note: note.present ? note.value : this.note,
+  );
+  SkoobRow copyWithCompanion(SkoobEntriesCompanion data) {
+    return SkoobRow(
+      id: data.id.present ? data.id.value : this.id,
+      bookId: data.bookId.present ? data.bookId.value : this.bookId,
+      fileHash: data.fileHash.present ? data.fileHash.value : this.fileHash,
+      importedAt: data.importedAt.present
+          ? data.importedAt.value
+          : this.importedAt,
+      position: data.position.present ? data.position.value : this.position,
+      day: data.day.present ? data.day.value : this.day,
+      time: data.time.present ? data.time.value : this.time,
+      whenText: data.whenText.present ? data.whenText.value : this.whenText,
+      page: data.page.present ? data.page.value : this.page,
+      pages: data.pages.present ? data.pages.value : this.pages,
+      percent: data.percent.present ? data.percent.value : this.percent,
+      status: data.status.present ? data.status.value : this.status,
+      reaction: data.reaction.present ? data.reaction.value : this.reaction,
+      comment: data.comment.present ? data.comment.value : this.comment,
+      partial: data.partial.present ? data.partial.value : this.partial,
+      note: data.note.present ? data.note.value : this.note,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SkoobRow(')
+          ..write('id: $id, ')
+          ..write('bookId: $bookId, ')
+          ..write('fileHash: $fileHash, ')
+          ..write('importedAt: $importedAt, ')
+          ..write('position: $position, ')
+          ..write('day: $day, ')
+          ..write('time: $time, ')
+          ..write('whenText: $whenText, ')
+          ..write('page: $page, ')
+          ..write('pages: $pages, ')
+          ..write('percent: $percent, ')
+          ..write('status: $status, ')
+          ..write('reaction: $reaction, ')
+          ..write('comment: $comment, ')
+          ..write('partial: $partial, ')
+          ..write('note: $note')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    bookId,
+    fileHash,
+    importedAt,
+    position,
+    day,
+    time,
+    whenText,
+    page,
+    pages,
+    percent,
+    status,
+    reaction,
+    comment,
+    partial,
+    note,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SkoobRow &&
+          other.id == this.id &&
+          other.bookId == this.bookId &&
+          other.fileHash == this.fileHash &&
+          other.importedAt == this.importedAt &&
+          other.position == this.position &&
+          other.day == this.day &&
+          other.time == this.time &&
+          other.whenText == this.whenText &&
+          other.page == this.page &&
+          other.pages == this.pages &&
+          other.percent == this.percent &&
+          other.status == this.status &&
+          other.reaction == this.reaction &&
+          other.comment == this.comment &&
+          other.partial == this.partial &&
+          other.note == this.note);
+}
+
+class SkoobEntriesCompanion extends UpdateCompanion<SkoobRow> {
+  final Value<int> id;
+  final Value<int> bookId;
+  final Value<String> fileHash;
+  final Value<DateTime> importedAt;
+  final Value<int> position;
+  final Value<String?> day;
+  final Value<String?> time;
+  final Value<String?> whenText;
+  final Value<int?> page;
+  final Value<int?> pages;
+  final Value<double?> percent;
+  final Value<String?> status;
+  final Value<String?> reaction;
+  final Value<String?> comment;
+  final Value<bool> partial;
+  final Value<String?> note;
+  const SkoobEntriesCompanion({
+    this.id = const Value.absent(),
+    this.bookId = const Value.absent(),
+    this.fileHash = const Value.absent(),
+    this.importedAt = const Value.absent(),
+    this.position = const Value.absent(),
+    this.day = const Value.absent(),
+    this.time = const Value.absent(),
+    this.whenText = const Value.absent(),
+    this.page = const Value.absent(),
+    this.pages = const Value.absent(),
+    this.percent = const Value.absent(),
+    this.status = const Value.absent(),
+    this.reaction = const Value.absent(),
+    this.comment = const Value.absent(),
+    this.partial = const Value.absent(),
+    this.note = const Value.absent(),
+  });
+  SkoobEntriesCompanion.insert({
+    this.id = const Value.absent(),
+    required int bookId,
+    required String fileHash,
+    required DateTime importedAt,
+    this.position = const Value.absent(),
+    this.day = const Value.absent(),
+    this.time = const Value.absent(),
+    this.whenText = const Value.absent(),
+    this.page = const Value.absent(),
+    this.pages = const Value.absent(),
+    this.percent = const Value.absent(),
+    this.status = const Value.absent(),
+    this.reaction = const Value.absent(),
+    this.comment = const Value.absent(),
+    this.partial = const Value.absent(),
+    this.note = const Value.absent(),
+  }) : bookId = Value(bookId),
+       fileHash = Value(fileHash),
+       importedAt = Value(importedAt);
+  static Insertable<SkoobRow> custom({
+    Expression<int>? id,
+    Expression<int>? bookId,
+    Expression<String>? fileHash,
+    Expression<DateTime>? importedAt,
+    Expression<int>? position,
+    Expression<String>? day,
+    Expression<String>? time,
+    Expression<String>? whenText,
+    Expression<int>? page,
+    Expression<int>? pages,
+    Expression<double>? percent,
+    Expression<String>? status,
+    Expression<String>? reaction,
+    Expression<String>? comment,
+    Expression<bool>? partial,
+    Expression<String>? note,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (bookId != null) 'book_id': bookId,
+      if (fileHash != null) 'file_hash': fileHash,
+      if (importedAt != null) 'imported_at': importedAt,
+      if (position != null) 'position': position,
+      if (day != null) 'day': day,
+      if (time != null) 'time': time,
+      if (whenText != null) 'when_text': whenText,
+      if (page != null) 'page': page,
+      if (pages != null) 'pages': pages,
+      if (percent != null) 'percent': percent,
+      if (status != null) 'status': status,
+      if (reaction != null) 'reaction': reaction,
+      if (comment != null) 'comment': comment,
+      if (partial != null) 'partial': partial,
+      if (note != null) 'note': note,
+    });
+  }
+
+  SkoobEntriesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? bookId,
+    Value<String>? fileHash,
+    Value<DateTime>? importedAt,
+    Value<int>? position,
+    Value<String?>? day,
+    Value<String?>? time,
+    Value<String?>? whenText,
+    Value<int?>? page,
+    Value<int?>? pages,
+    Value<double?>? percent,
+    Value<String?>? status,
+    Value<String?>? reaction,
+    Value<String?>? comment,
+    Value<bool>? partial,
+    Value<String?>? note,
+  }) {
+    return SkoobEntriesCompanion(
+      id: id ?? this.id,
+      bookId: bookId ?? this.bookId,
+      fileHash: fileHash ?? this.fileHash,
+      importedAt: importedAt ?? this.importedAt,
+      position: position ?? this.position,
+      day: day ?? this.day,
+      time: time ?? this.time,
+      whenText: whenText ?? this.whenText,
+      page: page ?? this.page,
+      pages: pages ?? this.pages,
+      percent: percent ?? this.percent,
+      status: status ?? this.status,
+      reaction: reaction ?? this.reaction,
+      comment: comment ?? this.comment,
+      partial: partial ?? this.partial,
+      note: note ?? this.note,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (bookId.present) {
+      map['book_id'] = Variable<int>(bookId.value);
+    }
+    if (fileHash.present) {
+      map['file_hash'] = Variable<String>(fileHash.value);
+    }
+    if (importedAt.present) {
+      map['imported_at'] = Variable<DateTime>(importedAt.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (time.present) {
+      map['time'] = Variable<String>(time.value);
+    }
+    if (whenText.present) {
+      map['when_text'] = Variable<String>(whenText.value);
+    }
+    if (page.present) {
+      map['page'] = Variable<int>(page.value);
+    }
+    if (pages.present) {
+      map['pages'] = Variable<int>(pages.value);
+    }
+    if (percent.present) {
+      map['percent'] = Variable<double>(percent.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (reaction.present) {
+      map['reaction'] = Variable<String>(reaction.value);
+    }
+    if (comment.present) {
+      map['comment'] = Variable<String>(comment.value);
+    }
+    if (partial.present) {
+      map['partial'] = Variable<bool>(partial.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SkoobEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('bookId: $bookId, ')
+          ..write('fileHash: $fileHash, ')
+          ..write('importedAt: $importedAt, ')
+          ..write('position: $position, ')
+          ..write('day: $day, ')
+          ..write('time: $time, ')
+          ..write('whenText: $whenText, ')
+          ..write('page: $page, ')
+          ..write('pages: $pages, ')
+          ..write('percent: $percent, ')
+          ..write('status: $status, ')
+          ..write('reaction: $reaction, ')
+          ..write('comment: $comment, ')
+          ..write('partial: $partial, ')
+          ..write('note: $note')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $TagsTable extends Tags with TableInfo<$TagsTable, TagRow> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -8000,6 +8884,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PageMarksTable pageMarks = $PageMarksTable(this);
   late final $LoansTable loans = $LoansTable(this);
   late final $NotesTable notes = $NotesTable(this);
+  late final $SkoobEntriesTable skoobEntries = $SkoobEntriesTable(this);
   late final $TagsTable tags = $TagsTable(this);
   late final $TagCategoriesTable tagCategories = $TagCategoriesTable(this);
   late final $BookTagsTable bookTags = $BookTagsTable(this);
@@ -8024,6 +8909,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     pageMarks,
     loans,
     notes,
+    skoobEntries,
     tags,
     tagCategories,
     bookTags,
@@ -8084,6 +8970,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('notes', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'books',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('skoob_entries', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -8304,6 +9197,24 @@ final class $$BooksTableReferences
     ).filter((f) => f.bookId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_notesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$SkoobEntriesTable, List<SkoobRow>>
+  _skoobEntriesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.skoobEntries,
+    aliasName: $_aliasNameGenerator(db.books.id, db.skoobEntries.bookId),
+  );
+
+  $$SkoobEntriesTableProcessedTableManager get skoobEntriesRefs {
+    final manager = $$SkoobEntriesTableTableManager(
+      $_db,
+      $_db.skoobEntries,
+    ).filter((f) => f.bookId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_skoobEntriesRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -8655,6 +9566,31 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
           }) => $$NotesTableFilterComposer(
             $db: $db,
             $table: $db.notes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> skoobEntriesRefs(
+    Expression<bool> Function($$SkoobEntriesTableFilterComposer f) f,
+  ) {
+    final $$SkoobEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.skoobEntries,
+      getReferencedColumn: (t) => t.bookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SkoobEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.skoobEntries,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -9180,6 +10116,31 @@ class $$BooksTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> skoobEntriesRefs<T extends Object>(
+    Expression<T> Function($$SkoobEntriesTableAnnotationComposer a) f,
+  ) {
+    final $$SkoobEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.skoobEntries,
+      getReferencedColumn: (t) => t.bookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SkoobEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.skoobEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> bookTagsRefs<T extends Object>(
     Expression<T> Function($$BookTagsTableAnnotationComposer a) f,
   ) {
@@ -9275,6 +10236,7 @@ class $$BooksTableTableManager
             bool pageMarksRefs,
             bool loansRefs,
             bool notesRefs,
+            bool skoobEntriesRefs,
             bool bookTagsRefs,
             bool collectionBooksRefs,
             bool bookLocationsRefs,
@@ -9444,6 +10406,7 @@ class $$BooksTableTableManager
                 pageMarksRefs = false,
                 loansRefs = false,
                 notesRefs = false,
+                skoobEntriesRefs = false,
                 bookTagsRefs = false,
                 collectionBooksRefs = false,
                 bookLocationsRefs = false,
@@ -9456,6 +10419,7 @@ class $$BooksTableTableManager
                     if (pageMarksRefs) db.pageMarks,
                     if (loansRefs) db.loans,
                     if (notesRefs) db.notes,
+                    if (skoobEntriesRefs) db.skoobEntries,
                     if (bookTagsRefs) db.bookTags,
                     if (collectionBooksRefs) db.collectionBooks,
                     if (bookLocationsRefs) db.bookLocations,
@@ -9556,6 +10520,27 @@ class $$BooksTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (skoobEntriesRefs)
+                        await $_getPrefetchedData<
+                          BookRow,
+                          $BooksTable,
+                          SkoobRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$BooksTableReferences
+                              ._skoobEntriesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$BooksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).skoobEntriesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.bookId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                       if (bookTagsRefs)
                         await $_getPrefetchedData<
                           BookRow,
@@ -9645,6 +10630,7 @@ typedef $$BooksTableProcessedTableManager =
         bool pageMarksRefs,
         bool loansRefs,
         bool notesRefs,
+        bool skoobEntriesRefs,
         bool bookTagsRefs,
         bool collectionBooksRefs,
         bool bookLocationsRefs,
@@ -12315,6 +13301,529 @@ typedef $$NotesTableProcessedTableManager =
       $$NotesTableUpdateCompanionBuilder,
       (NoteRow, $$NotesTableReferences),
       NoteRow,
+      PrefetchHooks Function({bool bookId})
+    >;
+typedef $$SkoobEntriesTableCreateCompanionBuilder =
+    SkoobEntriesCompanion Function({
+      Value<int> id,
+      required int bookId,
+      required String fileHash,
+      required DateTime importedAt,
+      Value<int> position,
+      Value<String?> day,
+      Value<String?> time,
+      Value<String?> whenText,
+      Value<int?> page,
+      Value<int?> pages,
+      Value<double?> percent,
+      Value<String?> status,
+      Value<String?> reaction,
+      Value<String?> comment,
+      Value<bool> partial,
+      Value<String?> note,
+    });
+typedef $$SkoobEntriesTableUpdateCompanionBuilder =
+    SkoobEntriesCompanion Function({
+      Value<int> id,
+      Value<int> bookId,
+      Value<String> fileHash,
+      Value<DateTime> importedAt,
+      Value<int> position,
+      Value<String?> day,
+      Value<String?> time,
+      Value<String?> whenText,
+      Value<int?> page,
+      Value<int?> pages,
+      Value<double?> percent,
+      Value<String?> status,
+      Value<String?> reaction,
+      Value<String?> comment,
+      Value<bool> partial,
+      Value<String?> note,
+    });
+
+final class $$SkoobEntriesTableReferences
+    extends BaseReferences<_$AppDatabase, $SkoobEntriesTable, SkoobRow> {
+  $$SkoobEntriesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $BooksTable _bookIdTable(_$AppDatabase db) => db.books.createAlias(
+    $_aliasNameGenerator(db.skoobEntries.bookId, db.books.id),
+  );
+
+  $$BooksTableProcessedTableManager get bookId {
+    final $_column = $_itemColumn<int>('book_id')!;
+
+    final manager = $$BooksTableTableManager(
+      $_db,
+      $_db.books,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_bookIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SkoobEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $SkoobEntriesTable> {
+  $$SkoobEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fileHash => $composableBuilder(
+    column: $table.fileHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get importedAt => $composableBuilder(
+    column: $table.importedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get time => $composableBuilder(
+    column: $table.time,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get whenText => $composableBuilder(
+    column: $table.whenText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get page => $composableBuilder(
+    column: $table.page,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get pages => $composableBuilder(
+    column: $table.pages,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get percent => $composableBuilder(
+    column: $table.percent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reaction => $composableBuilder(
+    column: $table.reaction,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get comment => $composableBuilder(
+    column: $table.comment,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get partial => $composableBuilder(
+    column: $table.partial,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$BooksTableFilterComposer get bookId {
+    final $$BooksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableFilterComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SkoobEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SkoobEntriesTable> {
+  $$SkoobEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fileHash => $composableBuilder(
+    column: $table.fileHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get importedAt => $composableBuilder(
+    column: $table.importedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get time => $composableBuilder(
+    column: $table.time,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get whenText => $composableBuilder(
+    column: $table.whenText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get page => $composableBuilder(
+    column: $table.page,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get pages => $composableBuilder(
+    column: $table.pages,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get percent => $composableBuilder(
+    column: $table.percent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reaction => $composableBuilder(
+    column: $table.reaction,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get comment => $composableBuilder(
+    column: $table.comment,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get partial => $composableBuilder(
+    column: $table.partial,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$BooksTableOrderingComposer get bookId {
+    final $$BooksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableOrderingComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SkoobEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SkoobEntriesTable> {
+  $$SkoobEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get fileHash =>
+      $composableBuilder(column: $table.fileHash, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get importedAt => $composableBuilder(
+    column: $table.importedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<String> get time =>
+      $composableBuilder(column: $table.time, builder: (column) => column);
+
+  GeneratedColumn<String> get whenText =>
+      $composableBuilder(column: $table.whenText, builder: (column) => column);
+
+  GeneratedColumn<int> get page =>
+      $composableBuilder(column: $table.page, builder: (column) => column);
+
+  GeneratedColumn<int> get pages =>
+      $composableBuilder(column: $table.pages, builder: (column) => column);
+
+  GeneratedColumn<double> get percent =>
+      $composableBuilder(column: $table.percent, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get reaction =>
+      $composableBuilder(column: $table.reaction, builder: (column) => column);
+
+  GeneratedColumn<String> get comment =>
+      $composableBuilder(column: $table.comment, builder: (column) => column);
+
+  GeneratedColumn<bool> get partial =>
+      $composableBuilder(column: $table.partial, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  $$BooksTableAnnotationComposer get bookId {
+    final $$BooksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SkoobEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SkoobEntriesTable,
+          SkoobRow,
+          $$SkoobEntriesTableFilterComposer,
+          $$SkoobEntriesTableOrderingComposer,
+          $$SkoobEntriesTableAnnotationComposer,
+          $$SkoobEntriesTableCreateCompanionBuilder,
+          $$SkoobEntriesTableUpdateCompanionBuilder,
+          (SkoobRow, $$SkoobEntriesTableReferences),
+          SkoobRow,
+          PrefetchHooks Function({bool bookId})
+        > {
+  $$SkoobEntriesTableTableManager(_$AppDatabase db, $SkoobEntriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SkoobEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SkoobEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SkoobEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> bookId = const Value.absent(),
+                Value<String> fileHash = const Value.absent(),
+                Value<DateTime> importedAt = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<String?> day = const Value.absent(),
+                Value<String?> time = const Value.absent(),
+                Value<String?> whenText = const Value.absent(),
+                Value<int?> page = const Value.absent(),
+                Value<int?> pages = const Value.absent(),
+                Value<double?> percent = const Value.absent(),
+                Value<String?> status = const Value.absent(),
+                Value<String?> reaction = const Value.absent(),
+                Value<String?> comment = const Value.absent(),
+                Value<bool> partial = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+              }) => SkoobEntriesCompanion(
+                id: id,
+                bookId: bookId,
+                fileHash: fileHash,
+                importedAt: importedAt,
+                position: position,
+                day: day,
+                time: time,
+                whenText: whenText,
+                page: page,
+                pages: pages,
+                percent: percent,
+                status: status,
+                reaction: reaction,
+                comment: comment,
+                partial: partial,
+                note: note,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int bookId,
+                required String fileHash,
+                required DateTime importedAt,
+                Value<int> position = const Value.absent(),
+                Value<String?> day = const Value.absent(),
+                Value<String?> time = const Value.absent(),
+                Value<String?> whenText = const Value.absent(),
+                Value<int?> page = const Value.absent(),
+                Value<int?> pages = const Value.absent(),
+                Value<double?> percent = const Value.absent(),
+                Value<String?> status = const Value.absent(),
+                Value<String?> reaction = const Value.absent(),
+                Value<String?> comment = const Value.absent(),
+                Value<bool> partial = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+              }) => SkoobEntriesCompanion.insert(
+                id: id,
+                bookId: bookId,
+                fileHash: fileHash,
+                importedAt: importedAt,
+                position: position,
+                day: day,
+                time: time,
+                whenText: whenText,
+                page: page,
+                pages: pages,
+                percent: percent,
+                status: status,
+                reaction: reaction,
+                comment: comment,
+                partial: partial,
+                note: note,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$SkoobEntriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({bookId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (bookId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.bookId,
+                                referencedTable: $$SkoobEntriesTableReferences
+                                    ._bookIdTable(db),
+                                referencedColumn: $$SkoobEntriesTableReferences
+                                    ._bookIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SkoobEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SkoobEntriesTable,
+      SkoobRow,
+      $$SkoobEntriesTableFilterComposer,
+      $$SkoobEntriesTableOrderingComposer,
+      $$SkoobEntriesTableAnnotationComposer,
+      $$SkoobEntriesTableCreateCompanionBuilder,
+      $$SkoobEntriesTableUpdateCompanionBuilder,
+      (SkoobRow, $$SkoobEntriesTableReferences),
+      SkoobRow,
       PrefetchHooks Function({bool bookId})
     >;
 typedef $$TagsTableCreateCompanionBuilder =
@@ -15092,6 +16601,8 @@ class $AppDatabaseManager {
       $$LoansTableTableManager(_db, _db.loans);
   $$NotesTableTableManager get notes =>
       $$NotesTableTableManager(_db, _db.notes);
+  $$SkoobEntriesTableTableManager get skoobEntries =>
+      $$SkoobEntriesTableTableManager(_db, _db.skoobEntries);
   $$TagsTableTableManager get tags => $$TagsTableTableManager(_db, _db.tags);
   $$TagCategoriesTableTableManager get tagCategories =>
       $$TagCategoriesTableTableManager(_db, _db.tagCategories);

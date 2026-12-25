@@ -34,6 +34,7 @@ import '../shelves/locator_page.dart';
 import '../shelves/shelves_page.dart';
 import '../stats/stats_page.dart';
 import 'about_page.dart';
+import '../settings/developer_page.dart';
 
 /// Aba "Perfil": a pessoa em números e a porta para tudo o que não está nas
 /// outras abas, cada linha já contando como vão as coisas.
@@ -128,6 +129,7 @@ class ProfilePage extends StatelessWidget {
           _Group('Aplicativo', [
             const _Line(Icons.settings_outlined, 'Configurações', SettingsPage()),
             const _Line(Icons.bug_report_outlined, 'Diagnóstico do leitor', DiagnosticsPage(), sub: 'O registro técnico da câmera'),
+            if (store.devMode) const _Line(Icons.developer_mode, 'Opções de desenvolvedor', DeveloperPage(), sub: 'Ferramentas que não são do dia a dia'),
             const _Line(Icons.info_outline, 'Sobre o Biblio', AboutPage(), sub: 'Como nasceu e a quem é dedicado'),
           ]),
         ]),

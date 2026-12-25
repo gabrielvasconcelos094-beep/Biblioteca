@@ -236,6 +236,35 @@ PRAGMA user_version = 6;''')
     await expectCurrentSchema(db);
   });
 
+  test('migração v11→v12: nasce a tabela do Skoob, vazia, e nenhuma linha das outras muda', () async {
+    final dir = Directory.systemTemp.createTempSync('bib_mig12');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = v3File(dir);
+    final up = AppDatabase(NativeDatabase(file));
+    await up.select(up.books).get();
+    await up.close();
+    raw.sqlite3.open(file.path)
+      ..execute('DROP TABLE skoob_entries; PRAGMA user_version = 11;')
+      ..dispose();
+    Map<String, String> dump() {
+      final r = raw.sqlite3.open(file.path);
+      final out = {
+        for (final t in r.select("SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('skoob_entries','sqlite_sequence')"))
+          t['name'] as String: '${r.select('SELECT * FROM "${t['name']}"').rows}',
+      };
+      r.dispose();
+      return out;
+    }
+
+    final before = dump();
+    expect(before.length, greaterThan(15));
+    final db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    expect(await db.select(db.skoobEntries).get(), isEmpty);
+    await expectCurrentSchema(db);
+    expect(dump(), before);
+  });
+
   test('migração v5→v6: marcas e sessões da 1.11 viram o diário, sem perder nada', () async {
     final dir = Directory.systemTemp.createTempSync('bib_mig6');
     addTearDown(() => dir.deleteSync(recursive: true));

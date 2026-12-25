@@ -1,4 +1,4 @@
-# Estado do projeto (v1.18.0)
+# Estado do projeto (v1.19.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -45,7 +45,8 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 |---|---|
 | Situações, releituras, páginas, notas de 0,5 a 5, histórico editável | T, E |
 | Nota em estrelas: tocar ou arrastar as anima, com faíscas; com as animações do Android desligadas, só o desenho muda | T, E |
-| Biblioteca: os anos em que se leu numa faixa sob a situação, com quantos livros cada um tem; escolher um solta o outro | T, E |
+| Biblioteca: os anos em que se leu numa faixa sob a situação, com quantos livros cada um tem; escolher um solta o outro, e as situações continuam à vista | T, E |
+| Metas na Biblioteca: escolhe-se o ano e vêm o andamento, o plano, a previsão e os livros; num ano que passou, o resultado, o gráfico e o que ficou sem ler | T, E |
 | Favoritos: o coração na página do livro, ou em vários de uma vez, enche a coleção Favoritos, que pode mudar de nome | T, E |
 | Coleções: um livro pode estar em várias; qualquer uma vira ranking, com a ordem dada arrastando, escolhendo o lugar ou pelas estrelas | T, E (no emulador, arrastando) |
 | Cronômetro que continua com a tela apagada, com controles na notificação e no widget | T, E |
@@ -106,12 +107,14 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Catálogo e relatório de leitura do ano em PDF | T |
 | Exportar os livros em planilha (em português), com as datas de todas as leituras, os favoritos e o lugar em cada ranking, e as notas em texto, para enviar ou guardar em Downloads | T, E |
 | Lembrete diário na hora marcada, aviso de devolução na véspera, aviso de revisão | T, E |
+| Início: escolher os quadros que aparecem e arrastá-los para a ordem que quiser | T, E |
+| Histórico do Skoob: ferramenta nas opções de desenvolvedor (sete toques na versão), do arquivo feito por uma IA à ficha de cada livro, com conferência, sem repetir e sem contar como leitura. Protocolo, formato e viabilidade em [`skoob/`](skoob/LEIA-ME.md) | T, E (a extração de capturas reais por uma IA, não) |
 | Widget, atalhos do ícone | T, E |
 | Bloqueio por senha ou biometria, com escolha de quando pedir de novo | T, E (biometria só em T) |
 | 21 temas, claros e escuros, cada um com o desenho do seu tecido, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |
 | Leitor de tela: tudo o que se toca tem nome e pode ser acionado por ele, e as estrelas se ajustam sem arrastar | T |
 | Nada que se toca fica embaixo dos botões de navegação do celular, conferido em todas as telas | T |
-| Banco v11, com migração a partir das versões 1 a 10; a passagem para a 11 dá às coleções a ordem dos livros e a marca dos favoritos, sem mexer em mais nada | T, E (no emulador, da 10 para a 11) |
+| Banco v12, com migração a partir das versões 1 a 11; a passagem para a 12 só cria a tabela do Skoob | T, E (no emulador, da 11 para a 12) |
 
 ## Fontes de dados, vistas ao vivo
 
@@ -143,8 +146,9 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Desfazer:** dura alguns segundos. Depois disso, a volta é pela cópia de segurança.
 - **Lido sem data de término:** entra na conta de todos os anos e em nenhum ano ou mês. O começo sozinho não diz quando as páginas foram lidas.
 - **Ajuda de uma IA:** a qualidade das respostas é da IA usada. O app confere formato, título, datas impossíveis e contradições com a biblioteca, não se o ano está certo.
+- **Histórico do Skoob:** depende do que a IA consegue ler nas capturas. O app percebe arquivo cortado, registros a menos e datas impossíveis, não uma palavra trocada. Convém comparar alguns registros com as telas.
 - **Classificações:** as contas valem para os livros classificados, e o app diz quantos são. A ficha de origem não muda com a tradição literária, nem o contrário.
-- **Cópia de segurança:** a desta versão (formato 8) não abre em versões anteriores do app.
+- **Cópia de segurança:** a desta versão (formato 9) não abre em versões anteriores do app.
 - **PDF:** títulos em escritas que a fonte do app não tem (japonês, cirílico, grego) entram como imagem e não podem ser pesquisados no arquivo.
 - **Nota e releitura:** a nota é do livro, não de cada leitura: reler e mudar a nota muda também a média dos anos anteriores.
 - **Um lugar por livro:** dois exemplares da mesma edição em lugares diferentes são dois cadastros.

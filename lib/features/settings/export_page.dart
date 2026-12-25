@@ -20,12 +20,15 @@ import '../notes/note_tile.dart' show noteKind;
 import 'backup_page.dart';
 import 'files.dart';
 import 'report_sheet.dart';
+import '../books/skoob_section.dart';
+import '../../domain/skoob_file.dart';
 
 /// Todas as notas em texto, por livro e na ordem das páginas, e o que se escreveu
 /// no diário de leitura, na ordem dos dias.
 String notesText(Snapshot s) {
   final b = StringBuffer();
-  final books = {for (final n in s.notes) n.bookId, for (final m in s.marks) if (m.comment != null) m.bookId, for (final x in s.sessions) if (x.comment != null) x.bookId}.map(s.book).nonNulls.toList()
+  final fmt = Fmt('dd/MM/yyyy', true);
+  final books = {for (final n in s.notes) n.bookId, for (final r in s.skoob) r.bookId, for (final m in s.marks) if (m.comment != null) m.bookId, for (final x in s.sessions) if (x.comment != null) x.bookId}.map(s.book).nonNulls.toList()
     ..sort((x, y) => sortTitle(x.title, x.languageCode).compareTo(sortTitle(y.title, y.languageCode)));
   for (final k in books) {
     final authors = s.authorsOf(k).join(', ');
@@ -49,6 +52,13 @@ String notesText(Snapshot s) {
         b.writeln('\n${[if (d.day != null) fullDate(d.day!), historyText(e).text.toLowerCase()].join(', ')}\n${e.comment}');
       }
     }
+    final skoob = s.skoobOf(k.id);
+    if (skoob.isNotEmpty) b.writeln('\nHistórico do Skoob');
+    for (final r in skoob.map(SkoobRecord.of)) {
+      b.writeln('\n${[skoobWhen(fmt, r), ?r.status, ?skoobProgress(r)].join(', ')}');
+      if (r.reaction != null || r.comment != null) b.writeln([?r.reaction, ?r.comment].join(' '));
+      if (r.partial) b.writeln('(Registro incompleto.${r.note == null ? '' : ' ${r.note}'})');
+    }
     b.writeln('\n');
   }
   return b.toString().trimRight();
@@ -70,7 +80,7 @@ class _ExportPageState extends State<ExportPage> {
     final s = store.snap;
     final years = [for (final y in activityYears(s)) if (booksDoneInYear(s, y) > 0) y]..sort((a, b) => b.compareTo(a));
     final year = years.contains(_year) ? _year! : years.firstOrNull;
-    final written = s.notes.length + s.marks.where((m) => m.comment != null).length + s.sessions.where((x) => x.comment != null).length;
+    final written = s.notes.length + s.marks.where((m) => m.comment != null).length + s.sessions.where((x) => x.comment != null).length + s.skoob.length;
     final day = DateTime.now().toIso8601String().substring(0, 10);
     return Scaffold(
       appBar: ClothBar(title: const Text('Exportar')),

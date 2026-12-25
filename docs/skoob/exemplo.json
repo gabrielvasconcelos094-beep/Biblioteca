@@ -1,0 +1,48 @@
+{
+  "formato": "biblio-skoob",
+  "versao": 1,
+  "total_de_livros": 2,
+  "livros": [
+    {
+      "titulo": "Dom Casmurro",
+      "autor": "Machado de Assis",
+      "total_de_registros": 3,
+      "registros": [
+        {
+          "data": "2019-02-03",
+          "hora": "21:15",
+          "situacao": "Começou a ler"
+        },
+        {
+          "data": "2019-02-10",
+          "pagina": 84,
+          "de_paginas": 256,
+          "percentual": 33,
+          "reacao": "😍",
+          "comentario": "Os olhos de ressaca!!!\nReli o capítulo duas vezes, acho q o Bentinho já tinha decidido tudo."
+        },
+        {
+          "data": "2019-02",
+          "percentual": 100,
+          "situacao": "Terminou de ler",
+          "comentario": "Não sei se traiu, e tudo bem não sab",
+          "incompleto": true,
+          "observacao": "O fim do comentário está fora da captura, e o dia não aparece."
+        }
+      ]
+    },
+    {
+      "titulo": "A Hora da Estrela",
+      "autor": "Clarice Lispector",
+      "total_de_registros": 1,
+      "registros": [
+        {
+          "data_original": "há 4 anos",
+          "pagina": 23,
+          "reacao": "🥲",
+          "comentario": "Macabéa merecia um cachorro-quente \"com tudo\"."
+        }
+      ]
+    }
+  ]
+}

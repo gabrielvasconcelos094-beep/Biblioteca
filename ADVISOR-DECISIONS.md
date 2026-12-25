@@ -610,3 +610,26 @@ A nova regra dos grupos muda de propósito um teste antigo: em ordem de leitura,
 | Salvar tags e coleções de um livro tirava-o e punha-o de volta em cada coleção | Só muda o que mudou, e o lugar de cada um fica |
 
 A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam marcados juntos.
+
+## v1.19.0 — Metas à mão, Início em ordem e histórico do Skoob (sem Advisor)
+
+### Biblioteca e Início
+| Decisão | Motivo |
+|---|---|
+| As situações ficam sempre à vista; tocar numa que não é "Lido" solta o ano, e tocar num ano solta a situação que não é "Lido" | As duas faixas respondem a perguntas diferentes, e nenhuma deve sumir com a outra |
+| "Metas" abre na meta do ano; se não há uma, no ano mais próximo que tenha | Abrir numa tela vazia seria um passo a mais |
+| No ano corrente, o gráfico das páginas fica no "Plano completo"; nos anteriores, ele aparece e a previsão sai | Foi o que as imagens marcadas mostraram |
+| Os anos usam a cor principal do tema | Valem para os 21 temas sem uma cor à parte |
+| A ordem do Início é uma lista de nomes; um quadro que surgir numa versão nova entra no lugar padrão | A ordem de quem a escolheu não se perde numa atualização |
+
+### Histórico do Skoob
+| Decisão | Motivo |
+|---|---|
+| O documento supunha sete toques na versão para as opções de desenvolvedor. O app não tinha isso, só cinco toques no título do Início para o diagnóstico. Foi feito como descrito | Aproveitar o que não existe não era possível; os cinco toques ficam como estavam |
+| Uma tabela própria, que nenhum cálculo lê | Isolamento por construção, em vez de uma exceção em cada conta |
+| Um arquivo cortado é recusado por inteiro; um livro com registros a menos começa desligado | Uma importação parcial não pode parecer completa |
+| Só associa sozinho com título e autor iguais e um único candidato | Na dúvida, quem sabe é a pessoa |
+| Registro parecido não é descartado nem somado: aparecem os dois | Capturas sobrepostas são comuns, e apagar um comentário seria pior do que perguntar |
+| A identidade do arquivo é a do conteúdo, não a do texto | O mesmo histórico chega como anexo ou colado da conversa |
+| O registro só com mês ou ano fica depois do vizinho que tinha no arquivo | A ordem não é inventada nem perdida |
+| A seção do livro aparece mesmo com as opções desligadas | O que esconde é a ferramenta, não a memória da pessoa |

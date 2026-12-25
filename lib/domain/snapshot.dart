@@ -5,6 +5,7 @@ import 'collections.dart';
 import 'days.dart';
 import 'possession.dart';
 import 'reading_events.dart';
+import 'skoob_file.dart' show orderSkoob;
 import '../core/text.dart';
 
 /// Estado derivado de um livro (Consulta 6: derivado da leitura mais recente).
@@ -63,6 +64,9 @@ class Snapshot {
   final List<LoanRow> loans;
   final List<NoteRow> notes;
 
+  /// O que veio do Skoob: só para ler, não entra em conta nenhuma.
+  final List<SkoobRow> skoob;
+
   /// Todas, inclusive as desativadas (para a administração e as cópias).
   final List<TagRow> allTags;
   final List<TagCategoryRow> allCategories;
@@ -81,6 +85,7 @@ class Snapshot {
     this.marks = const [],
     this.loans = const [],
     this.notes = const [],
+    this.skoob = const [],
     List<TagRow> tags = const [],
     List<TagCategoryRow> categories = const [],
     this.bookTags = const [],
@@ -186,6 +191,16 @@ class Snapshot {
 
   /// Empréstimo em aberto (o livro está com outra pessoa).
   LoanRow? openLoan(int bookId) => _openLoanByBook[bookId];
+  /// O histórico do Skoob de um livro, do mais antigo ao mais recente.
+  List<SkoobRow> skoobOf(int bookId) => _skoobByBook[bookId] ?? const [];
+  late final Map<int, List<SkoobRow>> _skoobByBook = () {
+    final by = <int, List<SkoobRow>>{};
+    for (final r in skoob) {
+      (by[r.bookId] ??= []).add(r);
+    }
+    return {for (final e in by.entries) e.key: orderSkoob(e.value)};
+  }();
+
   List<LoanRow> loansOf(int bookId) => _loansByBook[bookId] ?? const [];
 
   /// Autores já decodificados (a coluna é uma lista JSON).

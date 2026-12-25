@@ -183,6 +183,10 @@ extension Prefs on LibraryStore {
       (setting('home_hidden') ?? '').split(',').where((e) => e.isNotEmpty).toSet();
   Future<void> setHiddenHomeCards(Set<String> v) => putSetting('home_hidden', v.join(','));
 
+  /// As ferramentas escondidas: ligam e desligam com sete toques na versão, em Sobre.
+  bool get devMode => setting('dev_mode') == '1';
+  Future<void> setDevMode(bool on) => on ? putSetting('dev_mode', '1') : removeSetting('dev_mode');
+
   /// Os cards do Início na ordem que a pessoa escolheu.
   List<String> get homeCardOrder => homeOrder(setting('home_order'));
 

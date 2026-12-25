@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/app_logo.dart';
 import '../../core/cloth.dart';
+import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../data/library_store.dart';
 import '../../services/device.dart';
 
 /// De onde veio o Biblio, a quem é dedicado e quem o criou. O texto é da pessoa
@@ -25,6 +30,30 @@ class AboutPage extends StatefulWidget {
 
 class _AboutPageState extends State<AboutPage> {
   late final _version = Device.version();
+  int _taps = 0;
+  Timer? _reset;
+
+  @override
+  void dispose() {
+    _reset?.cancel();
+    super.dispose();
+  }
+
+  /// Sete toques seguidos na versão ligam as opções de desenvolvedor; outros sete, desligam.
+  void _tap() {
+    final store = context.read<LibraryStore>();
+    final on = store.devMode;
+    _reset?.cancel();
+    _reset = Timer(const Duration(seconds: 2), () => _taps = 0);
+    final left = 7 - ++_taps;
+    if (left == 0) {
+      _taps = 0;
+      store.setDevMode(!on);
+      toast(context, on ? 'Opções de desenvolvedor desligadas.' : 'Opções de desenvolvedor ligadas. Elas estão no Perfil.');
+    } else if (left <= 3) {
+      toast(context, '${left == 1 ? 'Falta 1 toque' : 'Faltam $left toques'} para ${on ? 'desligar' : 'ligar'} as opções de desenvolvedor.');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,10 +88,19 @@ class _AboutPageState extends State<AboutPage> {
                 const SizedBox(height: 36),
                 FutureBuilder(
                   future: _version,
-                  builder: (_, v) => Text(
-                      '${v.data == null ? '' : 'Versão ${v.data}. '}Aplicativo independente de organização de leitura. Os dados ficam só neste aparelho.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: p.muted, fontSize: 13, height: 1.4)),
+                  // Fora da seleção de texto, que ficaria com os toques.
+                  builder: (_, v) => SelectionContainer.disabled(
+                    child: GestureDetector(
+                      key: const ValueKey('versão'),
+                      behavior: HitTestBehavior.opaque,
+                      excludeFromSemantics: true,
+                      onTap: _tap,
+                      child: Text(
+                          '${v.data == null ? '' : 'Versão ${v.data}. '}Aplicativo independente de organização de leitura. Os dados ficam só neste aparelho.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: p.muted, fontSize: 13, height: 1.4)),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Center(

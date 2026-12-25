@@ -42,7 +42,7 @@ List<Map<String, Object?>> _objects(String text) {
   return out;
 }
 
-bool _sameTitle(BookRow b, String title) {
+bool sameTitle(BookRow b, String title) {
   final got = fold(title).trim(), mine = fold(b.title).trim(), whole = fold('${b.title}: ${b.subtitle ?? ''}').trim();
   if (got.isEmpty) return false;
   // Com ou sem o subtítulo.
@@ -57,8 +57,8 @@ String answerTitle(Map<String, Object?> m) => '${m['titulo'] ?? m['title'] ?? ''
   final id = switch (m['id']) { final num n => n.round(), final String t => int.tryParse(t.trim()), _ => null };
   final title = answerTitle(m);
   final b = id == null ? null : s.book(id);
-  if (b != null && _sameTitle(b, title)) return (book: b, byTitle: false);
-  final same = [for (final x in s.books) if (_sameTitle(x, title)) x];
+  if (b != null && sameTitle(b, title)) return (book: b, byTitle: false);
+  final same = [for (final x in s.books) if (sameTitle(x, title)) x];
   return same.length == 1 ? (book: same.single, byTitle: true) : null;
 }
 

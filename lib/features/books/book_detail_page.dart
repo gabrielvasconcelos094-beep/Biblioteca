@@ -38,6 +38,7 @@ import 'finish_sheet.dart';
 import 'loan_sheet.dart';
 import 'page_sheet.dart';
 import 'reads.dart';
+import 'skoob_section.dart';
 
 /// Ficha do livro. O topo tem a cor da capa; logo abaixo, o que se faz com ele
 /// agora (conforme a situação), e depois lugar, notas, história e dados.
@@ -151,6 +152,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                           _PlanMembership(book: b, status: status),
                           ReadsSection(book: b),
                           DiarySection(book: b),
+                          SkoobSection(book: b),
                           NotesSection(book: b),
                           ClassesSection(book: b),
                           AboutSection(book: b),

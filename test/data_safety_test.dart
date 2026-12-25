@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:biblioteca/domain/skoob_file.dart' show SkoobRecord;
 import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/data/book_repository.dart';
 import 'package:biblioteca/data/cover_store.dart';
@@ -192,6 +193,12 @@ void main() {
       final sh = await db.into(db.shelves).insert(ShelvesCompanion.insert(bookcaseId: k, label: 'A1'));
       await store.assignLocation(a, sh);
       await BookRepository(db).addPending((parseManual('9788535914849') as IsbnAccepted).isbn, now: DateTime(2026));
+      await store.importSkoob({
+        a: [
+          const SkoobRecord(
+              day: '2020-01-02', time: '21:15', whenText: 'ontem', page: 3, pages: 90, percent: 3.5, status: 'Lendo', reaction: '😍', comment: 'do  Skoob\n', partial: true, note: 'cortado'),
+        ],
+      }, hash: 'arquivo');
       await store.putSetting('goal_books_2026', '30');
     }
 

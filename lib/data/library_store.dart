@@ -10,6 +10,7 @@ import '../domain/days.dart';
 import '../domain/reading_events.dart' show pageAt;
 import '../domain/reread.dart';
 import '../domain/review.dart';
+import '../domain/skoob_file.dart' show SkoobRecord;
 import '../domain/snapshot.dart';
 import 'app_database.dart';
 import 'book_repository.dart';
@@ -75,6 +76,7 @@ class LibraryStore extends ChangeNotifier {
         marks: await db.select(db.pageMarks).get(),
         loans: await (db.select(db.loans)..orderBy([(l) => OrderingTerm.desc(l.lentAt)])).get(),
         notes: await (db.select(db.notes)..orderBy([(n) => OrderingTerm.desc(n.createdAt)])).get(),
+        skoob: await db.select(db.skoobEntries).get(),
         tags: await db.select(db.tags).get(),
         categories: await db.select(db.tagCategories).get(),
         bookTags: await db.select(db.bookTags).get(),
@@ -202,6 +204,7 @@ class LibraryStore extends ChangeNotifier {
           marks: await (db.select(db.pageMarks)..where((r) => r.bookId.equals(bookId))).get(),
           notes: await (db.select(db.notes)..where((r) => r.bookId.equals(bookId))).get(),
           loans: await (db.select(db.loans)..where((r) => r.bookId.equals(bookId))).get(),
+          skoob: await (db.select(db.skoobEntries)..where((r) => r.bookId.equals(bookId))).get(),
           tags: [for (final t in await (db.select(db.tags)..where((t) => t.id.isIn(tagIds))).get()) t.name],
           collections: await (db.select(db.collectionBooks)..where((c) => c.bookId.equals(bookId))).get(),
           location: await (db.select(db.bookLocations)..where((l) => l.bookId.equals(bookId))).getSingleOrNull(),
@@ -231,6 +234,9 @@ class LibraryStore extends ChangeNotifier {
         }
         for (final r in m.loans) {
           await db.into(db.loans).insert(r);
+        }
+        for (final r in m.skoob) {
+          await db.into(db.skoobEntries).insert(r);
         }
         await setBookTags(id, m.tags);
         for (final c in m.collections) {
@@ -293,6 +299,53 @@ class LibraryStore extends ChangeNotifier {
     return () => db.transaction(() async {
           for (final u in undos.reversed) {
             await u();
+          }
+        });
+  }
+
+  // ── histórico do Skoob ──────────────────────────────────────────────────
+  /// Guarda os registros de cada livro: ou todos, ou nenhum. Só acrescenta; nada do
+  /// que o livro já tinha é lido, mudado ou apagado. Devolve quantos entraram.
+  Future<int> importSkoob(Map<int, List<SkoobRecord>> byBook, {required String hash, DateTime? at}) => db.transaction(() async {
+        // O banco guarda segundos: a hora da importação é a mesma na ida e na volta.
+        final now = (at ?? DateTime.now()).copyWith(millisecond: 0, microsecond: 0);
+        Future<int> count() async => (await db.customSelect('SELECT COUNT(*) AS n FROM skoob_entries').getSingle()).read<int>('n');
+        final before = await count();
+        var n = 0;
+        for (final e in byBook.entries) {
+          for (final (i, r) in e.value.indexed) {
+            await db.into(db.skoobEntries).insert(SkoobEntriesCompanion.insert(
+                  bookId: e.key,
+                  fileHash: hash,
+                  importedAt: now,
+                  position: Value(i),
+                  day: Value(r.day),
+                  time: Value(r.time),
+                  whenText: Value(r.whenText),
+                  page: Value(r.page),
+                  pages: Value(r.pages),
+                  percent: Value(r.percent),
+                  status: Value(r.status),
+                  reaction: Value(r.reaction),
+                  comment: Value(r.comment),
+                  partial: Value(r.partial),
+                  note: Value(r.note),
+                ));
+            n++;
+          }
+        }
+        if (await count() - before != n) throw StateError('A importação saiu incompleta.');
+        return n;
+      });
+
+  /// Apaga registros que vieram do Skoob; desfazer devolve os de livros que ainda existem.
+  Future<Undo> deleteSkoob(Iterable<SkoobRow> rows) async {
+    final all = rows.toList();
+    await (db.delete(db.skoobEntries)..where((r) => r.id.isIn([for (final r in all) r.id]))).go();
+    return () => db.transaction(() async {
+          for (final r in all) {
+            if (await (db.select(db.books)..where((b) => b.id.equals(r.bookId))).getSingleOrNull() == null) continue;
+            await db.into(db.skoobEntries).insert(r, mode: InsertMode.insertOrIgnore);
           }
         });
   }
@@ -1209,6 +1262,7 @@ class BookMemento {
   final List<PageMarkRow> marks;
   final List<NoteRow> notes;
   final List<LoanRow> loans;
+  final List<SkoobRow> skoob;
   final List<String> tags;
 
   /// Em que coleções está, e em que lugar de cada uma.
@@ -1222,6 +1276,7 @@ class BookMemento {
     required this.marks,
     required this.notes,
     required this.loans,
+    required this.skoob,
     required this.tags,
     required this.collections,
     required this.location,
@@ -1263,6 +1318,7 @@ class BookMemento {
       marks: newMarks,
       notes: rows(notes, after.notes, now.notes, (r) => r.id, (r) => r.toJson(), NoteRow.fromJson),
       loans: rows(loans, after.loans, now.loans, (r) => r.id, (r) => r.toJson(), LoanRow.fromJson),
+      skoob: rows(skoob, after.skoob, now.skoob, (r) => r.id, (r) => r.toJson(), SkoobRow.fromJson),
       tags: set(tags, after.tags, now.tags),
       collections: set(collections, after.collections, now.collections),
       location: now.location?.shelfId == after.location?.shelfId ? location : now.location,

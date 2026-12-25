@@ -202,6 +202,35 @@ class Notes extends Table {
   DateTimeColumn get nextReviewAt => dateTime().nullable()();
 }
 
+/// O histórico que veio do Skoob, como estava lá. É uma lembrança, e não parte das
+/// leituras: nada do que o app conta (progresso, datas, releituras, Gostômetro) olha
+/// para esta tabela.
+@DataClassName('SkoobRow')
+class SkoobEntries extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get bookId => integer().references(Books, #id, onDelete: KeyAction.cascade)();
+
+  /// O arquivo de que veio, e quando: juntos dizem de qual importação é.
+  TextColumn get fileHash => text()();
+  DateTimeColumn get importedAt => dateTime()();
+
+  /// O lugar no arquivo.
+  IntColumn get position => integer().withDefault(const Constant(0))();
+
+  /// "2021-03-14", "2021-03" ou "2021". Texto, e não data: guarda só o que se sabia.
+  TextColumn get day => text().nullable()();
+  TextColumn get time => text().nullable()();
+  TextColumn get whenText => text().nullable()();
+  IntColumn get page => integer().nullable()();
+  IntColumn get pages => integer().nullable()();
+  RealColumn get percent => real().nullable()();
+  TextColumn get status => text().nullable()();
+  TextColumn get reaction => text().nullable()();
+  TextColumn get comment => text().nullable()();
+  BoolColumn get partial => boolean().withDefault(const Constant(false))();
+  TextColumn get note => text().nullable()();
+}
+
 @DataClassName('TagRow')
 class Tags extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -340,6 +369,7 @@ class PendingLookups extends Table {
   PageMarks,
   Loans,
   Notes,
+  SkoobEntries,
   Tags,
   TagCategories,
   BookTags,
@@ -386,7 +416,7 @@ class AppDatabase extends _$AppDatabase {
         } on Object {/* sem a cópia, a migração continua sendo tudo ou nada */}
       };
 
-  static const currentVersion = 11;
+  static const currentVersion = 12;
 
   @override
   int get schemaVersion => currentVersion;
@@ -496,6 +526,7 @@ class AppDatabase extends _$AppDatabase {
             }
             await orderCollections();
           }
+          if (from < 12) await m.createTable(skoobEntries);
           await customStatement('PRAGMA user_version = $to');
         }),
       );

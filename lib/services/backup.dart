@@ -23,13 +23,13 @@ class BackupContent {
   DateTime? get exportedAt => DateTime.tryParse(data['exportedAt'] as String? ?? '');
 }
 
-/// Backup de TODAS as tabelas e capas. Formato atual (`.zip` desde a v3; a v4 traz o diário, a v5 as classificações, a v6 a posse à parte da situação e o Gostômetro, a v7 o começo de cada leitura à parte, a v8 os favoritos e a ordem das coleções): `.zip` com
+/// Backup de TODAS as tabelas e capas. Formato atual (`.zip` desde a v3; a v4 traz o diário, a v5 as classificações, a v6 a posse à parte da situação e o Gostômetro, a v7 o começo de cada leitura à parte, a v8 os favoritos e a ordem das coleções, a v9 o histórico do Skoob): `.zip` com
 /// `biblioteca.json` + `covers/…`; os `.json` das versões 1 e 2 (capas em base64)
 /// continuam sendo aceitos. A senha de bloqueio e o cronômetro em andamento não
 /// entram no arquivo — e restaurar não mexe nos deste aparelho.
 class BackupService {
   static const format = 'biblioteca-backup';
-  static const version = 8;
+  static const version = 9;
   final AppDatabase db;
   final CoverStore covers;
   BackupService(this.db, this.covers);
@@ -48,6 +48,7 @@ class BackupService {
     'auto_backup_print',
     'auto_backup_downloads',
     'backup_sent_last',
+    'dev_mode',
   };
 
   Future<Map<String, Object?>> _data() => db.transaction(() async => {
@@ -60,6 +61,7 @@ class BackupService {
         'pageMarks': [for (final r in await db.select(db.pageMarks).get()) r.toJson()],
         'loans': [for (final r in await db.select(db.loans).get()) r.toJson()],
         'notes': [for (final r in await db.select(db.notes).get()) r.toJson()],
+        'skoob': [for (final r in await db.select(db.skoobEntries).get()) r.toJson()],
         'tags': [for (final r in await db.select(db.tags).get()) r.toJson()],
         // Até onde o vocabulário tinha crescido quando a cópia foi feita.
         'vocabulary': 2,
@@ -172,6 +174,7 @@ class BackupService {
     'reads': {'yearOnly': false, 'startKnown': true},
     'pageMarks': {'undated': false},
     'notes': {'reviewLevel': 0},
+    'skoob': {'position': 0, 'partial': false},
     'tags': {'hidden': false, 'sortOrder': 0},
     'collections': {'ranked': false},
     'collectionBooks': {'position': 0},
@@ -211,6 +214,7 @@ class BackupService {
       ],
       db.loans: l('loans').map(LoanRow.fromJson).where((r) => bookIds.contains(r.bookId)).toList(),
       db.notes: l('notes').map(NoteRow.fromJson).where((r) => bookIds.contains(r.bookId)).toList(),
+      db.skoobEntries: l('skoob').map(SkoobRow.fromJson).where((r) => bookIds.contains(r.bookId)).toList(),
       db.tagCategories: l('tagCategories').map(TagCategoryRow.fromJson).toList(),
       db.tags: tags,
       db.bookTags: l('bookTags').map(BookTagRow.fromJson).where((r) => bookIds.contains(r.bookId) && tagIds.contains(r.tagId)).toList(),
@@ -249,7 +253,7 @@ class BackupService {
           batch.insertAll(db.appSettings, settings, mode: InsertMode.insertOrReplace);
         });
         // Nada pode ter sumido no caminho: se faltar uma linha, volta tudo atrás.
-        for (final t in <TableInfo<Table, dynamic>>[db.books, db.reads, db.readingSessions, db.pageMarks, db.loans, db.notes]) {
+        for (final t in <TableInfo<Table, dynamic>>[db.books, db.reads, db.readingSessions, db.pageMarks, db.loans, db.notes, db.skoobEntries]) {
           final n = (await db.customSelect('SELECT COUNT(*) AS n FROM "${t.actualTableName}"').getSingle()).read<int>('n');
           if (n != rows[t]!.length) throw FormatException('A cópia tem registros repetidos em ${t.actualTableName}.');
         }

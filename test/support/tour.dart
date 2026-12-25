@@ -2,6 +2,11 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:biblioteca/features/settings/developer_page.dart';
+import 'package:biblioteca/features/settings/skoob_import_page.dart';
+import 'package:biblioteca/features/books/skoob_section.dart';
+import 'package:biblioteca/domain/skoob_file.dart';
+import 'package:biblioteca/domain/skoob_prompt.dart';
 import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/domain/origin_answer.dart';
 import 'package:biblioteca/features/profile/about_page.dart';
@@ -184,6 +189,22 @@ Offset onMap(WidgetTester t, String code) {
 }
 
 /// A lista do ano passa a não ter ordem.
+/// Dois livros com histórico do Skoob, e um arquivo com um livro certo, um talvez
+/// repetido, um que não está na biblioteca e um com registros a menos.
+Future<void> _fromSkoob(Screens s) async {
+  final x = readSkoobFile(kSkoobExample);
+  await s.store.importSkoob({s.ids['Dom Casmurro']!: x.books[0].records, s.ids['A Hora da Estrela']!: x.books[1].records}, hash: x.hash);
+}
+
+const _skoobFile = """
+{"formato":"biblio-skoob","versao":1,"total_de_livros":4,"livros":[
+ {"titulo":"Dom Casmurro","autor":"Machado de Assis","total_de_registros":2,"registros":[
+  {"data":"2019-02-10","pagina":84,"comentario":"Os olhos de ressaca!!! Reli o cap","incompleto":true},{"data":"2019-02-12","pagina":120,"comentario":"Capitu 😮"}]},
+ {"titulo":"O Cortiço","autor":"Aluísio Azevedo","total_de_registros":1,"registros":[{"data":"2018-05-02","percentual":40,"reacao":"👏","comentario":"Que abertura!"}]},
+ {"titulo":"Cem anos","autor":"","total_de_registros":1,"registros":[{"pagina":30}]},
+ {"titulo":"Vidas Secas","autor":"Graciliano Ramos","total_de_registros":9,"registros":[{"data":"2017-08-20","pagina":60,"comentario":"Baleia."}]}]}
+""";
+
 Future<void> _freeList(Screens s) async {
   final y = DateTime.now().year;
   await s.store.setYearGoalList(y, s.store.yearGoal(y)!.bookIds, free: true);
@@ -951,6 +972,19 @@ final tourScreens = <TourScreen>[
   TourScreen('config', (_) => const SettingsPage()),
   TourScreen('temas', (_) => const ThemesPage(), scroll: [620, 620, 620]),
   TourScreen('ajuste_aparencia', (_) => const AppearanceSettings()),
+  // O Skoob: a ferramenta, a conferência e a ficha do livro.
+  for (final theme in ['biblio', 'night']) ...[
+    TourScreen('skoob_ferramenta_$theme', (_) => const SkoobImportPage(), theme: theme, before: _fromSkoob, scroll: const [700]),
+    TourScreen('skoob_conferir_$theme', (_) => SkoobReviewPage(readSkoobFile(_skoobFile)), theme: theme, before: _fromSkoob, scroll: const [560, 560]),
+    TourScreen('skoob_livro_$theme', (s) => SkoobPage(bookId: s.ids['Dom Casmurro']!), theme: theme, before: _fromSkoob),
+    TourScreen('skoob_ficha_$theme', (s) => BookDetailPage(bookId: s.ids['A Hora da Estrela']!), theme: theme, before: _fromSkoob, then: (t, s) async {
+      await _reach(t, find.textContaining('Abrir o histórico'));
+      await t.ensureVisible(find.text('Histórico do Skoob'));
+      await s.settle(t, 2);
+      await s.shot(t, 'skoob_ficha_$theme');
+    }),
+  ],
+  TourScreen('desenvolvedor', (_) => const DeveloperPage()),
   TourScreen('ajuste_inicio', (_) => const HomeSettings(), before: (s) => s.store.setHomeCardOrder(['yearly', 'streak', 'collections']), scroll: const [500]),
   TourScreen('inicio_ordem', (_) => const MainShell(), before: (s) => s.store.setHomeCardOrder(['collections', 'yearly', 'streak'])),
   TourScreen('ajuste_metas', (_) => const GoalsSettings()),
