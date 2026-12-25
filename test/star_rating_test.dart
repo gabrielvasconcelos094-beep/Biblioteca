@@ -93,6 +93,19 @@ void main() {
     expect(sent, [5]);
   });
 
+  testWidgets('a nota dada já se vê enquanto é gravada; se não for guardada, volta a que estava', (t) async {
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(kPalettes.first),
+      home: Scaffold(body: Center(child: StarRating(value: 5, size: 40, onChanged: (_) {}))),
+    ));
+    final state = t.state<StarRatingState>(find.byType(StarRating));
+    await t.tapAt(at(t, 3));
+    await t.pump(const Duration(milliseconds: 16));
+    expect(state.shown, 3);
+    await t.pumpAndSettle();
+    expect(state.shown, 5);
+  });
+
   testWidgets('sair da tela no meio da animação não quebra', (t) async {
     await show(t, 2);
     await t.tapAt(at(t, 4));

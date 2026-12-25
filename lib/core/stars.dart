@@ -174,6 +174,9 @@ class StarRatingState extends State<StarRating> with SingleTickerProviderStateMi
   /// A nota sob o dedo, enquanto ele arrasta (0 = sem nota).
   double? _drag;
 
+  /// A nota que se acabou de dar, até ela voltar guardada (0 = sem nota).
+  double? _given;
+
   late final Ticker _ticker;
   final _frame = _Frame();
   final _rnd = math.Random();
@@ -184,7 +187,7 @@ class StarRatingState extends State<StarRating> with SingleTickerProviderStateMi
 
   /// A nota que se vê: a do dedo, ou a guardada.
   @visibleForTesting
-  double get shown => _drag ?? widget.value ?? 0;
+  double get shown => _drag ?? _given ?? widget.value ?? 0;
 
   /// Ainda há algo se mexendo?
   @visibleForTesting
@@ -196,6 +199,12 @@ class StarRatingState extends State<StarRating> with SingleTickerProviderStateMi
   void initState() {
     super.initState();
     _ticker = createTicker(_tick);
+  }
+
+  @override
+  void didUpdateWidget(StarRating oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) _given = null;
   }
 
   @override
@@ -214,7 +223,10 @@ class StarRatingState extends State<StarRating> with SingleTickerProviderStateMi
   void _tick(Duration t) {
     final dt = math.min((t - _last).inMicroseconds / 1e6, .05);
     _last = t;
-    if (_frame.step(dt, held: _held)) _ticker.stop();
+    if (!_frame.step(dt, held: _held)) return;
+    _ticker.stop();
+    // Se não foi guardada, volta a valer a que está.
+    if (_given != null) setState(() => _given = null);
   }
 
   /// O dedo em [dx].
@@ -242,6 +254,8 @@ class StarRatingState extends State<StarRating> with SingleTickerProviderStateMi
   void _celebrate(double from, double to) {
     if (_still) return;
     final last = to.ceil();
+    _frame.lit = from.ceil();
+    setState(() => _given = to);
     for (var i = 1; i <= 5; i++) {
       // Quem ganhou nota salta, um depois do outro; quem perdeu encolhe e volta.
       _frame.pops[i - 1] = i <= last ? (_frame.now + (i - 1) * .055, 1) : (i <= from.ceil() ? (_frame.now, -1) : null);
@@ -372,8 +386,11 @@ class _Frame extends ChangeNotifier {
     return (scale, turn, up);
   }
 
-  /// Uma estrela que ainda não saltou mostra a nota só quando a onda chega.
-  bool waits(int i) => switch (pops[i]) { (final at, final kind) => kind > 0 && now < at, null => false };
+  /// Quantas já estavam acesas antes desta nota.
+  int lit = 0;
+
+  /// Uma estrela que vai acender espera a onda chegar.
+  bool waits(int i) => i >= lit && switch (pops[i]) { (final at, final kind) => kind > 0 && now < at, null => false };
 }
 
 class _LivePainter extends CustomPainter {
