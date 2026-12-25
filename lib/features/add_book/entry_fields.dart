@@ -57,8 +57,10 @@ class EntryChoice {
     if (!_said) acquisition = as == AddAs.wishlist ? 'none' : 'owned';
   }
 
-  void togglePrint() {
-    acquisition = printed ? 'none' : 'owned';
+  void togglePrint() => acquire(printed ? 'none' : 'owned');
+
+  void acquire(String v) {
+    acquisition = v;
     _said = true;
   }
 

@@ -90,8 +90,14 @@ class BulkBar extends StatelessWidget {
         if (context.mounted) await maybeCelebrateYearGoal(context);
         return;
       }
-      await apply('$n: ${statusLabel(st).toLowerCase()}.', () async {
-        for (final id in ids) {
+      // Quem já começou ou leu não volta a "quero ler": a mensagem conta os outros.
+      final to = st == BookStatus.wishlist ? [for (final id in ids) if (store.snap.readsOf(id).isEmpty) id] : ids;
+      if (to.isEmpty) {
+        toast(context, many ? 'Estes livros já foram começados: nada mudou.' : 'Este livro já foi começado: nada mudou.');
+        return;
+      }
+      await apply('${plural(to.length, 'livro', 'livros')}: ${statusLabel(st).toLowerCase()}.', () async {
+        for (final id in to) {
           await store.setStatus(id, st);
         }
       });

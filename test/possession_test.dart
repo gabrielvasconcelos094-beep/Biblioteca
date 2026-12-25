@@ -11,6 +11,7 @@ import 'package:biblioteca/domain/possession.dart';
 import 'package:biblioteca/domain/shelf_stats.dart';
 import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/domain/stats.dart';
+import 'package:biblioteca/features/add_book/entry_fields.dart';
 import 'package:biblioteca/features/books/book_detail_page.dart';
 import 'package:biblioteca/features/books/book_edit_page.dart';
 import 'package:biblioteca/features/books/finish_date.dart';
@@ -232,6 +233,23 @@ void main() {
     await s.settle(t, 8);
     expect((b().digital, hasPrint(b()), s.store.snap.statusOf(b())), ('kindle', false, before));
     await s.close(t);
+  });
+
+  test('no cadastro, o palpite sobre a posse cede ao que a pessoa disse', () {
+    (String, String?) after(void Function(EntryChoice c) f) {
+      final c = EntryChoice(AddAs.none);
+      f(c);
+      return (c.acquisition, c.digital);
+    }
+
+    expect(after((c) {}), ('owned', null));
+    expect(after((c) => c.pick(AddAs.wishlist)), ('none', null));
+    expect(after((c) => c..pick(AddAs.wishlist)..pick(AddAs.reading)), ('owned', null));
+    expect(after((c) => c.toggleDigital('kindle')), ('none', 'kindle'));
+    expect(after((c) => c..toggleDigital('kindle')..togglePrint()), ('owned', 'kindle'));
+    expect(after((c) => c..toggleDigital('kindle')..pick(AddAs.wishlist)), ('none', 'kindle'));
+    expect(after((c) => c..acquire('purchased')..pick(AddAs.wishlist)), ('purchased', null));
+    expect(after((c) => c..togglePrint()..pick(AddAs.reading)), ('none', null), reason: 'lendo um livro que não se tem');
   });
 
   testWidgets('na edição: impresso comprado e Kindle comprado, cada um com o seu preço', (t) async {

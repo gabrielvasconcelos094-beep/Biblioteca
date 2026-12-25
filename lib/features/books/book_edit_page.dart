@@ -424,7 +424,7 @@ class _BookEditPageState extends State<BookEditPage> {
             ('rented', 'Aluguei'),
             ('none', 'Não tenho'),
           ])
-            ChoiceChip(label: Text(label), selected: _acq == v, onSelected: (_) => _set(() => _entry.acquisition = v)),
+            ChoiceChip(label: Text(label), selected: _acq == v, onSelected: (_) => _set(() => _entry.acquire(v))),
         ]),
         const SizedBox(height: 12),
         if (_priced || (_acq == _orig?.acquisition && _orig?.price != null))
