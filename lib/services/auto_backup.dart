@@ -127,6 +127,7 @@ class AutoBackup extends ChangeNotifier with WidgetsBindingObserver {
     final print = await service.fingerprint();
     final name = SavedBackup.nameFor(t, n, before: before);
     final file = await service.exportToFile(dir, name: name, now: t);
+    await _sweepPartial(t);
     final others = [for (final b in await list()) if (b.file.path != file.path && (b.before == null) == (before == null)) b];
     if (before != null) {
       await _delete(others.skip(keep - 1).toList());
@@ -143,6 +144,20 @@ class AutoBackup extends ChangeNotifier with WidgetsBindingObserver {
       await store.reload();
     }
     return SavedBackup.of(file);
+  }
+
+  /// Restos de cópias que o sistema interrompeu no meio. As de hoje ficam: podem
+  /// estar sendo escritas agora.
+  Future<void> _sweepPartial(DateTime t) async {
+    if (!await dir.exists()) return;
+    await for (final f in dir.list()) {
+      if (f is! File || !f.path.endsWith('.zip.parcial')) continue;
+      try {
+        if (t.difference(await f.lastModified()) > const Duration(days: 1)) await f.delete();
+      } on FileSystemException {
+        continue;
+      }
+    }
   }
 
   /// Das cópias [others] (da mais nova para a mais antiga), as que já podem sair

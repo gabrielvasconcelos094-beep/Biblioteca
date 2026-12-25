@@ -21,6 +21,8 @@ Funciona sem conta, sem anúncio e sem servidor próprio. A internet só é usad
 | ![O acervo](docs/capturas/acervo.png) | ![A estante do ano](docs/capturas/retro-estante.png) | ![Portas novas](docs/capturas/retro-portas.png) |
 | **Gostômetro** | **Acervo digital** | **Registrar o progresso** |
 | ![Gostômetro](docs/capturas/gostometro.png) | ![Acervo digital](docs/capturas/acervo-digital.png) | ![Registrar o progresso](docs/capturas/progresso.png) |
+| **Cada leitura do mesmo livro** | | |
+| ![Cada leitura do mesmo livro](docs/capturas/releituras.png) | | |
 
 *As capturas usam uma biblioteca de exemplo, com leituras inventadas e capas desenhadas pelo próprio app.*
 

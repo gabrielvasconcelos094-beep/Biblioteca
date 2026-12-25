@@ -90,6 +90,18 @@ void main() {
     expect(await auto.runIfDue(now: DateTime(2026, 5, 6)), isNull);
   });
 
+  test('resto de cópia interrompida sai no dia seguinte; o de agora fica', () async {
+    await add('Livro');
+    await store.reload();
+    await auto.save();
+    final now = DateTime.now();
+    final old = File('${auto.dir.path}/a.zip.parcial')..writeAsStringSync('x')..setLastModifiedSync(now.subtract(const Duration(days: 2)));
+    final fresh = File('${auto.dir.path}/b.zip.parcial')..writeAsStringSync('x');
+    await auto.save();
+    expect((old.existsSync(), fresh.existsSync()), (false, true));
+    expect(await auto.list(), hasLength(1));
+  });
+
   test('restaurar guarda antes o que havia, e a volta funciona', () async {
     await add('Antigo');
     final old = (await auto.save(now: DateTime(2026, 5, 1)))!;
