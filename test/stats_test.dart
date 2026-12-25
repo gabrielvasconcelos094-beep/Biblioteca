@@ -12,9 +12,9 @@ BookRow book(int id, String lang, int? pages) => BookRow(
 void main() {
   final books = [book(1, 'en', 300), book(2, 'pt', 200), book(3, 'pt', 100)];
   final reads = [
-    ReadRow(id: 1, bookId: 1, status: 'done', startedAt: DateTime(2026, 1, 2), finishedAt: DateTime(2026, 1, 20), currentPage: 300, yearOnly: false),
-    ReadRow(id: 2, bookId: 2, status: 'done', startedAt: DateTime(2026, 2, 1), finishedAt: DateTime(2026, 2, 10), currentPage: 200, yearOnly: false),
-    ReadRow(id: 3, bookId: 3, status: 'reading', startedAt: DateTime(2026, 2, 11), currentPage: 30, yearOnly: false),
+    ReadRow(id: 1, bookId: 1, status: 'done', startedAt: DateTime(2026, 1, 2), finishedAt: DateTime(2026, 1, 20), currentPage: 300, yearOnly: false, startKnown: true),
+    ReadRow(id: 2, bookId: 2, status: 'done', startedAt: DateTime(2026, 2, 1), finishedAt: DateTime(2026, 2, 10), currentPage: 200, yearOnly: false, startKnown: true),
+    ReadRow(id: 3, bookId: 3, status: 'reading', startedAt: DateTime(2026, 2, 11), currentPage: 30, yearOnly: false, startKnown: true),
   ];
   final sessions = [
     SessionRow(id: 1, readId: 1, bookId: 1, startedAt: DateTime(2026, 1, 5), seconds: 3600, startPage: 0, endPage: 100),

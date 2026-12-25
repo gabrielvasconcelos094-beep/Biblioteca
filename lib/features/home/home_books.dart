@@ -155,7 +155,7 @@ class _ReadingCard extends StatelessWidget {
     final running = store.timer?.bookId == b.id;
     final accent = p.accent;
     final r = s.latestRead(b.id);
-    final day = r == null || !isKnownDate(r.startedAt) ? null : daysBetween(r.startedAt, now) + 1;
+    final day = r == null || !startKnown(r) ? null : daysBetween(r.startedAt, now) + 1;
     final left = total == null ? null : total - page;
     final knows = s.knowsProgress(b);
     final info = left != null && left > 0 && store.showRemainingTime

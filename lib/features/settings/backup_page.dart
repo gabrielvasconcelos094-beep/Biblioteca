@@ -216,7 +216,7 @@ class _BackupPageState extends State<BackupPage> {
                 ListTile(
                   title: Text(toSentence(momentName(b.at, now: widget.now))),
                   subtitle: Text(
-                      '${b.beforeRestore ? 'O que havia antes da última restauração: ' : ''}${plural(b.books, 'livro', 'livros')}, ${_size(b.bytes)}'),
+                      '${b.before == null ? '' : '${b.before!.label}: '}${plural(b.books, 'livro', 'livros')}, ${_size(b.bytes)}'),
                   onTap: () => _open(b.file.readAsBytes),
                   trailing: PopupMenuButton<String>(
                     tooltip: 'Opções da cópia',

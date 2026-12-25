@@ -260,7 +260,7 @@ void main() {
       expect(progress.last, (1, 1));
     });
 
-    test('trocar a capa apaga o arquivo antigo; tirar a capa também', () async {
+    test('trocar ou tirar a capa: o arquivo antigo só sai na limpeza, dias depois', () async {
       flow = makeFlow([FakeProvider('p1', (_) async => ProviderNotFound('p1'))]);
       final store = LibraryStore(db, covers: covers);
       final id = await repo.insert(BookDraft(isbn13: null, title: 'Manual', status: MetadataStatus.manual));
@@ -270,12 +270,14 @@ void main() {
       await store.setCover(id, CoverStore.inspect(png(300, 450)));
       final second = (await repo.byId(id))!.coverFile!;
       expect(second, endsWith('.png'));
-      expect(covers.resolve(first).existsSync(), isFalse);
+      expect(covers.resolve(first).existsSync(), isTrue, reason: 'um desfazer ainda pode precisar dele');
       await store.setCover(id, null);
       final row = (await repo.byId(id))!;
       expect(row.coverFile, isNull);
-      expect(covers.resolve(second).existsSync(), isFalse);
       expect(BookRepository.coverEditedByUser(row), isTrue);
+      await store.reload();
+      await store.sweepCovers(now: DateTime.now().add(const Duration(days: 8)));
+      expect([for (final f in [first, second]) covers.resolve(f).existsSync()], [false, false]);
       store.dispose();
     });
   });

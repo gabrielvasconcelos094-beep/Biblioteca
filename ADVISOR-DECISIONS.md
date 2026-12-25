@@ -525,3 +525,38 @@ Cada defeito virou um caso em `test/logic_review_test.dart` ou no teste da tela,
 | As carinhas são desenhadas pelo app, não pela fonte de emojis do sistema | No Android 9 emulado, o app instalado não mostrava os emojis; desenhadas, são iguais em todo celular |
 | O eixo é a parte do livro, em páginas ou em %, como a pessoa registra; no mesmo ponto vale a última indicação | Datas diriam quando se leu, não onde o livro mudou |
 | Não entra na nota, nas médias nem na retrospectiva | É o caminho, não o veredito |
+
+## v1.16.0 — Datas, releituras e segurança dos dados (sem Advisor)
+
+### O defeito das datas
+| Constatação | Correção |
+|---|---|
+| "Não sei quando comecei" era guardado como início igual ao término. Quem informava o começo no próprio dia do término (sobretudo em livros importados, com as duas datas à meia-noite) via o campo voltar vazio | Coluna própria, `start_known`. A data de início deixa de ter dois sentidos |
+| Registrar uma leitura passada com outra em andamento descartava o início informado, para não trocar a ordem | A ordem não depende mais disso: a leitura aberta é sempre a de agora |
+| O calendário aceitava um início posterior ao fim do ano escolhido em "só o ano", e o descartava ao salvar | O calendário não passa do término |
+
+### Releituras
+| Decisão | Por quê |
+|---|---|
+| Cada leitura é um ciclo numerado, com datas, progresso, tempo e comentários próprios; a lista só aparece a partir da segunda | Com uma só, o cartão da ficha já diz tudo |
+| "Ler de novo" pergunta de quando: hoje, outro dia, não lembro, ou já reli | É a hora em que se sabe a data |
+| Começar uma releitura tira o livro de "Pretendo reler", e o aviso o diz. O desfazer devolve | A vontade se cumpriu; ao terminar, a pergunta volta |
+| O diário se filtra por leitura, e cada registro diz de qual é | Sem isso, comentários de anos diferentes se misturam |
+| Uma leitura aberta de cada vez | Duas abertas não teriam uma página atual |
+| A numeração segue as datas; a leitura sem data nenhuma fica depois das que já havia quando foi registrada | É o que se sabe, sem inventar data |
+
+### Dados
+| Decisão | Por quê |
+|---|---|
+| O desfazer tira só o que a ação fez | Antes trazia o livro inteiro de volta, e levava junto a nota escrita nesse meio-tempo |
+| Dados e capas da internet conferem a ficha de novo antes de entrar; a edição grava só o que mudou no formulário | O que a pessoa digita vale mais do que o que estava a caminho |
+| Migração numa transação, com o número da versão dentro, e uma cópia do arquivo antes | O app fechado no meio deixava um banco que não abria mais |
+| Banco que não abre: tela com saída, e o arquivo com defeito guardado | Antes, o app parava na abertura; desinstalar apagaria tudo |
+| Restaurar aceita registro solto e ISBN repetido (o segundo livro entra sem o código) e confere a contagem no fim | Uma linha ruim não pode impedir o resto de voltar, nem sumir calada |
+| Apagar uma leitura com registros, ou várias de uma vez, pergunta antes | O desfazer dura poucos segundos |
+
+### Aparência
+| Decisão | Por quê |
+|---|---|
+| Carinhas do Gostômetro: um rosto só, tinta cor de ameixa, e a cor que esquenta do lilás ao coral | Família com a cara do Biblio; a boca e as sobrancelhas dizem o mesmo a quem não distingue as cores |
+| Desenhadas já no tamanho final | Ampliadas, as bocas saíam quebradas em retas em alguns celulares |

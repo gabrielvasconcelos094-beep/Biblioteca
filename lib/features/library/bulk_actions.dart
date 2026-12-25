@@ -14,6 +14,7 @@ import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
 import '../../domain/found_data.dart';
 import '../../domain/snapshot.dart';
+import '../../services/auto_backup.dart';
 import '../../services/catch_up.dart';
 import '../books/finish_sheet.dart';
 import '../classes/class_picker.dart';
@@ -91,6 +92,18 @@ class BulkBar extends StatelessWidget {
         return;
       }
       // Quem já começou ou leu não volta a "quero ler": a mensagem conta os outros.
+      // Voltar a "não iniciado" apaga leituras: com histórico no meio, pergunta antes.
+      final lost = st != BookStatus.notStarted ? 0 : ids.where((id) => store.snap.readsOf(id).isNotEmpty).length;
+      if (lost > 0) {
+        final ok = await confirmDialog(
+          context,
+          'Apagar ${lost == 1 ? 'uma leitura' : '$lost leituras'}?',
+          '${lost == 1 ? 'Um destes livros tem leitura registrada: a mais recente dele sai' : 'Destes livros, $lost têm leitura registrada: a mais recente de cada um sai'} do histórico, com as datas e o progresso. '
+              'Os comentários ficam no diário.',
+          ok: 'Apagar e mudar',
+        );
+        if (!ok || !context.mounted) return;
+      }
       final to = st == BookStatus.wishlist ? [for (final id in ids) if (store.snap.readsOf(id).isEmpty) id] : ids;
       if (to.isEmpty) {
         toast(context, many ? 'Estes livros já foram começados: nada mudou.' : 'Este livro já foi começado: nada mudou.');
@@ -248,6 +261,21 @@ class BulkBar extends StatelessWidget {
       }
       if (!context.mounted) return;
       final messenger = ScaffoldMessenger.of(context);
+      final auto = context.read<AutoBackup?>();
+      if (ids.length >= 5 && auto != null) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('Guardando uma cópia antes de excluir'), duration: Duration(seconds: 30)));
+        try {
+          await auto.protect(BackupReason.delete);
+        } on Object {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(const SnackBar(content: Text('Não deu para guardar uma cópia antes. Nada foi excluído.')));
+          return;
+        }
+        messenger.hideCurrentSnackBar();
+      }
       final undo = await store.deleteBooks(ids);
       onClear();
       undoSnack(messenger, many ? '${ids.length} livros excluídos.' : 'Livro excluído.', undo);

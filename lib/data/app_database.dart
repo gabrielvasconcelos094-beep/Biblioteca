@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart' show Database;
 
 import 'vocabulary_seed.dart';
 
@@ -112,6 +113,11 @@ class Reads extends Table {
   /// v5: de quando terminou só se sabe o ano. [finishedAt] guarda um dia desse
   /// ano para ordenar; ele não vale para mês, dia nem calendário.
   BoolColumn get yearOnly => boolean().withDefault(const Constant(false))();
+
+  /// v10: a pessoa sabe quando começou? Se não, [startedAt] só serve para ordenar
+  /// (repete o término ou é `kUnknownDate`). Antes isto se deduzia de as duas datas
+  /// serem iguais, e o começo no próprio dia do término se perdia.
+  BoolColumn get startKnown => boolean().withDefault(const Constant(true))();
 }
 
 @DataClassName('SessionRow')
@@ -343,18 +349,43 @@ class AppDatabase extends _$AppDatabase {
         final dir = await getApplicationDocumentsDirectory();
         return NativeDatabase.createInBackground(
           File(p.join(dir.path, 'biblioteca.sqlite')),
+          setup: keepBeforeUpgrade(p.join(dir.path, 'backups')),
         );
       });
 
+  /// Antes de uma versão nova mexer no banco, guarda em [folder] uma cópia do
+  /// arquivo como ele estava. Ficam as duas últimas. Se não houver espaço, a
+  /// atualização segue: ela mesma volta atrás se algo falhar.
+  static void Function(Database) keepBeforeUpgrade(String folder) => (db) {
+        final was = db.userVersion;
+        if (was <= 0 || was >= currentVersion) return;
+        try {
+          Directory(folder).createSync(recursive: true);
+          final to = File(p.join(folder, 'antes-da-versao-$currentVersion.sqlite')), part = File('${to.path}.parcial');
+          if (part.existsSync()) part.deleteSync();
+          db.execute('VACUUM INTO ?', [part.path]);
+          part.renameSync(to.path);
+          final old = [
+            for (final f in Directory(folder).listSync().whereType<File>())
+              if (RegExp(r'antes-da-versao-(\d+)\.sqlite$').firstMatch(f.path) case final m?) (int.parse(m[1]!), f),
+          ]..sort((a, b) => b.$1.compareTo(a.$1));
+          for (final (_, f) in old.skip(2)) {
+            f.deleteSync();
+          }
+        } on Object {/* sem a cópia, a migração continua sendo tudo ou nada */}
+      };
+
+  static const currentVersion = 10;
+
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => currentVersion;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
         },
-        onCreate: (m) async {
+        onCreate: (m) => transaction(() async {
           await m.createAll();
           await customStatement(
             'CREATE UNIQUE INDEX idx_books_isbn13 ON books(isbn13) '
@@ -362,19 +393,22 @@ class AppDatabase extends _$AppDatabase {
           );
           await _createLocationIndex();
           await seedVocabulary(this);
-        },
-        onUpgrade: (m, from, to) async {
+        }),
+        // Tudo ou nada, com o número da versão junto: fechar o app no meio não
+        // pode deixar um banco que não se abre mais.
+        onUpgrade: (m, from, to) => transaction(() async {
+          if (from > to) throw StateError('Este banco é de uma versão mais nova do Biblio.');
           if (from < 2) {
             // Livros já cadastrados na v1 são preservados: só colunas novas
             // (com padrão) e tabelas novas.
-            await m.addColumn(books, books.rating);
-            await m.addColumn(books, books.seriesName);
-            await m.addColumn(books, books.seriesIndex);
-            await m.addColumn(books, books.wishlist);
-            await m.addColumn(books, books.acquisition);
-            await m.addColumn(books, books.price);
-            await m.addColumn(books, books.acquiredAt);
-            await m.addColumn(books, books.dueAt);
+            await _add(m, books, books.rating);
+            await _add(m, books, books.seriesName);
+            await _add(m, books, books.seriesIndex);
+            await _add(m, books, books.wishlist);
+            await _add(m, books, books.acquisition);
+            await _add(m, books, books.price);
+            await _add(m, books, books.acquiredAt);
+            await _add(m, books, books.dueAt);
             await m.createTable(reads);
             await m.createTable(readingSessions);
             await m.createTable(notes); // já nasce com as colunas da v4
@@ -392,28 +426,28 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(pageMarks); // idem
           }
           if (from < 4) {
-            await m.addColumn(books, books.format);
-            await m.addColumn(books, books.originalLanguage);
-            await m.addColumn(books, books.translators);
-            await m.addColumn(books, books.coverColor);
+            await _add(m, books, books.format);
+            await _add(m, books, books.originalLanguage);
+            await _add(m, books, books.translators);
+            await _add(m, books, books.coverColor);
             // Tabelas criadas nos passos acima já têm as colunas novas.
-            if (from >= 3) await m.addColumn(pageMarks, pageMarks.undated);
+            if (from >= 3) await _add(m, pageMarks, pageMarks.undated);
             if (from >= 2) {
-              await m.addColumn(notes, notes.reviewLevel);
-              await m.addColumn(notes, notes.reviewedAt);
-              await m.addColumn(notes, notes.nextReviewAt);
+              await _add(m, notes, notes.reviewLevel);
+              await _add(m, notes, notes.reviewedAt);
+              await _add(m, notes, notes.nextReviewAt);
             }
             await m.createTable(loans);
           }
           if (from < 5) {
-            await m.addColumn(books, books.originCountry);
-            await m.addColumn(books, books.originalYear);
-            if (from >= 2) await m.addColumn(reads, reads.yearOnly);
+            await _add(m, books, books.originCountry);
+            await _add(m, books, books.originalYear);
+            if (from >= 2) await _add(m, reads, reads.yearOnly);
           }
           if (from < 6) {
             if (from >= 2) {
-              await m.addColumn(readingSessions, readingSessions.percent);
-              await m.addColumn(readingSessions, readingSessions.comment);
+              await _add(m, readingSessions, readingSessions.percent);
+              await _add(m, readingSessions, readingSessions.comment);
             }
             // A leitura de uma marca passa a poder faltar: só refazendo a tabela.
             if (from >= 3) await m.alterTable(TableMigration(pageMarks, newColumns: [pageMarks.percent, pageMarks.comment, pageMarks.mood]));
@@ -422,7 +456,7 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(tagCategories);
             if (from >= 2) {
               for (final c in [tags.code, tags.categoryId, tags.broaderId, tags.hint, tags.hidden, tags.sortOrder]) {
-                await m.addColumn(tags, c);
+                await _add(m, tags, c);
               }
             }
             await seedVocabulary(this);
@@ -432,15 +466,32 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 9) {
             for (final c in [books.digital, books.digitalBought, books.digitalPrice, books.digitalAt]) {
-              await m.addColumn(books, c);
+              await _add(m, books, c);
             }
-            if (from >= 2) await m.addColumn(readingSessions, readingSessions.mood);
+            if (from >= 2) await _add(m, readingSessions, readingSessions.mood);
             // Antes da v6 a tabela acabou de ser refeita, já com a coluna.
-            if (from >= 6) await m.addColumn(pageMarks, pageMarks.mood);
+            if (from >= 6) await _add(m, pageMarks, pageMarks.mood);
             await splitPossession();
           }
-        },
+          if (from < 10) {
+            if (from >= 2) await _add(m, reads, reads.startKnown);
+            await markUnknownStarts();
+          }
+          await customStatement('PRAGMA user_version = $to');
+        }),
       );
+
+  /// Uma coluna que já está lá (de uma atualização interrompida numa versão
+  /// anterior do app) não é erro.
+  Future<void> _add(Migrator m, TableInfo<Table, dynamic> t, GeneratedColumn<Object> c) async {
+    final has = await customSelect('PRAGMA table_info("${t.actualTableName}")').get();
+    if (!has.any((r) => r.read<String>('name') == c.name)) await m.addColumn(t, c);
+  }
+
+  /// Até a v9, "não sei quando comecei" era o início igual ao término, ou sem data
+  /// nenhuma. Serve à migração e às cópias antigas.
+  Future<void> markUnknownStarts() =>
+      customStatement("UPDATE reads SET start_known = 0 WHERE started_at = finished_at OR started_at < CAST(strftime('%s', '1901-01-01') AS INTEGER)");
 
   /// Até a v8, "Quero ler" também queria dizer "não tenho", e o livro digital era
   /// um livro como os outros, com o formato anotado. Passa cada fato para o seu

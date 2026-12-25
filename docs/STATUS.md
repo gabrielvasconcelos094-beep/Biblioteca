@@ -1,4 +1,4 @@
-# Estado do projeto (v1.15.0)
+# Estado do projeto (v1.16.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -94,17 +94,20 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
 | Recurso | Conferência |
 |---|---|
-| Cópia automática diária, também em Downloads; restaurar com cópia de segurança antes | T, E |
+| Cópia automática diária, também em Downloads: as três últimas datas, duas semanas e dois meses anteriores, e sempre a que tem mais livros se a biblioteca encolheu. Cada cópia é relida e conferida antes de tomar o lugar de outra | T, E |
+| Cópia antes de restaurar, de importar, de excluir cinco livros ou mais e de cada mudança do banco numa versão nova | T, E (a da versão nova) |
+| Atualização do banco tudo ou nada: interrompida, recomeça na próxima abertura | T |
+| Se o banco não abre: tela que explica, tenta de novo, envia o arquivo ou volta à última cópia, sem apagar nada | T |
 | Importar do Bookmory, Goodreads, StoryGraph, planilha ou outra cópia do Biblio, com conferência e desfazer | T, E |
 | Catálogo e relatório de leitura do ano em PDF | T |
-| Exportar os livros em planilha (em português) e as notas em texto, para enviar ou guardar em Downloads | T, E |
+| Exportar os livros em planilha (em português), com as datas de todas as leituras, e as notas em texto, para enviar ou guardar em Downloads | T, E |
 | Lembrete diário na hora marcada, aviso de devolução na véspera, aviso de revisão | T, E |
 | Widget, atalhos do ícone | T, E |
 | Bloqueio por senha ou biometria, com escolha de quando pedir de novo | T, E (biometria só em T) |
 | 21 temas, claros e escuros, cada um com o desenho do seu tecido, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |
 | Leitor de tela: tudo o que se toca tem nome e pode ser acionado por ele, e as estrelas se ajustam sem arrastar | T |
 | Nada que se toca fica embaixo dos botões de navegação do celular, conferido em todas as telas | T |
-| Banco v9, com migração a partir das versões 1 a 8; a passagem para a 9 separa a posse da situação de leitura e o digital do impresso, sem mexer em leituras, notas e diário | T, E (no emulador, da 8 para a 9) |
+| Banco v10, com migração a partir das versões 1 a 9; a passagem para a 10 guarda à parte se o começo de cada leitura é conhecido, sem mexer em mais nada | T, E (no emulador, da 9 para a 10) |
 
 ## Fontes de dados, vistas ao vivo
 
@@ -132,10 +135,12 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Países e épocas:** só contam os livros em que alguém preencheu a origem. O app sugere, a partir de outro livro da mesma autoria, mas não busca.
 - **Diário em %:** num livro sem o número de páginas, o dia conta como de leitura, mas não soma páginas até que o total seja informado.
 - **Kindle:** o app não fala com a Amazon. O que está no Kindle é o que a pessoa marca.
+- **Começo de leitura perdido até a 1.15:** se o início informado era o próprio dia do término, a versão antiga o gravava de um jeito igual a "não sei". Não há como distinguir os dois casos agora: esse início precisa ser informado de novo.
+- **Desfazer:** dura alguns segundos. Depois disso, a volta é pela cópia de segurança.
 - **Lido sem data de término:** entra na conta de todos os anos e em nenhum ano ou mês. O começo sozinho não diz quando as páginas foram lidas.
 - **Ajuda de uma IA:** a qualidade das respostas é da IA usada. O app confere formato, título, datas impossíveis e contradições com a biblioteca, não se o ano está certo.
 - **Classificações:** as contas valem para os livros classificados, e o app diz quantos são. A ficha de origem não muda com a tradição literária, nem o contrário.
-- **Cópia de segurança:** a desta versão (formato 6) não abre em versões anteriores do app.
+- **Cópia de segurança:** a desta versão (formato 7) não abre em versões anteriores do app.
 - **PDF:** títulos em escritas que a fonte do app não tem (japonês, cirílico, grego) entram como imagem e não podem ser pesquisados no arquivo.
 - **Nota e releitura:** a nota é do livro, não de cada leitura: reler e mudar a nota muda também a média dos anos anteriores.
 - **Um lugar por livro:** dois exemplares da mesma edição em lugares diferentes são dois cadastros.

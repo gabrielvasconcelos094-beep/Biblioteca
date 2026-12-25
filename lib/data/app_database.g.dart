@@ -2556,6 +2556,21 @@ class $ReadsTable extends Reads with TableInfo<$ReadsTable, ReadRow> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _startKnownMeta = const VerificationMeta(
+    'startKnown',
+  );
+  @override
+  late final GeneratedColumn<bool> startKnown = GeneratedColumn<bool>(
+    'start_known',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("start_known" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2565,6 +2580,7 @@ class $ReadsTable extends Reads with TableInfo<$ReadsTable, ReadRow> {
     finishedAt,
     currentPage,
     yearOnly,
+    startKnown,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2626,6 +2642,12 @@ class $ReadsTable extends Reads with TableInfo<$ReadsTable, ReadRow> {
         yearOnly.isAcceptableOrUnknown(data['year_only']!, _yearOnlyMeta),
       );
     }
+    if (data.containsKey('start_known')) {
+      context.handle(
+        _startKnownMeta,
+        startKnown.isAcceptableOrUnknown(data['start_known']!, _startKnownMeta),
+      );
+    }
     return context;
   }
 
@@ -2663,6 +2685,10 @@ class $ReadsTable extends Reads with TableInfo<$ReadsTable, ReadRow> {
         DriftSqlType.bool,
         data['${effectivePrefix}year_only'],
       )!,
+      startKnown: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}start_known'],
+      )!,
     );
   }
 
@@ -2685,6 +2711,11 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
   /// v5: de quando terminou só se sabe o ano. [finishedAt] guarda um dia desse
   /// ano para ordenar; ele não vale para mês, dia nem calendário.
   final bool yearOnly;
+
+  /// v10: a pessoa sabe quando começou? Se não, [startedAt] só serve para ordenar
+  /// (repete o término ou é `kUnknownDate`). Antes isto se deduzia de as duas datas
+  /// serem iguais, e o começo no próprio dia do término se perdia.
+  final bool startKnown;
   const ReadRow({
     required this.id,
     required this.bookId,
@@ -2693,6 +2724,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
     this.finishedAt,
     required this.currentPage,
     required this.yearOnly,
+    required this.startKnown,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2706,6 +2738,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
     }
     map['current_page'] = Variable<int>(currentPage);
     map['year_only'] = Variable<bool>(yearOnly);
+    map['start_known'] = Variable<bool>(startKnown);
     return map;
   }
 
@@ -2720,6 +2753,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
           : Value(finishedAt),
       currentPage: Value(currentPage),
       yearOnly: Value(yearOnly),
+      startKnown: Value(startKnown),
     );
   }
 
@@ -2736,6 +2770,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
       finishedAt: serializer.fromJson<DateTime?>(json['finishedAt']),
       currentPage: serializer.fromJson<int>(json['currentPage']),
       yearOnly: serializer.fromJson<bool>(json['yearOnly']),
+      startKnown: serializer.fromJson<bool>(json['startKnown']),
     );
   }
   @override
@@ -2749,6 +2784,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
       'finishedAt': serializer.toJson<DateTime?>(finishedAt),
       'currentPage': serializer.toJson<int>(currentPage),
       'yearOnly': serializer.toJson<bool>(yearOnly),
+      'startKnown': serializer.toJson<bool>(startKnown),
     };
   }
 
@@ -2760,6 +2796,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
     Value<DateTime?> finishedAt = const Value.absent(),
     int? currentPage,
     bool? yearOnly,
+    bool? startKnown,
   }) => ReadRow(
     id: id ?? this.id,
     bookId: bookId ?? this.bookId,
@@ -2768,6 +2805,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
     finishedAt: finishedAt.present ? finishedAt.value : this.finishedAt,
     currentPage: currentPage ?? this.currentPage,
     yearOnly: yearOnly ?? this.yearOnly,
+    startKnown: startKnown ?? this.startKnown,
   );
   ReadRow copyWithCompanion(ReadsCompanion data) {
     return ReadRow(
@@ -2782,6 +2820,9 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
           ? data.currentPage.value
           : this.currentPage,
       yearOnly: data.yearOnly.present ? data.yearOnly.value : this.yearOnly,
+      startKnown: data.startKnown.present
+          ? data.startKnown.value
+          : this.startKnown,
     );
   }
 
@@ -2794,7 +2835,8 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
           ..write('startedAt: $startedAt, ')
           ..write('finishedAt: $finishedAt, ')
           ..write('currentPage: $currentPage, ')
-          ..write('yearOnly: $yearOnly')
+          ..write('yearOnly: $yearOnly, ')
+          ..write('startKnown: $startKnown')
           ..write(')'))
         .toString();
   }
@@ -2808,6 +2850,7 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
     finishedAt,
     currentPage,
     yearOnly,
+    startKnown,
   );
   @override
   bool operator ==(Object other) =>
@@ -2819,7 +2862,8 @@ class ReadRow extends DataClass implements Insertable<ReadRow> {
           other.startedAt == this.startedAt &&
           other.finishedAt == this.finishedAt &&
           other.currentPage == this.currentPage &&
-          other.yearOnly == this.yearOnly);
+          other.yearOnly == this.yearOnly &&
+          other.startKnown == this.startKnown);
 }
 
 class ReadsCompanion extends UpdateCompanion<ReadRow> {
@@ -2830,6 +2874,7 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
   final Value<DateTime?> finishedAt;
   final Value<int> currentPage;
   final Value<bool> yearOnly;
+  final Value<bool> startKnown;
   const ReadsCompanion({
     this.id = const Value.absent(),
     this.bookId = const Value.absent(),
@@ -2838,6 +2883,7 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
     this.finishedAt = const Value.absent(),
     this.currentPage = const Value.absent(),
     this.yearOnly = const Value.absent(),
+    this.startKnown = const Value.absent(),
   });
   ReadsCompanion.insert({
     this.id = const Value.absent(),
@@ -2847,6 +2893,7 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
     this.finishedAt = const Value.absent(),
     this.currentPage = const Value.absent(),
     this.yearOnly = const Value.absent(),
+    this.startKnown = const Value.absent(),
   }) : bookId = Value(bookId),
        status = Value(status),
        startedAt = Value(startedAt);
@@ -2858,6 +2905,7 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
     Expression<DateTime>? finishedAt,
     Expression<int>? currentPage,
     Expression<bool>? yearOnly,
+    Expression<bool>? startKnown,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2867,6 +2915,7 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
       if (finishedAt != null) 'finished_at': finishedAt,
       if (currentPage != null) 'current_page': currentPage,
       if (yearOnly != null) 'year_only': yearOnly,
+      if (startKnown != null) 'start_known': startKnown,
     });
   }
 
@@ -2878,6 +2927,7 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
     Value<DateTime?>? finishedAt,
     Value<int>? currentPage,
     Value<bool>? yearOnly,
+    Value<bool>? startKnown,
   }) {
     return ReadsCompanion(
       id: id ?? this.id,
@@ -2887,6 +2937,7 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
       finishedAt: finishedAt ?? this.finishedAt,
       currentPage: currentPage ?? this.currentPage,
       yearOnly: yearOnly ?? this.yearOnly,
+      startKnown: startKnown ?? this.startKnown,
     );
   }
 
@@ -2914,6 +2965,9 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
     if (yearOnly.present) {
       map['year_only'] = Variable<bool>(yearOnly.value);
     }
+    if (startKnown.present) {
+      map['start_known'] = Variable<bool>(startKnown.value);
+    }
     return map;
   }
 
@@ -2926,7 +2980,8 @@ class ReadsCompanion extends UpdateCompanion<ReadRow> {
           ..write('startedAt: $startedAt, ')
           ..write('finishedAt: $finishedAt, ')
           ..write('currentPage: $currentPage, ')
-          ..write('yearOnly: $yearOnly')
+          ..write('yearOnly: $yearOnly, ')
+          ..write('startKnown: $startKnown')
           ..write(')'))
         .toString();
   }
@@ -9823,6 +9878,7 @@ typedef $$ReadsTableCreateCompanionBuilder =
       Value<DateTime?> finishedAt,
       Value<int> currentPage,
       Value<bool> yearOnly,
+      Value<bool> startKnown,
     });
 typedef $$ReadsTableUpdateCompanionBuilder =
     ReadsCompanion Function({
@@ -9833,6 +9889,7 @@ typedef $$ReadsTableUpdateCompanionBuilder =
       Value<DateTime?> finishedAt,
       Value<int> currentPage,
       Value<bool> yearOnly,
+      Value<bool> startKnown,
     });
 
 final class $$ReadsTableReferences
@@ -9930,6 +9987,11 @@ class $$ReadsTableFilterComposer extends Composer<_$AppDatabase, $ReadsTable> {
 
   ColumnFilters<bool> get yearOnly => $composableBuilder(
     column: $table.yearOnly,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get startKnown => $composableBuilder(
+    column: $table.startKnown,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10046,6 +10108,11 @@ class $$ReadsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get startKnown => $composableBuilder(
+    column: $table.startKnown,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$BooksTableOrderingComposer get bookId {
     final $$BooksTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -10100,6 +10167,11 @@ class $$ReadsTableAnnotationComposer
 
   GeneratedColumn<bool> get yearOnly =>
       $composableBuilder(column: $table.yearOnly, builder: (column) => column);
+
+  GeneratedColumn<bool> get startKnown => $composableBuilder(
+    column: $table.startKnown,
+    builder: (column) => column,
+  );
 
   $$BooksTableAnnotationComposer get bookId {
     final $$BooksTableAnnotationComposer composer = $composerBuilder(
@@ -10214,6 +10286,7 @@ class $$ReadsTableTableManager
                 Value<DateTime?> finishedAt = const Value.absent(),
                 Value<int> currentPage = const Value.absent(),
                 Value<bool> yearOnly = const Value.absent(),
+                Value<bool> startKnown = const Value.absent(),
               }) => ReadsCompanion(
                 id: id,
                 bookId: bookId,
@@ -10222,6 +10295,7 @@ class $$ReadsTableTableManager
                 finishedAt: finishedAt,
                 currentPage: currentPage,
                 yearOnly: yearOnly,
+                startKnown: startKnown,
               ),
           createCompanionCallback:
               ({
@@ -10232,6 +10306,7 @@ class $$ReadsTableTableManager
                 Value<DateTime?> finishedAt = const Value.absent(),
                 Value<int> currentPage = const Value.absent(),
                 Value<bool> yearOnly = const Value.absent(),
+                Value<bool> startKnown = const Value.absent(),
               }) => ReadsCompanion.insert(
                 id: id,
                 bookId: bookId,
@@ -10240,6 +10315,7 @@ class $$ReadsTableTableManager
                 finishedAt: finishedAt,
                 currentPage: currentPage,
                 yearOnly: yearOnly,
+                startKnown: startKnown,
               ),
           withReferenceMapper: (p0) => p0
               .map(

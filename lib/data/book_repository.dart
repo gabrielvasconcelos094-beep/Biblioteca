@@ -183,7 +183,11 @@ class BookRepository {
 
   /// Preenchimento tardio: só altera campos que o usuário NUNCA editou e que
   /// estão vazios (ou ainda são o marcador de "pendente").
-  Future<Set<String>> applyLateMetadata(BookRow row, BookMetadata m) async {
+  Future<Set<String>> applyLateMetadata(BookRow asked, BookMetadata m) => db.transaction(() async {
+    // A consulta pode ter demorado: vale a ficha de agora, com o que se digitou
+    // enquanto isso.
+    final row = await byId(asked.id);
+    if (row == null) return const {};
     final f = fillable(row, m);
     Value<T> put<T>(String field, T v) => f.contains(field) ? Value(v) : const Value.absent();
     // Quem a consulta acabou de dizer que traduziu sai da lista de autores que
@@ -212,6 +216,19 @@ class BookRepository {
       ),
     );
     return f;
+  });
+
+  /// Põe a capa que uma busca automática achou, se o livro ainda está sem capa e a
+  /// pessoa não a tirou de propósito. Falso = não entrou.
+  Future<bool> fillCover(int id, Future<String> Function() save) async {
+    bool wants(BookRow? b) => b != null && b.coverFile == null && !coverEditedByUser(b);
+    if (!wants(await byId(id))) return false;
+    final file = await save();
+    return db.transaction(() async {
+      if (!wants(await byId(id))) return false;
+      await setCover(id, file);
+      return true;
+    });
   }
 
   /// Põe na ficha os campos [keys] de [d], que a pessoa escolheu um a um (podem

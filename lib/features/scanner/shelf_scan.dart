@@ -366,9 +366,7 @@ class ShelfScan extends ChangeNotifier {
               ? (b.data?.coverUrls ?? const [])
               : coverCandidates(b.isbn!, b.data?.toMetadata(forIsbn: b.isbn)));
       if (c == null) continue;
-      final row = await flow.repo.byId(id);
-      if (row == null || row.coverFile != null) continue; // desfeito, ou já tem capa
-      await flow.repo.setCover(id, await flow.covers.save(id, c));
+      await flow.repo.fillCover(id, () => flow.covers.save(id, c)); // nada muda se foi desfeito ou já tem capa
     }
   }
 

@@ -51,7 +51,7 @@ void main() {
     expect(find.text('Completar os 7 que já estão aqui', skipOffstage: false), findsOneWidget);
 
     await t.tap(find.text('Trazer 9 livros'));
-    await s.settle(t, 12);
+    await s.settle(t, 40);
     expect(find.text('9 livros chegaram'), findsOneWidget);
     expect(s.store.snap.books, hasLength(before + 9));
     final wished = s.store.snap.books.firstWhere((b) => b.title == 'Memorial do Convento');
@@ -60,7 +60,7 @@ void main() {
     await t.tap(find.text('Desfazer'));
     await s.settle(t, 3);
     await t.tap(find.text('Desfazer').last); // confirmação
-    await s.settle(t, 12);
+    await s.settle(t, 40);
     expect(s.store.snap.books, hasLength(before));
     await s.close(t);
   });
@@ -77,7 +77,7 @@ void main() {
     await t.tap(find.textContaining('Já tenho: '));
     await s.settle(t, 2);
     await t.tap(find.text('Trazer 9 livros'));
-    await s.settle(t, 12);
+    await s.settle(t, 40);
     final snap = s.store.snap;
     final wished = snap.books.firstWhere((b) => b.title == 'Memorial do Convento');
     expect((snap.statusOf(wished), wished.acquisition), (BookStatus.wishlist, 'owned'));
@@ -103,7 +103,7 @@ void main() {
     await t.scrollUntilVisible(find.text('Juntar com a edição daqui'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('Pride and Prejudice já está na biblioteca com outro ISBN'), findsOneWidget);
     await t.tap(find.text('Trazer 1 livro'));
-    await s.settle(t, 20);
+    await s.settle(t, 40);
     expect(s.store.snap.books, hasLength(n + 1));
     expect((own().id, own().isbn13, own().publisher, own().rating), (id, isbn, null, 5.0));
     expect(s.store.snap.notesOf(id).map((n) => n.body), contains('Relido em voz alta.'));
@@ -112,7 +112,7 @@ void main() {
     await t.tap(find.text('Desfazer'));
     await s.settle(t, 3);
     await t.tap(find.text('Desfazer').last);
-    await s.settle(t, 12);
+    await s.settle(t, 40);
     expect(s.store.snap.books, hasLength(n));
     expect(own().rating, isNull);
 
@@ -126,7 +126,7 @@ void main() {
     await t.tap(find.text('Juntar com a edição daqui'));
     await s.settle(t, 2);
     await t.tap(find.text('Trazer 2 livros'));
-    await s.settle(t, 20);
+    await s.settle(t, 40);
     expect(s.store.snap.books.where((b) => b.title == 'Pride and Prejudice'), hasLength(2));
     await s.close(t);
   });
@@ -153,7 +153,7 @@ void main() {
           IncomingBook(title: 'Sem código', authors: ['C']),
         ])));
     await t.tap(find.text('Trazer 3 livros'));
-    await s.settle(t, 20);
+    await s.settle(t, 40);
     expect(source.asked, 2);
     final two = s.store.snap.books.firstWhere((b) => b.isbn13 == '9782070360024');
     expect((two.title, two.pageCount), ('Dois', 99)); // o título do arquivo fica
@@ -200,12 +200,12 @@ void main() {
     await t.ensureVisible(row);
     await s.settle(t, 1);
     await t.tap(row);
-    await s.settle(t, 20);
+    await s.settle(t, 40);
     expect(find.textContaining('Ela tem $n livros; aqui há ${n - 5}.'), findsOneWidget);
     await t.tap(find.text('Restaurar').last);
     await s.settle(t, 40);
     expect(s.store.snap.books, hasLength(n));
-    expect(find.textContaining('antes da última restauração', skipOffstage: false), findsOneWidget);
+    expect(find.textContaining('Antes de restaurar: ', skipOffstage: false), findsOneWidget);
     await t.pump(const Duration(seconds: 6));
     await s.close(t);
   });

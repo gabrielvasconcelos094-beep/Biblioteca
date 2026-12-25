@@ -172,10 +172,10 @@ class DateFields extends StatelessWidget {
         label: 'Início da leitura',
         value: start == null ? null : fmt.date(start!),
         onPick: () async {
-          final d = await pick(start, 'Início da leitura', last: yearOnly ? null : end);
+          final d = await pick(start, 'Início da leitura', last: end);
           if (d != null) onChanged(d, end);
         },
-        onClear: open ? null : () => onChanged(null, end),
+        onClear: () => onChanged(null, end),
       ),
       if (!open) ...[
         const SizedBox(height: 10),

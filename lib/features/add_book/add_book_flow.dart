@@ -379,10 +379,7 @@ class AddBookFlow extends ChangeNotifier {
           } on Object {/* sem rede */}
           c = await covers.fetchFirst(coverCandidates(isbn, fresh ?? m));
         }
-        if (c == null) return;
-        final row = await repo.byId(id);
-        if (row == null || row.coverFile != null) return;
-        await repo.setCover(id, await covers.save(id, c));
+        if (c case final c?) await repo.fillCover(id, () => covers.save(id, c));
       }();
     }
     _emit(AddBookState(
@@ -499,7 +496,7 @@ class AddBookFlow extends ChangeNotifier {
     await repo.applyLateMetadata(book, m);
     if (book.coverFile == null && !BookRepository.coverEditedByUser(book)) {
       final c = await covers.fetchFirst(coverCandidates(isbn, m));
-      if (c != null) await repo.setCover(book.id, await covers.save(book.id, c));
+      if (c != null) await repo.fillCover(book.id, () => covers.save(book.id, c));
     }
     await repo.removePending(isbn13);
     return LookupStatus.complete;
@@ -543,10 +540,7 @@ class AddBookFlow extends ChangeNotifier {
       if (parsed is! IsbnAccepted) continue;
       final c = await covers.fetchFirst(await editionCoverUrls(parsed.isbn));
       if (c == null) continue;
-      final row = await repo.byId(b.id);
-      if (row == null || row.coverFile != null) continue;
-      await repo.setCover(b.id, await covers.save(b.id, c));
-      found++;
+      if (await repo.fillCover(b.id, () => covers.save(b.id, c))) found++;
     }
     onProgress?.call(books.length, books.length);
     return found;

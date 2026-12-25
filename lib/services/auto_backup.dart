@@ -9,6 +9,16 @@ import '../domain/days.dart';
 import 'backup.dart';
 import 'device.dart';
 
+/// Por que se guardou uma cópia fora da rotina.
+enum BackupReason {
+  restore('antes-de-restaurar', 'Antes de restaurar'),
+  import('antes-de-importar', 'Antes de importar'),
+  delete('antes-de-excluir', 'Antes de excluir vários livros');
+
+  final String prefix, label;
+  const BackupReason(this.prefix, this.label);
+}
+
 /// Uma cópia guardada neste aparelho.
 class SavedBackup {
   final File file;
@@ -16,15 +26,15 @@ class SavedBackup {
   final int books;
   final int bytes;
 
-  /// Feita logo antes de uma restauração, para poder voltar atrás.
-  final bool beforeRestore;
-  const SavedBackup(this.file, this.at, this.books, this.bytes, {this.beforeRestore = false});
+  /// Feita logo antes de algo grande, para poder voltar atrás; nula = a de rotina.
+  final BackupReason? before;
+  const SavedBackup(this.file, this.at, this.books, this.bytes, {this.before});
 
-  static final _name = RegExp(r'^(biblioteca|antes-de-restaurar)-(\d{4})-(\d\d)-(\d\d)-(\d\d)h(\d\d)-(\d+)-livros?\.zip$');
+  static final _name = RegExp(r'^(biblioteca|antes-de-restaurar|antes-de-importar|antes-de-excluir)-(\d{4})-(\d\d)-(\d\d)-(\d\d)h(\d\d)-(\d+)-livros?\.zip$');
 
-  static String nameFor(DateTime t, int books, {bool beforeRestore = false}) {
+  static String nameFor(DateTime t, int books, {BackupReason? before}) {
     String two(int v) => v.toString().padLeft(2, '0');
-    return '${beforeRestore ? 'antes-de-restaurar' : 'biblioteca'}-${t.year}-${two(t.month)}-${two(t.day)}-'
+    return '${before?.prefix ?? 'biblioteca'}-${t.year}-${two(t.month)}-${two(t.day)}-'
         '${two(t.hour)}h${two(t.minute)}-$books-${books == 1 ? 'livro' : 'livros'}.zip';
   }
 
@@ -32,12 +42,14 @@ class SavedBackup {
     final m = _name.firstMatch(p.basename(f.path));
     if (m == null) return null;
     int n(int i) => int.parse(m[i]!);
-    return SavedBackup(f, DateTime(n(2), n(3), n(4), n(5), n(6)), n(7), f.lengthSync(), beforeRestore: m[1] != 'biblioteca');
+    return SavedBackup(f, DateTime(n(2), n(3), n(4), n(5), n(6)), n(7), f.lengthSync(),
+        before: BackupReason.values.where((r) => r.prefix == m[1]).firstOrNull);
   }
 }
 
-/// Cópias automáticas: uma por dia em que algo mudou, com as três últimas
-/// guardadas. Ficam na pasta do app e também em Downloads/Biblioteca, que
+/// Cópias automáticas: uma por dia em que algo mudou. Ficam as três últimas, mais
+/// uma de cada uma das duas semanas e dos dois meses anteriores: o engano que só se
+/// percebe depois de dias ainda tem volta. São guardadas na pasta do app e também em Downloads/Biblioteca, que
 /// sobrevive à desinstalação (até o Android 9, depois que a pessoa permite).
 class AutoBackup extends ChangeNotifier with WidgetsBindingObserver {
   final LibraryStore store;
@@ -45,7 +57,7 @@ class AutoBackup extends ChangeNotifier with WidgetsBindingObserver {
   final Directory root;
   AutoBackup(this.store, this.service, this.root);
 
-  static const keep = 3;
+  static const keep = 3, weeks = 2, months = 2;
 
   Directory get dir => Directory(p.join(root.path, 'backups'));
 
@@ -94,11 +106,11 @@ class AutoBackup extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Faz uma cópia agora. Biblioteca vazia não gera cópia: não pode tomar o
   /// lugar de uma que tem livros.
-  Future<SavedBackup?> save({DateTime? now, bool beforeRestore = false}) async {
+  Future<SavedBackup?> save({DateTime? now, BackupReason? before}) async {
     while (_running != null) {
       await _running!.then((_) {}, onError: (_) {});
     }
-    final job = _save(now ?? DateTime.now(), beforeRestore);
+    final job = _save(now ?? DateTime.now(), before);
     _running = job;
     notifyListeners();
     try {
@@ -109,19 +121,17 @@ class AutoBackup extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<SavedBackup?> _save(DateTime t, bool beforeRestore) async {
+  Future<SavedBackup?> _save(DateTime t, BackupReason? before) async {
     final n = store.snap.books.length;
     if (n == 0) return null;
     final print = await service.fingerprint();
-    final name = SavedBackup.nameFor(t, n, beforeRestore: beforeRestore);
+    final name = SavedBackup.nameFor(t, n, before: before);
     final file = await service.exportToFile(dir, name: name, now: t);
-    final others = [for (final b in await list()) if (b.file.path != file.path && b.beforeRestore == beforeRestore) b];
-    if (beforeRestore) {
-      await _delete(others); // só a última
+    final others = [for (final b in await list()) if (b.file.path != file.path && (b.before == null) == (before == null)) b];
+    if (before != null) {
+      await _delete(others.skip(keep - 1).toList());
     } else {
-      // Uma por dia, das três datas mais novas.
-      final days = {dayOf(t)};
-      await _delete(others.where((b) => !days.add(dayOf(b.at)) || days.length > keep).toList());
+      await _delete(expired(others, t, n));
       final copied = await Device.copyToDownloads(file.path, name);
       if (copied) {
         await Device.pruneDownloads(name.substring(0, 'biblioteca-0000-00-00'.length), 1);
@@ -134,6 +144,38 @@ class AutoBackup extends ChangeNotifier with WidgetsBindingObserver {
     }
     return SavedBackup.of(file);
   }
+
+  /// Das cópias [others] (da mais nova para a mais antiga), as que já podem sair
+  /// depois da que se fez em [t] com [books] livros.
+  static List<SavedBackup> expired(List<SavedBackup> others, DateTime t, int books) {
+    final days = {dayOf(t)}, byWeek = <int>{}, byMonth = <int>{};
+    final out = <SavedBackup>[];
+    for (final b in others) {
+      final day = dayOf(b.at);
+      if (days.contains(day)) {
+        out.add(b); // do mesmo dia, só a última
+        continue;
+      }
+      if (days.length < keep) {
+        days.add(day);
+        continue;
+      }
+      final week = daysBetween(DateTime(2001), day) ~/ 7, month = day.year * 12 + day.month;
+      final first = !byWeek.contains(week) && byWeek.length < weeks, firstOfMonth = !byMonth.contains(month) && byMonth.length < months;
+      if (first) byWeek.add(week);
+      if (firstOfMonth) byMonth.add(month);
+      if (!first && !firstOfMonth) out.add(b);
+    }
+    // Se a biblioteca encolheu, a mais nova das cópias com mais livros fica: pode ser
+    // a única que tem o que se perdeu.
+    final most = others.fold<int>(0, (a, b) => b.books > a ? b.books : a);
+    if (most > books) out.remove(others.firstWhere((b) => b.books == most));
+    return out;
+  }
+
+  /// Antes de algo que troca ou apaga muita coisa, guarda a biblioteca como está. Se
+  /// não der (sem espaço, por exemplo), lança: sem a cópia, a ação não deve seguir.
+  Future<void> protect(BackupReason why) => save(before: why);
 
   /// As cópias na pasta do app, da mais nova para a mais antiga.
   Future<List<SavedBackup>> list() async {
@@ -156,7 +198,7 @@ class AutoBackup extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Substitui tudo pelo conteúdo de [c], guardando antes uma cópia do que há.
   Future<void> restore(BackupContent c) async {
-    await save(beforeRestore: true);
+    await protect(BackupReason.restore);
     await service.restore(c);
     await store.reload();
     notifyListeners();

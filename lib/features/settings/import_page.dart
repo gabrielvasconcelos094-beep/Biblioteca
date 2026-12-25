@@ -12,6 +12,7 @@ import '../../core/widgets.dart';
 import '../../data/cover_store.dart';
 import '../../data/library_store.dart';
 import '../../domain/snapshot.dart';
+import '../../services/auto_backup.dart';
 import '../../services/backup.dart';
 import '../../services/catch_up.dart';
 import '../../services/import/importer.dart';
@@ -168,8 +169,11 @@ class _ImportReviewPageState extends State<ImportReviewPage> {
   Future<void> _run() async {
     final importer = LibraryImporter(context.read<LibraryStore>(), context.read<CoverStore>());
     final catchUp = context.read<CatchUp>();
+    final auto = context.read<AutoBackup?>();
     setState(() => _saved = 0);
     try {
+      // Uma importação mexe em muitos livros de uma vez: antes, a cópia do que há.
+      await auto?.protect(BackupReason.import);
       final r = await importer.run(lib, complete: _complete, joinEditions: _join, wishedAreOwned: _owned, onProgress: (n) {
         if (mounted) setState(() => _saved = n);
       });

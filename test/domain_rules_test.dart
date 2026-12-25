@@ -56,8 +56,8 @@ BookRow book(int id, String title,
         createdAt: created ?? DateTime(2026, 1, id),
         updatedAt: DateTime(2026));
 
-ReadRow read(int id, int bookId, String status, DateTime from, {DateTime? to, int page = 0}) =>
-    ReadRow(id: id, bookId: bookId, status: status, startedAt: from, finishedAt: to, currentPage: page, yearOnly: false);
+ReadRow read(int id, int bookId, String status, DateTime from, {DateTime? to, int page = 0, bool known = true}) =>
+    ReadRow(id: id, bookId: bookId, status: status, startedAt: from, finishedAt: to, currentPage: page, yearOnly: false, startKnown: known);
 
 SessionRow session(int id, int readId, int bookId, DateTime at, int seconds, int from, int to) =>
     SessionRow(id: id, readId: readId, bookId: bookId, startedAt: at, seconds: seconds, startPage: from, endPage: to);
@@ -256,7 +256,7 @@ void main() {
       final s = Snapshot(books: [book(1, 'Um', pages: 100)], reads: [
         read(1, 1, 'done', kUnknownDate, page: 100),
         read(2, 1, 'done', DateTime(2026, 3, 1), to: DateTime(2026, 3, 10), page: 100),
-        read(3, 1, 'done', DateTime(2026, 5, 9), to: DateTime(2026, 5, 9), page: 100), // só o fim é conhecido
+        read(3, 1, 'done', DateTime(2026, 5, 9), to: DateTime(2026, 5, 9), page: 100, known: false), // só o fim é conhecido
       ], loans: [
         LoanRow(id: 1, bookId: 1, person: 'Bia', lentAt: DateTime(2026, 4, 1), returnedAt: DateTime(2026, 4, 20)),
       ]);

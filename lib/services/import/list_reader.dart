@@ -98,7 +98,20 @@ IncomingLibrary readRows(List<List<String>> all) {
     final end = onlyYear == null ? date('end') : DateTime(int.parse(onlyYear[0]!), 12, 31, 12);
     final page = int.tryParse(at('page') ?? '') ?? 0;
     final reads = <IncomingRead>[];
-    if (at('dates') case final spans?) {
+    // A nossa própria planilha: uma leitura por trecho (ver `CsvService.cycles`).
+    if (at('cycles') case final all?) {
+      for (final part in all.split(';')) {
+        final m = RegExp(r'^(\S+) a (\S+?)(?: \((.+)\))?$').firstMatch(part.trim());
+        if (m == null) continue;
+        final year = RegExp(r'^\d{4}$').hasMatch(m[2]!) ? int.parse(m[2]!) : null;
+        final st = switch (m[3]) { 'lendo' => 'reading', 'em pausa' => 'paused', 'abandonado' => 'gaveUp', _ => 'done' };
+        reads.add(IncomingRead(st,
+            start: parseDate(m[1]!).$1, end: year == null ? parseDate(m[2]!).$1 : DateTime(year, 12, 31, 12), yearOnly: year != null));
+      }
+      if (reads.lastOrNull case final l?) reads.last = IncomingRead(l.status, start: l.start, end: l.end, page: page, yearOnly: l.yearOnly);
+    }
+    if (reads.isEmpty && at('dates') != null) {
+      final spans = at('dates')!;
       for (final m in RegExp(r'(\d{4}/\d{1,2}/\d{1,2})?\s*-\s*(\d{4}/\d{1,2}/\d{1,2})?').allMatches(spans)) {
         final a = m[1] == null ? null : parseDate(m[1]!).$1, b = m[2] == null ? null : parseDate(m[2]!).$1;
         if (a != null || b != null) reads.add(IncomingRead(b == null ? (status ?? 'reading') : 'done', start: a, end: b, page: page));
@@ -203,6 +216,7 @@ const _names = <String, List<String>>{
   'start': ['inicio', 'comeco', 'datadeinicio', 'datainicio', 'datestarted', 'startdate', 'started'],
   'end': ['fim', 'termino', 'datadetermino', 'datatermino', 'datafim', 'dateread', 'lastdateread', 'finishdate', 'datefinished', 'finished', 'lidoem', 'datadeleitura'],
   'dates': ['datesread'],
+  'cycles': ['datasdasleituras'],
   'times': ['readcount', 'vezeslido', 'leituras'],
   'added': ['dateadded', 'adicionadoem', 'datadecadastro', 'incluidoem'],
   'page': ['paginaatual', 'currentpage'],

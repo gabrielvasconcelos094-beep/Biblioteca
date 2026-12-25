@@ -112,8 +112,7 @@ class CatchUp extends ChangeNotifier {
         unreachable = failed ? unreachable + 1 : 0;
         if (!failed) left.remove(e.key);
         final row = c == null ? null : await _repo.byId(e.key);
-        if (c != null && row != null && row.coverFile == null && !BookRepository.coverEditedByUser(row)) {
-          await _repo.setCover(row.id, await covers.save(row.id, c));
+        if (c != null && row != null && await _repo.fillCover(row.id, () => covers.save(row.id, c))) {
           // A consulta pelo ISBN era só pela capa.
           if (row.isbn13 != null && row.pageCount != null && row.languageCode != null && row.authors != '[]') {
             await _repo.removePending(row.isbn13!);

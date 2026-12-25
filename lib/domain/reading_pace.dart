@@ -56,7 +56,7 @@ double recentPagesPerDay(Snapshot s, BookRow b, DateTime now) {
     if (first == null || e.at.isBefore(first)) first = e.at;
   }
   if (first == null || pages <= 0) return 0;
-  final start = isKnownDate(r.startedAt) && r.startedAt.isAfter(from) ? r.startedAt : from;
+  final start = startKnown(r) && r.startedAt.isAfter(from) ? r.startedAt : from;
   final days = daysBetween(start.isBefore(first) ? start : first, now) + 1;
   return pages / days;
 }

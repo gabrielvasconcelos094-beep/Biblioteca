@@ -32,6 +32,7 @@ Funciona sem conta, sem anúncio e sem servidor próprio. A internet só é usad
 - **Diz onde o livro está**: estantes, prateleiras, códigos como `LF-B2-07`, etiquetas com QR para imprimir e um Localizador por título, autor ou ISBN.
 - **Separa ter de ler**: o livro pode estar na estante, no Kindle, nos dois ou em nenhum, e você pode querer lê-lo, estar lendo ou já ter lido. Cada acervo, físico e digital, tem os seus números.
 - **Guarda um diário de cada livro**: o progresso em páginas ou em %, como preferir, com um comentário quando quiser. No Gostômetro, cinco carinhas opcionais desenham como o livro foi agradando.
+- **Separa cada leitura do mesmo livro**: a primeira, a segunda e as que vierem, cada uma com as próprias datas (ou só a que você lembra), o próprio progresso e os próprios comentários.
 - **Trata a meta do ano como um projeto**: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, sugestões e recuperação.
 - **Mostra a leitura por idioma, país e época**: ritmo em cada língua, mapa-múndi de toque, linha do tempo das obras e, na mesma guia, a relação dos livros sem país ou ano para completar em sequência.
 - **Olha as notas de perto**: o melhor e o pior do ano, médias por país, continente, época, idioma e autor, e o que dá vontade de reler.
@@ -40,7 +41,7 @@ Funciona sem conta, sem anúncio e sem servidor próprio. A internet só é usad
 - **Imprime**: cada meta, o catálogo e as leituras do ano em PDF, com a bandeira de cada livro.
 - **Muda de encadernação**: 21 temas claros e escuros, cada um com o seu tecido.
 - **Guarda trechos e ideias**: texto pela câmera, revisão espaçada e imagens para compartilhar.
-- **Protege o que você registrou**: cópia automática diária, desfazer em quase tudo e importação do Bookmory, do Goodreads, do StoryGraph e de planilhas.
+- **Protege o que você registrou**: cópia automática diária, conferida depois de feita, cópia antes de cada atualização e de cada operação grande, desfazer em quase tudo e importação do Bookmory, do Goodreads, do StoryGraph e de planilhas.
 
 O que está feito, o que foi conferido e as limitações estão em [`docs/STATUS.md`](docs/STATUS.md).
 

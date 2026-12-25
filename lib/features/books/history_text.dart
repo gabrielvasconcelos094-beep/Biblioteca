@@ -6,11 +6,11 @@ import 'loan_sheet.dart' show loanDays;
 
 /// Um acontecimento do livro em palavras.
 ({IconData icon, String text, String? detail}) historyText(HistoryEntry e) => switch (e) {
-      ReadStarted(:final number) => (icon: Icons.play_arrow, text: number == 1 ? 'Começou a ler' : 'Começou a $numberª leitura', detail: null),
-      ReadEnded(:final read, :final days) => (
+      ReadStarted(:final number) => (icon: Icons.play_arrow, text: number == 1 ? 'Começou a ler' : 'Começou a ${nthRead(number)}', detail: null),
+      ReadEnded(:final read, :final days, :final number) => (
           icon: read.status == 'done' ? Icons.check : Icons.flag_outlined,
           text: read.status == 'done'
-              ? 'Terminou o livro'
+              ? (number == null ? 'Terminou o livro' : 'Terminou a $numberª leitura')
               : e.percent != null
               ? 'Desistiu em ${e.percent}%'
               : 'Desistiu na página ${read.currentPage}',

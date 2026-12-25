@@ -18,18 +18,30 @@ String statusLabel(BookStatus s) => switch (s) {
       BookStatus.gaveUp => 'Abandonado',
     };
 
-/// Sabe-se quando esta leitura começou? Sem essa informação, `startedAt` guarda a
-/// própria data do fim (é por ele que as leituras se ordenam) ou [kUnknownDate].
-bool startKnown(ReadRow r) => isKnownDate(r.startedAt) && r.startedAt != r.finishedAt;
+/// Sabe-se quando esta leitura começou? Sem essa informação, `startedAt` só serve
+/// para ordenar.
+bool startKnown(ReadRow r) => r.startKnown && isKnownDate(r.startedAt);
 
-/// O início a guardar numa leitura que termina em [end]. O fim manda: se o início
-/// anotado vem depois dele, no mesmo dia só a hora estava errada; em outro dia, o
-/// início deixa de ser conhecido.
-DateTime startFor(DateTime start, DateTime end) => !start.isAfter(end)
+/// Ainda em aberto: lendo ou em pausa.
+bool isOpen(ReadRow r) => r.status == 'reading' || r.status == 'paused';
+
+/// O início que cabe numa leitura que termina em [end]. O fim manda: se o início
+/// anotado vem depois dele, no mesmo dia só a hora estava errada; em outro dia, ele
+/// não pode ser verdade e a leitura fica sem início (nulo).
+DateTime? startFor(DateTime start, DateTime end) => !start.isAfter(end)
     ? start
     : dayOf(start) == dayOf(end)
         ? dayOf(end)
-        : end;
+        : null;
+
+/// A ordem das leituras de um livro, da primeira à mais recente: 1ª leitura, 2ª
+/// leitura… A que está aberta é sempre a de agora, ainda que o começo dela tenha
+/// sido anotado com um dia antigo.
+int compareReads(ReadRow a, ReadRow b) {
+  if (isOpen(a) != isOpen(b)) return isOpen(a) ? 1 : -1;
+  final c = a.startedAt.compareTo(b.startedAt);
+  return c != 0 ? c : a.id.compareTo(b.id);
+}
 
 /// O dia em que a leitura terminou; nulo se não terminou ou se dele só se sabe o
 /// ano (ou nem isso).
@@ -82,11 +94,7 @@ class Snapshot {
       (_readsByBook[r.bookId] ??= []).add(r);
     }
     for (final l in _readsByBook.values) {
-      // empate no início (duas leituras abertas no mesmo instante): vale a ordem de criação
-      l.sort((a, b) {
-        final c = a.startedAt.compareTo(b.startedAt);
-        return c != 0 ? c : a.id.compareTo(b.id);
-      });
+      l.sort(compareReads);
     }
     for (final s in sessions) {
       (_sessionsByBook[s.bookId] ??= []).add(s);

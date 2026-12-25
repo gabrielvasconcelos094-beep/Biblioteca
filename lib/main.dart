@@ -17,6 +17,7 @@ import 'data/cover_color.dart';
 import 'data/cover_store.dart';
 import 'data/library_store.dart';
 import 'features/add_book/add_book_flow.dart';
+import 'features/recovery/recovery_page.dart';
 import 'features/shell/main_shell.dart';
 import 'features/welcome/welcome_page.dart';
 import 'services/app_http.dart';
@@ -28,6 +29,7 @@ import 'services/home_widget.dart';
 import 'services/launch_actions.dart';
 import 'services/lock.dart';
 import 'services/notifications.dart';
+import 'services/recovery.dart';
 
 /// Chave opcional do Google Books (restrinja por pacote + SHA-1; fica no APK):
 /// `flutter build apk --dart-define=GOOGLE_BOOKS_API_KEY=...`
@@ -42,7 +44,41 @@ Future<void> main() async {
   final docs = await getApplicationDocumentsDirectory();
   final covers = CoverStore(docs, client);
   final store = LibraryStore(db, covers: covers);
-  await store.start();
+  try {
+    await store.start();
+  } on Object catch (e) {
+    debugPrint('a biblioteca não abriu: $e');
+    store.dispose();
+    try {
+      await db.close();
+    } on Object {/* nem chegou a abrir */}
+    final recovery = Recovery(docs);
+    runApp(MaterialApp(
+      title: 'Biblio',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(kPalettes.first, true),
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: appTexts,
+      home: RecoveryPage(
+        recovery: recovery,
+        retry: main,
+        goBack: (copy) async {
+          // Confere a cópia antes de mexer no arquivo de agora.
+          final content = await BackupService.open(await copy.file.readAsBytes());
+          recovery.setAside();
+          final fresh = AppDatabase();
+          try {
+            await BackupService(fresh, covers).restore(content);
+          } finally {
+            await fresh.close();
+          }
+          await main();
+        },
+      ),
+    ));
+    return;
+  }
   await store.migrateLegacyGoal(DateTime.now());
   final notifications = NotificationService();
   final google = GoogleBooksProvider(
@@ -66,6 +102,8 @@ Future<void> main() async {
 
   // Preenchimento tardio: ao abrir o app e quando a conectividade voltar.
   final catchUp = CatchUp(db, covers, flow);
+  final backup = BackupService(db, covers);
+  await backup.finishRestore().catchError((Object _) {});
   unawaited(store.forgetMissingCovers().catchError((Object _) => 0).whenComplete(catchUp.run));
   unawaited(store.sweepCovers().catchError((Object _) => 0));
   CoverColorWorker(store, covers).start();
@@ -75,7 +113,6 @@ Future<void> main() async {
   // Lembretes, devoluções e o cronômetro na barra acompanham os dados.
   await NotificationSync(store, notifications).start();
   HomeWidgetSync(store, covers).start();
-  final backup = BackupService(db, covers);
   final autoBackup = AutoBackup(store, backup, docs)..start();
   // Notificação, atalho do ícone ou widget que abriu o app.
   final launch = LaunchActions();

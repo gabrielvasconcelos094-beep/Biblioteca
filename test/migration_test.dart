@@ -179,6 +179,40 @@ PRAGMA user_version = 6;''')
     await expectCurrentSchema(db);
   });
 
+  test('migração v9→v10: o começo desconhecido ganha a sua marca; datas, registros e o resto não mudam', () async {
+    final dir = Directory.systemTemp.createTempSync('bib_mig10');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = v3File(dir);
+    final up = AppDatabase(NativeDatabase(file));
+    await up.select(up.books).get();
+    await up.close();
+    const reads = "INSERT INTO reads (id,book_id,status,started_at,finished_at,current_page,year_only) VALUES "
+        "(11,1,'done',1600000000,1600500000,240,0)," // as duas datas
+        "(12,1,'done',1610000000,1610000000,240,0)," // só o fim, como a v9 o guardava
+        "(13,1,'done',-2208988800,NULL,240,0)," // nenhuma
+        "(14,1,'done',1620000000,NULL,240,0);"; // só o começo
+    raw.sqlite3.open(file.path)
+      ..execute(reads)
+      ..execute('ALTER TABLE reads DROP COLUMN start_known; PRAGMA user_version = 9;')
+      ..dispose();
+    Map<String, List<Map<String, Object?>>> dump() {
+      final d = raw.sqlite3.open(file.path);
+      final out = {
+        for (final t in ['books', 'reads', 'reading_sessions', 'page_marks', 'notes', 'tags', 'book_locations', 'app_settings'])
+          t: [for (final r in d.select('SELECT * FROM $t ORDER BY 1, 2')) {...r}..remove('start_known')],
+      };
+      d.dispose();
+      return out;
+    }
+
+    final before = dump();
+    final db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    expect({for (final r in await db.select(db.reads).get()) r.id: r.startKnown}, {1: true, 11: true, 12: false, 13: false, 14: true});
+    await expectCurrentSchema(db);
+    expect(dump(), before);
+  });
+
   test('migração v5→v6: marcas e sessões da 1.11 viram o diário, sem perder nada', () async {
     final dir = Directory.systemTemp.createTempSync('bib_mig6');
     addTearDown(() => dir.deleteSync(recursive: true));

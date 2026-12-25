@@ -58,7 +58,7 @@ void main() {
           containsAll([(Liking.neutral, 'Caiu.'), (Liking.notLiking, null)]));
     });
 
-    test('marcar, mudar e tirar depois, sem perder a página nem o comentário; e desfazer', () async {
+    test('marcar, mudar e tirar depois, sem perder a página nem o comentário; desfazer tira só o que a ação fez', () async {
       final id = await add(pages: 100);
       await store.setCurrentPage(id, 30, now: DateTime(2026, 5, 1), comment: 'Aqui.');
       await store.reload();
@@ -71,7 +71,8 @@ void main() {
       expect((store.snap.marksOf(id).single.mood, store.snap.marksOf(id).single.comment), (1, null));
       await undo();
       await store.reload();
-      expect((store.snap.marksOf(id).single.mood, store.snap.marksOf(id).single.comment), (null, 'Aqui.'));
+      final end = store.snap.marksOf(id).single;
+      expect((end.mood, end.comment, end.toPage), (null, null, 30), reason: 'o comentário foi tirado depois, por vontade da pessoa');
     });
 
     test('só o Gostômetro, na mesma página: guarda sem inventar leitura', () async {

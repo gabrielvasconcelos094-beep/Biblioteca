@@ -1,5 +1,6 @@
 import '../core/countries.dart';
 import '../core/languages.dart';
+import '../data/app_database.dart' show ReadRow;
 import '../domain/days.dart';
 import '../domain/found_data.dart';
 import '../domain/origins.dart' show originalYearText;
@@ -17,8 +18,19 @@ class CsvService {
     'Formato', 'Situação', 'Nota', 'Início', 'Fim', 'Vezes lido', 'Página atual', 'Localização', 'Série', 'Volume', 'Coleções', 'Tags',
     'Preço', 'Comprado em', 'Adicionado em',
     'País de origem', 'Escrito em',
-    'Acervo', 'Preço do digital', 'Digital desde', //
+    'Acervo', 'Preço do digital', 'Digital desde', 'Datas das leituras', //
   ];
+
+  /// Todas as leituras do livro, da primeira à última: "2020-01-02 a 2020-02-03",
+  /// "? a 2021" (só o ano), "2024-05-01 a ? (lendo)". O leitor de listas entende.
+  static String cycles(Iterable<ReadRow> reads) {
+    String d(DateTime x) => x.toIso8601String().substring(0, 10);
+    return [
+      for (final r in reads)
+        '${startKnown(r) ? d(r.startedAt) : '?'} a ${r.finishedAt == null ? '?' : r.yearOnly ? r.finishedAt!.year : d(r.finishedAt!)}'
+            '${switch (r.status) { 'reading' => ' (lendo)', 'paused' => ' (em pausa)', 'gaveUp' => ' (abandonado)', _ => '' }}',
+    ].join('; ');
+  }
 
   static String _q(String? v) {
     final s = v ?? '';
@@ -52,7 +64,7 @@ class CsvService {
             if (k.digital case final d?) digitalLabel(d),
             if (!atHand(k)) 'Não tenho',
           ].join('; '),
-          k.digitalPrice?.toStringAsFixed(2).replaceAll('.', ','), d(k.digitalAt), //
+          k.digitalPrice?.toStringAsFixed(2).replaceAll('.', ','), d(k.digitalAt), cycles(s.readsOf(k.id)), //
         ])
           _q(v?.toString()),
       ].join(';'));

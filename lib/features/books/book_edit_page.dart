@@ -338,6 +338,7 @@ class _BookEditPageState extends State<BookEditPage> {
           metadataStatus: onlyIsbn(o) ? Value(MetadataStatus.manual.name) : const Value.absent(),
         ),
         edited: edited,
+        from: o,
       );
       if (_coverPick != null) await store.setCover(id, _coverPick!.cover);
       // Sem o impresso, o lugar na estante fica livre.

@@ -66,7 +66,7 @@ void main() {
 
   Future<List<String>> names() async => [for (final b in await auto.list()) p.basename(b.file.path)];
 
-  test('uma cópia por dia em que algo mudou, e só as três últimas datas', () async {
+  test('uma cópia por dia em que algo mudou, as três últimas datas e a da semana', () async {
     expect(await auto.runIfDue(now: DateTime(2026, 5, 1, 9)), isNull, reason: 'biblioteca vazia não gera cópia');
     await add('Um');
     expect(await auto.runIfDue(now: DateTime(2026, 5, 1, 10)), isNotNull);
@@ -83,6 +83,7 @@ void main() {
       'biblioteca-2026-05-05-10h00-6-livros.zip',
       'biblioteca-2026-05-04-10h00-5-livros.zip',
       'biblioteca-2026-05-03-10h00-4-livros.zip',
+      'biblioteca-2026-05-02-10h00-3-livros.zip', // a da semana
     ]);
     await auto.setEnabled(false);
     await add('Mais um');
@@ -95,11 +96,12 @@ void main() {
     await add('Novo');
     await auto.restore(await BackupService.open(await old.file.readAsBytes()));
     expect(store.snap.books.single.title, 'Antigo');
-    final safety = (await auto.list()).firstWhere((b) => b.beforeRestore);
+    final safety = (await auto.list()).firstWhere((b) => b.before != null);
     expect(safety.books, 2);
     await auto.restore(await BackupService.open(await safety.file.readAsBytes()));
     expect(store.snap.books, hasLength(2));
-    expect((await auto.list()).where((b) => b.beforeRestore), hasLength(1), reason: 'só a última');
+    expect((await auto.list()).where((b) => b.before != null).map((b) => b.books).toSet(), containsAll([1, 2]),
+        reason: 'restaurar duas vezes seguidas não pode levar embora o que havia antes da primeira');
   });
 
   test('capas da importação: sem internet ficam na fila; com ela, saem', () async {

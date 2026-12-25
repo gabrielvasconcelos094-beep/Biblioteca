@@ -92,8 +92,8 @@ class BookFilter {
 /// restringem também entre si: Memória e Morte são os livros que têm as duas.
 enum Facet {
   status('Situação'),
-  language('Idioma'),
   readYear('Lido em'),
+  language('Idioma'),
   rating('Nota'),
   translation('Edição'),
   place('Lugar'),

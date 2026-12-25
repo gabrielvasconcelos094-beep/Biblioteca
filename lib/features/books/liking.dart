@@ -28,78 +28,98 @@ class LikingFace extends StatelessWidget {
       );
 }
 
+/// Cinco carinhas de uma família só: o mesmo rosto, a mesma tinta cor de ameixa, e
+/// uma cor que esquenta do lilás frio ao coral à medida que o livro agrada. Quem
+/// não distingue as cores lê a boca e as sobrancelhas.
 class _FacePainter extends CustomPainter {
   final Liking liking;
   const _FacePainter(this.liking);
 
-  static const _ink = Color(0xFF55300E), _red = Color(0xFFD92B4B);
+  static const _ink = Color(0xFF43264F);
 
+  static (Color, Color) _skin(Liking l) => switch (l) {
+        Liking.hating => (const Color(0xFFC6CBEE), const Color(0xFF98A0D6)),
+        Liking.notLiking => (const Color(0xFFE0D2F2), const Color(0xFFBFA6E0)),
+        Liking.neutral => (const Color(0xFFFBEBC4), const Color(0xFFEBCB88)),
+        Liking.liking => (const Color(0xFFFFE795), const Color(0xFFFBC24B)),
+        Liking.loving => (const Color(0xFFFFD0A6), const Color(0xFFFB9A72)),
+      };
+
+  /// Tudo é calculado já no tamanho em que aparece. Desenhar pequeno e ampliar a
+  /// tela deixava as bocas quebradas em retas em alguns celulares.
   @override
   void paint(Canvas canvas, Size size) {
-    canvas
-      ..save()
-      ..translate(size.width / 2, size.height / 2)
-      ..scale(size.shortestSide / 2 * .96);
-    const all = Rect.fromLTRB(-1, -1, 1, 1);
-    final (light, deep, edge) = liking == Liking.hating
-        ? (const Color(0xFFFFBE73), const Color(0xFFEC8038), const Color(0xFFC9601C))
-        : (const Color(0xFFFFE680), const Color(0xFFF8B932), const Color(0xFFD88F14));
-    canvas
-      ..drawCircle(Offset.zero, 1, Paint()..shader = RadialGradient(center: const Alignment(-.3, -.45), radius: .95, colors: [light, deep]).createShader(all))
-      ..drawCircle(Offset.zero, .965, _line(.07, edge));
+    final r = size.shortestSide / 2 * .97;
+    final c = size.center(Offset.zero);
+    Offset at(double x, double y) => c + Offset(x, y) * r;
+    final (light, deep) = _skin(liking);
+    canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..isAntiAlias = true
+          ..shader = RadialGradient(center: const Alignment(-.25, -.5), radius: 1.05, colors: [light, deep]).createShader(Rect.fromCircle(center: c, radius: r)));
+
+    final fill = Paint()..color = _ink;
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * .13
+      ..strokeCap = StrokeCap.round
+      ..color = _ink;
+
+    void eyes(double y, {double h = .3}) {
+      for (final x in const [-.34, .34]) {
+        canvas.drawOval(Rect.fromCenter(center: at(x, y), width: r * .23, height: r * h), fill);
+      }
+    }
+
+    // Um arco de círculo de meia-largura [w], com as pontas em [y]; [d] é a altura,
+    // para baixo (sorriso) ou, se negativa, para cima.
+    void curve(double x, double y, double w, double d, {Paint? paint}) {
+      final radius = (w * w + d * d) / (2 * d.abs()), half = math.asin((w / radius).clamp(-1, 1));
+      final center = at(x, d > 0 ? y + d - radius : y + d + radius);
+      canvas.drawArc(Rect.fromCircle(center: center, radius: radius * r), (d > 0 ? math.pi / 2 : -math.pi / 2) - half, half * 2, false, paint ?? line);
+    }
+
+    void cheeks(double y) {
+      final blush = Paint()..color = const Color(0xFFEF6A6A).withValues(alpha: .32);
+      for (final x in const [-.62, .62]) {
+        canvas.drawOval(Rect.fromCenter(center: at(x, y), width: r * .3, height: r * .19), blush);
+      }
+    }
+
     switch (liking) {
       case Liking.hating:
+        eyes(0, h: .27);
+        final brow = Paint.from(line)..strokeWidth = r * .1;
         for (final x in const [-1.0, 1.0]) {
-          canvas.drawPath(Path()..addPolygon([Offset(.62 * x, -.42), Offset(.22 * x, -.2), Offset(.62 * x, .02)], false), _line(.15));
+          canvas.drawLine(at(.55 * x, -.35), at(.2 * x, -.25), brow);
         }
-        canvas.drawPath(
-            Path()
-              ..moveTo(-.46, .56)
-              ..quadraticBezierTo(-.3, .24, -.15, .46)
-              ..quadraticBezierTo(0, .7, .15, .46)
-              ..quadraticBezierTo(.3, .24, .46, .56),
-            _line(.15));
+        curve(0, .52, .29, -.15);
       case Liking.notLiking:
-        _eyes(canvas, -.06);
-        for (final x in const [-1.0, 1.0]) {
-          canvas.drawLine(Offset(.62 * x, -.4), Offset(.26 * x, -.54), _line(.11));
-        }
-        canvas.drawPath(Path()..moveTo(-.42, .6)..quadraticBezierTo(0, .18, .42, .6), _line(.15));
+        eyes(-.1);
+        curve(0, .43, .27, -.11);
       case Liking.neutral:
-        _eyes(canvas, -.18);
-        canvas.drawLine(const Offset(-.4, .4), const Offset(.4, .4), _line(.15));
+        eyes(-.1);
+        canvas.drawLine(at(-.27, .37), at(.27, .37), line);
       case Liking.liking:
-        _eyes(canvas, -.2);
-        canvas.drawPath(Path()..moveTo(-.5, .24)..quadraticBezierTo(0, .84, .5, .24), _line(.15));
+        eyes(-.14);
+        cheeks(.2);
+        curve(0, .25, .36, .2);
       case Liking.loving:
-        for (final x in const [-.42, .42]) {
-          canvas.drawPath(_heart(Offset(x, -.24), .37), Paint()..color = _red);
+        for (final x in const [-.37, .37]) {
+          canvas.drawPath(_heart(at(x, -.14), r * .27), Paint()..color = const Color(0xFFC92A56));
         }
+        cheeks(.26);
+        // A boca aberta: um meio círculo de cantos macios.
         final mouth = Path()
-          ..moveTo(-.56, .18)
-          ..quadraticBezierTo(0, .32, .56, .18)
-          ..cubicTo(.52, .92, -.52, .92, -.56, .18)
+          ..moveTo(at(-.36, .24).dx, at(-.36, .24).dy)
+          ..lineTo(at(.36, .24).dx, at(.36, .24).dy)
+          ..arcToPoint(at(-.36, .24), radius: Radius.circular(r * .37))
           ..close();
         canvas
-          ..drawPath(mouth, Paint()..color = _ink)
-          ..save()
-          ..clipPath(mouth)
-          ..drawOval(const Rect.fromLTRB(-.32, .5, .32, 1), Paint()..color = const Color(0xFFF0697F))
-          ..restore();
-    }
-    canvas.restore();
-  }
-
-  static Paint _line(double w, [Color color = _ink]) => Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = w
-    ..strokeCap = StrokeCap.round
-    ..strokeJoin = StrokeJoin.round
-    ..color = color;
-
-  static void _eyes(Canvas canvas, double y) {
-    for (final x in const [-.36, .36]) {
-      canvas.drawOval(Rect.fromCenter(center: Offset(x, y), width: .25, height: .36), Paint()..color = _ink);
+          ..drawPath(mouth, fill)
+          ..drawPath(mouth, Paint.from(line)..strokeWidth = r * .08..strokeJoin = StrokeJoin.round);
     }
   }
 
@@ -194,7 +214,10 @@ class LikingChart extends StatefulWidget {
 
   /// Só o desenho e a frase, sem leituras anteriores (na despedida do livro).
   final bool brief;
-  const LikingChart(this.book, {super.key, this.brief = false});
+
+  /// Só esta leitura; nula = a mais recente, com a escolha das outras.
+  final int? readId;
+  const LikingChart(this.book, {super.key, this.brief = false, this.readId});
   @override
   State<LikingChart> createState() => _LikingChartState();
 }
@@ -206,7 +229,7 @@ class _LikingChartState extends State<LikingChart> {
   Widget build(BuildContext context) {
     final store = context.watch<LibraryStore>();
     final p = context.pal;
-    final all = likingCurves(store.snap, widget.book);
+    final all = [for (final c in likingCurves(store.snap, widget.book)) if (widget.readId == null || c.read.id == widget.readId) c];
     if (all.isEmpty) return const SizedBox.shrink();
     final c = all.where((c) => c.read.id == _read).firstOrNull ?? all.last;
     final reads = store.snap.readsOf(widget.book.id);

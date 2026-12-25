@@ -116,11 +116,12 @@ List<PageEvent> computeReadEvents(
   if (rest > 0) {
     // Lido, sem o dia do fim: o começo, se conhecido, não diz quando estas páginas
     // foram lidas.
-    final at = done ? read.finishedAt ?? lastAt ?? kUnknownDate : lastAt ?? read.startedAt;
-    // "Já li" num toque só (sem nenhum registro e com início = fim): o livro foi
-    // lido fora do app, em dia que não se conhece.
-    final outside = lastAt == null && done && at.difference(read.startedAt).inMinutes < 30;
-    final since = outside || !isKnownDate(read.startedAt) ? lastAt : (lastAt ?? read.startedAt);
+    final at = done ? read.finishedAt ?? lastAt ?? kUnknownDate : lastAt ?? (read.startKnown ? read.startedAt : kUnknownDate);
+    // "Já li" num toque só: o livro foi lido fora do app, em dia que não se conhece.
+    // Início e fim iguais, ditos pela pessoa, são outra coisa: um dia só.
+    final minutes = at.difference(read.startedAt).inMinutes;
+    final outside = lastAt == null && done && (!read.startKnown || (at != read.startedAt && minutes < 30));
+    final since = outside || !read.startKnown || !isKnownDate(read.startedAt) ? lastAt : (lastAt ?? read.startedAt);
     final gap = since == null ? -1 : daysBetween(since, at);
     add(at, rest, finalPos, since: since, dated: done && read.finishedAt != null && !read.yearOnly && gap >= 0 && gap <= 1);
   }

@@ -13,7 +13,7 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/possession.dart';
 import '../../domain/classes.dart' show shortName;
-import '../../domain/days.dart';
+import '../../domain/book_history.dart' show nthRead, readNumber;
 import '../../domain/found_data.dart';
 import '../../domain/origins.dart' show originalYearText;
 import '../../domain/snapshot.dart';
@@ -191,8 +191,8 @@ Future<void> editReadDates(BuildContext context, ReadRow read) async {
   undoSnack(messenger, 'Datas atualizadas.', undo);
 }
 
-/// O começo e o fim a guardar; nulo = desistiu.
-Future<(DateTime, FinishDate)?> askReadDates(BuildContext context, ReadRow read) => showSheet<(DateTime, FinishDate)>(
+/// O começo (nulo = não se sabe) e o fim a guardar; nulo = desistiu.
+Future<(DateTime?, FinishDate)?> askReadDates(BuildContext context, ReadRow read) => showSheet<(DateTime?, FinishDate)>(
       context: context,
       builder: (_) => _DatesSheet(read: read),
     );
@@ -215,7 +215,12 @@ class _DatesSheetState extends State<_DatesSheet> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Datas da leitura', style: context.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: p.text))),
+        Text(
+            switch (readNumber(context.read<LibraryStore>().snap, widget.read.bookId, widget.read.id)) {
+              null => 'Datas da leitura',
+              final n => 'Datas da ${nthRead(n)}',
+            },
+            style: context.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: p.text))),
         if (_closed)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -251,10 +256,7 @@ class _DatesSheetState extends State<_DatesSheet> {
         const SizedBox(height: 6),
         FilledButton(
           onPressed: () {
-            // Sem início conhecido, ele repete o fim (ver `startKnown`).
-            final end = _closed ? _end.date : null;
-            final start = _start == null ? (_end.date ?? kUnknownDate) : (end == null ? _start! : startFor(_start!, end));
-            Navigator.pop(context, (start, _closed ? _end : const FinishDate(null)));
+            Navigator.pop(context, (_start, _closed ? _end : const FinishDate(null)));
           },
           child: const Text('Salvar datas'),
         ),

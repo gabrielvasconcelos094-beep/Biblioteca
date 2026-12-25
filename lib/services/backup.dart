@@ -23,13 +23,13 @@ class BackupContent {
   DateTime? get exportedAt => DateTime.tryParse(data['exportedAt'] as String? ?? '');
 }
 
-/// Backup de TODAS as tabelas e capas. Formato atual (`.zip` desde a v3; a v4 traz o diário, a v5 as classificações, a v6 a posse à parte da situação e o Gostômetro): `.zip` com
+/// Backup de TODAS as tabelas e capas. Formato atual (`.zip` desde a v3; a v4 traz o diário, a v5 as classificações, a v6 a posse à parte da situação e o Gostômetro, a v7 o começo de cada leitura à parte): `.zip` com
 /// `biblioteca.json` + `covers/…`; os `.json` das versões 1 e 2 (capas em base64)
 /// continuam sendo aceitos. A senha de bloqueio e o cronômetro em andamento não
 /// entram no arquivo — e restaurar não mexe nos deste aparelho.
 class BackupService {
   static const format = 'biblioteca-backup';
-  static const version = 6;
+  static const version = 7;
   final AppDatabase db;
   final CoverStore covers;
   BackupService(this.db, this.covers);
@@ -106,6 +106,19 @@ class BackupService {
         await zip.addFile(File(e.value), 'covers/${e.key}', ZipFileEncoder.store);
       }
       await zip.close();
+      // Confere o que ficou no disco antes de dar a cópia por feita: é por causa dela
+      // que as mais antigas vão ser apagadas.
+      final input = InputFileStream(tmp);
+      try {
+        final z = ZipDecoder().decodeStream(input, verify: true);
+        final main = z.findFile('biblioteca.json')?.content;
+        final missing = files.keys.where((k) => z.findFile('covers/$k') == null);
+        if (main == null || sha1.convert(main) != sha1.convert(json) || missing.isNotEmpty) {
+          throw const FileSystemException('A cópia de segurança saiu incompleta.');
+        }
+      } finally {
+        await input.close();
+      }
     });
     return File(tmp).rename(out); // nunca deixa um arquivo pela metade com o nome final
   }
@@ -156,6 +169,7 @@ class BackupService {
   /// Colunas criadas depois da v2 que não aceitam nulo.
   static const _defaults = <String, Map<String, Object?>>{
     'books': {'translators': '[]'},
+    'reads': {'yearOnly': false, 'startKnown': true},
     'pageMarks': {'undated': false},
     'notes': {'reviewLevel': 0},
     'tags': {'hidden': false, 'sortOrder': 0},
@@ -170,15 +184,28 @@ class BackupService {
             {...?_defaults[k], ...(r as Map<String, dynamic>)},
         ];
     // Converte tudo antes: um registro inválido falha aqui, sem ter apagado nada.
-    final books = l('books').map(BookRow.fromJson).toList();
+    // Dois livros com o mesmo ISBN não cabem no banco: o segundo entra sem ele, em
+    // vez de tomar o lugar do primeiro.
+    final isbns = <String>{};
+    final books = [
+      for (final k in l('books').map(BookRow.fromJson))
+        k.isbn13 == null || isbns.add(k.isbn13!) ? k : k.copyWith(isbn13: const Value(null)),
+    ];
+    // Registro solto (de um livro que o arquivo não tem) não impede o resto de voltar.
+    final bookIds = {for (final k in books) k.id};
+    final reads = l('reads').map(ReadRow.fromJson).where((r) => bookIds.contains(r.bookId)).toList();
+    final readIds = {for (final r in reads) r.id};
     final names = {for (final k in books) ?k.coverFile};
     final rows = <TableInfo<Table, dynamic>, List<Insertable<dynamic>>>{
       db.books: books,
-      db.reads: l('reads').map(ReadRow.fromJson).toList(),
-      db.readingSessions: l('sessions').map(SessionRow.fromJson).toList(),
-      db.pageMarks: l('pageMarks').map(PageMarkRow.fromJson).toList(),
-      db.loans: l('loans').map(LoanRow.fromJson).toList(),
-      db.notes: l('notes').map(NoteRow.fromJson).toList(),
+      db.reads: reads,
+      db.readingSessions: l('sessions').map(SessionRow.fromJson).where((r) => readIds.contains(r.readId) && bookIds.contains(r.bookId)).toList(),
+      db.pageMarks: [
+        for (final r in l('pageMarks').map(PageMarkRow.fromJson))
+          if (bookIds.contains(r.bookId)) r.readId == null || readIds.contains(r.readId) ? r : r.copyWith(readId: const Value(null)),
+      ],
+      db.loans: l('loans').map(LoanRow.fromJson).where((r) => bookIds.contains(r.bookId)).toList(),
+      db.notes: l('notes').map(NoteRow.fromJson).where((r) => bookIds.contains(r.bookId)).toList(),
       db.tagCategories: l('tagCategories').map(TagCategoryRow.fromJson).toList(),
       db.tags: l('tags').map(TagRow.fromJson).toList(),
       db.bookTags: l('bookTags').map(BookTagRow.fromJson).toList(),
@@ -194,7 +221,8 @@ class BackupService {
         if (!deviceSettings.contains(r.key)) r,
     ];
 
-    final staging = Directory(p.join(covers.root.path, 'covers.restaurando'));
+    final staging = _staging;
+    await finishRestore(); // a de uma restauração anterior, se ficou alguma
     if (await staging.exists()) await staging.delete(recursive: true);
     await staging.create(recursive: true);
     try {
@@ -212,8 +240,14 @@ class BackupService {
           }
           batch.insertAll(db.appSettings, settings, mode: InsertMode.insertOrReplace);
         });
+        // Nada pode ter sumido no caminho: se faltar uma linha, volta tudo atrás.
+        for (final t in <TableInfo<Table, dynamic>>[db.books, db.reads, db.readingSessions, db.pageMarks, db.loans, db.notes]) {
+          final n = (await db.customSelect('SELECT COUNT(*) AS n FROM "${t.actualTableName}"').getSingle()).read<int>('n');
+          if (n != rows[t]!.length) throw FormatException('A cópia tem registros repetidos em ${t.actualTableName}.');
+        }
         // Antes da v6, "quero ler" dizia também "não tenho".
         if ((m['version'] as int? ?? 0) < 6) await db.splitPossession();
+        if ((m['version'] as int? ?? 0) < 7) await db.markUnknownStarts();
         // Cópia de antes das classificações: o vocabulário entra agora.
         if (m['tagCategories'] == null) {
           await seedVocabulary(db);
@@ -221,13 +255,36 @@ class BackupService {
           await seedVocabulary(db, growing: true);
         }
       });
+    } on Object {
+      if (await staging.exists()) await staging.delete(recursive: true);
+      rethrow;
+    }
+    // Daqui em diante os dados já voltaram. Se o app for fechado no meio, as capas
+    // que faltam entram na próxima abertura ([finishRestore]).
+    try {
       await for (final f in staging.list()) {
         final to = covers.resolve(p.basename(f.path));
         await to.parent.create(recursive: true);
         await (f as File).rename(to.path);
       }
-    } finally {
-      if (await staging.exists()) await staging.delete(recursive: true);
+      await staging.delete(recursive: true);
+    } on FileSystemException {/* fica para a próxima abertura */}
+  }
+
+  Directory get _staging => Directory(p.join(covers.root.path, 'covers.restaurando'));
+
+  /// Põe no lugar as capas de uma restauração que o fechamento do app interrompeu.
+  /// Só as que algum livro usa e que não estão na pasta.
+  Future<void> finishRestore() async {
+    final staging = _staging;
+    if (!await staging.exists()) return;
+    final used = {for (final b in await db.select(db.books).get()) ?b.coverFile};
+    await for (final f in staging.list()) {
+      final name = p.basename(f.path), to = covers.resolve(name);
+      if (f is! File || !used.contains(name) || await to.exists()) continue;
+      await to.parent.create(recursive: true);
+      await f.rename(to.path);
     }
+    await staging.delete(recursive: true);
   }
 }

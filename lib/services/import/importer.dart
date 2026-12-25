@@ -264,7 +264,12 @@ class LibraryImporter {
     final had = await (db.select(db.reads)..where((r) => r.bookId.equals(row.id))).get();
     if (had.isNotEmpty) {
       // "Já li, não lembro quando" cede lugar às datas do arquivo.
-      final vague = had.every((r) => r.status == 'done' && r.finishedAt == null && !isKnownDate(r.startedAt)) &&
+      // Só se dela não há mais nada: sessões e registros do diário não se trocam.
+      final ids = [for (final r in had) r.id];
+      final lived = (await (db.select(db.readingSessions)..where((x) => x.readId.isIn(ids))).get()).isNotEmpty ||
+          (await (db.select(db.pageMarks)..where((x) => x.readId.isIn(ids))).get()).isNotEmpty;
+      final vague = !lived &&
+          had.every((r) => r.status == 'done' && r.finishedAt == null && !isKnownDate(r.startedAt)) &&
           b.reads.any((r) => r.start != null || r.end != null);
       if (!vague) return false;
       await (db.delete(db.reads)..where((r) => r.bookId.equals(row.id))).go();
@@ -273,12 +278,15 @@ class LibraryImporter {
     for (final r in b.reads) {
       final running = r.status == 'reading' || r.status == 'paused';
       final first = [?r.pages.firstOrNull?.$1, ?r.timed.firstOrNull?.at]..sort();
-      final start = r.start ?? r.end ?? (running ? (first.firstOrNull ?? b.addedAt ?? DateTime.now()) : first.firstOrNull ?? kUnknownDate);
+      final end = running ? null : r.end;
+      final said = r.start ?? (r.end == null ? first.firstOrNull : null);
+      final start = said == null || end == null ? said : startFor(said, end); // arquivo com as datas trocadas
       final readId = await db.into(db.reads).insert(ReadsCompanion.insert(
             bookId: row.id,
             status: r.status,
-            startedAt: running || r.end == null ? start : startFor(start, r.end!), // arquivo com as datas trocadas
-            finishedAt: Value(running ? null : r.end),
+            startedAt: start ?? end ?? (running ? b.addedAt ?? DateTime.now() : kUnknownDate),
+            startKnown: Value(start != null),
+            finishedAt: Value(end),
             yearOnly: Value(!running && r.end != null && r.yearOnly),
             currentPage: Value(r.status == 'done' ? total : r.page),
           ));

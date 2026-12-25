@@ -19,6 +19,8 @@ import 'package:biblioteca/features/books/calendar_share_page.dart';
 import 'package:biblioteca/features/books/calendar_year_page.dart';
 import 'package:biblioteca/features/books/liking.dart';
 import 'package:biblioteca/features/books/random_draw_page.dart';
+import 'package:biblioteca/features/recovery/recovery_page.dart';
+import 'package:biblioteca/services/recovery.dart';
 import 'package:biblioteca/features/rewind/favorites_page.dart';
 import 'package:biblioteca/features/rewind/rewind_page.dart';
 import 'package:biblioteca/features/welcome/welcome_page.dart';
@@ -626,6 +628,36 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 4);
     await s.shot(t, 'datas_leitura_certo');
   }),
+  TourScreen('releituras', (s) => BookDetailPage(bookId: s.ids['Dom Casmurro']!), before: (s) async {
+    final id = s.ids['Dom Casmurro']!, now = DateTime.now();
+    for (final r in s.store.snap.readsOf(id)) {
+      await s.store.deleteRead(r);
+    }
+    await s.store.addPastRead(id, startedAt: DateTime(now.year - 9, 3, 4), finishedAt: DateTime(now.year - 9, 3, 29, 12));
+    await s.store.addPastRead(id, finishedAt: DateTime(now.year - 4, 12, 31, 12), yearOnly: true);
+    await s.store.reload();
+  }, then: (t, s) async {
+    await t.tap(find.text('Ler de novo'));
+    await s.settle(t, 5);
+    await s.shot(t, 'releituras_comecar');
+    await t.tap(find.text('Começo hoje'));
+    await s.settle(t, 10);
+    await t.runAsync(() async {
+      await s.store.setCurrentPage(s.ids['Dom Casmurro']!, 60, mood: 5, comment: 'Desta vez, os olhos de ressaca são outros.');
+      await s.store.reload();
+    });
+    await s.settle(t, 5);
+    await _reach(t, find.text('Leituras'));
+    await Scrollable.ensureVisible(t.element(find.text('Leituras')), alignment: .1);
+    await s.settle(t, 2);
+    await s.shot(t, 'releituras_ficha');
+    await t.tap(find.byTooltip('Opções da 1ª leitura'));
+    await s.settle(t, 4);
+    await t.tap(find.text('Mudar as datas').last);
+    await s.settle(t, 5);
+    await s.shot(t, 'releituras_datas');
+  }),
+  TourScreen('recuperar', (s) => RecoveryPage(recovery: Recovery(s.dir), retry: () async {}, goBack: (_) async {}), before: (s) => s.autoBackup.save()),
   TourScreen('acervo_paises', (_) => const StatsPage(), before: (s) async {
     await s.store.setPossession([s.ids['Vidas Secas']!, s.ids['Dubliners']!], print: false);
     await s.store.reload();

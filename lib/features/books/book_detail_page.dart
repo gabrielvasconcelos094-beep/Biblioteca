@@ -14,7 +14,7 @@ import '../../core/when.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
-import '../../domain/book_history.dart' show hasComments;
+import '../../domain/book_history.dart' show nthRead, readNumber;
 import '../../domain/days.dart';
 import '../../domain/found_data.dart';
 import '../../domain/reading_pace.dart';
@@ -36,6 +36,7 @@ import 'finish_date.dart';
 import 'finish_sheet.dart';
 import 'loan_sheet.dart';
 import 'page_sheet.dart';
+import 'reads.dart';
 
 /// Ficha do livro. O topo tem a cor da capa; logo abaixo, o que se faz com ele
 /// agora (conforme a situação), e depois lugar, notas, história e dados.
@@ -147,6 +148,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                           const SizedBox(height: 14),
                           PlaceSection(book: b),
                           _PlanMembership(book: b, status: status),
+                          ReadsSection(book: b),
                           DiarySection(book: b),
                           NotesSection(book: b),
                           ClassesSection(book: b),
@@ -456,8 +458,6 @@ class _NowPanel extends StatelessWidget {
     final page = s.currentPage(book);
     final total = book.pageCount;
     final percent = s.percentOf(book);
-    // Apagada a leitura, o que se escreveu no diário fica.
-    final kept = hasComments(s, r) ? ' Os comentários ficam no diário.' : '';
 
     final List<Widget> body;
     switch (status) {
@@ -466,7 +466,8 @@ class _NowPanel extends StatelessWidget {
         final paused = status == BookStatus.paused;
         final left = total == null ? null : total - page;
         final end = paused ? null : finishForecast(s, book, now);
-        final since = r != null && isKnownDate(r.startedAt) ? daysBetween(r.startedAt, now) + 1 : null;
+        final since = r != null && startKnown(r) ? daysBetween(r.startedAt, now) + 1 : null;
+        final again = r == null ? null : readNumber(s, id, r.id);
         body = [
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -492,6 +493,7 @@ class _NowPanel extends StatelessWidget {
                 ),
               ),
             ),
+          if (again != null) line('${nthRead(again)} deste livro.'),
           if (percent != null && total != null) line('Perto da página $page de $total.'),
           if (left != null && left > 0 && store.showRemainingTime)
             line(
@@ -524,6 +526,7 @@ class _NowPanel extends StatelessWidget {
             [
               if (!paused) small('Pausar', () => set(BookStatus.paused, 'Leitura em pausa.')),
               small('Terminei', () => finishBook(context, id)),
+              if (r != null) small(startKnown(r) ? 'Mudar o início' : 'Informar o início', () => editReadDates(context, r)),
               small('Desistir', () => set(BookStatus.gaveUp, percent != null ? 'Leitura abandonada em $percent%.' : 'Leitura abandonada na página $page.')),
             ],
           ),
@@ -575,10 +578,11 @@ class _NowPanel extends StatelessWidget {
             ),
           Padding(padding: const EdgeInsets.only(top: 10), child: RereadChoice(id)),
           actions(
-            [main(Icons.replay, 'Ler de novo', () => set(BookStatus.reading, 'Nova leitura começada.'))],
+            [main(Icons.replay, 'Ler de novo', () => readAgain(context, id))],
             [
               small(r?.finishedAt == null ? 'Informar as datas' : 'Mudar as datas', () => editReadDates(context, r!)),
-              small('Não li', () => set(BookStatus.notStarted, 'Leitura apagada.$kept')),
+              // Com mais de uma, cada leitura se apaga na lista delas.
+              if (s.readsOf(id).length == 1) small('Não li', () => removeRead(context, r!)),
             ],
           ),
         ];
@@ -592,7 +596,7 @@ class _NowPanel extends StatelessWidget {
               final undo = await store.undoable(id, () => store.resumeRead(r!.id));
               undoSnack(messenger, 'De volta à leitura${percent != null ? ', de $percent%' : page > 0 ? ', da página $page' : ''}.', undo);
             }),
-            second('Recomeçar do início', () => set(BookStatus.reading, 'Nova leitura começada.')),
+            second('Recomeçar do início', () => readAgain(context, id)),
           ]),
         ];
     }

@@ -16,6 +16,7 @@ import 'book_sections.dart';
 import 'comment_box.dart';
 import 'history_text.dart';
 import 'liking.dart';
+import 'reads.dart' show removeRead;
 import 'session_sheet.dart';
 
 /// Na ficha: os últimos registros do diário; o diário inteiro abre numa página.
@@ -61,32 +62,37 @@ class DiarySection extends StatelessWidget {
   }
 }
 
-Future<void> openDiary(BuildContext context, int bookId) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DiaryPage(bookId: bookId)));
+/// [readId]: aberto só numa das leituras.
+Future<void> openDiary(BuildContext context, int bookId, {int? readId}) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DiaryPage(bookId: bookId, readId: readId)));
 
 /// A história da leitura de um livro, do primeiro dia ao último.
 class DiaryPage extends StatefulWidget {
   final int bookId;
-  const DiaryPage({super.key, required this.bookId});
+  final int? readId;
+  const DiaryPage({super.key, required this.bookId, this.readId});
   @override
   State<DiaryPage> createState() => _DiaryPageState();
 }
 
 class _DiaryPageState extends State<DiaryPage> {
   bool _written = false;
+  late int? _read = widget.readId;
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
     final p = context.pal;
     final b = s.book(widget.bookId);
-    final all = b == null ? const <HistoryEntry>[] : [for (final d in bookDiary(s, b.id)) ...d.entries];
+    final reads = b == null ? const <ReadRow>[] : s.readsOf(b.id);
+    final one = reads.length > 1 && reads.any((r) => r.id == _read) ? _read : null;
+    final all = b == null ? const <HistoryEntry>[] : [for (final d in bookDiary(s, b.id, readId: one)) ...d.entries];
     final written = all.where((e) => e.comment != null).length;
     final only = _written && written > 0;
-    final days = b == null ? const <({DateTime? day, List<HistoryEntry> entries})>[] : bookDiary(s, b.id, onlyComments: only);
+    final days = b == null ? const <({DateTime? day, List<HistoryEntry> entries})>[] : bookDiary(s, b.id, onlyComments: only, readId: one);
     return Scaffold(
       appBar: ClothBar(title: const Text('Diário de leitura')),
-      body: b == null || all.isEmpty
+      body: b == null || (all.isEmpty && one == null)
           ? const EmptyState(icon: Icons.auto_stories_outlined, text: 'Nenhum registro de leitura neste livro.')
           : ListView.builder(
               padding: EdgeInsets.fromLTRB(16, 16, 12, bottomGap(context)),
@@ -109,7 +115,16 @@ class _DiaryPageState extends State<DiaryPage> {
                           ]),
                         ),
                       ]),
-                      if (likingCurves(s, b).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 18, right: 4), child: LikingChart(b)),
+                      if (likingCurves(s, b).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 18, right: 4), child: LikingChart(b, readId: one)),
+                      if (reads.length > 1)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 14),
+                          child: Wrap(spacing: 8, children: [
+                            ChoiceChip(label: const Text('Todas as leituras'), showCheckmark: false, selected: one == null, onSelected: (_) => setState(() => _read = null)),
+                            for (final (i, r) in reads.indexed)
+                              ChoiceChip(label: Text(nthRead(i + 1)), showCheckmark: false, selected: one == r.id, onSelected: (_) => setState(() => _read = r.id)),
+                          ]),
+                        ),
                       if (written > 0 && written < all.length)
                         Padding(
                           padding: const EdgeInsets.only(top: 14),
@@ -184,13 +199,15 @@ class DiaryEntry extends StatelessWidget {
     Future<Undo> Function()? remove;
     Future<Undo> Function(String)? write;
     Future<Undo> Function(int?)? rate;
-    var said = 'Registro apagado.';
+    const said = 'Registro apagado.';
+    final ReadRow? whole = switch (e) { ReadStarted(:final read) || ReadEnded(:final read) => read, _ => null };
+    // De qual leitura, se o livro teve mais de uma.
+    final bookId = switch (e) { SessionDone(:final session) => session.bookId, PageMarked(:final mark) => mark.bookId, _ => null };
+    final number = bookId == null ? null : readNumber(store.snap, bookId, e.readId);
     VoidCallback? edit;
     switch (e) {
       case ReadStarted(:final read) || ReadEnded(:final read):
         edit = () => editReadDates(context, read);
-        remove = () => store.deleteRead(read);
-        said = hasComments(store.snap, read) ? 'Leitura apagada. Os comentários ficam no diário.' : 'Leitura apagada.';
       case SessionDone(:final session):
         remove = () => store.deleteSession(session);
         write = (c) => store.setSessionComment(session, c);
@@ -209,6 +226,7 @@ class DiaryEntry extends StatelessWidget {
       if (!dated)
         if (onlyYear) 'Em ${e.at!.year}' else if (e is SessionDone) 'Às ${fmt.time(e.at!)}',
       ?detail,
+      if (number != null) nthRead(number),
     ].join('. ');
     return IntrinsicHeight(
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -246,7 +264,7 @@ class DiaryEntry extends StatelessWidget {
             ]),
           ),
         ),
-        if (remove != null || edit != null)
+        if (remove != null || whole != null)
           SizedBox(
             width: 40,
             child: Align(
@@ -257,6 +275,7 @@ class DiaryEntry extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 onSelected: (v) async {
                   if (v == 'edit') return edit!();
+                  if (whole != null) return removeRead(context, whole);
                   if (v == 'write') {
                     final c = await askComment(context, initial: e.comment);
                     if (c == null || c == (e.comment ?? '')) return;
@@ -273,10 +292,10 @@ class DiaryEntry extends StatelessWidget {
                   if (write != null) PopupMenuItem(value: 'write', child: Text(e.comment == null ? 'Adicionar comentário' : 'Editar comentário')),
                   if (rate != null) PopupMenuItem(value: 'rate', child: Text(e.liking == null ? 'Marcar no Gostômetro' : 'Mudar o Gostômetro')),
                   if (edit != null) const PopupMenuItem(value: 'edit', child: Text('Mudar as datas')),
-                  if (remove != null)
+                  if (remove != null || whole != null)
                     PopupMenuItem(
                         value: 'delete',
-                        child: Text(e is ReadStarted || e is ReadEnded
+                        child: Text(whole != null
                             ? 'Apagar esta leitura'
                             : e.comment == null
                             ? 'Apagar'
