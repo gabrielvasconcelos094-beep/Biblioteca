@@ -410,6 +410,36 @@ final tourScreens = <TourScreen>[
       await s.settle(t);
       await s.shot(t, 'biblioteca_leitura_${theme}_ano');
     }),
+  // A guia Metas: o ano que vem, e um que passou.
+  for (final theme in ['biblio', 'night'])
+    TourScreen('biblioteca_metas_$theme', (_) => const Scaffold(body: LibraryPage()), theme: theme, before: (s) async {
+      final y = DateTime.now().year;
+      final ids = [for (final b in s.store.snap.books) if (s.store.snap.statusOf(b) == BookStatus.notStarted) b.id];
+      for (final (year, from, n, goal) in [(y - 1, 0, 8, 10), (y + 1, 4, 9, 11)]) {
+        await s.store.putSetting('goal_yearly_books_$year', '$goal');
+        await s.store.putSetting('goal_yearly_list_$year', ids.skip(from).take(n).join(','));
+      }
+      for (final (i, id) in ids.take(4).indexed) {
+        await s.store.addPastRead(id, finishedAt: DateTime(y - 1, 2 + 2 * i, 9, 12));
+      }
+    }, then: (t, s) async {
+      Future<void> go(Finder f) async {
+        await t.tap(f);
+        await s.settle(t, 8);
+      }
+
+      final y = DateTime.now().year;
+      await go(find.byKey(const ValueKey('metas')));
+      await s.shot(t, 'biblioteca_metas_$theme');
+      await go(find.byKey(ValueKey('meta ${y + 1}')));
+      await s.shot(t, 'biblioteca_metas_${theme}_proxima');
+      await go(find.textContaining('Ir aos'));
+      await s.shot(t, 'biblioteca_metas_${theme}_livros');
+      await go(find.byKey(ValueKey('meta ${y - 1}')));
+      await s.shot(t, 'biblioteca_metas_${theme}_passada');
+      await go(find.textContaining('Ir aos'));
+      await s.shot(t, 'biblioteca_metas_${theme}_passada_livros');
+    }),
   // As estrelas: paradas, sob o dedo e ao dar a nota.
   for (final theme in ['biblio', 'night'])
     TourScreen('estrelas_$theme', (_) => const _StarSheet(), theme: theme, then: (t, s) async {
@@ -921,7 +951,8 @@ final tourScreens = <TourScreen>[
   TourScreen('config', (_) => const SettingsPage()),
   TourScreen('temas', (_) => const ThemesPage(), scroll: [620, 620, 620]),
   TourScreen('ajuste_aparencia', (_) => const AppearanceSettings()),
-  TourScreen('ajuste_inicio', (_) => const HomeSettings()),
+  TourScreen('ajuste_inicio', (_) => const HomeSettings(), before: (s) => s.store.setHomeCardOrder(['yearly', 'streak', 'collections']), scroll: const [500]),
+  TourScreen('inicio_ordem', (_) => const MainShell(), before: (s) => s.store.setHomeCardOrder(['collections', 'yearly', 'streak'])),
   TourScreen('ajuste_metas', (_) => const GoalsSettings()),
   TourScreen('ajuste_cronometro', (_) => const TimerSettings()),
   TourScreen('ajuste_avisos', (_) => const NotificationSettings()),

@@ -68,6 +68,40 @@ void main() {
     await s.close(t);
   });
 
+  Finder status(String name) => find.byWidgetPredicate((w) => w is FilterChip && w.label is CountLabel && (w.label as CountLabel).name == name);
+  bool picked(WidgetTester t, String name) => t.widget<FilterChip>(status(name)).selected;
+
+  testWidgets('com um ano marcado as situações continuam, com os mesmos números; tocar numa que não é Lido solta o ano', (t) async {
+    final (s, _) = await open(t);
+    List<String> all() => [
+          for (final w in t.widgetList<FilterChip>(find.byType(FilterChip)))
+            if (w.label case final CountLabel l) '${l.name} ${l.count}',
+        ];
+    final before = all();
+    expect(before.length, greaterThan(1));
+    await tapYear(t, s, 2012);
+    expect(all(), before);
+
+    await t.tap(status('Lendo'));
+    await s.settle(t, 3);
+    expect((on(t, 2012), picked(t, 'Lendo')), (false, true));
+    expect(year(2012), findsOneWidget, reason: 'os anos também continuam à vista');
+
+    // E o contrário: escolher um ano solta a situação que não tem ano.
+    await t.tap(year(2012));
+    await s.settle(t, 3);
+    expect((on(t, 2012), picked(t, 'Lendo')), (true, false));
+    expect(find.byType(BookCell), findsOneWidget);
+
+    await t.scrollUntilVisible(status('Lido'), 60, scrollable: find.ancestor(of: status('Lendo'), matching: find.byType(Scrollable)).first);
+    await s.settle(t, 2);
+    await t.tap(status('Lido'));
+    await s.settle(t, 3);
+    expect((on(t, 2012), picked(t, 'Lido')), (true, true), reason: 'Lido convive com o ano');
+    expect(find.byType(BookCell), findsOneWidget);
+    await s.close(t);
+  });
+
   testWidgets('lembrança: escolhe-se na nota nova, e na revisão ela vem inteira', (t) async {
     final s = await Screens.open(t);
     final id = s.ids['Dom Casmurro']!;

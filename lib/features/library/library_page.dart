@@ -14,7 +14,8 @@ import 'library_view.dart';
 
 /// Aba "Biblioteca": todos os livros.
 class LibraryPage extends StatelessWidget {
-  const LibraryPage({super.key});
+  final DateTime? now;
+  const LibraryPage({super.key, this.now});
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +30,8 @@ class LibraryPage extends StatelessWidget {
           context: context,
           removeTop: true,
           child: LibraryView(
+            goals: true,
+            now: now,
             header: CurvedHeader(
               title: 'Biblioteca',
               subtitle: s.books.isEmpty ? 'Nenhum livro ainda' : '${plural(owned, 'livro', 'livros')}, ${plural(done, 'lido', 'lidos')}',

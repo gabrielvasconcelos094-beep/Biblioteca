@@ -16,7 +16,7 @@ export '../../core/text.dart' show plural;
 /// lista mudando por trás.
 Future<void> showFilterSheet(
   BuildContext context, {
-  required List<BookRow> base,
+  required List<BookRow> Function() books,
   required LibraryQuery query,
   required Map<Facet, Set<String>> picked,
   required void Function(Facet, String) onToggle,
@@ -28,6 +28,7 @@ Future<void> showFilterSheet(
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final s = ctx.watch<LibraryStore>().snap;
         final p = ctx.pal;
+        final base = books();
         final q = LibraryQuery(text: text(), picked: picked, sort: query.sort, desc: query.desc);
         final n = q.run(s, base).length;
         return DraggableScrollableSheet(
@@ -140,6 +141,9 @@ Future<void> showArrangeSheet(
   required (LibrarySort, bool) Function() sort,
   required void Function(LibrarySort, bool desc) onSort,
   bool inSeries = false,
+
+  /// Falso onde a ordem já está dada (os livros de uma meta).
+  bool canSort = true,
 }) =>
     showSheet<void>(
       context: context,
@@ -170,6 +174,9 @@ Future<void> showArrangeSheet(
               onSelectionChanged: (v) => store.setLibraryView(v.first),
             ),
             const SizedBox(height: 18),
+            if (!canSort)
+              Text('Nas metas, os livros por ler seguem a ordem da sua lista, e os lidos, a data em que terminaram.', style: TextStyle(color: p.muted, height: 1.4))
+            else ...[
             Text('Ordenar por', style: ctx.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: p.text))),
             const SizedBox(height: 4),
             for (final x in LibrarySort.values)
@@ -187,6 +194,7 @@ Future<void> showArrangeSheet(
                     set(() {});
                   },
                 ),
+            ],
           ]),
         );
       }),

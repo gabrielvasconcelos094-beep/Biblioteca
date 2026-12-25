@@ -59,7 +59,7 @@ class GoalsPage extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context, 40)),
         children: [
           if (current == null)
-            _PlanCard(
+            GoalInvite(
               year: t.year,
               title: 'Sem meta para ${t.year}',
               text: 'Ainda dá tempo: escolha os livros que cabem até 31 de dezembro.',
@@ -70,7 +70,7 @@ class GoalsPage extends StatelessWidget {
           if (showNext) ...[
             const SizedBox(height: 16),
             if (next == null)
-              _PlanCard(
+              GoalInvite(
                 year: t.year + 1,
                 title: '${t.year + 1} está chegando',
                 text: 'Escolha os livros, veja quantas páginas por dia eles pedem e sele o seu ano.',
@@ -109,11 +109,12 @@ class GoalsPage extends StatelessWidget {
   }
 }
 
-class _PlanCard extends StatelessWidget {
+/// O convite a definir a meta de um ano.
+class GoalInvite extends StatelessWidget {
   final int year;
   final String title, text, button;
   final bool highlight;
-  const _PlanCard({required this.year, required this.title, required this.text, required this.button, this.highlight = false});
+  const GoalInvite({super.key, required this.year, required this.title, required this.text, required this.button, this.highlight = false});
   @override
   Widget build(BuildContext context) {
     return ClothCard(

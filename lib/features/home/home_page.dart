@@ -24,21 +24,6 @@ import 'home_invites.dart';
 import 'home_numbers.dart';
 import 'home_rewind.dart';
 
-/// Ids dos cards (usados também nas configurações do Início). Ids antigos que
-/// saíram daqui (guardados como ocultos) são ignorados.
-const kHomeCards = <String, String>{
-  'streak': 'Hoje: sequência, minutos e páginas',
-  'yearly': 'Livros e meta do ano',
-  'later': 'Próximos livros',
-  'quote': 'Um trecho por dia',
-  'shelves': 'Onde está…?',
-  'calendar': 'Páginas por dia do mês',
-  'lists': 'Quero ler, emprestados, pausados…',
-  'collections': 'Coleções',
-  'tags': 'Autores, séries, tags e idiomas',
-  'rewind': 'Retrospectivas',
-};
-
 class HomePage extends StatefulWidget {
   /// Relógio injetável (testes do convite de meta).
   final DateTime? now;
@@ -81,24 +66,26 @@ class _HomePageState extends State<HomePage> {
     final cards = <Widget>[
       if (rewindInviteYear(s, now) case final y? when !hidden.contains('rewind')) RewindInvite(year: y, now: now),
       if (goalPromptYear(s.settings, now) case final y? when !empty) GoalPromptCard(year: y, now: now),
-      if (!empty) ...[
-        if (!hidden.contains('streak')) TodayCard(now: now),
-        if (!hidden.contains('yearly')) YearCard(now: now),
-        if (!hidden.contains('later')) NextBooks(now: now),
-        if (!hidden.contains('quote') && noteOfTheDay(s, now) != null) DayNoteCard(now: now),
-        if (!hidden.contains('shelves')) const WhereIsCard(),
-        if (!hidden.contains('calendar')) MonthCard(now: now),
-        if (!hidden.contains('lists')) const ShortLists(),
-        if (!hidden.contains('collections')) const CollectionsStrip(),
-        if (!hidden.contains('tags'))
-          _Pills(title: 'Explorar por', items: [
-            if (classCounts(s, s.books).length case final n when n > 0) ('Classificações', '$n', () => _go(const ExplorePage())),
-            for (final k in LibraryIndex.values)
-              if (indexEntries(k, s).length case final n when n > 0) (k.label, '$n', () => _go(IndexPage(start: k))),
-          ]),
-        if (!hidden.contains('rewind'))
-          RewindShelf(now: now),
-      ],
+      if (!empty)
+        for (final id in store.homeCardOrder)
+          if (!hidden.contains(id))
+            ?switch (id) {
+              'streak' => TodayCard(now: now),
+              'yearly' => YearCard(now: now),
+              'later' => NextBooks(now: now),
+              'quote' => noteOfTheDay(s, now) == null ? null : DayNoteCard(now: now),
+              'shelves' => const WhereIsCard(),
+              'calendar' => MonthCard(now: now),
+              'lists' => const ShortLists(),
+              'collections' => const CollectionsStrip(),
+              'tags' => _Pills(title: 'Explorar por', items: [
+                if (classCounts(s, s.books).length case final n when n > 0) ('Classificações', '$n', () => _go(const ExplorePage())),
+                for (final k in LibraryIndex.values)
+                  if (indexEntries(k, s).length case final n when n > 0) (k.label, '$n', () => _go(IndexPage(start: k))),
+              ]),
+              'rewind' => RewindShelf(now: now),
+              _ => null,
+            },
     ];
 
     final hero = ReadingPager(now: now);
@@ -141,7 +128,7 @@ class _HomePageState extends State<HomePage> {
                 ),
                 IconButton(
                   icon: const Icon(Icons.tune, color: Colors.white),
-                  tooltip: 'Escolher os cards do Início',
+                  tooltip: 'Escolher e ordenar os cards do Início',
                   onPressed: () => _go(const HomeSettings()),
                 ),
               ]),

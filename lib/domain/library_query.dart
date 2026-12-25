@@ -262,9 +262,30 @@ class LibraryQuery {
         for (final b in base)
           if (matchesText(s, b, text) &&
               !(hidesWished && except != Facet.status && except != Facet.acquisition && s.onlyWished(b)) &&
-              picked.entries.every((e) => e.key == except || e.value.isEmpty || _fits(e.key, e.value, s, b)))
+              picked.entries.every((e) => _skips(except, e.key) || e.value.isEmpty || _fits(e.key, e.value, s, b)))
             b,
       ];
+
+  /// As opções de um critério não dependem do que já se marcou nele; e as situações
+  /// e os anos não dependem um do outro, porque escolher de um lado solta o outro
+  /// ([togglePicked]): as duas faixas ficam inteiras, com os números parados.
+  static bool _skips(Facet? of, Facet picked) =>
+      picked == of || (of == Facet.status && picked == Facet.readYear) || (of == Facet.readYear && picked == Facet.status);
+
+  /// Marca ou desmarca [key] em [picked]. Os filtros somam escolhas; o ano não:
+  /// escolher um solta o outro. Só os livros lidos têm ano: qualquer outra situação
+  /// solta o ano, e o ano solta qualquer outra situação.
+  static void togglePicked(Map<Facet, Set<String>> picked, Facet f, String key) {
+    final set = picked[f] ??= {};
+    if (!set.remove(key)) {
+      if (f == Facet.readYear) set.clear();
+      set.add(key);
+      final done = BookStatus.done.name;
+      if (f == Facet.status && key != done) picked.remove(Facet.readYear);
+      if (f == Facet.readYear) picked[Facet.status]?.removeWhere((k) => k != done);
+    }
+    picked.removeWhere((_, v) => v.isEmpty);
+  }
 
   /// Opções de um critério com a contagem que cada uma teria agora.
   List<FacetOption> options(Facet f, Snapshot s, List<BookRow> base) {

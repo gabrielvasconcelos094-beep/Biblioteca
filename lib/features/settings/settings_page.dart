@@ -13,6 +13,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
+import '../../domain/home_cards.dart';
 import '../classes/manage_classes_page.dart';
 import '../add_book/add_book_flow.dart';
 import '../../services/lock.dart';
@@ -22,7 +23,6 @@ import '../notes/review_settings.dart';
 import '../organize/roles_page.dart';
 import 'data_sources_page.dart';
 import 'themes_page.dart';
-import '../home/home_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -51,7 +51,7 @@ class SettingsPage extends StatelessWidget {
             onTap: () => editReaderName(context),
           ),
           tile(Icons.palette_outlined, 'Aparência', 'Temas, fonte dos títulos, data e hora', const AppearanceSettings()),
-          tile(Icons.home_outlined, 'Início', 'Cards exibidos e tempo restante', const HomeSettings()),
+          tile(Icons.home_outlined, 'Início', 'Quais cards, em que ordem, e tempo restante', const HomeSettings()),
           tile(Icons.menu_book_outlined, 'Livros e leitor', 'Idioma, autores, fontes de dados, leitor', const BooksSettings()),
           tile(Icons.category_outlined, 'Classificações', 'Gêneros, movimentos, temas: criar, mudar, desativar', const ManageClassesPage()),
           tile(Icons.flag_outlined, 'Metas', 'Meta diária e anual', const GoalsSettings()),
@@ -124,27 +124,101 @@ class AppearanceSettings extends StatelessWidget {
   }
 }
 
-class HomeSettings extends StatelessWidget {
+/// O que aparece no Início, e em que ordem.
+class HomeSettings extends StatefulWidget {
   const HomeSettings({super.key});
+  @override
+  State<HomeSettings> createState() => _HomeSettingsState();
+}
+
+class _HomeSettingsState extends State<HomeSettings> {
+  /// Em que lugar cada card foi solto: a gravação chega um instante depois.
+  List<String>? _order;
+
+  Future<void> _set(List<String>? order) async {
+    setState(() => _order = order ?? homeOrder(null));
+    await context.read<LibraryStore>().setHomeCardOrder(order);
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = context.watch<LibraryStore>();
+    final p = context.pal;
     final hidden = store.hiddenHomeCards;
-    return _page('Início', [
-      for (final e in kHomeCards.entries)
-        SwitchListTile(
-          title: Text(e.value),
-          value: !hidden.contains(e.key),
-          onChanged: (v) => store.setHiddenHomeCards(v ? (hidden..remove(e.key)) : (hidden..add(e.key))),
+    final order = _order ?? store.homeCardOrder;
+    final moved = order.join(',') != kHomeCards.keys.join(',');
+    return Scaffold(
+      appBar: ClothBar(title: const Text('Início')),
+      body: CustomScrollView(slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            child: Text('Arraste pelo puxador para mudar a ordem. Desligue o que não quiser ver.', style: TextStyle(color: p.muted, height: 1.4)),
+          ),
         ),
-      const Divider(),
-      SwitchListTile(
-        title: const Text('Mostrar tempo restante de leitura'),
-        subtitle: const Text('Estimativa a partir das páginas que faltam e da sua velocidade'),
-        value: store.showRemainingTime,
-        onChanged: store.setShowRemainingTime,
-      ),
-    ]);
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: DecoratedSliver(
+            decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(18)),
+            sliver: SliverReorderableList(
+              itemCount: order.length,
+              onReorderStart: (_) => HapticFeedback.selectionClick(),
+              onReorder: (from, to) => _set([...order]..removeAt(from)..insert(to > from ? to - 1 : to, order[from])),
+              proxyDecorator: (child, _, _) => Material(color: p.card, elevation: 6, borderRadius: BorderRadius.circular(14), child: child),
+              itemBuilder: (_, i) {
+                final id = order[i], on = !hidden.contains(id);
+                return Material(
+                  key: ValueKey(id),
+                  type: MaterialType.transparency,
+                  child: Row(children: [
+                    ReorderableDragStartListener(
+                      index: i,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 8, 16),
+                        child: Icon(Icons.drag_handle, color: p.muted, semanticLabel: 'Arrastar ${kHomeCards[id]}'),
+                      ),
+                    ),
+                    Expanded(
+                      child: SwitchListTile(
+                        contentPadding: const EdgeInsets.only(left: 4, right: 16),
+                        title: Text(kHomeCards[id]!, style: TextStyle(color: on ? p.text : p.muted)),
+                        value: on,
+                        onChanged: (v) => store.setHiddenHomeCards(v ? (hidden..remove(id)) : (hidden..add(id))),
+                      ),
+                    ),
+                  ]),
+                );
+              },
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, bottomGap(context)),
+          sliver: SliverToBoxAdapter(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (moved)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: TextButton.icon(onPressed: () => _set(null), icon: const Icon(Icons.restart_alt, size: 19), label: const Text('Voltar à ordem original')),
+                  ),
+                ),
+              SizedBox(height: moved ? 6 : 16),
+              Card(
+                margin: EdgeInsets.zero,
+                child: SwitchListTile(
+                  title: const Text('Mostrar tempo restante de leitura'),
+                  subtitle: const Text('Estimativa a partir das páginas que faltam e da sua velocidade'),
+                  value: store.showRemainingTime,
+                  onChanged: store.setShowRemainingTime,
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ]),
+    );
   }
 }
 

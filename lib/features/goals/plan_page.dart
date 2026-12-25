@@ -90,9 +90,9 @@ class ReadingPlanPage extends StatelessWidget {
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 14, 16, 32 + MediaQuery.paddingOf(context).bottom),
         children: [
-          _Today(plan),
+          PlanToday(plan),
           const SizedBox(height: 14),
-          _TheYear(plan),
+          PlanYear(plan),
           if (!plan.over && plan.remainingPages > 0) ...[const SizedBox(height: 14), ForecastCard(plan)],
           if (plan.started) ...[const SizedBox(height: 14), PlanChart(plan)],
           const SizedBox(height: 22),
@@ -116,9 +116,9 @@ class ReadingPlanPage extends StatelessWidget {
 }
 
 /// O que fazer hoje, e o botão para começar.
-class _Today extends StatelessWidget {
+class PlanToday extends StatelessWidget {
   final YearPlan plan;
-  const _Today(this.plan);
+  const PlanToday(this.plan, {super.key});
 
   static const _white = TextStyle(color: Colors.white, height: 1.35);
   static TextStyle _soft(BuildContext c) => TextStyle(color: c.pal.soft, height: 1.35);
@@ -284,7 +284,7 @@ class _StepRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(e.book.title,
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, height: 1.25)),
-              Text(text, style: _Today._soft(context)),
+              Text(text, style: PlanToday._soft(context)),
             ]),
           ),
           if (code != null) ...[const SizedBox(width: 10), CodePlate(code, size: 12)],
@@ -295,23 +295,28 @@ class _StepRow extends StatelessWidget {
 }
 
 /// Como vai o ano, numa frase e numa prateleira.
-class _TheYear extends StatelessWidget {
+class PlanYear extends StatelessWidget {
   final YearPlan plan;
-  const _TheYear(this.plan);
+
+  /// No lugar da frase sobre o andamento.
+  final String? title;
+  const PlanYear(this.plan, {super.key, this.title});
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
     final live = plan.started && !plan.over && !plan.finished;
     final a = plan.aheadPages;
-    final title = !plan.started
+    final title = this.title ?? (!plan.started
         ? plural(plan.goal.books, 'livro', 'livros')
         : live
         ? plan.statusLabel
-        : 'O ano em livros';
+        : 'O ano em livros');
     final sub = !plan.started
         ? '${fmtN(plan.totalPages)} páginas${plan.emptySlots > 0 ? ', com ${plural(plan.emptySlots, 'vaga livre', 'vagas livres')}' : ''}'
         : live
         ? (a == 0 ? 'Exatamente na linha do plano' : '${plural2(a.abs(), 'página', 'páginas')} ${a > 0 ? 'à frente' : 'atrás'} do plano')
+        : this.title != null && plan.readPages < plan.totalPages
+        ? '${plural2(plan.totalPages - plan.readPages, 'página', 'páginas')} atrás do plano'
         : null;
     return SoftCard(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),

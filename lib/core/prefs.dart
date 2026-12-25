@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../data/library_store.dart';
 import '../domain/favorites.dart';
 import '../domain/goals.dart';
+import '../domain/home_cards.dart';
 
 /// Preferências do usuário, guardadas na tabela `app_settings` (entram no
 /// backup). Cada getter tem padrão; cada setter grava e notifica pela store.
@@ -181,6 +182,12 @@ extension Prefs on LibraryStore {
   Set<String> get hiddenHomeCards =>
       (setting('home_hidden') ?? '').split(',').where((e) => e.isNotEmpty).toSet();
   Future<void> setHiddenHomeCards(Set<String> v) => putSetting('home_hidden', v.join(','));
+
+  /// Os cards do Início na ordem que a pessoa escolheu.
+  List<String> get homeCardOrder => homeOrder(setting('home_order'));
+
+  /// Nulo volta à ordem de fábrica.
+  Future<void> setHomeCardOrder(List<String>? v) => v == null ? removeSetting('home_order') : putSetting('home_order', v.join(','));
 
   /// Velocidade de leitura (páginas por hora) usada na estimativa de tempo restante.
   int get pagesPerHour => int.tryParse(setting('pages_per_hour') ?? '') ?? 40;
