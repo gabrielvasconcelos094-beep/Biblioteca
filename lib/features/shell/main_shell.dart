@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
@@ -9,6 +10,7 @@ import '../add_book/add_book_launcher.dart';
 import '../books/book_detail_page.dart';
 import '../home/home_page.dart';
 import '../library/library_page.dart';
+import '../library/library_view.dart' show GoalsOpen;
 import '../notes/memorize_page.dart';
 import '../notes/review_page.dart';
 import '../profile/profile_page.dart';
@@ -58,7 +60,37 @@ class _MainShellState extends State<MainShell> {
     super.dispose();
   }
 
+  /// O "+" some enquanto se desce a lista, para não cobrir o que se lê, e volta ao
+  /// subir. Na guia das metas ele não aparece.
+  bool _adding = true, _inGoals = false;
+
+  void _showAdd(bool v) {
+    if (v != _adding && mounted) setState(() => _adding = v);
+  }
+
+  /// A aba [i], com a rolagem dela decidindo o "+". As outras, montadas por trás,
+  /// também avisam que estão no topo, e não contam.
+  Widget _watched(int i) => NotificationListener<ScrollMetricsNotification>(
+        // Uma lista que ficou curta não rola: o botão não pode ficar escondido.
+        onNotification: (n) {
+          if (i == _tab && n.depth == 0 && n.metrics.axis == Axis.vertical && n.metrics.pixels <= 0) _showAdd(true);
+          return false;
+        },
+        child: NotificationListener<ScrollNotification>(onNotification: (n) => _onScroll(i, n), child: _pages[i]),
+      );
+
+  bool _onScroll(int i, ScrollNotification n) {
+    if (i != _tab || n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    if (n.metrics.pixels <= 0) {
+      _showAdd(true);
+    } else if (n is ScrollUpdateNotification && (n.scrollDelta ?? 0).abs() > 1) {
+      _showAdd(n.scrollDelta! < 0);
+    }
+    return false;
+  }
+
   void _go(int i) => setState(() {
+        _adding = true;
         _tab = i;
         _seen.add(i);
       });
@@ -120,11 +152,21 @@ class _MainShellState extends State<MainShell> {
       },
       child: Scaffold(
         extendBody: true,
-        body: IndexedStack(index: _tab, children: [
-          for (var i = 0; i < _pages.length; i++)
-            _seen.contains(i) ? TickerMode(enabled: i == _tab, child: _pages[i]) : const SizedBox.shrink(),
-        ]),
+        body: NotificationListener<GoalsOpen>(
+          onNotification: (n) {
+            setState(() {
+              _inGoals = n.open;
+              _adding = true;
+            });
+            return true;
+          },
+          child: IndexedStack(index: _tab, children: [
+            for (var i = 0; i < _pages.length; i++)
+              _seen.contains(i) ? TickerMode(enabled: i == _tab, child: _watched(i)) : const SizedBox.shrink(),
+          ]),
+        ),
         floatingActionButton: switch (_tab) {
+          _ when !_adding || (_tab == 1 && _inGoals) => null,
           0 || 1 => FloatingActionButton(
               tooltip: 'Adicionar um livro',
               onPressed: () => showAddBookMenu(context),
@@ -156,9 +198,17 @@ class _NavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     final accent = p.accent;
+    final color = p.dark ? p.card : Color.lerp(p.card, Colors.white, .3)!;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: barsOver(context, bottom: color),
+      child: _bar(p, accent, color),
+    );
+  }
+
+  Widget _bar(AppPalette p, Color accent, Color color) {
     return Container(
       decoration: BoxDecoration(
-        color: p.dark ? p.card : Color.lerp(p.card, Colors.white, .3),
+        color: color,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10)],
       ),

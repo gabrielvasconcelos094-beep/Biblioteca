@@ -205,7 +205,7 @@ class _SeriesStripState extends State<SeriesStrip> {
             padding: const EdgeInsets.only(right: _gap),
             child: Semantics(
               button: true,
-              label: '${b.title}, ${statusLabel(status).toLowerCase()}',
+              label: '${b.title}, ${s.situationOf(b).toLowerCase()}',
               excludeSemantics: true,
               onTap: () => _open(context, BookDetailPage(bookId: b.id)),
               child: InkWell(

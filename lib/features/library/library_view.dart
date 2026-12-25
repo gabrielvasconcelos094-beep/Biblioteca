@@ -5,6 +5,7 @@ import '../../core/heart.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
+import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
@@ -17,10 +18,16 @@ import '../../domain/snapshot.dart';
 import '../books/book_detail_page.dart';
 import '../classes/class_picker.dart' show classesNamed;
 import '../goals/goal_cards.dart';
-import '../goals/plan_widgets.dart' show openPlanEditor;
 import '../shelves/spines.dart';
 import 'bulk_actions.dart';
 import 'filter_sheet.dart';
+
+/// A guia das metas abriu ou fechou: ali não se cadastra nada, e o botão de
+/// adicionar cobriria o gráfico.
+class GoalsOpen extends Notification {
+  final bool open;
+  const GoalsOpen(this.open);
+}
 
 /// Lista de livros com busca, filtros, três modos (capas, lista e lombadas) e
 /// seleção de vários. Usada na aba Biblioteca e nas telas abertas a partir de um
@@ -86,6 +93,16 @@ class _LibraryViewState extends State<LibraryView> {
     setState(() => LibraryQuery.togglePicked(_picked, f, key));
   }
 
+  /// Traz para dentro da faixa a guia tocada que estava cortada na beirada.
+  static void _whole(BuildContext chip) {
+    final box = chip.findRenderObject();
+    if (box == null) return;
+    final at = Scrollable.of(chip).position;
+    for (final policy in [ScrollPositionAlignmentPolicy.keepVisibleAtEnd, ScrollPositionAlignmentPolicy.keepVisibleAtStart]) {
+      at.ensureVisible(box, alignmentPolicy: policy, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+    }
+  }
+
   /// Abre a meta de [year] (nulo: volta aos livros), do começo.
   void _open(int? year, [VoidCallback? also]) {
     setState(() {
@@ -97,6 +114,7 @@ class _LibraryViewState extends State<LibraryView> {
       }
       also?.call();
     });
+    GoalsOpen(year != null).dispatch(context);
     final head = _header.currentContext?.size?.height ?? 0;
     if (_scroll.hasClients && _scroll.offset > head) _scroll.jumpTo(head);
   }
@@ -181,6 +199,8 @@ class _LibraryViewState extends State<LibraryView> {
               ),
               SliverToBoxAdapter(key: _books, child: _aboutGoal(plan)),
             ],
+            if (_sel.isEmpty && shown.isNotEmpty && (_picked[Facet.status] ?? const {}).join() == BookStatus.notStarted.name)
+              SliverToBoxAdapter(child: _markAll(store, shown)),
             if (shown.isEmpty && (_goal == null || searching))
               SliverFillRemaining(hasScrollBody: false, child: _nothing(base.isEmpty, query))
             else
@@ -226,6 +246,19 @@ class _LibraryViewState extends State<LibraryView> {
         : [for (final t in classesNamed(s, _q.text)) if (has.containsKey(t.id) && !(_picked[Facet.classes]?.contains('${t.id}') ?? false)) t].take(4).toList();
     // O que já se vê marcado nas duas faixas não conta de novo no botão.
     final extra = query.activeCount - (_picked[Facet.status]?.length ?? 0) - (years.isEmpty ? 0 : _picked[Facet.readYear]?.length ?? 0);
+    final first = chips.where((o) => const {'done', 'reading', 'wishlist'}.contains(o.key)).length;
+    Widget status(FacetOption o) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Builder(builder: (chip) => FilterChip(
+            label: CountLabel(o.label, o.count),
+            selected: _picked[Facet.status]?.contains(o.key) ?? false,
+            showCheckmark: false,
+            onSelected: (_) {
+              _whole(chip);
+              _toggle(Facet.status, o.key);
+            },
+          )),
+        );
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 6, 4),
@@ -269,20 +302,7 @@ class _LibraryViewState extends State<LibraryView> {
       if (hasGoals || chips.length > 1 || (chips.isNotEmpty && years.isNotEmpty) || active.isNotEmpty || named.isNotEmpty)
         SizedBox(
           height: 46,
-          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-            if (hasGoals)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  key: const ValueKey('metas'),
-                  avatar: Icon(Icons.flag_outlined, size: 17, color: p.accent),
-                  label: const Text('Metas'),
-                  tooltip: 'A meta de cada ano',
-                  selected: _goal != null,
-                  showCheckmark: false,
-                  onSelected: (_) => _open(_goal == null ? goalYearToOpen(goals, now.year) : null),
-                ),
-              ),
+          child: SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
             for (final (f, o) in active)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
@@ -306,17 +326,27 @@ class _LibraryViewState extends State<LibraryView> {
                   },
                 ),
               ),
-            for (final o in chips)
+            // Lido, Lendo, Quero ler, a meta; depois o que foi interrompido e, por
+            // fim, o que só está na estante.
+            for (final o in chips.take(first)) status(o),
+            if (hasGoals)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  label: CountLabel(o.label, o.count),
-                  selected: _picked[Facet.status]?.contains(o.key) ?? false,
+                child: Builder(builder: (chip) => FilterChip(
+                  key: const ValueKey('metas'),
+                  avatar: Icon(Icons.flag_outlined, size: 17, color: p.accent),
+                  label: const Text('Metas'),
+                  tooltip: 'A meta de cada ano',
+                  selected: _goal != null,
                   showCheckmark: false,
-                  onSelected: (_) => _toggle(Facet.status, o.key),
-                ),
+                  onSelected: (_) {
+                    _whole(chip);
+                    _open(_goal == null ? goalYearToOpen(goals, now.year) : null);
+                  },
+                )),
               ),
-          ]),
+            for (final o in chips.skip(first)) status(o),
+          ])),
         ),
       if (_goal case final year?)
         _YearStrip(
@@ -344,6 +374,7 @@ class _LibraryViewState extends State<LibraryView> {
   /// Entre os números da meta e os livros: o que a lista não diz sozinha.
   Widget _aboutGoal(YearPlan? plan) {
     if (plan == null) return const SizedBox.shrink();
+    // A lista se edita no plano completo.
     final none = plan.entries.isEmpty, slots = plan.over ? 0 : plan.emptySlots;
     final text = none
         ? (plan.over
@@ -352,20 +383,34 @@ class _LibraryViewState extends State<LibraryView> {
         : slots > 0
         ? '${plural(slots, 'vaga livre', 'vagas livres')} na meta, para qualquer livro.'
         : null;
+    if (text == null) return const SizedBox(height: 8);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 12, 0),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (text != null) Text(text, style: TextStyle(color: context.pal.muted, height: 1.4)),
-        if (!plan.over)
-          Transform.translate(
-            offset: const Offset(-12, 0),
-            child: TextButton.icon(
-              onPressed: () => openPlanEditor(context, plan.year, now: widget.now),
-              icon: const Icon(Icons.edit_outlined, size: 18),
-              label: Text(none ? 'Escolher os livros' : 'Editar a lista'),
-            ),
-          ),
-      ]),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Text(text, style: TextStyle(color: context.pal.muted, height: 1.4)),
+    );
+  }
+
+  /// Com "Na estante" aberta: passar de uma vez para "Quero ler" o que está ali.
+  Widget _markAll(LibraryStore store, List<int> ids) {
+    final one = ids.length == 1;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: TextButton.icon(
+          icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+          label: Text(one ? 'Passar este para “Quero ler”' : 'Passar estes ${ids.length} para “Quero ler”'),
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            final undo = await store.undoableAll(ids, () async {
+              for (final id in ids) {
+                await store.setStatus(id, BookStatus.wishlist);
+              }
+            });
+            undoSnack(messenger, '${plural(ids.length, 'livro', 'livros')} em “Quero ler”.', undo);
+          },
+        ),
+      ),
     );
   }
 
@@ -559,10 +604,10 @@ String bookBrief(Snapshot s, BookRow b) {
     case BookStatus.done:
       final d = lastReadDate(s, b);
       return d == null ? 'Lido' : 'Lido em ${d.year}';
-    case BookStatus.notStarted:
-      return b.pageCount == null ? 'Para ler' : plural(b.pageCount!, 'página', 'páginas');
-    case BookStatus.wishlist:
+    case BookStatus.wishlist when b.wishlist:
       return 'Quero ler';
+    case BookStatus.notStarted || BookStatus.wishlist:
+      return b.pageCount == null ? 'Para ler' : plural(b.pageCount!, 'página', 'páginas');
     case BookStatus.gaveUp:
       return 'Abandonado';
   }

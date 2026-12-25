@@ -18,6 +18,18 @@ const kLegacyGoalKey = 'goal_yearly_books';
 
 String goalKey(String kind, int year) => 'goal_yearly_${kind}_$year';
 
+/// Os livros das listas de todas as metas.
+Set<int> plannedIds(Map<String, String> st) => {
+  for (final e in st.entries)
+    if (e.key.startsWith('goal_yearly_list_')) ...parseIdList(e.value),
+};
+
+/// Os anos em cuja lista o livro está.
+List<int> plannedYears(Map<String, String> st, int id) => [
+  for (final e in st.entries)
+    if (e.key.startsWith('goal_yearly_list_') && parseIdList(e.value).contains(id)) ?int.tryParse(e.key.substring(17)),
+]..sort();
+
 /// Os dias da semana em que se lê (1 é segunda). Vazio = todos.
 class ReadingDays {
   final Set<int> week;

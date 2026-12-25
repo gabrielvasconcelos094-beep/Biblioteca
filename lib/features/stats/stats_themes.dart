@@ -117,7 +117,7 @@ class _Dimensions extends StatelessWidget {
   final ValueChanged<TagCategoryRow> onPick;
   const _Dimensions(this.dims, this.picked, this.onPick);
   @override
-  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 2, children: [
+  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: -6, children: [
         for (final d in dims) ChoiceChip(label: Text(shortName(d)), selected: d.id == picked.id, showCheckmark: false, onSelected: (_) => onPick(d)),
       ]);
 }

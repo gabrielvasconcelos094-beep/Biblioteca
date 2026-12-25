@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:book_lookup/book_lookup.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:path_provider/path_provider.dart';
@@ -158,7 +159,11 @@ class BibliotecaApp extends StatelessWidget {
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: appTexts,
       // Por cima de todas as telas: um aviso ou atalho nunca abre algo sem a senha.
-      builder: (context, child) => withClock24(context, LockGate(child: child!)),
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        // Os cabeçalhos são escuros em todos os temas: relógio e bateria, claros.
+        value: barsOver(context),
+        child: withClock24(context, LockGate(child: child!)),
+      ),
       home: const WelcomeGate(child: MainShell()),
     );
   }

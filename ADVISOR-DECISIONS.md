@@ -635,3 +635,18 @@ A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam mar
 | A identidade do arquivo é a do conteúdo, não a do texto | O mesmo histórico chega como anexo ou colado da conversa |
 | O registro só com mês ou ano fica depois do vizinho que tinha no arquivo | A ordem não é inventada nem perdida |
 | A seção do livro aparece mesmo com as opções desligadas | O que esconde é a ferramenta, não a memória da pessoa |
+
+## v1.20.0 — Guias em ordem e metas mais simples (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| "Não iniciado" saiu. Sem leitura, o livro está em "Quero ler" (marcado, ou escolhido para uma meta) ou em "Na estante" (sem marca nenhuma) | As duas situações antigas diziam quase a mesma coisa |
+| Estar na lista de uma meta conta como "Quero ler", mas nada é gravado no livro | Quem escolheu um livro para o ano já disse que quer lê-lo; e tirá-lo da lista desfaz isso sozinho |
+| A atualização não marca sozinha os outros livros sem marca; em "Na estante" há um botão que passa todos, com desfazer | Só a pessoa sabe quais ela quer ler |
+| O livro que não se tem, sem marca e fora de meta, não aparece em nenhuma guia de situação (na planilha e no catálogo, "Sem marca") | "Na estante" seria falso |
+| Na planilha, "Na estante" substitui "Não iniciado"; as planilhas antigas continuam a ser lidas | Nada do que já foi exportado se perde |
+| A previsão abre no que a meta pede hoje, e não no ritmo recente; "Seu ritmo" fica como opção | Com pouca leitura recente, ela abria em 1 página por dia e numa data décadas à frente |
+| Quando a lista levaria mais de um ano além do prazo, diz-se em quantos anos, e não o dia | Uma data tão longe não informa nada |
+| Na Biblioteca, as metas só mostram: ritmo ideal, gráfico e livros | O plano completo está a um toque |
+| O "+" some ao descer uma lista e na guia Metas; volta ao subir | Ele cobria o fim do gráfico e dos cartões |
+| Relógio e bateria sempre claros, e a faixa dos botões do Android na cor da tela | Os cabeçalhos são escuros em todos os temas, e o relógio ficava preto sobre roxo |

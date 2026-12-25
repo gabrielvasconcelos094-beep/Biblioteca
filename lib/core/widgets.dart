@@ -231,8 +231,11 @@ class CurvedHeader extends StatelessWidget {
   final Widget? bottom;
   final VoidCallback? onTitleTap;
   final double extra;
+
+  /// Altura da faixa fixa da barra de status, quando ela fica fora do cabeçalho.
+  final double above;
   const CurvedHeader(
-      {super.key, required this.title, this.subtitle, this.actions = const [], this.bottom, this.onTitleTap, this.extra = 0});
+      {super.key, this.above = 0, required this.title, this.subtitle, this.actions = const [], this.bottom, this.onTitleTap, this.extra = 0});
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
@@ -240,6 +243,7 @@ class CurvedHeader extends StatelessWidget {
     return ClipPath(
       clipper: const HeaderShape(),
       child: Cloth(
+        above: above,
         child: Padding(padding: EdgeInsets.fromLTRB(22, MediaQuery.of(context).padding.top + 14, 10, 46 + extra), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(

@@ -16,8 +16,11 @@ enum Weave {
 class Cloth extends StatelessWidget {
   /// Por cima de um degradê, em vez da cor lisa do cabeçalho.
   final bool rich;
+
+  /// Quanto do desenho já apareceu acima: dois tecidos encostados se emendam.
+  final double above;
   final Widget? child;
-  const Cloth({super.key, this.rich = false, this.child});
+  const Cloth({super.key, this.rich = false, this.above = 0, this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +29,7 @@ class Cloth extends StatelessWidget {
       decoration: rich
           ? BoxDecoration(gradient: LinearGradient(colors: [p.primary, p.primaryDark], begin: Alignment.topLeft, end: Alignment.bottomRight))
           : BoxDecoration(color: p.header),
-      child: CustomPaint(painter: ClothPainter(p.weave, p.clothInk(rich ? p.primaryDark : p.header)), child: child),
+      child: CustomPaint(painter: ClothPainter(p.weave, p.clothInk(rich ? p.primaryDark : p.header), above), child: child),
     );
   }
 }
@@ -63,19 +66,21 @@ class ClothBar extends AppBar {
 class ClothPainter extends CustomPainter {
   final Weave weave;
   final Color ink;
-  const ClothPainter(this.weave, this.ink);
+  final double above;
+  const ClothPainter(this.weave, this.ink, [this.above = 0]);
 
   @override
-  bool shouldRepaint(ClothPainter o) => o.weave != weave || o.ink != ink;
+  bool shouldRepaint(ClothPainter o) => o.weave != weave || o.ink != ink || o.above != above;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (weave == Weave.none || size.isEmpty) return;
     canvas.save();
     canvas.clipRect(Offset.zero & size);
+    canvas.translate(0, -above);
     // Tudo num traçado só (e num só preenchimento): barato de redesenhar.
     final line = Path(), fill = Path();
-    final w = _lines(size, line, fill);
+    final w = _lines(Size(size.width, size.height + above), line, fill);
     canvas
       ..drawPath(fill, Paint()..color = ink)
       ..drawPath(

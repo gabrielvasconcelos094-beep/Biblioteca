@@ -27,6 +27,8 @@ class ForecastCard extends StatefulWidget {
 }
 
 class _ForecastCardState extends State<ForecastCard> {
+  /// O que a pessoa experimentou. Sem isso vale o que a meta pede hoje, que sobe
+  /// quando se lê devagar e desce quando se lê depressa.
   int? _picked;
 
   YearPlan get plan => widget.plan;
@@ -34,7 +36,7 @@ class _ForecastCardState extends State<ForecastCard> {
   int get _needed => math.max(1, plan.neededPerDay);
   int? get _recover => plan.catchUpDays == 14 ? plan.catchUpPerDay() : null;
   int get _max => ((math.max(math.max(_own, _needed), _recover ?? 0) * 1.3).ceil() / 10).ceil() * 10 + 10;
-  int get _perDay => (_picked ?? (_own > 0 ? _own : _needed)).clamp(1, _max);
+  int get _perDay => (_picked ?? _needed).clamp(1, _max);
 
   void _set(int v) {
     final to = v.clamp(1, _max);
@@ -114,12 +116,15 @@ class _ForecastCardState extends State<ForecastCard> {
           ),
         ),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          if (_own > 0) _Preset(label: 'Seu ritmo', value: _own, on: v == _own, onTap: () => _set(_own)),
-          _Preset(label: plan.started ? 'Para fechar o ano' : 'Para cumprir a meta', value: _needed, on: v == _needed, onTap: () => _set(_needed)),
+          _Preset(label: 'Para cumprir a meta', value: _needed, on: v == _needed, onTap: () => _set(_needed)),
+          if (_own > 0 && _own != _needed) _Preset(label: 'Seu ritmo', value: _own, on: v == _own, onTap: () => _set(_own)),
           if (_recover case final r? when r != _needed && r != _own) _Preset(label: 'Zerar o atraso em 2 semanas', value: r, on: v == r, onTap: () => _set(r)),
         ]),
         const SizedBox(height: 16),
-        if (finish != null)
+        if (slack < -366)
+          Text('Nesse ritmo, a lista levaria ${-slack ~/ 365 + 1} anos.',
+              style: TextStyle(color: paceColor(p, -1), fontSize: 16, height: 1.35, fontWeight: FontWeight.w700))
+        else if (finish != null)
           Text.rich(
             TextSpan(children: [
               TextSpan(text: 'Você termina ${onDay(finish, now: plan.now)}', style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),

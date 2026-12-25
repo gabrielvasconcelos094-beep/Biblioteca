@@ -28,7 +28,8 @@ class _PlanChartState extends State<PlanChart> {
     final line = p.mark;
     final span = daysBetween(plan.start, plan.end);
     final today = plan.cumulative.length - 1;
-    final d = (_day ?? today).clamp(0, span - 1);
+    // Antes de começar não há hoje no gráfico: mostra aonde o plano chega.
+    final d = (_day ?? (plan.started ? today : span - 1)).clamp(0, span - 1);
     final when = addDays(plan.start, d);
     final read = d <= today ? plan.cumulative[d] : null;
     final now = when == dayOf(plan.now);
@@ -80,7 +81,7 @@ class _PlanChartState extends State<PlanChart> {
         }),
         const SizedBox(height: 10),
         Wrap(spacing: 16, runSpacing: 6, children: [
-          _Key(color: line, label: 'lidas'),
+          if (plan.started) _Key(color: line, label: 'lidas'),
           _Key(color: p.muted, label: 'plano', dashed: true),
           if (!plan.over && plan.remainingPages > 0 && plan.pace > 0) _Key(color: line, label: 'no seu ritmo', dotted: true),
         ]),
@@ -186,7 +187,7 @@ class _ChartPainter extends CustomPainter {
     for (var m = plan.start.month; m <= 12; m++) {
       final a = m == plan.start.month ? 0 : daysBetween(plan.start, DateTime(plan.year, m));
       final b = daysBetween(plan.start, DateTime(plan.year, m + 1));
-      final here = !plan.over && plan.now.month == m;
+      final here = plan.started && !plan.over && plan.now.month == m;
       _label(canvas, 'JFMAMJJASOND'[m - 1], Offset((x(a) + x(b)) / 2, size.height - 12),
           align: .5, weight: here ? FontWeight.w800 : FontWeight.w500, color: here ? text : muted);
     }
@@ -201,7 +202,6 @@ class _ChartPainter extends CustomPainter {
       ..strokeWidth = 1.6
       ..style = PaintingStyle.stroke);
 
-    if (plan.cumulative.isEmpty) return;
     final n = plan.cumulative.length;
     // No seu ritmo: de hoje até fechar o plano ou o ano.
     if (!plan.over && plan.remainingPages > 0 && plan.pace > 0) {
@@ -221,12 +221,14 @@ class _ChartPainter extends CustomPainter {
     for (var d = 0; d < n; d++) {
       path.lineTo(x(d + 1), y(plan.cumulative[d]));
     }
-    canvas.drawPath(
-      Path.from(path)
-        ..lineTo(x(n), y(0))
-        ..close(),
-      Paint()..color = line.withValues(alpha: .12),
-    );
+    if (n > 0) {
+      canvas.drawPath(
+        Path.from(path)
+          ..lineTo(x(n), y(0))
+          ..close(),
+        Paint()..color = line.withValues(alpha: .12),
+      );
+    }
     canvas.drawPath(path, Paint()
       ..color = line
       ..strokeWidth = 2.2
@@ -240,7 +242,7 @@ class _ChartPainter extends CustomPainter {
 
     final d = day;
     if (d == null) {
-      if (!plan.over) dot(Offset(x(n), y(read)), line);
+      if (!plan.over && n > 0) dot(Offset(x(n), y(read)), line);
       return;
     }
     canvas.drawLine(Offset(x(d + .5), _top), Offset(x(d + .5), y(0)), Paint()

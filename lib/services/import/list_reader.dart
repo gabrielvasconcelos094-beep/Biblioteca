@@ -249,7 +249,7 @@ String? _statusOf(String? raw) => switch (_plain(raw ?? '')) {
       'paused' || 'pausado' || 'pausa' || 'onhold' || 'parado' => 'paused',
       'didnotfinish' || 'dnf' || 'gaveup' || 'abandonado' || 'abandonei' || 'abandoned' => 'gaveUp',
       'toread' || 'wanttoread' || 'wishlist' || 'queroler' || 'desejado' || 'desejados' || 'desejo' || 'vouler' => 'wished',
-      'notstarted' || 'naoiniciado' || 'naolido' || 'unread' || 'paraler' || 'tbr' || 'naocomecado' => 'waiting',
+      'notstarted' || 'naoiniciado' || 'naolido' || 'unread' || 'paraler' || 'tbr' || 'naocomecado' || 'naestante' || 'semmarca' => 'waiting',
       _ => null,
     };
 

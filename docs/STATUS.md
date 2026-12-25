@@ -1,4 +1,4 @@
-# Estado do projeto (v1.19.0)
+# Estado do projeto (v1.20.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -46,7 +46,10 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Situações, releituras, páginas, notas de 0,5 a 5, histórico editável | T, E |
 | Nota em estrelas: tocar ou arrastar as anima, com faíscas; com as animações do Android desligadas, só o desenho muda | T, E |
 | Biblioteca: os anos em que se leu numa faixa sob a situação, com quantos livros cada um tem; escolher um solta o outro, e as situações continuam à vista | T, E |
-| Metas na Biblioteca: escolhe-se o ano e vêm o andamento, o plano, a previsão e os livros; num ano que passou, o resultado, o gráfico e o que ficou sem ler | T, E |
+| Guias da Biblioteca em ordem: Lido, Lendo, Quero ler, Metas, Pausado, Abandonado e, por último, Na estante (o que não tem marca nenhuma) | T, E |
+| "Quero ler" inclui os livros escolhidos para uma meta e ainda não começados; de "Na estante" dá para passar todos a "Quero ler" de uma vez, com desfazer | T |
+| Metas na Biblioteca, só para olhar: escolhe-se o ano e vêm o ritmo ideal por dia, o gráfico das páginas e os livros; num ano que passou, o resultado, o gráfico e o que ficou sem ler. O resto está no plano completo | T, E |
+| Previsão que abre nas páginas por dia que a meta pede hoje: sobem quando se lê devagar e descem quando se lê depressa | T, E |
 | Favoritos: o coração na página do livro, ou em vários de uma vez, enche a coleção Favoritos, que pode mudar de nome | T, E |
 | Coleções: um livro pode estar em várias; qualquer uma vira ranking, com a ordem dada arrastando, escolhendo o lugar ou pelas estrelas | T, E (no emulador, arrastando) |
 | Cronômetro que continua com a tela apagada, com controles na notificação e no widget | T, E |

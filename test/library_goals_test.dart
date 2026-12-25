@@ -3,8 +3,10 @@ import 'package:biblioteca/core/prefs.dart';
 import 'package:biblioteca/core/widgets.dart';
 import 'package:biblioteca/domain/goal_books.dart';
 import 'package:biblioteca/domain/goals.dart';
+import 'package:biblioteca/domain/library_query.dart';
 import 'package:biblioteca/domain/reading_plan.dart';
 import 'package:biblioteca/domain/snapshot.dart';
+import 'package:biblioteca/features/goals/goal_cards.dart';
 import 'package:biblioteca/features/goals/plan_chart.dart';
 import 'package:biblioteca/features/goals/plan_forecast.dart';
 import 'package:biblioteca/features/goals/plan_page.dart';
@@ -38,19 +40,27 @@ void main() {
       await s.store.reload();
     });
     await s.show(t, Scaffold(body: LibraryPage(now: now)));
+    await t.ensureVisible(metas);
+    await s.settle(t, 2);
     return (s, ids);
   }
 
-  testWidgets('Metas abre no ano de agora, com os números, a previsão e os livros; as situações continuam', (t) async {
+  testWidgets('Metas abre no ano de agora, com o ritmo ideal, o gráfico e os livros; as situações continuam', (t) async {
     final (s, ids) = await open(t);
     await t.tap(metas);
     await s.settle(t, 4);
     expect(t.widget<FilterChip>(year(2030)).selected, isTrue);
     expect(status('Lendo'), findsOneWidget);
     expect(find.byKey(const ValueKey('ano 2029')), findsNothing, reason: 'uma faixa de anos por vez');
-    for (final x in [PlanToday, PlanYear, ForecastCard]) {
+    // Só para olhar: o ritmo ideal e o gráfico. O resto está no plano completo.
+    for (final x in [IdealPace, PlanChart]) {
       expect(find.byType(x, skipOffstage: false), findsOneWidget);
     }
+    for (final x in [PlanToday, PlanYear, ForecastCard]) {
+      expect(find.byType(x, skipOffstage: false), findsNothing);
+    }
+    final plan = buildPlan(s.store.snap, s.store.yearGoal(2030, now: now)!, now, pagesPerHour: s.store.pagesPerHour);
+    expect(find.textContaining('${plan.neededPerDay} página', findRichText: true), findsWidgets);
     await t.tap(find.text('Ir aos 2 livros'));
     await s.settle(t, 8);
     expect(find.byType(BookCell), findsNWidgets(2));
@@ -59,6 +69,8 @@ void main() {
     expect(find.text(s.store.snap.book(ids[3])!.title), findsWidgets);
 
     // Tocar numa situação volta aos livros.
+    await t.ensureVisible(status('Lendo'));
+    await s.settle(t, 2);
     await t.tap(status('Lendo'));
     await s.settle(t, 4);
     expect(t.widget<FilterChip>(metas).selected, isFalse);
@@ -116,9 +128,43 @@ void main() {
     expect([for (final x in past) x.title], ['Lidos em 2029', 'Ficaram sem ler']);
     expect([for (final b in past[0].books) b.id], [s.ids['Dom Casmurro'], ids[0]], reason: 'o mais recente primeiro');
     expect([for (final b in past[1].books) b.id], [ids[1], ids[2]]);
+    // Escolhido para uma meta e ainda não aberto é "Quero ler"; o largado, não.
+    expect(snap.statusOf(snap.book(ids[1])!), BookStatus.wishlist);
+    expect(snap.book(ids[1])!.wishlist, isFalse, reason: 'nada foi gravado no livro');
     expect(goalYearToOpen(const [], 2030), 2030);
     expect(goalYearToOpen(const [2031, 2029], 2030), 2031);
     expect(goalYearToOpen(const [2029, 2027], 2030), 2029);
+    await s.close(t);
+  });
+
+  testWidgets('as guias em ordem: Lido, Lendo, Quero ler, Metas e, por último, Na estante', (t) async {
+    final (s, _) = await open(t, goals: false);
+    final names = [
+      for (final o in const LibraryQuery(ownedFirst: true).options(Facet.status, s.store.snap, s.store.snap.books)) o.label,
+    ];
+    expect(names.take(3), ['Lido', 'Lendo', 'Quero ler']);
+    expect(names.last, 'Na estante');
+    expect(names, isNot(contains('Não iniciado')));
+    double x(Finder f) => t.getTopLeft(f).dx;
+    expect(x(status('Lido')), lessThan(x(status('Lendo'))));
+    expect(x(status('Lendo')), lessThan(x(status('Quero ler'))));
+        expect(x(status('Quero ler')), lessThan(x(metas)));
+
+    // "Na estante" passa tudo para "Quero ler" de uma vez, e dá para voltar atrás.
+    await t.ensureVisible(status('Na estante'));
+    await s.settle(t, 2);
+    await t.tap(status('Na estante'));
+    await s.settle(t, 4);
+    List<int> loose() => [for (final b in s.store.snap.books) if (s.store.snap.statusOf(b) == BookStatus.notStarted) b.id];
+    final before = loose();
+    expect(before, isNotEmpty);
+    await t.tap(find.textContaining('para “Quero ler”'));
+    await s.settle(t, 8);
+    expect(loose(), isEmpty);
+    await t.tap(find.text('Desfazer'));
+    await s.settle(t, 8);
+    expect(loose(), before);
+    expect(t.takeException(), isNull);
     await s.close(t);
   });
 }

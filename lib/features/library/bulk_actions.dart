@@ -63,12 +63,12 @@ class BulkBar extends StatelessWidget {
                   style: ctx.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: ctx.pal.text))),
             ),
             for (final (st, icon, sub) in const [
-              (BookStatus.reading, Icons.play_arrow, null),
               (BookStatus.done, Icons.check, null),
-              (BookStatus.notStarted, Icons.inventory_2_outlined, 'Apaga a leitura mais recente, se houver'),
+              (BookStatus.reading, Icons.play_arrow, null),
+              (BookStatus.wishlist, Icons.bookmark_border, 'Só os que você ainda não começou'),
               (BookStatus.paused, Icons.pause, 'Só os que estão em leitura'),
               (BookStatus.gaveUp, Icons.flag_outlined, 'Os já lidos ficam como estão'),
-              (BookStatus.wishlist, Icons.bookmark_border, 'Só os que você ainda não começou'),
+              (BookStatus.notStarted, Icons.inventory_2_outlined, 'Sem marca nenhuma. Apaga a leitura mais recente, se houver'),
             ])
               ListTile(
                 leading: Icon(icon),
@@ -97,7 +97,7 @@ class BulkBar extends StatelessWidget {
         return;
       }
       // Quem já começou ou leu não volta a "quero ler": a mensagem conta os outros.
-      // Voltar a "não iniciado" apaga leituras: com histórico no meio, pergunta antes.
+      // Voltar a "na estante" apaga leituras: com histórico no meio, pergunta antes.
       final lost = st != BookStatus.notStarted ? 0 : ids.where((id) => store.snap.readsOf(id).isNotEmpty).length;
       if (lost > 0) {
         final ok = await confirmDialog(
@@ -128,7 +128,10 @@ class BulkBar extends StatelessWidget {
         });
         return;
       }
-      await apply('${plural(to.length, 'livro', 'livros')}: ${statusLabel(st).toLowerCase()}.', () async {
+      // Quem está na lista de uma meta segue em "Quero ler": diz-se por quê.
+      final kept = st != BookStatus.notStarted ? 0 : to.where(store.snap.planned.contains).length;
+      final why = kept == 0 ? '' : ' ${kept == 1 ? 'Um segue' : '$kept seguem'} em “Quero ler”, por estar${kept == 1 ? '' : 'em'} numa meta.';
+      await apply('${plural(to.length, 'livro', 'livros')}: ${statusLabel(st).toLowerCase()}.$why', () async {
         for (final id in to) {
           await store.setStatus(id, st);
         }

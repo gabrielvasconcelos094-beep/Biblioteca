@@ -119,7 +119,8 @@ Iterable<(String, String)> facetValues(Facet f, Snapshot s, BookRow b) sync* {
   switch (f) {
     case Facet.status:
       final st = s.statusOf(b);
-      yield (st.name, statusLabel(st));
+      // Nem na estante, nem lido, nem marcado: não há situação a oferecer.
+      if (st != BookStatus.notStarted || atHand(b)) yield (st.name, statusLabel(st));
     case Facet.language:
       yield (b.languageCode ?? '', b.languageCode == null ? 'Sem idioma' : languageLabel(b.languageCode));
     case Facet.readYear:
@@ -314,7 +315,7 @@ class LibraryQuery {
     final keys = n.keys.toList();
     switch (f) {
       case Facet.status:
-        const order = ['reading', 'notStarted', 'done', 'paused', 'gaveUp', 'wishlist'];
+        const order = ['done', 'reading', 'wishlist', 'paused', 'gaveUp', 'notStarted'];
         keys.sort((a, b) => order.indexOf(a).compareTo(order.indexOf(b)));
       case Facet.readYear || Facet.rating:
         keys.sort((a, b) => a.isEmpty ? 1 : (b.isEmpty ? -1 : b.compareTo(a)));

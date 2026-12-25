@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../../core/cloth.dart';
+import '../../core/text.dart';
+import '../../core/theme.dart';
+import '../../core/prefs.dart';
 import '../../domain/reading_plan.dart';
+import 'goal_widgets.dart' show GoalColors;
 import 'goals_page.dart' show GoalInvite;
 import 'plan_chart.dart';
-import 'plan_forecast.dart';
 import 'plan_page.dart';
 
-/// A meta de um ano dentro da biblioteca: os números e a previsão, acima dos livros.
-/// Do ano que passou fica só o que aconteceu.
+/// A meta de um ano dentro da biblioteca, só para olhar: o ritmo ideal e o gráfico
+/// do ano, acima dos livros. Previsão, prateleira e ajustes ficam no plano completo.
+/// Do ano que passou fica o que aconteceu.
 class GoalCards extends StatelessWidget {
   final int year;
 
@@ -53,13 +58,57 @@ class GoalCards extends StatelessWidget {
         ]),
         if (x.over)
           PlanYear(x, title: missing <= 0 ? 'Meta cumprida' : (missing == 1 ? 'Faltou 1 livro' : 'Faltaram $missing livros'))
-        else ...[
-          PlanToday(x),
-          const SizedBox(height: 14),
-          PlanYear(x),
-          if (x.remainingPages > 0) ...[const SizedBox(height: 14), ForecastCard(x, key: ValueKey('previsão $year'))],
+        else
+          IdealPace(x),
+        const SizedBox(height: 14),
+        PlanChart(x, key: ValueKey('páginas $year')),
+      ]),
+    );
+  }
+}
+
+/// Quantas páginas por dia cumprem a meta, contando de hoje. Só mostra: o número
+/// sobe quando se lê devagar e desce quando se lê depressa.
+class IdealPace extends StatelessWidget {
+  final YearPlan plan;
+  const IdealPace(this.plan, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const white = TextStyle(color: Colors.white, height: 1.35);
+    final soft = TextStyle(color: context.pal.soft, height: 1.35);
+    final n = plan.neededPerDay, first = plan.plannedPerDay.ceil();
+    final missing = plan.goal.books - plan.booksDone;
+    final minutes = (n / plan.pagesPerHour * 60).round();
+
+    if (n <= 0 || plan.finished) {
+      return ClothCard(
+        child: Row(children: [
+          const Icon(Icons.check_circle_rounded, color: GoalColors.gold, size: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(missing <= 0 ? 'Meta cumprida' : 'Todas as páginas lidas',
+                  style: context.display(const TextStyle(fontSize: 25, fontWeight: FontWeight.w600, color: Colors.white, height: 1.15))),
+              Text(missing <= 0 ? '${plural(plan.booksDone, 'livro lido', 'livros lidos')} em ${plan.year}.' : 'Falta terminar ${plural(missing, 'livro', 'livros')}.', style: soft),
+            ]),
+          ),
+        ]),
+      );
+    }
+    return ClothCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(plan.started ? 'Ritmo ideal para cumprir a meta' : 'Ritmo ideal, a partir de 1º de janeiro', style: soft),
+        Text.rich(TextSpan(children: [
+          TextSpan(text: '$n', style: context.display(const TextStyle(fontSize: 58, fontWeight: FontWeight.w600, color: Colors.white, height: 1.05))),
+          TextSpan(text: n == 1 ? ' página por dia' : ' páginas por dia', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white)),
+        ])),
+        const SizedBox(height: 4),
+        Text('Cerca de ${Fmt.span(minutes * 60).replaceAll(' ', '\u00A0')} de leitura${plan.days.everyDay ? '' : ', ${plural(plan.days.perWeek, 'dia', 'dias')} por semana'}.', style: white),
+        if (plan.started && n != first) ...[
+          const SizedBox(height: 4),
+          Text(n > first ? 'No começo eram $first. Subiu porque a leitura está atrás do plano.' : 'No começo eram $first. Desceu porque a leitura está à frente do plano.', style: soft),
         ],
-        if (x.over) ...[const SizedBox(height: 14), PlanChart(x, key: ValueKey('páginas $year'))],
       ]),
     );
   }

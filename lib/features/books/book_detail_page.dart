@@ -25,6 +25,7 @@ import '../../domain/possession.dart';
 import '../../domain/snapshot.dart';
 import '../stats/ratings_page.dart' show RereadChoice;
 import '../rewind/favorites_page.dart';
+import '../../domain/goals.dart' show plannedYears;
 import '../goals/plan_widgets.dart';
 import '../timer/reading_timer_page.dart';
 import 'book_edit_page.dart';
@@ -538,9 +539,11 @@ class _NowPanel extends StatelessWidget {
       case BookStatus.notStarted:
       case BookStatus.wishlist:
         final wanted = status == BookStatus.wishlist;
+        final lists = plannedYears(s.settings, id);
         body = [
-          title(wanted ? 'Quero ler' : 'Ainda não começou'),
+          title(wanted ? 'Quero ler' : atHand(book) ? 'Na estante' : 'Ainda não começou'),
           if (!atHand(book)) line(wanted ? 'Você ainda não tem este livro.' : 'Você não tem este livro.'),
+          if (lists.isNotEmpty) line('Está na lista de leitura de ${lists.join(' e de ')}.'),
           if (total != null)
             line(
               '${thousands(total)} páginas, ${about(total)} de leitura${speed.basis == SpeedBasis.language ? ' no seu ritmo em ${languageLabel(book.languageCode).toLowerCase()}' : ''}.',
@@ -551,9 +554,9 @@ class _NowPanel extends StatelessWidget {
               second('Já li', () => markAsRead(context, id)),
             ],
             [
-              if (wanted)
-                small('Tirar de “Quero ler”', () => set(BookStatus.notStarted, 'Saiu de “Quero ler”.'))
-              else
+              if (book.wishlist)
+                small('Tirar de “Quero ler”', () => set(BookStatus.notStarted, lists.isEmpty ? 'Saiu de “Quero ler”.' : 'Marca tirada. O livro segue em “Quero ler” por estar numa meta.'))
+              else if (!wanted)
                 small('Quero ler', () => set(BookStatus.wishlist, 'Está em “Quero ler”.')),
             ],
           ),

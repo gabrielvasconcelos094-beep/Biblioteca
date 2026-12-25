@@ -57,7 +57,7 @@ class CsvService {
         k.isbn13 == null ? '' : '"=""${k.isbn13}"""',
         for (final v in [
           language(k.languageCode), language(k.originalLanguage), k.pageCount, k.publisher, k.publishedYear,
-          k.format == null ? '' : formatLabel(k.format!), statusLabel(s.statusOf(k)), n(k.rating),
+          k.format == null ? '' : formatLabel(k.format!), s.situationOf(k), n(k.rating),
           d(r != null && startKnown(r) ? r.startedAt : null), r != null && r.yearOnly ? '${r.finishedAt?.year ?? ''}' : d(r?.finishedAt), times == 0 ? '' : times, r?.currentPage, s.locationCode(k.id),
           k.seriesName, n(k.seriesIndex), _names([for (final c in inside) c.name]), _names(s.tagNamesOf(k.id)),
           k.price?.toStringAsFixed(2).replaceAll('.', ','), d(k.acquiredAt), d(k.createdAt),

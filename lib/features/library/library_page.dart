@@ -33,6 +33,7 @@ class LibraryPage extends StatelessWidget {
             goals: true,
             now: now,
             header: CurvedHeader(
+              above: MediaQuery.paddingOf(context).top,
               title: 'Biblioteca',
               subtitle: s.books.isEmpty ? 'Nenhum livro ainda' : '${plural(owned, 'livro', 'livros')}, ${plural(done, 'lido', 'lidos')}',
               actions: [

@@ -435,7 +435,7 @@ final tourScreens = <TourScreen>[
   for (final theme in ['biblio', 'night'])
     TourScreen('biblioteca_metas_$theme', (_) => const Scaffold(body: LibraryPage()), theme: theme, before: (s) async {
       final y = DateTime.now().year;
-      final ids = [for (final b in s.store.snap.books) if (s.store.snap.statusOf(b) == BookStatus.notStarted) b.id];
+      final ids = [for (final b in s.store.snap.books) if (s.store.snap.readsOf(b.id).isEmpty) b.id];
       for (final (year, from, n, goal) in [(y - 1, 0, 8, 10), (y + 1, 4, 9, 11)]) {
         await s.store.putSetting('goal_yearly_books_$year', '$goal');
         await s.store.putSetting('goal_yearly_list_$year', ids.skip(from).take(n).join(','));
@@ -450,6 +450,9 @@ final tourScreens = <TourScreen>[
       }
 
       final y = DateTime.now().year;
+      await s.shot(t, 'biblioteca_guias_$theme');
+      await t.dragUntilVisible(find.byKey(const ValueKey('metas')), find.byWidgetPredicate((w) => w is FilterChip).first, const Offset(-60, 0));
+      await s.settle(t, 2);
       await go(find.byKey(const ValueKey('metas')));
       await s.shot(t, 'biblioteca_metas_$theme');
       await go(find.byKey(ValueKey('meta ${y + 1}')));

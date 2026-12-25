@@ -431,8 +431,16 @@ void main() {
       await t.pump(const Duration(milliseconds: 500));
       final page = find.byType(Scrollable).first;
       // 1510 páginas a 3 por dia: 918 até dezembro → Um (310) e Dois (400) cabem
+      // Abre no que a meta pede, e não no ritmo de agora.
+      await t.scrollUntilVisible(find.text('Seu ritmo: 3'), 200, scrollable: page);
+      expect(find.text('Para cumprir a meta: 5'), findsOneWidget);
+      expect(find.textContaining('5 páginas por dia', findRichText: true), findsWidgets);
+      expect(find.text('Fechar 2027 com 2 livros'), findsNothing);
+      await t.ensureVisible(find.text('Seu ritmo: 3'));
+      await t.pump(const Duration(milliseconds: 300));
+      await t.tap(find.text('Seu ritmo: 3'));
+      await t.pump(const Duration(milliseconds: 300));
       await t.scrollUntilVisible(find.text('Fechar 2027 com 2 livros'), 200, scrollable: page);
-      expect(find.text('Seu ritmo: 3'), findsOneWidget);
       expect(find.textContaining('Até 31 de dezembro cabem 2 de 4 livros. Ficam para depois Três e Quatro.'), findsOneWidget);
       await t.ensureVisible(find.text('Fechar 2027 com 2 livros'));
       await t.pump(const Duration(seconds: 1));

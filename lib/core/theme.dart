@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import 'cloth.dart' show Weave;
 
@@ -472,8 +473,25 @@ ThemeData buildTheme([AppPalette? palette, bool serifTitles = true]) {
       iconTheme: IconThemeData(color: p.accent, size: 18),
       deleteIconColor: p.text,
     ),
+    // O trecho por percorrer precisa aparecer também sobre o cartão claro.
+    sliderTheme: SliderThemeData(inactiveTrackColor: p.muted.withValues(alpha: .28)),
     badgeTheme: BadgeThemeData(backgroundColor: p.primary, textColor: Colors.white),
     listTileTheme: ListTileThemeData(iconColor: p.accent, textColor: p.text, selectedColor: p.accent),
     dividerTheme: DividerThemeData(color: p.hairline),
+  );
+}
+
+/// As barras do Android sobre as telas do app: em cima, relógio e bateria claros,
+/// porque todo cabeçalho é escuro; embaixo, [bottom] (ou o fundo do tema).
+SystemUiOverlayStyle barsOver(BuildContext context, {Color? bottom}) {
+  final p = context.pal;
+  final color = bottom ?? p.background;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+    systemNavigationBarColor: color,
+    systemNavigationBarIconBrightness: p.dark ? Brightness.light : Brightness.dark,
+    systemNavigationBarContrastEnforced: false,
   );
 }

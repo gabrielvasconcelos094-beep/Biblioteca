@@ -196,7 +196,7 @@ Report catalogReport(Snapshot s, {String reader = ''}) {
   for (final b in books) {
     final k = keys[b.id]!;
     final letter = k == '\uFFFF' ? 'Sem autor' : RegExp('^[a-z]').hasMatch(k) ? k[0].toUpperCase() : 'Outros';
-    (by[letter] ??= []).add(_row(s, b, mark: statusLabel(s.statusOf(b)), more: [if (b.rating != null) 'nota ${_dec(b.rating!)}']));
+    (by[letter] ??= []).add(_row(s, b, mark: s.situationOf(b), more: [if (b.rating != null) 'nota ${_dec(b.rating!)}']));
   }
   return Report(
     title: 'Catálogo',

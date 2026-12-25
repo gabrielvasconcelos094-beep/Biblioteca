@@ -355,7 +355,7 @@ class _ShelfCardState extends State<ShelfCard> {
       title: widget.title,
       says: '${top.name} vem primeiro: ${top.books.length == 1 ? 'um livro' : '${top.books.length} livros'}, ${top.done ? (top.books.length == 1 ? 'já lido' : 'todos já lidos') : top.read == 0 ? 'nenhum lido ainda' : top.read == 1 ? 'um já lido' : '${top.read} já lidos'}.',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Wrap(spacing: 8, runSpacing: 2, children: [
+        Wrap(spacing: 8, runSpacing: -6, children: [
           for (final a in slices.keys) ChoiceChip(label: Text(a.name), selected: a == axis, showCheckmark: false, onSelected: (_) => setState(() => (_axis = a, _all = false))),
         ]),
         const SizedBox(height: 6),

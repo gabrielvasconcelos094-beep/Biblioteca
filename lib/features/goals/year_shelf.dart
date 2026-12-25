@@ -261,7 +261,7 @@ class _YearShelfPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = i == held ? 2 : .8
-          ..color = i == held ? BibliotecaColors.secondary : base.withValues(alpha: .7),
+          ..color = i == held ? BibliotecaColors.secondary : Color.lerp(base, muted, .4)!.withValues(alpha: .8),
       );
       if (r.width < 13) continue;
       // Meio lido, o título muda de tinta onde a lombada muda de cor.

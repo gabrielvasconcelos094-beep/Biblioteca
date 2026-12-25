@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../data/app_database.dart';
 import 'collections.dart';
 import 'days.dart';
+import 'goals.dart' show plannedIds;
 import 'possession.dart';
 import 'reading_events.dart';
 import 'skoob_file.dart' show orderSkoob;
@@ -13,7 +14,7 @@ enum BookStatus { wishlist, notStarted, reading, paused, done, gaveUp }
 
 String statusLabel(BookStatus s) => switch (s) {
       BookStatus.wishlist => 'Quero ler',
-      BookStatus.notStarted => 'Não iniciado',
+      BookStatus.notStarted => 'Na estante',
       BookStatus.reading => 'Lendo',
       BookStatus.paused => 'Pausado',
       BookStatus.done => 'Lido',
@@ -233,7 +234,7 @@ class Snapshot {
 
   BookStatus statusOf(BookRow b) {
     final r = latestRead(b.id);
-    if (r == null) return b.wishlist ? BookStatus.wishlist : BookStatus.notStarted;
+    if (r == null) return wants(b) ? BookStatus.wishlist : BookStatus.notStarted;
     return switch (r.status) {
       'reading' => BookStatus.reading,
       'paused' => BookStatus.paused,
@@ -243,11 +244,24 @@ class Snapshot {
     };
   }
 
+  /// Marcado para ler: em "Quero ler" ou escolhido para a meta de algum ano.
+  bool wants(BookRow b) => b.wishlist || planned.contains(b.id);
+
+  /// Os livros escolhidos para as metas, de qualquer ano.
+  late final Set<int> planned = plannedIds(settings);
+
+  /// A situação por extenso. "Na estante" só vale para o que se tem.
+  String situationOf(BookRow b) {
+    final st = statusOf(b);
+    return st == BookStatus.notStarted && !atHand(b) ? 'Sem marca' : statusLabel(st);
+  }
+
   /// Lido até o fim alguma vez, também se agora está sendo relido.
   bool wasRead(BookRow b) => readsOf(b.id).any((r) => r.status == 'done');
 
-  /// Só desejado: quer ler e não tem, nem emprestado.
-  bool onlyWished(BookRow b) => statusOf(b) == BookStatus.wishlist && !atHand(b);
+  /// Só desejado: está em "Quero ler" e não se tem, nem emprestado. O escolhido
+  /// para uma meta sem essa marca continua na biblioteca.
+  bool onlyWished(BookRow b) => b.wishlist && !atHand(b) && latestRead(b.id) == null;
 
   /// Por começar, e dá para começar hoje. "Quero ler" não tira o livro da fila.
   bool isWaiting(BookRow b) => const {BookStatus.notStarted, BookStatus.wishlist}.contains(statusOf(b)) && atHand(b);
@@ -256,7 +270,7 @@ class Snapshot {
   late final List<BookRow> waiting = [
     for (final wanted in [true, false])
       for (final b in books)
-        if (isWaiting(b) && b.wishlist == wanted) b,
+        if (isWaiting(b) && wants(b) == wanted) b,
   ];
 
   /// A biblioteca: tudo, menos o que é só desejo.

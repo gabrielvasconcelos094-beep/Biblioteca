@@ -119,7 +119,7 @@ class _StatsPageState extends State<StatsPage> {
     final body = CustomScrollView(slivers: [
       if (widget.inShell)
         SliverToBoxAdapter(
-          child: CurvedHeader(title: 'Números', subtitle: 'O ano, os idiomas e o acervo', actions: [
+          child: CurvedHeader(above: MediaQuery.paddingOf(context).top, title: 'Números', subtitle: 'O ano, os idiomas e o acervo', actions: [
             // a retrospectiva só existe a partir de 1º de dezembro; os números, sempre
             if (rewind != null) IconButton(
               tooltip: 'Retrospectiva de $rewind',
