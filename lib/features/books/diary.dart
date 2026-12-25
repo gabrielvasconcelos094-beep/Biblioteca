@@ -11,9 +11,11 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/book_history.dart';
+import '../../domain/liking.dart';
 import 'book_sections.dart';
 import 'comment_box.dart';
 import 'history_text.dart';
+import 'liking.dart';
 import 'session_sheet.dart';
 
 /// Na ficha: os últimos registros do diário; o diário inteiro abre numa página.
@@ -41,6 +43,7 @@ class DiarySection extends StatelessWidget {
                     style: TextStyle(color: p.muted, height: 1.35)),
               )
             : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (likingCurves(s, book).isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 0, 12, 18), child: LikingChart(book)),
                 if (secs >= 60)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 0, 12, 12),
@@ -106,6 +109,7 @@ class _DiaryPageState extends State<DiaryPage> {
                           ]),
                         ),
                       ]),
+                      if (likingCurves(s, b).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 18, right: 4), child: LikingChart(b)),
                       if (written > 0 && written < all.length)
                         Padding(
                           padding: const EdgeInsets.only(top: 14),
@@ -179,6 +183,7 @@ class DiaryEntry extends StatelessWidget {
     final (:icon, :text, :detail) = historyText(e);
     Future<Undo> Function()? remove;
     Future<Undo> Function(String)? write;
+    Future<Undo> Function(int?)? rate;
     var said = 'Registro apagado.';
     VoidCallback? edit;
     switch (e) {
@@ -189,9 +194,11 @@ class DiaryEntry extends StatelessWidget {
       case SessionDone(:final session):
         remove = () => store.deleteSession(session);
         write = (c) => store.setSessionComment(session, c);
+        rate = (m) => store.setSessionMood(session, m);
       case PageMarked(:final mark):
         remove = () => store.deleteMark(mark);
         write = (c) => store.setMarkComment(mark, c);
+        rate = (m) => store.setMarkMood(mark, m);
       case LentOut() || LoanBack():
     }
     final strong = e is ReadEnded || e is ReadStarted;
@@ -223,7 +230,17 @@ class DiaryEntry extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.only(bottom: 14, top: 3),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(text, style: TextStyle(color: p.text, fontWeight: strong ? FontWeight.w700 : FontWeight.w500)),
+              if (e.liking case final l?)
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Flexible(child: Text(text, style: TextStyle(color: p.text, fontWeight: FontWeight.w500))),
+                  const SizedBox(width: 7),
+                  Tooltip(
+                    message: l.label,
+                    child: LikingFace(l, size: 17, spoken: true),
+                  ),
+                ])
+              else
+                Text(text, style: TextStyle(color: p.text, fontWeight: strong ? FontWeight.w700 : FontWeight.w500)),
               if (when.isNotEmpty) Text(when, style: TextStyle(color: p.muted, fontSize: 13)),
               if (e.comment case final c?) DiaryComment(c, maxLines: maxLines),
             ]),
@@ -245,10 +262,16 @@ class DiaryEntry extends StatelessWidget {
                     if (c == null || c == (e.comment ?? '')) return;
                     return undoSnack(messenger, c.isEmpty ? 'Comentário tirado.' : 'Comentário guardado.', await write!(c));
                   }
+                  if (v == 'rate') {
+                    final m = await askLiking(context, e.liking?.level);
+                    if (m == null || m.$1 == e.liking?.level) return;
+                    return undoSnack(messenger, m.$1 == null ? 'Gostômetro tirado.' : 'Gostômetro guardado.', await rate!(m.$1));
+                  }
                   undoSnack(messenger, said, await remove!());
                 },
                 itemBuilder: (_) => [
                   if (write != null) PopupMenuItem(value: 'write', child: Text(e.comment == null ? 'Adicionar comentário' : 'Editar comentário')),
+                  if (rate != null) PopupMenuItem(value: 'rate', child: Text(e.liking == null ? 'Marcar no Gostômetro' : 'Mudar o Gostômetro')),
                   if (edit != null) const PopupMenuItem(value: 'edit', child: Text('Mudar as datas')),
                   if (remove != null)
                     PopupMenuItem(

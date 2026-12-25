@@ -179,14 +179,14 @@ Report goalReport(Snapshot s, YearGoal goal, DateTime now, {String reader = '', 
   );
 }
 
-/// Os livros da biblioteca (sem a lista de desejos), por autor.
+/// Os livros da biblioteca (sem o que é só desejo), por autor.
 Report catalogReport(Snapshot s, {String reader = ''}) {
   String key(BookRow b) {
     final a = s.authorsOf(b).firstOrNull;
     return a == null ? '\uFFFF' : fold(Fmt.author(a, true));
   }
 
-  final books = [for (final b in s.books) if (s.statusOf(b) != BookStatus.wishlist) b];
+  final books = [...s.library];
   final keys = {for (final b in books) b.id: key(b)};
   books.sort((a, b) {
     final c = keys[a.id]!.compareTo(keys[b.id]!);

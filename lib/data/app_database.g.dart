@@ -325,6 +325,53 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _digitalMeta = const VerificationMeta(
+    'digital',
+  );
+  @override
+  late final GeneratedColumn<String> digital = GeneratedColumn<String>(
+    'digital',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _digitalBoughtMeta = const VerificationMeta(
+    'digitalBought',
+  );
+  @override
+  late final GeneratedColumn<bool> digitalBought = GeneratedColumn<bool>(
+    'digital_bought',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("digital_bought" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _digitalPriceMeta = const VerificationMeta(
+    'digitalPrice',
+  );
+  @override
+  late final GeneratedColumn<double> digitalPrice = GeneratedColumn<double>(
+    'digital_price',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _digitalAtMeta = const VerificationMeta(
+    'digitalAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> digitalAt = GeneratedColumn<DateTime>(
+    'digital_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -356,6 +403,10 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     coverColor,
     originCountry,
     originalYear,
+    digital,
+    digitalBought,
+    digitalPrice,
+    digitalAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -581,6 +632,36 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
         ),
       );
     }
+    if (data.containsKey('digital')) {
+      context.handle(
+        _digitalMeta,
+        digital.isAcceptableOrUnknown(data['digital']!, _digitalMeta),
+      );
+    }
+    if (data.containsKey('digital_bought')) {
+      context.handle(
+        _digitalBoughtMeta,
+        digitalBought.isAcceptableOrUnknown(
+          data['digital_bought']!,
+          _digitalBoughtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('digital_price')) {
+      context.handle(
+        _digitalPriceMeta,
+        digitalPrice.isAcceptableOrUnknown(
+          data['digital_price']!,
+          _digitalPriceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('digital_at')) {
+      context.handle(
+        _digitalAtMeta,
+        digitalAt.isAcceptableOrUnknown(data['digital_at']!, _digitalAtMeta),
+      );
+    }
     return context;
   }
 
@@ -706,6 +787,22 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
         DriftSqlType.int,
         data['${effectivePrefix}original_year'],
       ),
+      digital: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}digital'],
+      ),
+      digitalBought: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}digital_bought'],
+      ),
+      digitalPrice: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}digital_price'],
+      ),
+      digitalAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}digital_at'],
+      ),
     );
   }
 
@@ -749,10 +846,12 @@ class BookRow extends DataClass implements Insertable<BookRow> {
   final String? seriesName;
   final double? seriesIndex;
 
-  /// Lista de desejos (ainda não possuo).
+  /// "Quero ler": só a vontade. Desde a v9 não diz nada sobre a posse, que está em
+  /// [acquisition] e em [digital] (veja `domain/possession.dart`).
   final bool wishlist;
 
-  /// owned | purchased | rented | borrowed
+  /// O exemplar IMPRESSO: owned | purchased | rented | borrowed | none (não tenho).
+  /// [price], [acquiredAt] e [dueAt] são dele.
   final String acquisition;
   final double? price;
   final DateTime? acquiredAt;
@@ -779,6 +878,15 @@ class BookRow extends DataClass implements Insertable<BookRow> {
   /// Ano em que a obra foi escrita; negativo = antes de Cristo.
   /// [publishedYear] continua sendo o ano da edição.
   final int? originalYear;
+
+  /// O exemplar DIGITAL, à parte do impresso: um livro pode estar nos dois acervos.
+  /// kindle | other (outro formato digital); nulo = não tenho.
+  final String? digital;
+
+  /// O digital foi comprado? Nulo = não se disse.
+  final bool? digitalBought;
+  final double? digitalPrice;
+  final DateTime? digitalAt;
   const BookRow({
     required this.id,
     this.isbn13,
@@ -809,6 +917,10 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     this.coverColor,
     this.originCountry,
     this.originalYear,
+    this.digital,
+    this.digitalBought,
+    this.digitalPrice,
+    this.digitalAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -879,6 +991,18 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     }
     if (!nullToAbsent || originalYear != null) {
       map['original_year'] = Variable<int>(originalYear);
+    }
+    if (!nullToAbsent || digital != null) {
+      map['digital'] = Variable<String>(digital);
+    }
+    if (!nullToAbsent || digitalBought != null) {
+      map['digital_bought'] = Variable<bool>(digitalBought);
+    }
+    if (!nullToAbsent || digitalPrice != null) {
+      map['digital_price'] = Variable<double>(digitalPrice);
+    }
+    if (!nullToAbsent || digitalAt != null) {
+      map['digital_at'] = Variable<DateTime>(digitalAt);
     }
     return map;
   }
@@ -952,6 +1076,18 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       originalYear: originalYear == null && nullToAbsent
           ? const Value.absent()
           : Value(originalYear),
+      digital: digital == null && nullToAbsent
+          ? const Value.absent()
+          : Value(digital),
+      digitalBought: digitalBought == null && nullToAbsent
+          ? const Value.absent()
+          : Value(digitalBought),
+      digitalPrice: digitalPrice == null && nullToAbsent
+          ? const Value.absent()
+          : Value(digitalPrice),
+      digitalAt: digitalAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(digitalAt),
     );
   }
 
@@ -990,6 +1126,10 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       coverColor: serializer.fromJson<int?>(json['coverColor']),
       originCountry: serializer.fromJson<String?>(json['originCountry']),
       originalYear: serializer.fromJson<int?>(json['originalYear']),
+      digital: serializer.fromJson<String?>(json['digital']),
+      digitalBought: serializer.fromJson<bool?>(json['digitalBought']),
+      digitalPrice: serializer.fromJson<double?>(json['digitalPrice']),
+      digitalAt: serializer.fromJson<DateTime?>(json['digitalAt']),
     );
   }
   @override
@@ -1025,6 +1165,10 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       'coverColor': serializer.toJson<int?>(coverColor),
       'originCountry': serializer.toJson<String?>(originCountry),
       'originalYear': serializer.toJson<int?>(originalYear),
+      'digital': serializer.toJson<String?>(digital),
+      'digitalBought': serializer.toJson<bool?>(digitalBought),
+      'digitalPrice': serializer.toJson<double?>(digitalPrice),
+      'digitalAt': serializer.toJson<DateTime?>(digitalAt),
     };
   }
 
@@ -1058,6 +1202,10 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     Value<int?> coverColor = const Value.absent(),
     Value<String?> originCountry = const Value.absent(),
     Value<int?> originalYear = const Value.absent(),
+    Value<String?> digital = const Value.absent(),
+    Value<bool?> digitalBought = const Value.absent(),
+    Value<double?> digitalPrice = const Value.absent(),
+    Value<DateTime?> digitalAt = const Value.absent(),
   }) => BookRow(
     id: id ?? this.id,
     isbn13: isbn13.present ? isbn13.value : this.isbn13,
@@ -1094,6 +1242,12 @@ class BookRow extends DataClass implements Insertable<BookRow> {
         ? originCountry.value
         : this.originCountry,
     originalYear: originalYear.present ? originalYear.value : this.originalYear,
+    digital: digital.present ? digital.value : this.digital,
+    digitalBought: digitalBought.present
+        ? digitalBought.value
+        : this.digitalBought,
+    digitalPrice: digitalPrice.present ? digitalPrice.value : this.digitalPrice,
+    digitalAt: digitalAt.present ? digitalAt.value : this.digitalAt,
   );
   BookRow copyWithCompanion(BooksCompanion data) {
     return BookRow(
@@ -1154,6 +1308,14 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       originalYear: data.originalYear.present
           ? data.originalYear.value
           : this.originalYear,
+      digital: data.digital.present ? data.digital.value : this.digital,
+      digitalBought: data.digitalBought.present
+          ? data.digitalBought.value
+          : this.digitalBought,
+      digitalPrice: data.digitalPrice.present
+          ? data.digitalPrice.value
+          : this.digitalPrice,
+      digitalAt: data.digitalAt.present ? data.digitalAt.value : this.digitalAt,
     );
   }
 
@@ -1188,7 +1350,11 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           ..write('translators: $translators, ')
           ..write('coverColor: $coverColor, ')
           ..write('originCountry: $originCountry, ')
-          ..write('originalYear: $originalYear')
+          ..write('originalYear: $originalYear, ')
+          ..write('digital: $digital, ')
+          ..write('digitalBought: $digitalBought, ')
+          ..write('digitalPrice: $digitalPrice, ')
+          ..write('digitalAt: $digitalAt')
           ..write(')'))
         .toString();
   }
@@ -1224,6 +1390,10 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     coverColor,
     originCountry,
     originalYear,
+    digital,
+    digitalBought,
+    digitalPrice,
+    digitalAt,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1257,7 +1427,11 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           other.translators == this.translators &&
           other.coverColor == this.coverColor &&
           other.originCountry == this.originCountry &&
-          other.originalYear == this.originalYear);
+          other.originalYear == this.originalYear &&
+          other.digital == this.digital &&
+          other.digitalBought == this.digitalBought &&
+          other.digitalPrice == this.digitalPrice &&
+          other.digitalAt == this.digitalAt);
 }
 
 class BooksCompanion extends UpdateCompanion<BookRow> {
@@ -1290,6 +1464,10 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
   final Value<int?> coverColor;
   final Value<String?> originCountry;
   final Value<int?> originalYear;
+  final Value<String?> digital;
+  final Value<bool?> digitalBought;
+  final Value<double?> digitalPrice;
+  final Value<DateTime?> digitalAt;
   const BooksCompanion({
     this.id = const Value.absent(),
     this.isbn13 = const Value.absent(),
@@ -1320,6 +1498,10 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.coverColor = const Value.absent(),
     this.originCountry = const Value.absent(),
     this.originalYear = const Value.absent(),
+    this.digital = const Value.absent(),
+    this.digitalBought = const Value.absent(),
+    this.digitalPrice = const Value.absent(),
+    this.digitalAt = const Value.absent(),
   });
   BooksCompanion.insert({
     this.id = const Value.absent(),
@@ -1351,6 +1533,10 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.coverColor = const Value.absent(),
     this.originCountry = const Value.absent(),
     this.originalYear = const Value.absent(),
+    this.digital = const Value.absent(),
+    this.digitalBought = const Value.absent(),
+    this.digitalPrice = const Value.absent(),
+    this.digitalAt = const Value.absent(),
   }) : title = Value(title),
        metadataStatus = Value(metadataStatus),
        createdAt = Value(createdAt),
@@ -1385,6 +1571,10 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Expression<int>? coverColor,
     Expression<String>? originCountry,
     Expression<int>? originalYear,
+    Expression<String>? digital,
+    Expression<bool>? digitalBought,
+    Expression<double>? digitalPrice,
+    Expression<DateTime>? digitalAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1416,6 +1606,10 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       if (coverColor != null) 'cover_color': coverColor,
       if (originCountry != null) 'origin_country': originCountry,
       if (originalYear != null) 'original_year': originalYear,
+      if (digital != null) 'digital': digital,
+      if (digitalBought != null) 'digital_bought': digitalBought,
+      if (digitalPrice != null) 'digital_price': digitalPrice,
+      if (digitalAt != null) 'digital_at': digitalAt,
     });
   }
 
@@ -1449,6 +1643,10 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Value<int?>? coverColor,
     Value<String?>? originCountry,
     Value<int?>? originalYear,
+    Value<String?>? digital,
+    Value<bool?>? digitalBought,
+    Value<double?>? digitalPrice,
+    Value<DateTime?>? digitalAt,
   }) {
     return BooksCompanion(
       id: id ?? this.id,
@@ -1480,6 +1678,10 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       coverColor: coverColor ?? this.coverColor,
       originCountry: originCountry ?? this.originCountry,
       originalYear: originalYear ?? this.originalYear,
+      digital: digital ?? this.digital,
+      digitalBought: digitalBought ?? this.digitalBought,
+      digitalPrice: digitalPrice ?? this.digitalPrice,
+      digitalAt: digitalAt ?? this.digitalAt,
     );
   }
 
@@ -1573,6 +1775,18 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     if (originalYear.present) {
       map['original_year'] = Variable<int>(originalYear.value);
     }
+    if (digital.present) {
+      map['digital'] = Variable<String>(digital.value);
+    }
+    if (digitalBought.present) {
+      map['digital_bought'] = Variable<bool>(digitalBought.value);
+    }
+    if (digitalPrice.present) {
+      map['digital_price'] = Variable<double>(digitalPrice.value);
+    }
+    if (digitalAt.present) {
+      map['digital_at'] = Variable<DateTime>(digitalAt.value);
+    }
     return map;
   }
 
@@ -1607,7 +1821,11 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
           ..write('translators: $translators, ')
           ..write('coverColor: $coverColor, ')
           ..write('originCountry: $originCountry, ')
-          ..write('originalYear: $originalYear')
+          ..write('originalYear: $originalYear, ')
+          ..write('digital: $digital, ')
+          ..write('digitalBought: $digitalBought, ')
+          ..write('digitalPrice: $digitalPrice, ')
+          ..write('digitalAt: $digitalAt')
           ..write(')'))
         .toString();
   }
@@ -2825,6 +3043,15 @@ class $ReadingSessionsTable extends ReadingSessions
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _moodMeta = const VerificationMeta('mood');
+  @override
+  late final GeneratedColumn<int> mood = GeneratedColumn<int>(
+    'mood',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2836,6 +3063,7 @@ class $ReadingSessionsTable extends ReadingSessions
     endPage,
     percent,
     comment,
+    mood,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2908,6 +3136,12 @@ class $ReadingSessionsTable extends ReadingSessions
         comment.isAcceptableOrUnknown(data['comment']!, _commentMeta),
       );
     }
+    if (data.containsKey('mood')) {
+      context.handle(
+        _moodMeta,
+        mood.isAcceptableOrUnknown(data['mood']!, _moodMeta),
+      );
+    }
     return context;
   }
 
@@ -2953,6 +3187,10 @@ class $ReadingSessionsTable extends ReadingSessions
         DriftSqlType.string,
         data['${effectivePrefix}comment'],
       ),
+      mood: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}mood'],
+      ),
     );
   }
 
@@ -2976,6 +3214,9 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
 
   /// v6: o que a pessoa escreveu no diário ao guardar a sessão.
   final String? comment;
+
+  /// v9: o Gostômetro neste momento da leitura, de 1 (detestando) a 5 (adorando).
+  final int? mood;
   const SessionRow({
     required this.id,
     required this.readId,
@@ -2986,6 +3227,7 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
     required this.endPage,
     this.percent,
     this.comment,
+    this.mood,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3002,6 +3244,9 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
     }
     if (!nullToAbsent || comment != null) {
       map['comment'] = Variable<String>(comment);
+    }
+    if (!nullToAbsent || mood != null) {
+      map['mood'] = Variable<int>(mood);
     }
     return map;
   }
@@ -3021,6 +3266,7 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
       comment: comment == null && nullToAbsent
           ? const Value.absent()
           : Value(comment),
+      mood: mood == null && nullToAbsent ? const Value.absent() : Value(mood),
     );
   }
 
@@ -3039,6 +3285,7 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
       endPage: serializer.fromJson<int>(json['endPage']),
       percent: serializer.fromJson<int?>(json['percent']),
       comment: serializer.fromJson<String?>(json['comment']),
+      mood: serializer.fromJson<int?>(json['mood']),
     );
   }
   @override
@@ -3054,6 +3301,7 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
       'endPage': serializer.toJson<int>(endPage),
       'percent': serializer.toJson<int?>(percent),
       'comment': serializer.toJson<String?>(comment),
+      'mood': serializer.toJson<int?>(mood),
     };
   }
 
@@ -3067,6 +3315,7 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
     int? endPage,
     Value<int?> percent = const Value.absent(),
     Value<String?> comment = const Value.absent(),
+    Value<int?> mood = const Value.absent(),
   }) => SessionRow(
     id: id ?? this.id,
     readId: readId ?? this.readId,
@@ -3077,6 +3326,7 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
     endPage: endPage ?? this.endPage,
     percent: percent.present ? percent.value : this.percent,
     comment: comment.present ? comment.value : this.comment,
+    mood: mood.present ? mood.value : this.mood,
   );
   SessionRow copyWithCompanion(ReadingSessionsCompanion data) {
     return SessionRow(
@@ -3089,6 +3339,7 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
       endPage: data.endPage.present ? data.endPage.value : this.endPage,
       percent: data.percent.present ? data.percent.value : this.percent,
       comment: data.comment.present ? data.comment.value : this.comment,
+      mood: data.mood.present ? data.mood.value : this.mood,
     );
   }
 
@@ -3103,7 +3354,8 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
           ..write('startPage: $startPage, ')
           ..write('endPage: $endPage, ')
           ..write('percent: $percent, ')
-          ..write('comment: $comment')
+          ..write('comment: $comment, ')
+          ..write('mood: $mood')
           ..write(')'))
         .toString();
   }
@@ -3119,6 +3371,7 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
     endPage,
     percent,
     comment,
+    mood,
   );
   @override
   bool operator ==(Object other) =>
@@ -3132,7 +3385,8 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
           other.startPage == this.startPage &&
           other.endPage == this.endPage &&
           other.percent == this.percent &&
-          other.comment == this.comment);
+          other.comment == this.comment &&
+          other.mood == this.mood);
 }
 
 class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
@@ -3145,6 +3399,7 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
   final Value<int> endPage;
   final Value<int?> percent;
   final Value<String?> comment;
+  final Value<int?> mood;
   const ReadingSessionsCompanion({
     this.id = const Value.absent(),
     this.readId = const Value.absent(),
@@ -3155,6 +3410,7 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
     this.endPage = const Value.absent(),
     this.percent = const Value.absent(),
     this.comment = const Value.absent(),
+    this.mood = const Value.absent(),
   });
   ReadingSessionsCompanion.insert({
     this.id = const Value.absent(),
@@ -3166,6 +3422,7 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
     this.endPage = const Value.absent(),
     this.percent = const Value.absent(),
     this.comment = const Value.absent(),
+    this.mood = const Value.absent(),
   }) : readId = Value(readId),
        bookId = Value(bookId),
        startedAt = Value(startedAt),
@@ -3180,6 +3437,7 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
     Expression<int>? endPage,
     Expression<int>? percent,
     Expression<String>? comment,
+    Expression<int>? mood,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3191,6 +3449,7 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
       if (endPage != null) 'end_page': endPage,
       if (percent != null) 'percent': percent,
       if (comment != null) 'comment': comment,
+      if (mood != null) 'mood': mood,
     });
   }
 
@@ -3204,6 +3463,7 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
     Value<int>? endPage,
     Value<int?>? percent,
     Value<String?>? comment,
+    Value<int?>? mood,
   }) {
     return ReadingSessionsCompanion(
       id: id ?? this.id,
@@ -3215,6 +3475,7 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
       endPage: endPage ?? this.endPage,
       percent: percent ?? this.percent,
       comment: comment ?? this.comment,
+      mood: mood ?? this.mood,
     );
   }
 
@@ -3248,6 +3509,9 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
     if (comment.present) {
       map['comment'] = Variable<String>(comment.value);
     }
+    if (mood.present) {
+      map['mood'] = Variable<int>(mood.value);
+    }
     return map;
   }
 
@@ -3262,7 +3526,8 @@ class ReadingSessionsCompanion extends UpdateCompanion<SessionRow> {
           ..write('startPage: $startPage, ')
           ..write('endPage: $endPage, ')
           ..write('percent: $percent, ')
-          ..write('comment: $comment')
+          ..write('comment: $comment, ')
+          ..write('mood: $mood')
           ..write(')'))
         .toString();
   }
@@ -3377,6 +3642,15 @@ class $PageMarksTable extends PageMarks
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _moodMeta = const VerificationMeta('mood');
+  @override
+  late final GeneratedColumn<int> mood = GeneratedColumn<int>(
+    'mood',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3388,6 +3662,7 @@ class $PageMarksTable extends PageMarks
     undated,
     percent,
     comment,
+    mood,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3457,6 +3732,12 @@ class $PageMarksTable extends PageMarks
         comment.isAcceptableOrUnknown(data['comment']!, _commentMeta),
       );
     }
+    if (data.containsKey('mood')) {
+      context.handle(
+        _moodMeta,
+        mood.isAcceptableOrUnknown(data['mood']!, _moodMeta),
+      );
+    }
     return context;
   }
 
@@ -3502,6 +3783,10 @@ class $PageMarksTable extends PageMarks
         DriftSqlType.string,
         data['${effectivePrefix}comment'],
       ),
+      mood: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}mood'],
+      ),
     );
   }
 
@@ -3532,6 +3817,9 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
 
   /// v6: o que a pessoa escreveu no diário neste momento da leitura.
   final String? comment;
+
+  /// v9: o Gostômetro, como em [ReadingSessions.mood].
+  final int? mood;
   const PageMarkRow({
     required this.id,
     this.readId,
@@ -3542,6 +3830,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
     required this.undated,
     this.percent,
     this.comment,
+    this.mood,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3560,6 +3849,9 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
     }
     if (!nullToAbsent || comment != null) {
       map['comment'] = Variable<String>(comment);
+    }
+    if (!nullToAbsent || mood != null) {
+      map['mood'] = Variable<int>(mood);
     }
     return map;
   }
@@ -3581,6 +3873,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
       comment: comment == null && nullToAbsent
           ? const Value.absent()
           : Value(comment),
+      mood: mood == null && nullToAbsent ? const Value.absent() : Value(mood),
     );
   }
 
@@ -3599,6 +3892,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
       undated: serializer.fromJson<bool>(json['undated']),
       percent: serializer.fromJson<int?>(json['percent']),
       comment: serializer.fromJson<String?>(json['comment']),
+      mood: serializer.fromJson<int?>(json['mood']),
     );
   }
   @override
@@ -3614,6 +3908,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
       'undated': serializer.toJson<bool>(undated),
       'percent': serializer.toJson<int?>(percent),
       'comment': serializer.toJson<String?>(comment),
+      'mood': serializer.toJson<int?>(mood),
     };
   }
 
@@ -3627,6 +3922,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
     bool? undated,
     Value<int?> percent = const Value.absent(),
     Value<String?> comment = const Value.absent(),
+    Value<int?> mood = const Value.absent(),
   }) => PageMarkRow(
     id: id ?? this.id,
     readId: readId.present ? readId.value : this.readId,
@@ -3637,6 +3933,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
     undated: undated ?? this.undated,
     percent: percent.present ? percent.value : this.percent,
     comment: comment.present ? comment.value : this.comment,
+    mood: mood.present ? mood.value : this.mood,
   );
   PageMarkRow copyWithCompanion(PageMarksCompanion data) {
     return PageMarkRow(
@@ -3649,6 +3946,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
       undated: data.undated.present ? data.undated.value : this.undated,
       percent: data.percent.present ? data.percent.value : this.percent,
       comment: data.comment.present ? data.comment.value : this.comment,
+      mood: data.mood.present ? data.mood.value : this.mood,
     );
   }
 
@@ -3663,7 +3961,8 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
           ..write('toPage: $toPage, ')
           ..write('undated: $undated, ')
           ..write('percent: $percent, ')
-          ..write('comment: $comment')
+          ..write('comment: $comment, ')
+          ..write('mood: $mood')
           ..write(')'))
         .toString();
   }
@@ -3679,6 +3978,7 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
     undated,
     percent,
     comment,
+    mood,
   );
   @override
   bool operator ==(Object other) =>
@@ -3692,7 +3992,8 @@ class PageMarkRow extends DataClass implements Insertable<PageMarkRow> {
           other.toPage == this.toPage &&
           other.undated == this.undated &&
           other.percent == this.percent &&
-          other.comment == this.comment);
+          other.comment == this.comment &&
+          other.mood == this.mood);
 }
 
 class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
@@ -3705,6 +4006,7 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
   final Value<bool> undated;
   final Value<int?> percent;
   final Value<String?> comment;
+  final Value<int?> mood;
   const PageMarksCompanion({
     this.id = const Value.absent(),
     this.readId = const Value.absent(),
@@ -3715,6 +4017,7 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
     this.undated = const Value.absent(),
     this.percent = const Value.absent(),
     this.comment = const Value.absent(),
+    this.mood = const Value.absent(),
   });
   PageMarksCompanion.insert({
     this.id = const Value.absent(),
@@ -3726,6 +4029,7 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
     this.undated = const Value.absent(),
     this.percent = const Value.absent(),
     this.comment = const Value.absent(),
+    this.mood = const Value.absent(),
   }) : bookId = Value(bookId),
        at = Value(at),
        fromPage = Value(fromPage),
@@ -3740,6 +4044,7 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
     Expression<bool>? undated,
     Expression<int>? percent,
     Expression<String>? comment,
+    Expression<int>? mood,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3751,6 +4056,7 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
       if (undated != null) 'undated': undated,
       if (percent != null) 'percent': percent,
       if (comment != null) 'comment': comment,
+      if (mood != null) 'mood': mood,
     });
   }
 
@@ -3764,6 +4070,7 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
     Value<bool>? undated,
     Value<int?>? percent,
     Value<String?>? comment,
+    Value<int?>? mood,
   }) {
     return PageMarksCompanion(
       id: id ?? this.id,
@@ -3775,6 +4082,7 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
       undated: undated ?? this.undated,
       percent: percent ?? this.percent,
       comment: comment ?? this.comment,
+      mood: mood ?? this.mood,
     );
   }
 
@@ -3808,6 +4116,9 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
     if (comment.present) {
       map['comment'] = Variable<String>(comment.value);
     }
+    if (mood.present) {
+      map['mood'] = Variable<int>(mood.value);
+    }
     return map;
   }
 
@@ -3822,7 +4133,8 @@ class PageMarksCompanion extends UpdateCompanion<PageMarkRow> {
           ..write('toPage: $toPage, ')
           ..write('undated: $undated, ')
           ..write('percent: $percent, ')
-          ..write('comment: $comment')
+          ..write('comment: $comment, ')
+          ..write('mood: $mood')
           ..write(')'))
         .toString();
   }
@@ -7657,6 +7969,10 @@ typedef $$BooksTableCreateCompanionBuilder =
       Value<int?> coverColor,
       Value<String?> originCountry,
       Value<int?> originalYear,
+      Value<String?> digital,
+      Value<bool?> digitalBought,
+      Value<double?> digitalPrice,
+      Value<DateTime?> digitalAt,
     });
 typedef $$BooksTableUpdateCompanionBuilder =
     BooksCompanion Function({
@@ -7689,6 +8005,10 @@ typedef $$BooksTableUpdateCompanionBuilder =
       Value<int?> coverColor,
       Value<String?> originCountry,
       Value<int?> originalYear,
+      Value<String?> digital,
+      Value<bool?> digitalBought,
+      Value<double?> digitalPrice,
+      Value<DateTime?> digitalAt,
     });
 
 final class $$BooksTableReferences
@@ -7997,6 +8317,26 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
 
   ColumnFilters<int> get originalYear => $composableBuilder(
     column: $table.originalYear,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get digital => $composableBuilder(
+    column: $table.digital,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get digitalBought => $composableBuilder(
+    column: $table.digitalBought,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get digitalPrice => $composableBuilder(
+    column: $table.digitalPrice,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get digitalAt => $composableBuilder(
+    column: $table.digitalAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8354,6 +8694,26 @@ class $$BooksTableOrderingComposer
     column: $table.originalYear,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get digital => $composableBuilder(
+    column: $table.digital,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get digitalBought => $composableBuilder(
+    column: $table.digitalBought,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get digitalPrice => $composableBuilder(
+    column: $table.digitalPrice,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get digitalAt => $composableBuilder(
+    column: $table.digitalAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BooksTableAnnotationComposer
@@ -8479,6 +8839,22 @@ class $$BooksTableAnnotationComposer
     column: $table.originalYear,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get digital =>
+      $composableBuilder(column: $table.digital, builder: (column) => column);
+
+  GeneratedColumn<bool> get digitalBought => $composableBuilder(
+    column: $table.digitalBought,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get digitalPrice => $composableBuilder(
+    column: $table.digitalPrice,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get digitalAt =>
+      $composableBuilder(column: $table.digitalAt, builder: (column) => column);
 
   Expression<T> readsRefs<T extends Object>(
     Expression<T> Function($$ReadsTableAnnotationComposer a) f,
@@ -8747,6 +9123,10 @@ class $$BooksTableTableManager
                 Value<int?> coverColor = const Value.absent(),
                 Value<String?> originCountry = const Value.absent(),
                 Value<int?> originalYear = const Value.absent(),
+                Value<String?> digital = const Value.absent(),
+                Value<bool?> digitalBought = const Value.absent(),
+                Value<double?> digitalPrice = const Value.absent(),
+                Value<DateTime?> digitalAt = const Value.absent(),
               }) => BooksCompanion(
                 id: id,
                 isbn13: isbn13,
@@ -8777,6 +9157,10 @@ class $$BooksTableTableManager
                 coverColor: coverColor,
                 originCountry: originCountry,
                 originalYear: originalYear,
+                digital: digital,
+                digitalBought: digitalBought,
+                digitalPrice: digitalPrice,
+                digitalAt: digitalAt,
               ),
           createCompanionCallback:
               ({
@@ -8809,6 +9193,10 @@ class $$BooksTableTableManager
                 Value<int?> coverColor = const Value.absent(),
                 Value<String?> originCountry = const Value.absent(),
                 Value<int?> originalYear = const Value.absent(),
+                Value<String?> digital = const Value.absent(),
+                Value<bool?> digitalBought = const Value.absent(),
+                Value<double?> digitalPrice = const Value.absent(),
+                Value<DateTime?> digitalAt = const Value.absent(),
               }) => BooksCompanion.insert(
                 id: id,
                 isbn13: isbn13,
@@ -8839,6 +9227,10 @@ class $$BooksTableTableManager
                 coverColor: coverColor,
                 originCountry: originCountry,
                 originalYear: originalYear,
+                digital: digital,
+                digitalBought: digitalBought,
+                digitalPrice: digitalPrice,
+                digitalAt: digitalAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -9980,6 +10372,7 @@ typedef $$ReadingSessionsTableCreateCompanionBuilder =
       Value<int> endPage,
       Value<int?> percent,
       Value<String?> comment,
+      Value<int?> mood,
     });
 typedef $$ReadingSessionsTableUpdateCompanionBuilder =
     ReadingSessionsCompanion Function({
@@ -9992,6 +10385,7 @@ typedef $$ReadingSessionsTableUpdateCompanionBuilder =
       Value<int> endPage,
       Value<int?> percent,
       Value<String?> comment,
+      Value<int?> mood,
     });
 
 final class $$ReadingSessionsTableReferences
@@ -10080,6 +10474,11 @@ class $$ReadingSessionsTableFilterComposer
 
   ColumnFilters<String> get comment => $composableBuilder(
     column: $table.comment,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get mood => $composableBuilder(
+    column: $table.mood,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10174,6 +10573,11 @@ class $$ReadingSessionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get mood => $composableBuilder(
+    column: $table.mood,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ReadsTableOrderingComposer get readId {
     final $$ReadsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -10250,6 +10654,9 @@ class $$ReadingSessionsTableAnnotationComposer
 
   GeneratedColumn<String> get comment =>
       $composableBuilder(column: $table.comment, builder: (column) => column);
+
+  GeneratedColumn<int> get mood =>
+      $composableBuilder(column: $table.mood, builder: (column) => column);
 
   $$ReadsTableAnnotationComposer get readId {
     final $$ReadsTableAnnotationComposer composer = $composerBuilder(
@@ -10337,6 +10744,7 @@ class $$ReadingSessionsTableTableManager
                 Value<int> endPage = const Value.absent(),
                 Value<int?> percent = const Value.absent(),
                 Value<String?> comment = const Value.absent(),
+                Value<int?> mood = const Value.absent(),
               }) => ReadingSessionsCompanion(
                 id: id,
                 readId: readId,
@@ -10347,6 +10755,7 @@ class $$ReadingSessionsTableTableManager
                 endPage: endPage,
                 percent: percent,
                 comment: comment,
+                mood: mood,
               ),
           createCompanionCallback:
               ({
@@ -10359,6 +10768,7 @@ class $$ReadingSessionsTableTableManager
                 Value<int> endPage = const Value.absent(),
                 Value<int?> percent = const Value.absent(),
                 Value<String?> comment = const Value.absent(),
+                Value<int?> mood = const Value.absent(),
               }) => ReadingSessionsCompanion.insert(
                 id: id,
                 readId: readId,
@@ -10369,6 +10779,7 @@ class $$ReadingSessionsTableTableManager
                 endPage: endPage,
                 percent: percent,
                 comment: comment,
+                mood: mood,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -10465,6 +10876,7 @@ typedef $$PageMarksTableCreateCompanionBuilder =
       Value<bool> undated,
       Value<int?> percent,
       Value<String?> comment,
+      Value<int?> mood,
     });
 typedef $$PageMarksTableUpdateCompanionBuilder =
     PageMarksCompanion Function({
@@ -10477,6 +10889,7 @@ typedef $$PageMarksTableUpdateCompanionBuilder =
       Value<bool> undated,
       Value<int?> percent,
       Value<String?> comment,
+      Value<int?> mood,
     });
 
 final class $$PageMarksTableReferences
@@ -10561,6 +10974,11 @@ class $$PageMarksTableFilterComposer
 
   ColumnFilters<String> get comment => $composableBuilder(
     column: $table.comment,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get mood => $composableBuilder(
+    column: $table.mood,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10655,6 +11073,11 @@ class $$PageMarksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get mood => $composableBuilder(
+    column: $table.mood,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ReadsTableOrderingComposer get readId {
     final $$ReadsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -10731,6 +11154,9 @@ class $$PageMarksTableAnnotationComposer
 
   GeneratedColumn<String> get comment =>
       $composableBuilder(column: $table.comment, builder: (column) => column);
+
+  GeneratedColumn<int> get mood =>
+      $composableBuilder(column: $table.mood, builder: (column) => column);
 
   $$ReadsTableAnnotationComposer get readId {
     final $$ReadsTableAnnotationComposer composer = $composerBuilder(
@@ -10816,6 +11242,7 @@ class $$PageMarksTableTableManager
                 Value<bool> undated = const Value.absent(),
                 Value<int?> percent = const Value.absent(),
                 Value<String?> comment = const Value.absent(),
+                Value<int?> mood = const Value.absent(),
               }) => PageMarksCompanion(
                 id: id,
                 readId: readId,
@@ -10826,6 +11253,7 @@ class $$PageMarksTableTableManager
                 undated: undated,
                 percent: percent,
                 comment: comment,
+                mood: mood,
               ),
           createCompanionCallback:
               ({
@@ -10838,6 +11266,7 @@ class $$PageMarksTableTableManager
                 Value<bool> undated = const Value.absent(),
                 Value<int?> percent = const Value.absent(),
                 Value<String?> comment = const Value.absent(),
+                Value<int?> mood = const Value.absent(),
               }) => PageMarksCompanion.insert(
                 id: id,
                 readId: readId,
@@ -10848,6 +11277,7 @@ class $$PageMarksTableTableManager
                 undated: undated,
                 percent: percent,
                 comment: comment,
+                mood: mood,
               ),
           withReferenceMapper: (p0) => p0
               .map(

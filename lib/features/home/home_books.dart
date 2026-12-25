@@ -51,10 +51,10 @@ class HomeTitle extends StatelessWidget {
 }
 
 /// Livros a escolher em seguida: primeiro os da meta, na ordem da lista,
-/// depois os outros que esperam na estante.
+/// depois os que se quer ler e os outros que esperam, no papel ou na tela.
 List<BookRow> nextBooks(LibraryStore store, DateTime now) {
   final s = store.snap;
-  final waiting = {for (final b in s.withStatus(BookStatus.notStarted)) b.id: b};
+  final waiting = {for (final b in s.waiting) b.id: b};
   return [
     for (final y in [now.year, now.year + 1])
       for (final id in store.yearGoal(y, now: now)?.bookIds ?? const <int>[]) ?waiting.remove(id),
@@ -277,7 +277,7 @@ class _PickNext extends StatelessWidget {
               style: context.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: p.text))),
           const SizedBox(height: 12),
           if (books.isEmpty) ...[
-            Text('Todos os livros da biblioteca já foram lidos ou estão na lista de desejos.',
+            Text('Nenhum livro seu está por começar.',
                 style: TextStyle(color: p.muted, height: 1.35)),
             const SizedBox(height: 12),
             FilledButton.icon(
@@ -332,7 +332,7 @@ class NextBooks extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       HomeTitle('Próximos livros',
           action: books.length > 5 ? 'Ver os ${books.length}' : null,
-          onAction: () => _open(context, const BookListPage(filter: BookFilter(status: BookStatus.notStarted), title: 'Para ler'))),
+          onAction: () => _open(context, const BookListPage(filter: BookFilter(waiting: true), title: 'Para ler'))),
       SizedBox(
         height: 84 * 1.46 + 12 + text * 2.6,
         child: ListView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, children: [
@@ -363,7 +363,7 @@ class NextBooks extends StatelessWidget {
                 ),
               ),
             ),
-          if (s.withStatus(BookStatus.notStarted).length > 1)
+          if (s.waiting.length > 1)
             InkWell(
               onTap: () => _open(context, const RandomDrawPage()),
               borderRadius: BorderRadius.circular(8),
@@ -438,7 +438,7 @@ class ShortLists extends StatelessWidget {
     final p = context.pal;
     final rows = [
       for (final (icon, label, filter) in const [
-        (Icons.favorite_border, 'Lista de desejos', BookFilter(status: BookStatus.wishlist)),
+        (Icons.bookmark_border, 'Quero ler', BookFilter(status: BookStatus.wishlist)),
         (Icons.north_east, 'Emprestados', BookFilter(lent: true)),
         (Icons.pause, 'Pausados', BookFilter(status: BookStatus.paused)),
         (Icons.flag_outlined, 'Abandonados', BookFilter(status: BookStatus.gaveUp)),

@@ -17,6 +17,7 @@ import 'package:biblioteca/features/books/book_edit_page.dart';
 import 'package:biblioteca/features/books/calendar_page.dart';
 import 'package:biblioteca/features/books/calendar_share_page.dart';
 import 'package:biblioteca/features/books/calendar_year_page.dart';
+import 'package:biblioteca/features/books/liking.dart';
 import 'package:biblioteca/features/books/random_draw_page.dart';
 import 'package:biblioteca/features/rewind/favorites_page.dart';
 import 'package:biblioteca/features/rewind/rewind_page.dart';
@@ -73,6 +74,7 @@ import 'package:biblioteca/features/stats/ratings_page.dart';
 import 'package:biblioteca/features/stats/stats_origins.dart';
 import 'package:biblioteca/features/stats/stats_page.dart';
 import 'package:book_lookup/book_lookup.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -243,9 +245,12 @@ BookSearch _search() {
 /// Um diário com páginas, porcentagens e comentários.
 Future<void> _writtenDiary(Screens s) async {
   final id = s.ids['Der Steppenwolf']!, now = DateTime.now();
+  for (final (i, page, mood) in const [(0, 72, 3), (1, 76, 2), (2, 80, 4)]) {
+    await s.store.setCurrentPage(id, page, now: now.subtract(Duration(days: 5 - i)), mood: mood);
+  }
   await s.store.setCurrentPage(id, 85,
-      now: now.subtract(const Duration(days: 1, hours: 5)), comment: 'O tratado muda o livro inteiro: até aqui eu achava que ele falava só da solidão.');
-  await s.store.setCurrentPage(id, 0, percent: 42, now: now.subtract(const Duration(hours: 3)), comment: 'Continuei no Kindle. Hermine é um espelho?');
+      now: now.subtract(const Duration(days: 1, hours: 5)), comment: 'O tratado muda o livro inteiro: até aqui eu achava que ele falava só da solidão.', mood: 5);
+  await s.store.setCurrentPage(id, 0, percent: 42, now: now.subtract(const Duration(hours: 3)), comment: 'Continuei no Kindle. Hermine é um espelho?', mood: 4);
   await s.store.reload();
 }
 
@@ -356,6 +361,7 @@ final tourScreens = <TourScreen>[
     await t.tap(find.text('Atualizar progresso'));
     await s.settle(t, 5);
     await s.shot(t, 'progresso_folha');
+    await t.tap(find.text('😍').last);
     await t.tap(find.text('Adicionar comentário'));
     await s.settle(t, 4);
     await t.enterText(find.byType(TextField).last, 'O teatro mágico, enfim. Preciso reler este capítulo com calma.');
@@ -558,8 +564,70 @@ final tourScreens = <TourScreen>[
       await s.shot(t, 'acervo_$i');
     }
   }),
+  TourScreen('acervo_digital', (_) => const StatsPage(), before: (s) async {
+    await s.store.setPossession([for (final n in ['Crime e Castigo', 'Dom Casmurro', 'Der Steppenwolf', 'Siddhartha', 'Dubliners', 'Candide', 'Vidas Secas']) s.ids[n]!], digital: const Value('kindle'));
+    await s.store.setPossession([s.ids['Dubliners']!], digital: const Value('other'));
+    await s.store.reload();
+  }, then: (t, s) async {
+    await t.tap(find.text('Acervo'));
+    await s.settle(t);
+    await t.tap(find.text('Acervo digital'));
+    await s.settle(t, 4);
+    await s.shot(t, 'acervo_digital');
+    for (final i in [2, 3]) {
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -620));
+      await s.settle(t, 3);
+      await s.shot(t, 'acervo_digital_$i');
+    }
+  }),
+  TourScreen('acervo_digital_vazio', (_) => const StatsPage(), theme: 'night', then: (t, s) async {
+    await t.tap(find.text('Acervo'));
+    await s.settle(t);
+    await t.tap(find.text('Acervo digital'));
+    await s.settle(t, 4);
+    await s.shot(t, 'acervo_digital_vazio');
+  }),
+  TourScreen('gostometro', (s) => BookDetailPage(bookId: s.ids['Der Steppenwolf']!), before: (s) async {
+    final b = s.store.snap.book(s.ids['Der Steppenwolf']!)!, now = DateTime.now(), n = b.pageCount!;
+    for (final (i, x, mood) in const [(0, .27, 3), (1, .33, 2), (2, .4, 2), (3, .52, 4), (4, .63, 3), (5, .74, 4), (6, .88, 5)]) {
+      await s.store.setCurrentPage(b.id, (n * x).round(), now: now.subtract(Duration(days: 9 - i)), mood: mood, comment: i == 3 ? 'Agora sim: a história pegou.' : null);
+    }
+    await s.store.reload();
+  }, then: (t, s) async {
+    await _reach(t, find.text('Atualizar progresso'));
+    await Scrollable.ensureVisible(t.element(find.text('Atualizar progresso')), alignment: .5);
+    await s.settle(t, 2);
+    await t.tap(find.text('Atualizar progresso'));
+    await s.settle(t, 5);
+    await _reachIn(t, find.text('😍').last);
+    await t.tap(find.text('😍').last);
+    await _reachIn(t, find.text('Terminei o livro'));
+    await t.tap(find.text('Terminei o livro'));
+    await s.settle(t, 14);
+    await s.shot(t, 'gostometro_fim');
+    await t.ensureVisible(find.text('Guardar').last);
+    await s.settle(t, 3);
+    await t.tap(find.text('Guardar').last);
+    await s.settle(t, 10);
+    final chart = find.byType(LikingChart);
+    await _reach(t, chart);
+    await Scrollable.ensureVisible(t.element(chart), alignment: .3);
+    await s.settle(t, 2);
+    await s.shot(t, 'gostometro_ficha');
+    await t.tapAt(t.getTopLeft(chart) + const Offset(160, 90));
+    await s.settle(t, 2);
+    await s.shot(t, 'gostometro_ponto');
+  }),
+  TourScreen('datas_leitura', (s) => BookDetailPage(bookId: s.store.snap.waiting.first.id), then: (t, s) async {
+    await t.tap(find.text('Já li').first);
+    await s.settle(t, 5);
+    await s.shot(t, 'datas_leitura_opcoes');
+    await t.tap(find.text('Dia certo'));
+    await s.settle(t, 4);
+    await s.shot(t, 'datas_leitura_certo');
+  }),
   TourScreen('acervo_paises', (_) => const StatsPage(), before: (s) async {
-    await s.store.setAcquisition([s.ids['Vidas Secas']!, s.ids['Dubliners']!], 'none');
+    await s.store.setPossession([s.ids['Vidas Secas']!, s.ids['Dubliners']!], print: false);
     await s.store.reload();
   }, then: (t, s) async {
     await t.tap(find.text('Acervo'));
@@ -860,6 +928,10 @@ final tourScreens = <TourScreen>[
   }),
   TourScreen('cronometro', (s) => ReadingTimerPage(bookId: s.ids['Crime e Castigo']!)),
   TourScreen('editar', (s) => BookEditPage(bookId: s.ids['Crime e Castigo']!), scroll: [700], then: (t, s) async {
+    await _reach(t, find.widgetWithText(ChoiceChip, 'Kindle'));
+    await t.tap(find.widgetWithText(ChoiceChip, 'Kindle'));
+    await s.settle(t, 3);
+    await s.shot(t, 'editar_aquisicao');
     await _reach(t, find.text('Idioma original'));
     await t.tap(find.text('Idioma original'));
     await s.settle(t, 4);
@@ -889,6 +961,12 @@ final tourScreens = <TourScreen>[
     await t.tap(find.text('Já li').last);
     await s.settle(t, 2);
     await s.shot(t, 'cadastro_ja_li');
+    await _reachIn(t, find.text('Dia certo'));
+    await t.tap(find.text('Dia certo'));
+    await s.settle(t, 4);
+    await s.shot(t, 'cadastro_dia_certo');
+    await t.tap(find.text('Cancelar').last);
+    await s.settle(t, 4);
     await _reachIn(t, find.text('Estou lendo').last);
     await t.tap(find.text('Estou lendo').last);
     await s.settle(t, 2);

@@ -22,7 +22,7 @@ Future<void> showAddBookMenu(BuildContext context, {bool wishlist = false}) {
     builder: (ctx) => SafeArea(
       child: ListView(shrinkWrap: true, children: [
         const SizedBox(height: 16),
-        Text(wishlist ? 'Adicionar à lista de desejos' : 'Adicionar um livro',
+        Text(wishlist ? 'Adicionar um livro que quero ler' : 'Adicionar um livro',
             textAlign: TextAlign.center,
             style: ctx.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: ctx.pal.text))),
         const SizedBox(height: 4),
@@ -87,12 +87,12 @@ const kScanRoute = 'scan';
 
 Future<void> scanAndAdd(BuildContext context, {bool wishlist = false}) async {
   final r = await Navigator.of(context).push<AddOutcome>(MaterialPageRoute(
-      settings: const RouteSettings(name: kScanRoute), builder: (_) => ScannerPage(addAs: wishlist ? AddAs.wishlist : AddAs.shelf)));
+      settings: const RouteSettings(name: kScanRoute), builder: (_) => ScannerPage(addAs: wishlist ? AddAs.wishlist : AddAs.none)));
   if (r != null && context.mounted) await followOutcome(context, r);
 }
 
 Future<void> searchAndAdd(BuildContext context, {bool wishlist = false}) async {
-  final r = await searchAndAddBook(context, addAs: wishlist ? AddAs.wishlist : AddAs.shelf);
+  final r = await searchAndAddBook(context, addAs: wishlist ? AddAs.wishlist : AddAs.none);
   if (r == null || !context.mounted) return;
   await followOutcome(context, r);
   if (r.next == AfterAdd.another && context.mounted) await searchAndAdd(context, wishlist: wishlist);
@@ -105,7 +105,7 @@ Future<void> typeIsbnAndAdd(BuildContext context, {bool wishlist = false}) async
 
 /// Cadastra um ISBN já conhecido (lido ou digitado).
 Future<void> addIsbn(BuildContext context, Isbn13 isbn, {bool wishlist = false}) async {
-  final r = await showAddBookSheet(context, isbn, addAs: wishlist ? AddAs.wishlist : AddAs.shelf);
+  final r = await showAddBookSheet(context, isbn, addAs: wishlist ? AddAs.wishlist : AddAs.none);
   if (r == null || !context.mounted) return;
   await followOutcome(context, r);
   if (r.next == AfterAdd.another && context.mounted) await typeIsbnAndAdd(context, wishlist: wishlist);

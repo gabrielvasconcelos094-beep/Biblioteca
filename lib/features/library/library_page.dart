@@ -20,7 +20,7 @@ class LibraryPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
     final done = s.withStatus(BookStatus.done).length;
-    final owned = s.books.length - s.withStatus(BookStatus.wishlist).length;
+    final owned = s.library.length;
     return Column(children: [
       // Faixa fixa sob a barra de status: o cabeçalho rola, ela não.
       Cloth(child: SizedBox(height: MediaQuery.paddingOf(context).top, width: double.infinity)),

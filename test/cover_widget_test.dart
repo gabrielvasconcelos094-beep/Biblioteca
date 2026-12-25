@@ -145,7 +145,7 @@ void main() {
     await t.pumpWidget(app());
     await t.tap(find.text('Adicionar'));
     await settle(t);
-    expect(find.text('Como este livro entra?'), findsOneWidget);
+    expect(find.text('Você tem este livro?'), findsOneWidget);
     expect(shows(amazon), findsOneWidget);
     expect(flow.autoCover?.bytes, amazon);
 

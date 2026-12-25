@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../data/app_database.dart';
 import 'days.dart';
+import 'possession.dart';
 import 'reading_events.dart';
 import '../core/text.dart';
 
@@ -213,6 +214,22 @@ class Snapshot {
       _ => BookStatus.notStarted,
     };
   }
+
+  /// Só desejado: quer ler e não tem, nem emprestado.
+  bool onlyWished(BookRow b) => statusOf(b) == BookStatus.wishlist && !atHand(b);
+
+  /// Por começar, e dá para começar hoje. "Quero ler" não tira o livro da fila.
+  bool isWaiting(BookRow b) => const {BookStatus.notStarted, BookStatus.wishlist}.contains(statusOf(b)) && atHand(b);
+
+  /// A fila do que se tem para ler; primeiro o que a pessoa disse que quer ler.
+  late final List<BookRow> waiting = [
+    for (final wanted in [true, false])
+      for (final b in books)
+        if (isWaiting(b) && b.wishlist == wanted) b,
+  ];
+
+  /// A biblioteca: tudo, menos o que é só desejo.
+  late final List<BookRow> library = [for (final b in books) if (!onlyWished(b)) b];
 
   List<BookRow> withStatus(BookStatus s) =>
       books.where((b) => statusOf(b) == s).toList();

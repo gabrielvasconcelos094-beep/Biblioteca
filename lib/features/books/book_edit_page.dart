@@ -19,6 +19,7 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
+import '../../domain/possession.dart';
 import '../../domain/found_data.dart';
 import '../../domain/series.dart' show volumeText;
 import '../../services/catch_up.dart';
@@ -51,8 +52,8 @@ class _BookEditPageState extends State<BookEditPage> {
   final _form = GlobalKey<FormState>();
   final _c = <String, TextEditingController>{};
   String? _lang, _original, _format;
-  String _acq = 'owned';
-  DateTime? _acquiredAt, _dueAt;
+  DateTime? _acquiredAt, _dueAt, _digitalAt;
+  bool _digitalBought = false;
   BookRow? _orig;
   String? _isbnError;
   bool _saving = false;
@@ -60,8 +61,9 @@ class _BookEditPageState extends State<BookEditPage> {
   /// País e ano em que a obra foi escrita.
   late final OriginChoice _origin;
 
-  /// Só em livro novo: situação, página, término e lugar.
-  late final _entry = EntryChoice(widget.startAsWishlist ? AddAs.wishlist : AddAs.shelf);
+  /// A posse, em qualquer livro; e, só em livro novo, situação, página, término e
+  /// lugar.
+  late final EntryChoice _entry;
 
   // Capa escolhida nesta tela; só é gravada ao salvar.
   CoverPick? _coverPick;
@@ -86,7 +88,8 @@ class _BookEditPageState extends State<BookEditPage> {
       'isbn': b?.isbn13 ?? '',
       'series': b?.seriesName ?? '',
       'seriesIndex': b?.seriesIndex == null ? '' : volumeText(b!.seriesIndex!),
-      'price': b?.price == null ? '' : b!.price!.toStringAsFixed(2).replaceAll('.', ','),
+      'price': _money(b?.price),
+      'digitalPrice': _money(b?.digitalPrice),
       'description': b?.description ?? '',
     };
     for (final e in texts.entries) {
@@ -98,7 +101,9 @@ class _BookEditPageState extends State<BookEditPage> {
     _original = b?.originalLanguage;
     _origin = OriginChoice(b?.originCountry, b?.originalYear);
     _format = b?.format;
-    _acq = b?.acquisition ?? 'owned';
+    _entry = b == null ? EntryChoice(widget.startAsWishlist ? AddAs.wishlist : AddAs.none) : EntryChoice.of(b);
+    _digitalAt = b?.digitalAt;
+    _digitalBought = b?.digitalBought ?? false;
     _acquiredAt = b?.acquiredAt;
     _dueAt = b?.dueAt;
     _people = _mostUsed([for (final b in s.books) ...{...s.authorsOf(b), ...s.translatorsOf(b)}]);
@@ -121,7 +126,7 @@ class _BookEditPageState extends State<BookEditPage> {
 
   String get _now => jsonEncode([
         for (final c in _c.values) c.text.trim(),
-        _lang, _original, _origin.country, _origin.year, _format, _acq, '$_acquiredAt', '$_dueAt', _coverPick != null, //
+        _lang, _original, _origin.country, _origin.year, _format, _acq, '$_acquiredAt', '$_dueAt', _entry.digital, _digitalBought, '$_digitalAt', _coverPick != null, //
       ]);
 
   void _touch() {
@@ -250,12 +255,16 @@ class _BookEditPageState extends State<BookEditPage> {
     final o = _orig;
     // O que não se aplica ao novo jeito de ter o livro sai junto com a troca;
     // sem troca, nada some sem ser visto.
-    final moved = _acq != o?.acquisition;
+    final moved = _acq != o?.acquisition, digital = _entry.digital;
     final money = BooksCompanion(
       acquisition: Value(_acq),
       price: Value(moved && !_priced ? null : parseMoney(_c['price']!.text)),
       acquiredAt: Value(_acquiredAt),
       dueAt: Value(moved && !_returns ? null : _dueAt),
+      digital: Value(digital),
+      digitalBought: Value(digital == null ? null : _digitalBought),
+      digitalPrice: Value(digital == null || !_digitalBought ? null : parseMoney(_c['digitalPrice']!.text)),
+      digitalAt: Value(digital == null ? null : _digitalAt),
     );
     final int id;
     if (o == null) {
@@ -285,7 +294,7 @@ class _BookEditPageState extends State<BookEditPage> {
           if (_origin.year != null) 'originalYear',
         },
       ));
-      if (_entry.as != AddAs.wishlist) await store.updateBook(id, money);
+      await store.updateBook(id, money);
       if (_coverPick?.cover != null) await store.setCover(id, _coverPick!.cover);
       await _entry.apply(store, id);
     } else {
@@ -331,6 +340,8 @@ class _BookEditPageState extends State<BookEditPage> {
         edited: edited,
       );
       if (_coverPick != null) await store.setCover(id, _coverPick!.cover);
+      // Sem o impresso, o lugar na estante fica livre.
+      if (_acq == 'none' && store.snap.locationOf(id) != null) await store.removeLocation(id);
     }
     // Com um ISBN novo, as fontes completam sozinhas o que ficou em branco.
     if (isbn != null && isbn != o?.isbn13) {
@@ -350,6 +361,8 @@ class _BookEditPageState extends State<BookEditPage> {
   }
 
   // ── campos ──────────────────────────────────────────────────────────────
+  String get _acq => _entry.acquisition;
+  static String _money(double? v) => v == null ? '' : v.toStringAsFixed(2).replaceAll('.', ',');
   bool get _priced => _acq == 'purchased' || _acq == 'rented';
   bool get _returns => _acq == 'borrowed' || _acq == 'rented';
 
@@ -397,9 +410,12 @@ class _BookEditPageState extends State<BookEditPage> {
         },
       );
 
-  /// Como o livro chegou: comprado, emprestado, alugado.
+  Widget _kind(String t) => Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(t, style: TextStyle(color: context.pal.muted, fontSize: 13)));
+
+  /// Como o livro chegou, no papel e na tela: um não exclui o outro.
   List<Widget> _arrival() => [
-        _head('Como chegou'),
+        _head('Aquisição'),
+        _kind('Impresso'),
         Wrap(spacing: 8, runSpacing: 2, children: [
           for (final (v, label) in const [
             ('owned', 'Já tenho'),
@@ -408,18 +424,30 @@ class _BookEditPageState extends State<BookEditPage> {
             ('rented', 'Aluguei'),
             ('none', 'Não tenho'),
           ])
-            ChoiceChip(label: Text(label), selected: _acq == v, onSelected: (_) => _set(() => _acq = v)),
+            ChoiceChip(label: Text(label), selected: _acq == v, onSelected: (_) => _set(() => _entry.acquisition = v)),
         ]),
         const SizedBox(height: 12),
         if (_priced || (_acq == _orig?.acquisition && _orig?.price != null))
           _number('price', 'Preço', allow: '0-9.,', prefix: 'R\$ '),
-        _date('Desde quando', _acquiredAt, 'Data não informada', (d) => _acquiredAt = d),
+        if (_acq != 'none' || _acquiredAt != null) _date('Desde quando', _acquiredAt, 'Data não informada', (d) => _acquiredAt = d),
         if (_returns) _date('Devolver até', _dueAt, 'Sem prazo', (d) => _dueAt = d),
+        const SizedBox(height: 8),
+        _kind('Digital'),
+        Wrap(spacing: 8, runSpacing: 2, children: [
+          for (final e in kDigitalLabels.entries)
+            ChoiceChip(label: Text(e.value), selected: _entry.digital == e.key, onSelected: (_) => _set(() => _entry.toggleDigital(e.key))),
+          if (_entry.digital != null)
+            FilterChip(label: const Text('Comprei'), selected: _digitalBought, onSelected: (on) => _set(() => _digitalBought = on)),
+        ]),
+        if (_entry.digital != null) ...[
+          const SizedBox(height: 12),
+          if (_digitalBought) _number('digitalPrice', 'Preço do digital', allow: '0-9.,', prefix: 'R\$ '),
+          _date('Desde quando', _digitalAt, 'Data não informada', (d) => _digitalAt = d),
+        ],
       ];
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
     final editing = _orig != null;
     return PopScope(
       canPop: !_dirty,
@@ -504,7 +532,7 @@ class _BookEditPageState extends State<BookEditPage> {
                 const SizedBox(width: 10),
                 Expanded(child: _number('seriesIndex', 'Volume', allow: '0-9.,')),
               ]),
-              if (editing || _entry.as != AddAs.wishlist) ..._arrival(),
+              ..._arrival(),
               _head('Sinopse'),
               _field('description', 'Texto da contracapa', lines: 10),
               const SizedBox(height: 18),
@@ -512,12 +540,6 @@ class _BookEditPageState extends State<BookEditPage> {
                 onPressed: _saving ? null : _save,
                 child: Text(editing ? 'Salvar' : 'Adicionar à biblioteca'),
               ),
-              if (editing && _orig!.wishlist)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text('Este livro está na sua lista de desejos. Ao começar a ler, ele passa para a biblioteca.',
-                      style: TextStyle(color: p.muted, fontSize: 13, height: 1.35)),
-                ),
             ]),
           ),
         ),

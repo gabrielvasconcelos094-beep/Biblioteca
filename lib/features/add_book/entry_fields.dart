@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -5,18 +6,30 @@ import 'package:provider/provider.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
+import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/goals.dart';
 import '../../domain/snapshot.dart';
 import '../books/finish_date.dart';
 import '../shelves/location_fields.dart';
 
-/// Situação com que o livro entra na biblioteca.
-enum AddAs { shelf, wishlist, reading, done }
+/// Situação de leitura com que o livro entra na biblioteca. Ter ou não o livro é
+/// outra pergunta (veja [EntryChoice.acquisition] e [EntryChoice.digital]).
+enum AddAs { none, wishlist, reading, done }
 
-/// Como um livro novo entra: situação, página, término, meta e lugar.
+/// Como um livro novo entra: posse, situação, página, término, meta e lugar.
 class EntryChoice {
   AddAs as;
+
+  /// O impresso: owned | purchased | borrowed | rented | none.
+  String acquisition;
+
+  /// O digital: kindle | other; nulo = não tenho.
+  String? digital;
+
+  /// A pessoa já disse se tem o livro? Até lá vale o palpite: quem só escolhe
+  /// "Quero ler" ainda não o tem; nos outros casos ele está na mão.
+  bool _said = false;
 
   /// Em leitura: a página em que já está.
   int page = 0;
@@ -27,11 +40,42 @@ class EntryChoice {
   /// Entra na lista de leitura deste ano; nulo = em nenhuma.
   int? goalYear;
   LocationChoice location = const LocationChoice(null);
-  EntryChoice(this.as);
+  EntryChoice(this.as) : acquisition = as == AddAs.wishlist ? 'none' : 'owned';
+
+  /// A posse de um livro que já existe.
+  EntryChoice.of(BookRow b)
+      : as = AddAs.none,
+        acquisition = b.acquisition,
+        digital = b.digital,
+        _said = true;
+
+  bool get printed => acquisition == 'owned' || acquisition == 'purchased';
+
+  /// Escolhe a situação; tocar na que está escolhida a tira.
+  void pick(AddAs v) {
+    as = as == v ? AddAs.none : v;
+    if (!_said) acquisition = as == AddAs.wishlist ? 'none' : 'owned';
+  }
+
+  void togglePrint() {
+    acquisition = printed ? 'none' : 'owned';
+    _said = true;
+  }
+
+  /// O Kindle e o impresso se somam; só o palpite cede o lugar: quem começa pelo
+  /// Kindle costuma ter o livro ali, e não na estante.
+  void toggleDigital(String key) {
+    if (!_said && digital == null) acquisition = 'none';
+    digital = digital == key ? null : key;
+    _said = true;
+  }
 
   Future<void> apply(LibraryStore store, int id) async {
+    if (acquisition != 'owned' || digital != null) {
+      await store.updateBook(id, BooksCompanion(acquisition: Value(acquisition), digital: Value(digital)));
+    }
     switch (as) {
-      case AddAs.shelf:
+      case AddAs.none:
         break;
       case AddAs.wishlist:
         await store.setStatus(id, BookStatus.wishlist);
@@ -40,9 +84,9 @@ class EntryChoice {
         // Páginas lidas antes de o livro entrar no app: progresso, não "hoje".
         if (page > 0) await store.setCurrentPage(id, page, undated: true);
       case AddAs.done:
-        await store.addPastRead(id, finishedAt: finished.date, yearOnly: finished.yearOnly);
+        await store.addPastRead(id, finishedAt: finished.date, yearOnly: finished.yearOnly, startedAt: finished.start);
     }
-    if (as != AddAs.wishlist && location.shelfId != null) {
+    if (acquisition != 'none' && location.shelfId != null) {
       await store.assignLocation(id, location.shelfId!, position: location.position);
       await store.setLastShelfId(location.shelfId!);
     }
@@ -52,15 +96,19 @@ class EntryChoice {
   /// O que ficou feito, para a tela do fim do cadastro.
   List<String> facts(Snapshot s, int id, Fmt fmt) {
     final code = s.locationCode(id);
-    final at = finished.date;
     return [
-      switch (as) {
-        AddAs.wishlist => 'Está na lista de desejos.',
+      ?switch (as) {
+        AddAs.wishlist => 'Está em “Quero ler”.',
         AddAs.reading => page > 0 ? 'Em leitura, na página $page.' : 'Em leitura. Boa história!',
-        AddAs.done => at == null ? 'Marcado como lido.' : 'Lido em ${fmt.finished(at, yearOnly: finished.yearOnly)}.',
-        AddAs.shelf => code == null ? 'Está na sua biblioteca.' : 'Fica no lugar $code.',
+        AddAs.done => finished.said(fmt),
+        AddAs.none => null,
       },
-      if (as != AddAs.shelf && as != AddAs.wishlist && code != null) 'Fica no lugar $code.',
+      if (code != null)
+        'Fica no lugar $code.'
+      else if (printed && (as == AddAs.none || as == AddAs.wishlist))
+        'Está na sua estante.',
+      if (digital != null) digital == 'kindle' ? 'Está no seu Kindle.' : 'Está no seu acervo digital.',
+      if (as == AddAs.none && acquisition == 'none' && digital == null) 'Está na biblioteca, fora do seu acervo.',
       if (as != AddAs.done && goalYear != null)
         switch (readGoal(s.settings, goalYear!)) {
           final g? when g.free => 'Entrou na lista de $goalYear.',
@@ -71,21 +119,29 @@ class EntryChoice {
   }
 }
 
-/// Uma situação: ícone em cima, nome embaixo.
+/// Uma escolha: ícone em cima, nome embaixo; com [side], um ao lado do outro.
 class EntryTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  const EntryTile({super.key, required this.icon, required this.label, required this.selected, required this.onTap});
+
+  /// Escolha que se soma às vizinhas (ter o impresso e o digital).
+  final bool side;
+  const EntryTile({super.key, required this.icon, required this.label, required this.selected, required this.onTap, this.side = false});
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
+    final name = Text(label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: side ? 14 : 13, color: p.text, fontWeight: selected ? FontWeight.w600 : FontWeight.w400));
     return Semantics(
-      button: true,
-      inMutuallyExclusiveGroup: true,
-      selected: selected,
+      button: !side,
+      inMutuallyExclusiveGroup: !side,
+      selected: side ? null : selected,
+      checked: side ? selected : null,
       child: Material(
         color: selected ? p.chosen : p.card,
         shape: RoundedRectangleBorder(
@@ -96,14 +152,17 @@ class EntryTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 11),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
+            padding: EdgeInsets.symmetric(horizontal: side ? 10 : 4, vertical: 11),
+            child: side
+                ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(selected ? Icons.check_circle : icon, size: 21, color: selected ? p.accent : p.muted),
+                    const SizedBox(width: 8),
+                    Flexible(child: name),
+                  ])
+                : Column(mainAxisSize: MainAxisSize.min, children: [
               Icon(icon, size: 24, color: selected ? p.accent : p.muted),
               const SizedBox(height: 5),
-              Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, color: p.text, fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
+              name,
             ]),
           ),
         ),
@@ -132,34 +191,26 @@ class _EntryFieldsState extends State<EntryFields> {
     final p = context.pal;
     final c = widget.choice;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Como este livro entra?', style: TextStyle(color: p.muted, fontSize: 13)),
-      const SizedBox(height: 4),
-      const SizedBox(height: 4),
-      LayoutBuilder(builder: (context, box) {
-        // Quatro lado a lado; com letra grande, dois e dois.
-        final cols = MediaQuery.textScalerOf(context).scale(13) > 16 ? 2 : 4;
-        final w = (box.maxWidth - 8 * (cols - 1)) / cols;
-        return Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (v, icon, label) in const [
-            (AddAs.shelf, Icons.shelves, 'Na estante'),
-            (AddAs.reading, Icons.auto_stories_outlined, 'Estou lendo'),
-            (AddAs.done, Icons.check_circle_outline, 'Já li'),
-            (AddAs.wishlist, Icons.bookmark_border, 'Quero ler'),
-          ])
-            SizedBox(
-              width: w,
-              child: EntryTile(
-                icon: icon,
-                label: label,
-                selected: c.as == v,
-                onTap: () {
-                  setState(() => c.as = v);
-                  widget.onChanged?.call();
-                },
-              ),
-            ),
-        ]);
-      }),
+      Text('Você tem este livro?', style: TextStyle(color: p.muted, fontSize: 13)),
+      const SizedBox(height: 8),
+      _tiles([
+        for (final (on, icon, label, tap) in [
+          (c.printed, Icons.shelves, 'Na estante', c.togglePrint),
+          (c.digital == 'kindle', Icons.tablet_android_outlined, 'Kindle', () => c.toggleDigital('kindle')),
+        ])
+          EntryTile(icon: icon, label: label, selected: on, side: true, onTap: () => _change(tap)),
+      ], 2),
+      const SizedBox(height: 14),
+      Text('E a leitura?', style: TextStyle(color: p.muted, fontSize: 13)),
+      const SizedBox(height: 8),
+      _tiles([
+        for (final (v, icon, label) in const [
+          (AddAs.wishlist, Icons.bookmark_border, 'Quero ler'),
+          (AddAs.reading, Icons.auto_stories_outlined, 'Estou lendo'),
+          (AddAs.done, Icons.check_circle_outline, 'Já li'),
+        ])
+          EntryTile(icon: icon, label: label, selected: c.as == v, onTap: () => _change(() => c.pick(v))),
+      ], 3),
       if (c.as == AddAs.reading)
         Padding(
           padding: const EdgeInsets.only(top: 10),
@@ -177,12 +228,24 @@ class _EntryFieldsState extends State<EntryFields> {
           child: FinishDateChips(value: c.finished, onChanged: (d) => setState(() => c.finished = d)),
         ),
       if (widget.goals && c.as != AddAs.done) _goal(),
-      if (c.as != AddAs.wishlist) ...[
+      if (c.acquisition != 'none') ...[
         const SizedBox(height: 12),
         LocationFields(initialShelf: c.location.shelfId, initialPosition: c.location.position, onChanged: (x) => c.location = x),
       ],
     ]);
   }
+
+  void _change(VoidCallback change) {
+    setState(change);
+    widget.onChanged?.call();
+  }
+
+  /// Lado a lado, com a mesma largura; com letra grande, um por linha.
+  Widget _tiles(List<Widget> tiles, int cols) => LayoutBuilder(builder: (context, box) {
+        final n = MediaQuery.textScalerOf(context).scale(13) > 17 ? 1 : cols;
+        final w = (box.maxWidth - 8 * (n - 1)) / n;
+        return Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
+      });
 
   /// A lista de leitura de um ano, sem precisar ir até a meta depois.
   Widget _goal() {

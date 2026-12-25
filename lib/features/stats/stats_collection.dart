@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -14,8 +15,8 @@ import '../../data/library_store.dart';
 import '../../domain/found_data.dart';
 import '../../domain/insights.dart';
 import '../../domain/library_query.dart';
+import '../../domain/possession.dart';
 import '../../domain/shelf_stats.dart';
-import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_list_page.dart';
@@ -28,26 +29,36 @@ import 'stats_reading.dart' show CoverStrip;
 
 void _open(BuildContext context, Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
-/// O que há na biblioteca: quanto falta ler, em que idiomas, onde e de que época.
-List<Widget> collectionSection(BuildContext context, DateTime now) {
+/// O que há em cada acervo: quanto falta ler, em que idiomas, onde e de que época. O
+/// físico e o digital não se misturam; o livro que está nos dois conta em cada um.
+List<Widget> collectionSection(BuildContext context, DateTime now, Holdings kind) {
   final store = context.watch<LibraryStore>();
   final s = store.snap;
   final p = context.pal;
-  final owned = [for (final b in s.books) if (isOwned(s, b)) b];
+  final paper = kind == Holdings.print;
+  final owned = [for (final b in s.books) if (kind.has(b)) b];
   // Lidos ou por ler, mas de outra pessoa, ou que já não estão com quem leu.
-  final others = [for (final b in s.books) if (s.statusOf(b) != BookStatus.wishlist && !isOwned(s, b)) b];
+  final others = [for (final b in s.library) if (!isOwned(b)) b];
   if (owned.isEmpty) {
     return [
-      EmptyState(icon: Icons.menu_book_outlined, text: others.isEmpty ? 'Adicione livros para ver os números do seu acervo.' : 'Nenhum dos livros está marcado como seu. Na edição do livro, em “Como chegou”, escolha “Já tenho”.'),
+      EmptyState(
+        icon: paper ? Icons.shelves : Icons.tablet_android_outlined,
+        text: s.books.isEmpty
+            ? 'Adicione livros para ver os números do seu acervo.'
+            : paper
+            ? 'Nenhum livro impresso no seu acervo.'
+            : 'Nenhum livro digital no seu acervo. Os que você tem no Kindle aparecem aqui, com as mesmas contas do acervo físico.',
+        action: s.books.isEmpty ? null : FilledButton(onPressed: () => paper ? _onShelf(context) : _onKindle(context), child: Text(paper ? 'Escolher os que estão na estante' : 'Escolher os livros do Kindle')),
+      ),
     ];
   }
   final done = owned.where((b) => wasRead(s, b)).length;
   final thisYear = {for (final f in finishedIn(s, DateRange.year(now.year))) f.book.id: f.book}.values.toList();
-  final fromHere = thisYear.where((b) => isOwned(s, b)).length;
+  final fromHere = thisYear.where(kind.has).length;
   final pages = owned.fold(0, (a, b) => a + (b.pageCount ?? 0));
 
   final pile = unreadPile(s, fallback: store.pagesPerHour, books: owned);
-  final next = [for (final b in owned) if (s.statusOf(b) == BookStatus.notStarted) b];
+  final next = [for (final b in owned) if (s.isWaiting(b)) b];
   // ritmo dos últimos 90 dias: diz quando a pilha acabaria
   final recent = totals(s, DateRange(addDays(now, -89), addDays(now, 1))).pages / 90;
   final months = recent <= 0 ? null : pile.pages / recent / 30.4;
@@ -65,11 +76,11 @@ List<Widget> collectionSection(BuildContext context, DateTime now) {
   for (final b in owned) {
     if (b.format case final f?) formats[f] = (formats[f] ?? 0) + 1;
   }
-  final bought = [for (final b in owned) if (b.price != null && b.price! > 0) b];
-  final spent = bought.fold(0.0, (a, b) => a + b.price!);
+  final bought = [for (final b in owned) if ((kind.price(b) ?? 0) > 0) b];
+  final spent = bought.fold(0.0, (a, b) => a + kind.price(b)!);
   final spentByYear = <int, double>{};
   for (final b in bought) {
-    if (b.acquiredAt case final d?) spentByYear[d.year] = (spentByYear[d.year] ?? 0) + b.price!;
+    if (kind.since(b) case final d?) spentByYear[d.year] = (spentByYear[d.year] ?? 0) + kind.price(b)!;
   }
   final sy = spentByYear.keys.toList()..sort();
   String money(double v) => 'R\$ ${number(v.round())}';
@@ -81,6 +92,8 @@ List<Widget> collectionSection(BuildContext context, DateTime now) {
   ].where((x) => x.$4 > 0).toList();
   final unclassified = owned.where((b) => s.classesOf(b.id).isEmpty).length;
   final height = stackHeightCm(pages);
+  final both = owned.where((b) => hasPrint(b) && hasDigital(b)).length;
+  final kindle = owned.where((b) => b.digital == 'kindle').length;
   final matches = shelfMatches(s, owned);
   final ends = shelfEnds(s, owned);
 
@@ -90,19 +103,20 @@ List<Widget> collectionSection(BuildContext context, DateTime now) {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text.rich(TextSpan(children: [
           TextSpan(text: number(owned.length), style: context.display(TextStyle(fontSize: 56, height: 1.05, fontWeight: FontWeight.w600, color: p.text))),
-          TextSpan(text: owned.length == 1 ? '  livro seu' : '  livros seus', style: TextStyle(fontSize: 18, color: p.text)),
+          TextSpan(text: '  ${owned.length == 1 ? 'livro' : 'livros'} ${paper ? (owned.length == 1 ? 'impresso' : 'impressos') : (owned.length == 1 ? 'digital' : 'digitais')}', style: TextStyle(fontSize: 18, color: p.text)),
         ])),
         const SizedBox(height: 4),
         Text(
           'Você já leu ${number(done)} deles (${(done / owned.length * 100).round()}%).'
-          '${pages > 0 ? ' São ${number(pages)} páginas, ou ${height >= 100 ? '${decimal(height / 100)} metros' : '${height.round()} cm'} de prateleira.' : ''}'
-          // Só quando nem tudo o que se leu é de casa há o que comparar.
-          '${others.isNotEmpty && thisYear.isNotEmpty ? ' Dos ${plural(thisYear.length, 'livro lido', 'livros lidos')} este ano, ${fromHere == 0 ? 'nenhum saiu' : fromHere == 1 ? 'um saiu' : '$fromHere saíram'} daqui.' : ''}',
+          '${pages > 0 ? ' São ${number(pages)} páginas${paper ? ', ou ${height >= 100 ? '${decimal(height / 100)} metros' : '${height.round()} cm'} de prateleira' : ''}.' : ''}'
+          '${both > 0 ? ' ${both == 1 ? 'Um está' : both == owned.length ? 'Todos estão' : '$both estão'} também no acervo ${paper ? 'digital' : 'físico'}.' : ''}'
+          // Só quando nem tudo o que se leu é daqui há o que comparar.
+          '${fromHere < thisYear.length ? ' Dos ${plural(thisYear.length, 'livro lido', 'livros lidos')} este ano, ${fromHere == 0 ? 'nenhum saiu' : fromHere == 1 ? 'um saiu' : '$fromHere saíram'} daqui.' : ''}',
           style: TextStyle(fontSize: 15, height: 1.4, color: p.text),
         ),
       ]),
     ),
-    ShelfCard(owned),
+    ShelfCard(owned, title: paper ? 'O que há na sua estante' : 'O que há no seu acervo digital'),
     if (next.isNotEmpty)
       StatCard(
         title: 'Pilha para ler',
@@ -145,7 +159,23 @@ List<Widget> collectionSection(BuildContext context, DateTime now) {
             ],
         ]),
       ),
-    if (s.bookcases.isNotEmpty)
+    // Só há o que comparar quando nem todos estão no mesmo lugar.
+    if (!paper && kindle > 0 && kindle < owned.length)
+      StatCard(
+        title: 'Onde estão',
+        child: Column(children: [
+          for (final e in kDigitalLabels.entries)
+            if ([for (final b in owned) if (b.digital == e.key) b] case final l when l.isNotEmpty)
+              BarRow(
+                label: e.value,
+                value: plural(l.length, 'livro', 'livros'),
+                fraction: l.length / math.max(kindle, owned.length - kindle),
+                color: e.key == 'kindle' ? null : p.muted,
+                onTap: () => _open(context, BookListPage(filter: BookFilter(only: {for (final b in l) b.id}), title: e.value)),
+              ),
+        ]),
+      ),
+    if (paper && s.bookcases.isNotEmpty)
       StatCard(
         title: 'Nas estantes',
         trailing: SeeButton(() => _open(context, const ShelvesPage())),
@@ -222,7 +252,12 @@ List<Widget> collectionSection(BuildContext context, DateTime now) {
         if (others.isNotEmpty)
           _Todo('${plural(others.length, 'livro que não é seu, fora', 'livros que não são seus, fora')} da conta',
               () => _open(context, BookListPage(filter: BookFilter(only: {for (final b in others) b.id}), title: 'Fora do acervo'))),
-        _Todo('Marcar livros que não estão com você', () => _notMine(context)),
+        if (paper)
+          _Todo('Marcar livros que não estão com você', () => _notMine(context))
+        else ...[
+          _Todo('Marcar livros que estão no Kindle', () => _onKindle(context)),
+          _Todo('Tirar livros do acervo digital', () => _notDigital(context)),
+        ],
       ]),
     ),
   ];
@@ -234,22 +269,69 @@ Future<void> _notMine(BuildContext context) async {
   final ids = await pickBooks(
     context,
     title: 'O que não está com você?',
-    hint: 'De biblioteca, vendidos ou dados. Eles saem do acervo, e as leituras continuam.',
-    where: (b) => isOwned(store.snap, b),
+    hint: 'De biblioteca, vendidos ou dados. Eles saem do acervo físico e da estante, e as leituras continuam.',
+    where: hasPrint,
     first: (b) => wasRead(store.snap, b),
     firstLabel: 'Já lidos',
     otherLabel: 'Os outros',
     ok: (n) => 'Tirar ${plural(n, 'livro', 'livros')} do acervo',
   );
   if (ids == null || ids.isEmpty) return;
-  final undo = await store.setAcquisition(ids, 'none');
-  undoSnack(messenger, '${plural(ids.length, 'livro saiu', 'livros saíram')} do acervo.', undo);
+  final undo = await store.setPossession(ids, print: false);
+  undoSnack(messenger, '${plural(ids.length, 'livro saiu', 'livros saíram')} do acervo físico.', undo);
+}
+
+/// Os que estão no Kindle, de uma vez. Ter também o impresso não muda.
+Future<void> _onKindle(BuildContext context) async {
+  final store = context.read<LibraryStore>(), messenger = ScaffoldMessenger.of(context);
+  final ids = await pickBooks(
+    context,
+    title: 'O que está no seu Kindle?',
+    hint: 'Eles entram no acervo digital. Se você também tem o impresso, ele continua no acervo físico.',
+    where: (b) => b.digital != 'kindle',
+    first: (b) => b.format == 'ebook' || hasDigital(b),
+    firstLabel: 'Já marcados como digitais',
+    otherLabel: 'Os outros',
+    ok: (n) => 'Pôr ${plural(n, 'livro', 'livros')} no Kindle',
+  );
+  if (ids == null || ids.isEmpty) return;
+  final undo = await store.setPossession(ids, digital: const Value('kindle'));
+  undoSnack(messenger, '${plural(ids.length, 'livro entrou', 'livros entraram')} no acervo digital.', undo);
+}
+
+Future<void> _notDigital(BuildContext context) async {
+  final store = context.read<LibraryStore>(), messenger = ScaffoldMessenger.of(context);
+  final ids = await pickBooks(
+    context,
+    title: 'O que você não tem em formato digital?',
+    hint: 'Eles saem do acervo digital. As leituras continuam, e o impresso também.',
+    where: hasDigital,
+    ok: (n) => 'Tirar ${plural(n, 'livro', 'livros')}',
+  );
+  if (ids == null || ids.isEmpty) return;
+  final undo = await store.setPossession(ids, digital: const Value(null));
+  undoSnack(messenger, '${plural(ids.length, 'livro saiu', 'livros saíram')} do acervo digital.', undo);
+}
+
+Future<void> _onShelf(BuildContext context) async {
+  final store = context.read<LibraryStore>(), messenger = ScaffoldMessenger.of(context);
+  final ids = await pickBooks(
+    context,
+    title: 'O que está na sua estante?',
+    hint: 'Eles entram no acervo físico. O que você tem em formato digital continua no digital.',
+    where: (b) => !hasPrint(b),
+    ok: (n) => 'Pôr ${plural(n, 'livro', 'livros')} na estante',
+  );
+  if (ids == null || ids.isEmpty) return;
+  final undo = await store.setPossession(ids, print: true);
+  undoSnack(messenger, '${plural(ids.length, 'livro entrou', 'livros entraram')} no acervo físico.', undo);
 }
 
 /// O acervo por um lado de cada vez: quanto há de cada coisa, e quanto já foi lido.
 class ShelfCard extends StatefulWidget {
   final List<BookRow> owned;
-  const ShelfCard(this.owned, {super.key});
+  final String title;
+  const ShelfCard(this.owned, {super.key, required this.title});
   @override
   State<ShelfCard> createState() => _ShelfCardState();
 }
@@ -270,7 +352,7 @@ class _ShelfCardState extends State<ShelfCard> {
     final shown = _all || list.length <= _few + 1 ? list : list.take(_few).toList();
     final about = {for (final x in list) for (final b in x.books) b.id}.length;
     return StatCard(
-      title: 'O que há na sua estante',
+      title: widget.title,
       says: '${top.name} vem primeiro: ${top.books.length == 1 ? 'um livro' : '${top.books.length} livros'}, ${top.done ? (top.books.length == 1 ? 'já lido' : 'todos já lidos') : top.read == 0 ? 'nenhum lido ainda' : top.read == 1 ? 'um já lido' : '${top.read} já lidos'}.',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 8, runSpacing: 2, children: [

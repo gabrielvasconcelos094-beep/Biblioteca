@@ -1,0 +1,37 @@
+import '../data/app_database.dart';
+
+/// A posse de um livro, que nada tem a ver com a situação de leitura: pode-se ter
+/// o impresso, o digital, os dois ou nenhum, e querer ler, estar lendo ou já ter
+/// lido em qualquer um dos casos.
+
+/// Na estante: o impresso é da pessoa.
+bool hasPrint(BookRow b) => b.acquisition == 'owned' || b.acquisition == 'purchased';
+
+/// No Kindle ou em outro formato digital.
+bool hasDigital(BookRow b) => b.digital != null;
+
+/// Está em algum dos dois acervos.
+bool isOwned(BookRow b) => hasPrint(b) || hasDigital(b);
+
+/// Comprado, em qualquer um dos formatos.
+bool isBought(BookRow b) => b.acquisition == 'purchased' || (hasDigital(b) && (b.digitalBought ?? false));
+
+/// De outra pessoa ou alugado: está por perto, mas não é do acervo.
+bool isBorrowed(BookRow b) => b.acquisition == 'borrowed' || b.acquisition == 'rented';
+
+/// Dá para começar a ler agora: é da pessoa ou está emprestado a ela.
+bool atHand(BookRow b) => b.acquisition != 'none' || hasDigital(b);
+
+/// Lido numa tela: o progresso começa em porcentagem.
+bool onScreen(BookRow b) => b.format == 'ebook' || (b.acquisition == 'none' && hasDigital(b));
+
+const kDigitalLabels = {'kindle': 'Kindle', 'other': 'Outro digital'};
+String digitalLabel(String key) => kDigitalLabels[key] ?? 'Digital';
+
+/// "Na estante e no Kindle", "Emprestado de alguém", "Não tenho".
+String possessionText(BookRow b) {
+  final print = switch (b.acquisition) { 'owned' || 'purchased' => 'Na estante', 'borrowed' => 'Emprestado de alguém', 'rented' => 'Alugado', _ => null };
+  final screen = switch (b.digital) { null => null, 'kindle' => 'no Kindle', _ => 'em formato digital' };
+  if (print == null) return screen == null ? 'Não tenho' : screen[0].toUpperCase() + screen.substring(1);
+  return screen == null ? print : '$print e $screen';
+}

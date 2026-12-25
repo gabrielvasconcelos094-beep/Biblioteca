@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:book_lookup/book_lookup.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:isbn_core/isbn_core.dart';
 
@@ -9,7 +10,6 @@ import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/cover_store.dart';
 import '../../data/library_store.dart';
-import '../../domain/snapshot.dart';
 import '../add_book/add_book_flow.dart';
 
 enum ScannedState {
@@ -326,8 +326,9 @@ class ShelfScan extends ChangeNotifier {
               id = await _insert(b, at);
               created[id] = b;
               if (b.read) await store.addPastRead(id);
-            } else if (store.snap.book(id)?.wishlist ?? false) {
-              await store.setStatus(id, BookStatus.notStarted); // está na mão: não é mais desejo
+            } else if (store.snap.book(id)?.acquisition == 'none') {
+              // Está na mão: há um impresso. A vontade de ler continua a mesma.
+              await store.updateBook(id, const BooksCompanion(acquisition: Value('owned')));
             }
             order.add(id);
           }

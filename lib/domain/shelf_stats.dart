@@ -5,13 +5,24 @@ import '../core/languages.dart';
 import '../core/text.dart';
 import '../data/app_database.dart';
 import 'classes.dart';
+import 'possession.dart';
 import 'reread.dart';
 import 'snapshot.dart';
 import 'vocabulary.dart';
 
-/// O acervo: os livros que a pessoa tem. Ficam de fora os desejados, os que vieram
-/// emprestados ou alugados e os que ela marcou com "Não tenho".
-bool isOwned(Snapshot s, BookRow b) => s.statusOf(b) != BookStatus.wishlist && (b.acquisition == 'owned' || b.acquisition == 'purchased');
+/// Os dois acervos, cada um por si. Um livro que se tem no papel e na tela está nos
+/// dois; os emprestados, os alugados e os que não se tem, em nenhum.
+enum Holdings {
+  print('Acervo físico'),
+  digital('Acervo digital');
+
+  final String label;
+  const Holdings(this.label);
+
+  bool has(BookRow b) => this == print ? hasPrint(b) : hasDigital(b);
+  double? price(BookRow b) => this == print ? b.price : b.digitalPrice;
+  DateTime? since(BookRow b) => this == print ? b.acquiredAt : b.digitalAt;
+}
 
 /// Lido até o fim alguma vez.
 bool wasRead(Snapshot s, BookRow b) => s.readsOf(b.id).any((r) => r.status == 'done');
@@ -78,7 +89,7 @@ List<ShelfSlice> shelfSlices(Snapshot s, List<BookRow> books, ShelfAxis axis) {
 /// O que já foi lido de ponta a ponta e o que nem foi aberto, nas classificações.
 ({List<ShelfSlice> done, List<ShelfSlice> closed}) shelfEnds(Snapshot s, List<BookRow> books, {int max = 6}) {
   final all = [for (final a in ShelfAxis.all(s)) if (a.dimension != null) ...shelfSlices(s, books, a)];
-  bool opened(BookRow b) => s.statusOf(b) != BookStatus.notStarted;
+  bool opened(BookRow b) => !s.isWaiting(b);
   List<ShelfSlice> pick(bool Function(ShelfSlice) fits) {
     final l = [for (final x in all) if (fits(x)) x]..sort((a, b) => b.books.length.compareTo(a.books.length));
     final out = <ShelfSlice>[];
@@ -118,7 +129,7 @@ List<ShelfMatch> shelfMatches(Snapshot s, List<BookRow> owned, {int max = 3}) {
   final loved = [for (final b in classified) if (wasRead(s, b) && ((b.rating ?? 0) >= 4 || rereadOf(s, b) == Reread.again)) (b, says(b))];
   final out = <(double, ShelfMatch)>[];
   for (final b in owned) {
-    if (s.statusOf(b) != BookStatus.notStarted || wasRead(s, b)) continue;
+    if (!s.isWaiting(b) || wasRead(s, b)) continue;
     final mine = says(b);
     (double, ShelfMatch)? best;
     for (final (x, theirs) in loved) {

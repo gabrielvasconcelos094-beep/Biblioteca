@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../data/app_database.dart';
 import 'goals.dart';
+import 'possession.dart';
 import 'reading_plan.dart';
 import 'series.dart';
 import 'snapshot.dart';
@@ -43,13 +44,16 @@ List<PlanIdea> planIdeas(Snapshot s, {required int year, required List<int> chos
     }
     final since = b.acquiredAt ?? b.createdAt;
     final months = (now.year - since.year) * 12 + now.month - since.month;
-    if (st == BookStatus.notStarted && months >= 6) {
+    if (s.isWaiting(b) && months >= 6) {
       return (10 + math.min(28, months / 2), months >= 24 ? 'Espera na estante há ${months ~/ 12} anos' : 'Espera na estante há $months meses');
     }
     final pages = b.pageCount ?? 0;
     if (pages > 0 && pages <= 180) return (14, 'Curto, ${plural(pages, 'página', 'páginas')}');
     if (pages >= 600) return (8, 'Um calhamaço de ${thousands(pages)} páginas');
-    return (st == BookStatus.wishlist ? 5 : 6, st == BookStatus.wishlist ? 'Da lista de desejos' : 'Já está na estante');
+    final wanted = st == BookStatus.wishlist;
+    if (!atHand(b)) return (5, wanted ? 'Você quer ler' : 'Está na biblioteca');
+    final where = hasPrint(b) ? 'está na estante' : hasDigital(b) ? 'está no acervo digital' : 'está com você';
+    return (wanted ? 7 : 6, wanted ? 'Você quer ler, e já $where' : 'Já $where');
   }
 
   final found = [

@@ -69,8 +69,12 @@ class IncomingBook {
   final double? rating;
   final DateTime? addedAt;
 
-  /// "Quero ler" sem dizer se a pessoa tem o livro.
+  /// "Quero ler".
   final bool wished;
+
+  /// O arquivo diz se a pessoa tem o impresso (como em `Books.acquisition`) e o
+  /// digital ('kindle', 'other')? Nulo = não diz.
+  final String? acquisition, digital;
   final List<IncomingRead> reads;
   final List<IncomingNote> notes;
   final List<String> tags, collections;
@@ -101,6 +105,8 @@ class IncomingBook {
     this.rating,
     this.addedAt,
     this.wished = false,
+    this.acquisition,
+    this.digital,
     this.reads = const [],
     this.notes = const [],
     this.tags = const [],
@@ -109,6 +115,17 @@ class IncomingBook {
     this.coverUrl,
     this.shelf,
   });
+
+  /// Quer ler, e o arquivo não diz se já tem.
+  bool get wishedOnly => wished && reads.isEmpty && acquisition == null && digital == null;
+
+  /// Onde o livro entra: o que o arquivo diz; na falta, o formato. [owned]: os
+  /// "quero ler" são livros que a pessoa já tem.
+  ({String print, String? digital}) possession({bool owned = false}) {
+    if (acquisition != null || digital != null) return (print: acquisition ?? 'none', digital: digital);
+    if (wishedOnly && !owned) return (print: 'none', digital: null);
+    return format == 'ebook' || format == 'audio' ? (print: 'none', digital: 'other') : (print: 'owned', digital: null);
+  }
 
   /// Como o livro aparece antes de ser gravado (lombada, capa gerada).
   BookRow preview(int i) => BookRow(

@@ -3,6 +3,7 @@ import '../core/text.dart';
 import '../data/app_database.dart';
 import 'days.dart';
 import 'found_data.dart' show formatLabel;
+import 'possession.dart';
 import 'snapshot.dart';
 
 /// Recorte fixo de uma lista (tela aberta a partir de um autor, série, tag…).
@@ -28,7 +29,10 @@ class BookFilter {
   /// Emprestados a alguém agora.
   final bool lent;
 
-  /// Tenho, mas sem lugar na estante.
+  /// Por começar, e à mão: o que se quer ler e o resto da fila.
+  final bool waiting;
+
+  /// Tenho o impresso, mas sem lugar na estante.
   final bool unplaced;
 
   /// Ainda sem dados (salvos só com o ISBN).
@@ -46,6 +50,7 @@ class BookFilter {
     this.country,
     this.only,
     this.lent = false,
+    this.waiting = false,
     this.unplaced = false,
     this.pending = false,
   });
@@ -53,7 +58,7 @@ class BookFilter {
   /// A biblioteca inteira, sem recorte.
   bool get isWhole =>
       status == null && acquisition == null && tagId == null && classes == null && collectionId == null && series == null && languageCode == null &&
-      author == null && publisher == null && country == null && only == null && !lent && !unplaced && !pending;
+      author == null && publisher == null && country == null && only == null && !lent && !waiting && !unplaced && !pending;
 
   List<BookRow> apply(Snapshot s) {
     Iterable<BookRow> l = s.books;
@@ -66,7 +71,7 @@ class BookFilter {
       l = l.where((b) => ids.contains(b.id));
     }
     if (status != null) l = l.where((b) => s.statusOf(b) == status);
-    if (acquisition == 'purchased') l = l.where((b) => b.acquisition == 'purchased');
+    if (acquisition == 'purchased') l = l.where(isBought);
     if (acquisition == 'rented') l = l.where((b) => b.acquisition == 'rented' || b.acquisition == 'borrowed');
     if (series != null) l = l.where((b) => b.seriesName?.trim() == series);
     if (languageCode != null) l = l.where((b) => b.languageCode == languageCode);
@@ -75,7 +80,8 @@ class BookFilter {
     if (country != null) l = l.where((b) => b.originCountry == country);
     if (only case final ids?) l = l.where((b) => ids.contains(b.id));
     if (lent) l = l.where((b) => s.openLoan(b.id) != null);
-    if (unplaced) l = l.where((b) => s.statusOf(b) != BookStatus.wishlist && b.acquisition != 'none' && s.locationOf(b.id) == null);
+    if (unplaced) l = l.where((b) => b.acquisition != 'none' && s.locationOf(b.id) == null);
+    if (waiting) l = l.where(s.isWaiting);
     if (pending) l = l.where((b) => b.metadataStatus == 'pending');
     return l.toList();
   }
@@ -95,7 +101,7 @@ enum Facet {
   tag('Tags'),
   collection('Coleções'),
   format('Formato'),
-  acquisition('Aquisição'),
+  acquisition('Posse'),
   missing('Falta');
 
   final String label;
@@ -138,7 +144,7 @@ Iterable<(String, String)> facetValues(Facet f, Snapshot s, BookRow b) sync* {
       if (s.openLoan(b.id) != null) yield ('lent', 'Emprestado');
       if (c != null) {
         yield ('${c.id}', c.name);
-      } else if (s.statusOf(b) != BookStatus.wishlist) {
+      } else if (b.acquisition != 'none') {
         yield ('', 'Sem lugar');
       }
     case Facet.tag:
@@ -157,12 +163,12 @@ Iterable<(String, String)> facetValues(Facet f, Snapshot s, BookRow b) sync* {
     case Facet.format:
       if (b.format case final x? when x.trim().isNotEmpty) yield (x.trim(), formatLabel(x));
     case Facet.acquisition:
-      yield switch (b.acquisition) {
-        'purchased' => ('purchased', 'Comprado'),
-        'rented' || 'borrowed' => ('borrowed', 'Emprestado ou alugado'),
-        'none' => ('none', 'Não tenho'),
-        _ => ('owned', 'Tenho'),
-      };
+      // Um livro pode estar nos dois acervos, e ter sido comprado em um deles.
+      if (hasPrint(b)) yield ('owned', 'Na estante');
+      if (b.digital case final d?) yield (d, digitalLabel(d));
+      if (isBought(b)) yield ('purchased', 'Comprado');
+      if (isBorrowed(b)) yield ('borrowed', 'Emprestado ou alugado');
+      if (!atHand(b)) yield ('none', 'Não tenho');
     case Facet.missing:
       if (b.metadataStatus == 'pending') yield ('data', 'Dados do livro');
       if (b.coverFile == null) yield ('cover', 'Capa');
@@ -247,14 +253,15 @@ class LibraryQuery {
     return q.split(RegExp(r'\s+')).every(hay.contains);
   }
 
-  /// Livro desejado ainda não está na biblioteca: só aparece ao ser buscado ou
-  /// quando se filtra por ele.
-  bool get hidesWished => ownedFirst && text.trim().isEmpty && !(picked[Facet.status]?.contains(BookStatus.wishlist.name) ?? false);
+  /// O que é só desejo ainda não está na biblioteca: aparece ao ser buscado ou
+  /// quando se filtra por "Quero ler" ou por "Não tenho".
+  bool get hidesWished => ownedFirst && text.trim().isEmpty && !_picksWished;
+  bool get _picksWished => (picked[Facet.status]?.contains(BookStatus.wishlist.name) ?? false) || (picked[Facet.acquisition]?.contains('none') ?? false);
 
   List<BookRow> _filtered(Snapshot s, List<BookRow> base, {Facet? except}) => [
         for (final b in base)
           if (matchesText(s, b, text) &&
-              !(hidesWished && except != Facet.status && s.statusOf(b) == BookStatus.wishlist) &&
+              !(hidesWished && except != Facet.status && except != Facet.acquisition && s.onlyWished(b)) &&
               picked.entries.every((e) => e.key == except || e.value.isEmpty || _fits(e.key, e.value, s, b)))
             b,
       ];

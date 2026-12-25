@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
@@ -61,7 +62,7 @@ class BulkBar extends StatelessWidget {
               (BookStatus.notStarted, Icons.inventory_2_outlined, 'Apaga a leitura mais recente, se houver'),
               (BookStatus.paused, Icons.pause, 'Só os que estão em leitura'),
               (BookStatus.gaveUp, Icons.flag_outlined, null),
-              (BookStatus.wishlist, Icons.favorite_border, 'Apaga as leituras, se houver'),
+              (BookStatus.wishlist, Icons.bookmark_border, 'Só os que você ainda não começou'),
             ])
               ListTile(
                 leading: Icon(icon),
@@ -83,7 +84,7 @@ class BulkBar extends StatelessWidget {
             final current = s.statusOf(s.book(id)!);
             // Em leitura: conclui essa leitura. Já lido: fica como está.
             if (current == BookStatus.done) continue;
-            await store.finishRead(id, at: d.date, yearOnly: d.yearOnly);
+            await store.finishRead(id, at: d.date, yearOnly: d.yearOnly, start: d.start);
           }
         });
         if (context.mounted) await maybeCelebrateYearGoal(context);
@@ -106,6 +107,43 @@ class BulkBar extends StatelessWidget {
         }
       });
       if (pick.shelfId != null) await store.setLastShelfId(pick.shelfId!);
+    }
+
+    /// Ter o livro é uma coisa; a leitura, outra: aqui a situação não muda.
+    Future<void> own() async {
+      final pick = await showSheet<(String, bool?, Value<String?>)>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+                child: Text('${many ? 'Estes livros estão' : 'Este livro está'} no seu acervo?',
+                    style: ctx.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: ctx.pal.text))),
+              ),
+              for (final (icon, label, sub, said, print, digital) in const [
+                (Icons.shelves, 'Na estante', 'Tenho o impresso', 'no acervo físico', true, Value<String?>.absent()),
+                (Icons.tablet_android_outlined, 'No Kindle', null, 'no Kindle', null, Value<String?>('kindle')),
+                (Icons.phone_android, 'Em outro formato digital', null, 'no acervo digital', null, Value<String?>('other')),
+                (Icons.remove_circle_outline, 'Não tenho o impresso', 'Libera o lugar na estante', 'fora do acervo físico', false, Value<String?>.absent()),
+                (Icons.phonelink_erase, 'Não tenho o digital', null, 'fora do acervo digital', null, Value<String?>(null)),
+              ])
+                ListTile(
+                  leading: Icon(icon),
+                  title: Text(label),
+                  subtitle: sub == null ? null : Text(sub),
+                  onTap: () => Navigator.pop(ctx, (said, print, digital)),
+                ),
+              const SizedBox(height: 8),
+            ]),
+          ),
+        ),
+      );
+      if (pick == null || !context.mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      final undo = await store.setPossession(ids, print: pick.$2, digital: pick.$3);
+      onClear();
+      undoSnack(messenger, '$n ${pick.$1}.', undo);
     }
 
     Future<void> tags() async {
@@ -229,6 +267,7 @@ class BulkBar extends StatelessWidget {
           child: Row(children: [
             for (final (icon, label, go) in [
               (Icons.swap_horiz, 'Situação', status),
+              (Icons.inventory_2_outlined, 'Acervo', own),
               (Icons.place_outlined, 'Lugar', place),
               (Icons.category_outlined, 'Classificar', classes),
               (Icons.sell_outlined, 'Tags', tags),

@@ -73,14 +73,14 @@ void main() {
     await t.scrollUntilVisible(complete, 200, scrollable: find.byType(Scrollable).first);
     await t.tap(complete);
     await s.settle(t, 2);
-    final have = find.textContaining('por começar').last;
-    await t.scrollUntilVisible(have, 200, scrollable: find.byType(Scrollable).first);
+    await t.scrollUntilVisible(find.textContaining('Já tenho: '), 200, scrollable: find.byType(Scrollable).first);
     await t.tap(find.textContaining('Já tenho: '));
     await s.settle(t, 2);
     await t.tap(find.text('Trazer 9 livros'));
     await s.settle(t, 12);
     final snap = s.store.snap;
-    expect(snap.statusOf(snap.books.firstWhere((b) => b.title == 'Memorial do Convento')), BookStatus.notStarted);
+    final wished = snap.books.firstWhere((b) => b.title == 'Memorial do Convento');
+    expect((snap.statusOf(wished), wished.acquisition), (BookStatus.wishlist, 'owned'));
     for (final e in had.entries) {
       expect(snap.book(e.key), e.value);
     }

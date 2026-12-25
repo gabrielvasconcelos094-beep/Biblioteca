@@ -1,4 +1,4 @@
-# Estado do projeto (v1.14.0)
+# Estado do projeto (v1.15.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -27,6 +27,8 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Sete fontes de dados, na ordem do país do ISBN; o livro entra só com o ISBN se nenhuma responder e se completa depois | T, R |
 | Capas de várias fontes, conferidas antes de gravar; capa de outra edição, foto com recorte, galeria ou link | T, R (15 de 15 livros da amostra tinham capa) |
 | Ao adicionar: entrar na meta de um ano, dizer em que ano terminou de ler, e, se quiser, país de origem e ano em que a obra foi escrita (à mão, sem busca automática) | T |
+| Ter o livro e lê-lo são coisas separadas: na estante, no Kindle, nos dois ou em nenhum, com qualquer situação de leitura; no cadastro, na ficha, na edição e em vários livros de uma vez | T, E |
+| Quando leu: hoje, outro dia, só o ano, início e término (um ou os dois) ou não lembro, sem inventar o que não se sabe | T, E |
 | Quem traduziu separado de quem escreveu, no cadastro e numa conferência dos livros que já estavam na biblioteca | T, R (25 duplas de nomes) |
 
 ### Estantes
@@ -58,6 +60,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Na guia Origens, a relação de todos os livros sem país ou ano, preenchida ali mesmo, com o país dos outros livros de quem escreveu como sugestão | T, E |
 | País e ano com a ajuda de uma IA à escolha: o app faz o pedido e lê a resposta, que se confere antes de gravar | T, E (o envio a uma IA de verdade, não) |
 | Diário de leitura de cada livro: progresso em páginas ou em %, como a pessoa registrou, com comentário opcional | T, E |
+| Gostômetro: em cada registro do diário, se quiser, uma de cinco carinhas; com duas ou mais, a curva do gosto do começo ao fim do livro, uma por leitura | T, E |
 | Continente de cada país, identificado pelo app; ranking por continente; no mapa, autores, nota média e anos de cada país | T |
 | Notas: mais e menos bem avaliados, médias por país, continente, época, idioma e autor, com o tamanho da amostra | T |
 | "Pretendo reler" e "Nunca mais", guardados como etiquetas, com o retrato de quem você quer reencontrar | T, E |
@@ -74,7 +77,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Filtro por classificação na Biblioteca; ao digitar o nome de uma, a busca oferece os livros dela | T, E |
 | Classificar com a ajuda de uma IA à escolha: o app faz o pedido com o vocabulário e lê a resposta, conferida livro por livro | T, E (o envio a uma IA de verdade, não) |
 | Números, Temas: o que mais aparece, cruzamentos com país, século, idioma, autor e ano, pares, notas e vontade de reler | T, E |
-| Números, Acervo: só os livros que a pessoa tem; por tema, gênero, movimento, tradição, estilo, país, idioma ou autor, quantos há e quantos já foram lidos; o que já foi lido por inteiro e o que nem foi aberto; sugestões do que ler, com o motivo | T, E |
+| Números, Acervo: duas abas, físico e digital, só com os livros que a pessoa tem; por tema, gênero, movimento, tradição, estilo, país, idioma ou autor, quantos há e quantos já foram lidos; o que já foi lido por inteiro e o que nem foi aberto; sugestões do que ler, com o motivo | T, E |
 | O retrato da meta do ano e o resumo dela em PDF, com as mesmas classificações | T |
 
 ### Notas
@@ -101,7 +104,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | 21 temas, claros e escuros, cada um com o desenho do seu tecido, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |
 | Leitor de tela: tudo o que se toca tem nome e pode ser acionado por ele, e as estrelas se ajustam sem arrastar | T |
 | Nada que se toca fica embaixo dos botões de navegação do celular, conferido em todas as telas | T |
-| Banco v8, com migração a partir das versões 1 a 7; a passagem para a 8 traz as classificações novas sem mexer nas da pessoa | T |
+| Banco v9, com migração a partir das versões 1 a 8; a passagem para a 9 separa a posse da situação de leitura e o digital do impresso, sem mexer em leituras, notas e diário | T, E |
 
 ## Fontes de dados, vistas ao vivo
 
@@ -128,9 +131,11 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Sem conta e sem nuvem:** os dados vivem no aparelho. Para não perder tudo com o celular, é preciso guardar uma cópia fora dele (a tela da cópia de segurança lembra disso).
 - **Países e épocas:** só contam os livros em que alguém preencheu a origem. O app sugere, a partir de outro livro da mesma autoria, mas não busca.
 - **Diário em %:** num livro sem o número de páginas, o dia conta como de leitura, mas não soma páginas até que o total seja informado.
+- **Kindle:** o app não fala com a Amazon. O que está no Kindle é o que a pessoa marca.
+- **Lido sem data de término:** entra na conta de todos os anos e em nenhum ano ou mês. O começo sozinho não diz quando as páginas foram lidas.
 - **Ajuda de uma IA:** a qualidade das respostas é da IA usada. O app confere formato, título, datas impossíveis e contradições com a biblioteca, não se o ano está certo.
 - **Classificações:** as contas valem para os livros classificados, e o app diz quantos são. A ficha de origem não muda com a tradição literária, nem o contrário.
-- **Cópia de segurança:** a desta versão (formato 5) não abre em versões anteriores do app.
+- **Cópia de segurança:** a desta versão (formato 6) não abre em versões anteriores do app.
 - **PDF:** títulos em escritas que a fonte do app não tem (japonês, cirílico, grego) entram como imagem e não podem ser pesquisados no arquivo.
 - **Nota e releitura:** a nota é do livro, não de cada leitura: reler e mudar a nota muda também a média dos anos anteriores.
 - **Um lugar por livro:** dois exemplares da mesma edição em lugares diferentes são dois cadastros.

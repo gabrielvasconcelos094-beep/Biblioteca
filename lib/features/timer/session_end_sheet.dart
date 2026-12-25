@@ -7,10 +7,12 @@ import '../../core/theme.dart';
 import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
+import '../../domain/possession.dart';
 import '../../domain/medals.dart';
 import '../../domain/reading_pace.dart';
 import '../books/comment_box.dart';
 import '../books/finish_sheet.dart';
+import '../books/liking.dart';
 import '../books/place_input.dart';
 import 'timer_state.dart';
 
@@ -44,12 +46,12 @@ Future<bool> endReadingSession(BuildContext context) async {
       await store.discardTimer();
       undoSnack(messenger, 'Sessão descartada.', () => store.putSetting('timer', _encoded(t)));
       return true;
-    case _Save(:final page, :final seconds, :final finished, :final percent, :final comment):
+    case _Save(:final page, :final seconds, :final finished, :final percent, :final comment, :final mood):
       final had = medalStates(store.snap);
       final undo = await store.undoable(
           t.bookId,
           () => store.addSession(t.bookId,
-              startedAt: t.startedAt, seconds: seconds, startPage: t.startPage, endPage: page, percent: percent, comment: comment));
+              startedAt: t.startedAt, seconds: seconds, startPage: t.startPage, endPage: page, percent: percent, comment: comment, mood: mood));
       forgetComment(t.bookId);
       await store.discardTimer();
       await store.reload();
@@ -79,9 +81,9 @@ class _Discard extends _End {}
 class _Save extends _End {
   final int page, seconds;
   final bool finished;
-  final int? percent;
+  final int? percent, mood;
   final String? comment;
-  _Save(this.page, this.seconds, {this.finished = false, this.percent, this.comment});
+  _Save(this.page, this.seconds, {this.finished = false, this.percent, this.comment, this.mood});
 }
 
 class _EndSheet extends StatefulWidget {
@@ -97,7 +99,7 @@ class _EndSheet extends StatefulWidget {
 class _EndSheetState extends State<_EndSheet> {
   late int _seconds = widget.timer.accumulated;
   late final bool _inPercent = _fromPercent != null ||
-      (widget.timer.startPage == 0 && context.read<LibraryStore>().snap.book(widget.timer.bookId)?.format == 'ebook');
+      (widget.timer.startPage == 0 && switch (context.read<LibraryStore>().snap.book(widget.timer.bookId)) { final b? => onScreen(b), _ => false });
   late Place _place = Place(widget.timer.startPage, percent: _inPercent ? _fromPercent ?? 0 : null);
 
   /// A porcentagem a guardar; zero é não ter informado.
@@ -106,6 +108,7 @@ class _EndSheetState extends State<_EndSheet> {
     final s => switch (s.book(widget.timer.bookId)) { final b? => s.percentOf(b), _ => null },
   };
   final _comment = TextEditingController();
+  int? _mood;
   late final bool _forgotten = widget.unbroken && widget.timer.accumulated >= kForgottenAfter.inSeconds;
   bool _editTime = false;
 
@@ -180,7 +183,8 @@ class _EndSheetState extends State<_EndSheet> {
                             if (perHour != null) '$perHour por hora',
                           ].join(', '),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
+              LikingPicker(value: _mood, onChanged: (v) => setState(() => _mood = v)),
               CommentBox(bookId: b.id, controller: _comment),
               const SizedBox(height: 4),
               if (_editTime) ...[
@@ -228,7 +232,7 @@ class _EndSheetState extends State<_EndSheet> {
               : () => Navigator.pop(
                   context,
                   _Save(n < 0 ? from : _place.page, _seconds,
-                      finished: _place.atEnd(total), percent: _percent, comment: words())),
+                      finished: _place.atEnd(total), percent: _percent, comment: words(), mood: _mood)),
           child: const Text('Guardar sessão'),
         ),
         if (keyboard == 0) Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
@@ -236,7 +240,7 @@ class _EndSheetState extends State<_EndSheet> {
             onPressed: () => Navigator.pop(
                 context,
                 _Save(total ?? (n > 0 ? _place.page : from), _seconds,
-                    finished: true, percent: _place.percent == null ? null : 100, comment: words())),
+                    finished: true, percent: _place.percent == null ? null : 100, comment: words(), mood: _mood)),
             child: const Text('Terminei o livro'),
           ),
           TextButton(onPressed: () => Navigator.pop(context, _Discard()), child: const Text('Descartar')),

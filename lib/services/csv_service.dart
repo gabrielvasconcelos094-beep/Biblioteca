@@ -3,6 +3,7 @@ import '../core/languages.dart';
 import '../domain/days.dart';
 import '../domain/found_data.dart';
 import '../domain/origins.dart' show originalYearText;
+import '../domain/possession.dart';
 import '../domain/snapshot.dart';
 
 /// CSV (UTF-8): exportação da biblioteca e leitura de listas de outros apps.
@@ -15,7 +16,8 @@ class CsvService {
     'Título', 'Subtítulo', 'Autores', 'Tradução', 'ISBN', 'Idioma', 'Idioma original', 'Páginas', 'Editora', 'Ano',
     'Formato', 'Situação', 'Nota', 'Início', 'Fim', 'Vezes lido', 'Página atual', 'Localização', 'Série', 'Volume', 'Coleções', 'Tags',
     'Preço', 'Comprado em', 'Adicionado em',
-    'País de origem', 'Escrito em', //
+    'País de origem', 'Escrito em',
+    'Acervo', 'Preço do digital', 'Digital desde', //
   ];
 
   static String _q(String? v) {
@@ -44,7 +46,13 @@ class CsvService {
           d(r != null && startKnown(r) ? r.startedAt : null), r != null && r.yearOnly ? '${r.finishedAt?.year ?? ''}' : d(r?.finishedAt), times == 0 ? '' : times, r?.currentPage, s.locationCode(k.id),
           k.seriesName, n(k.seriesIndex), [for (final c in s.collectionIdsOf(k.id)) ?collections[c]].join('; '), s.tagNamesOf(k.id).join('; '),
           k.price?.toStringAsFixed(2).replaceAll('.', ','), d(k.acquiredAt), d(k.createdAt),
-          k.originCountry == null ? '' : countryName(k.originCountry!), k.originalYear == null ? '' : originalYearText(k.originalYear!), //
+          k.originCountry == null ? '' : countryName(k.originCountry!), k.originalYear == null ? '' : originalYearText(k.originalYear!),
+          [
+            ?switch (k.acquisition) { 'owned' || 'purchased' => 'Na estante', 'borrowed' => 'Emprestado', 'rented' => 'Alugado', _ => null },
+            if (k.digital case final d?) digitalLabel(d),
+            if (!atHand(k)) 'Não tenho',
+          ].join('; '),
+          k.digitalPrice?.toStringAsFixed(2).replaceAll('.', ','), d(k.digitalAt), //
         ])
           _q(v?.toString()),
       ].join(';'));

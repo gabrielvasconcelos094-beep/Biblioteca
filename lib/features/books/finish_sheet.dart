@@ -9,17 +9,20 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/goals.dart';
+import '../../domain/liking.dart';
 import '../../domain/medals.dart';
 import '../../domain/stats.dart';
 import '../../domain/snapshot.dart';
 import '../achievements/medals_page.dart' show NewMedals;
 import '../goals/goals_page.dart' show maybeCelebrateYearGoal;
 import '../stats/ratings_page.dart' show RereadChoice;
+import 'book_sections.dart' show askReadDates;
 import 'finish_date.dart';
+import 'liking.dart';
 
 export 'finish_date.dart' show FinishDate;
 
-/// Pergunta a data de término de um livro lido fora do app.
+/// Pergunta quando um livro foi lido, com a precisão que a pessoa tiver.
 Future<FinishDate?> askFinishDate(BuildContext context, {bool many = false}) => showSheet<FinishDate>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -29,40 +32,16 @@ Future<FinishDate?> askFinishDate(BuildContext context, {bool many = false}) => 
             child: Text(many ? 'Quando você terminou estes livros?' : 'Quando você terminou este livro?',
                 style: ctx.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: ctx.pal.text))),
           ),
-          ListTile(
-            leading: const Icon(Icons.today),
-            title: const Text('Hoje'),
-            onTap: () => Navigator.pop(ctx, FinishDate(DateTime.now())),
-          ),
-          ListTile(
-            leading: const Icon(Icons.calendar_month),
-            title: const Text('Escolher a data'),
-            onTap: () async {
-              final d = await showDatePicker(
-                context: ctx,
-                initialDate: DateTime.now(),
-                firstDate: DateTime(1920),
-                lastDate: DateTime.now(),
-                helpText: 'Data de término',
-              );
-              if (d != null && ctx.mounted) Navigator.pop(ctx, FinishDate(d.add(const Duration(hours: 12))));
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.event_repeat_outlined),
-            title: const Text('Só sei o ano'),
-            subtitle: const Text('Conta no ano, sem entrar em nenhum mês'),
-            onTap: () async {
-              final y = await askYear(ctx);
-              if (y != null && ctx.mounted) Navigator.pop(ctx, FinishDate.year(y));
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.help_outline),
-            title: const Text('Não lembro'),
-            subtitle: const Text('Conta como lido, sem entrar em nenhum mês ou ano'),
-            onTap: () => Navigator.pop(ctx, const FinishDate(null)),
-          ),
+          for (final d in DatePrecision.values)
+            ListTile(
+              leading: Icon(d.icon),
+              title: Text(d.label),
+              subtitle: d == DatePrecision.today ? null : Text(d.hint),
+              onTap: () async {
+                final r = await pickPrecision(ctx, d);
+                if (r != null && ctx.mounted) Navigator.pop(ctx, r);
+              },
+            ),
           const SizedBox(height: 8),
         ]),
       ),
@@ -75,16 +54,16 @@ Future<void> markAsRead(BuildContext context, int bookId) async {
   final page = Navigator.of(context).context;
   final d = await askFinishDate(context);
   if (d == null) return;
-  final undo = await store.undoable(bookId, () => store.addPastRead(bookId, finishedAt: d.date, yearOnly: d.yearOnly));
+  final undo = await store.undoable(bookId, () => store.addPastRead(bookId, finishedAt: d.date, yearOnly: d.yearOnly, startedAt: d.start));
   await store.reload();
   undoSnack(messenger, 'Marcado como lido.', undo);
   if (page.mounted) await maybeCelebrateYearGoal(page);
 }
 
 /// Conclui a leitura em andamento e abre a folha de despedida do livro.
-/// [percent] e [comment]: o que foi escrito no diário ao chegar ao fim. [total]:
+/// [percent], [comment] e [mood]: o que foi registrado no diário ao chegar ao fim. [total]:
 /// o número de páginas, se a pessoa acabou de informar.
-Future<void> finishBook(BuildContext context, int bookId, {DateTime? when, int? percent, String? comment, int? total}) async {
+Future<void> finishBook(BuildContext context, int bookId, {DateTime? when, int? percent, String? comment, int? mood, int? total}) async {
   // Terminado o livro, o cartão de onde se tocou some da tela: a despedida e a
   // festa da meta abrem sobre o navegador, que fica.
   final page = Navigator.of(context).context;
@@ -93,7 +72,7 @@ Future<void> finishBook(BuildContext context, int bookId, {DateTime? when, int? 
   final had = medalStates(store.snap);
   final undo = await store.undoable(bookId, () async {
     if (total != null) await store.updateBook(bookId, BooksCompanion(pageCount: Value(total)), edited: {'pageCount'});
-    await store.finishWith(bookId, now: when, percent: percent, comment: comment);
+    await store.finishWith(bookId, now: when, percent: percent, comment: comment, mood: mood);
   });
   await store.reload();
   if (!page.mounted || !store.congrats) {
@@ -162,16 +141,8 @@ class _FinishSheetState extends State<FinishSheet> {
 
   Future<void> _changeDate(ReadRow r) async {
     final store = context.read<LibraryStore>();
-    final d = await showDatePicker(
-      context: context,
-      initialDate: r.finishedAt ?? DateTime.now(),
-      firstDate: DateTime(1920),
-      lastDate: DateTime.now(),
-      helpText: 'Data de término',
-    );
-    if (d == null) return;
-    final end = d.add(const Duration(hours: 12));
-    await store.updateReadDates(r.id, startKnown(r) ? startFor(r.startedAt, end) : end, end);
+    final d = await askReadDates(context, r);
+    if (d != null) await store.updateReadDates(r.id, d.$1, d.$2.date, yearOnly: d.$2.yearOnly);
   }
 
   Future<void> _done() async {
@@ -212,6 +183,7 @@ class _FinishSheetState extends State<FinishSheet> {
               style: context.display(TextStyle(fontSize: 23, fontWeight: FontWeight.w600, color: p.text, height: 1.2))),
           const SizedBox(height: 8),
           Text(facts.join(' '), textAlign: TextAlign.center, style: TextStyle(color: p.muted, height: 1.4)),
+          if (likingCurve(s, b, r).points.length > 2) ...[const SizedBox(height: 16), LikingChart(b, brief: true)],
           if (widget.medals.isNotEmpty) ...[const SizedBox(height: 14), NewMedals(widget.medals)],
           const SizedBox(height: 14),
           Center(child: StarRating(value: b.rating, size: 40, onChanged: (v) => store.setRating(b.id, v))),
@@ -229,9 +201,9 @@ class _FinishSheetState extends State<FinishSheet> {
           const SizedBox(height: 6),
           Row(children: [
             Expanded(
-              child: Text('Terminado em ${Fmt.of(store).finished(r.finishedAt ?? now, yearOnly: r.yearOnly)}', style: TextStyle(color: p.muted)),
+              child: Text(r.finishedAt == null ? 'Sem data de término' : 'Terminado em ${Fmt.of(store).finished(r.finishedAt!, yearOnly: r.yearOnly)}', style: TextStyle(color: p.muted)),
             ),
-            TextButton(onPressed: () => _changeDate(r), child: const Text('Mudar data')),
+            TextButton(onPressed: () => _changeDate(r), child: const Text('Mudar datas')),
           ]),
           if (next != null)
             Padding(

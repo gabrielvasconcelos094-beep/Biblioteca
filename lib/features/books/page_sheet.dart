@@ -8,9 +8,11 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
+import '../../domain/possession.dart';
 import '../../domain/days.dart';
 import 'comment_box.dart';
 import 'finish_sheet.dart';
+import 'liking.dart';
 import 'place_input.dart';
 
 /// "Até onde você leu?" Registra a página ou a porcentagem, com o dia em que foi
@@ -27,14 +29,14 @@ Future<void> showPageSheet(BuildContext context, int bookId) async {
   if (r == null) return;
   if (r.finished) {
     forgetComment(bookId);
-    if (page.mounted) await finishBook(page, bookId, when: r.at, percent: r.percent, comment: r.comment, total: r.total);
+    if (page.mounted) await finishBook(page, bookId, when: r.at, percent: r.percent, comment: r.comment, mood: r.mood, total: r.total);
     return;
   }
   final book = store.snap.book(bookId);
   if (book == null) return;
   final undo = await store.undoable(bookId, () async {
     if (r.total != null) await store.updateBook(bookId, BooksCompanion(pageCount: Value(r.total)), edited: {'pageCount'});
-    await store.setCurrentPage(bookId, r.page, now: r.at, undated: r.undated, percent: r.percent, comment: r.comment);
+    await store.setCurrentPage(bookId, r.page, now: r.at, undated: r.undated, percent: r.percent, comment: r.comment, mood: r.mood);
   });
   forgetComment(bookId);
   await store.reload();
@@ -52,9 +54,9 @@ class _PageResult {
   final DateTime at;
   final bool undated;
   final bool finished;
-  final int? total, percent;
+  final int? total, percent, mood;
   final String? comment;
-  const _PageResult(this.page, this.at, {this.undated = false, this.finished = false, this.total, this.percent, this.comment});
+  const _PageResult(this.page, this.at, {this.undated = false, this.finished = false, this.total, this.percent, this.comment, this.mood});
 }
 
 enum _When { today, yesterday, other, before }
@@ -75,6 +77,7 @@ class _PageSheetState extends State<PageSheet> {
   late int? _total;
   final _totalC = TextEditingController();
   final _comment = TextEditingController();
+  int? _mood;
   _When _when = _When.today;
   DateTime? _day;
   DateTime? _lastRecord;
@@ -88,7 +91,7 @@ class _PageSheetState extends State<PageSheet> {
     _fromPercent = s.percentOf(_book);
     // Começa como no último registro; num livro digital sem nenhum, em %.
     final marks = s.marksOf(widget.bookId);
-    _inPercent = _fromPercent != null || (_from == 0 && (marks.isEmpty ? _book.format == 'ebook' : marks.last.percent != null));
+    _inPercent = _fromPercent != null || (_from == 0 && (marks.isEmpty ? onScreen(_book) : marks.last.percent != null));
     _place = Place(_from, percent: _inPercent ? _fromPercent ?? 0 : null);
     _total = _book.pageCount;
     final read = s.latestRead(widget.bookId);
@@ -146,7 +149,7 @@ class _PageSheetState extends State<PageSheet> {
     final words = _comment.text.trim();
     if (_over) return;
     final done = finished || _place.atEnd(_total);
-    if (!done && !_place.moved && typedTotal == null && words.isEmpty) {
+    if (!done && !_place.moved && typedTotal == null && words.isEmpty && _mood == null) {
       Navigator.pop(context);
       return;
     }
@@ -157,7 +160,8 @@ class _PageSheetState extends State<PageSheet> {
             finished: done,
             total: typedTotal,
             percent: _place.percent == null ? null : (done ? 100 : _place.percent),
-            comment: words.isEmpty ? null : words));
+            comment: words.isEmpty ? null : words,
+            mood: _mood));
   }
 
   @override
@@ -215,7 +219,8 @@ class _PageSheetState extends State<PageSheet> {
                               labelText: 'Quantas páginas o livro tem?', helperText: 'Falta esta informação para calcular o progresso'),
                         ),
                       ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
+              LikingPicker(value: _mood, onChanged: (v) => setState(() => _mood = v)),
               CommentBox(bookId: widget.bookId, controller: _comment),
               const SizedBox(height: 8),
               Text('Quando você leu?', style: TextStyle(color: p.muted, fontSize: 13)),

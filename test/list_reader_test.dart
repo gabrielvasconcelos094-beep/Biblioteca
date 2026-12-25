@@ -42,7 +42,9 @@ void main() {
     // lido duas vezes: a primeira sem data
     expect(b.reads.map((r) => (r.status, r.end)), [('done', null), ('done', DateTime(2024, 3, 10))]);
 
-    expect(lib.books.map((b) => b.status), [BookStatus.done, BookStatus.wishlist, BookStatus.notStarted, BookStatus.reading]);
+    expect(lib.books.map((b) => b.status), [BookStatus.done, BookStatus.wishlist, BookStatus.wishlist, BookStatus.reading]);
+    // Quer ler, e o arquivo diz que já tem.
+    expect(lib.books.map((b) => (b.wishedOnly, b.acquisition)), [(false, null), (true, null), (false, 'owned'), (false, null)]);
     expect(lib.books.map((b) => b.tags.length), [2, 0, 0, 0]);
     expect((lib.books[1].rating, lib.books[3].format), (null, 'audio'));
   });

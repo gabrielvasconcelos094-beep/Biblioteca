@@ -13,6 +13,7 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/days.dart';
+import '../../domain/possession.dart';
 import '../../domain/reading_pace.dart';
 import '../../domain/reading_plan.dart';
 import '../../domain/report.dart';
@@ -458,7 +459,7 @@ class _QueueRow extends StatelessWidget {
       _ => '${e.estimated ? 'Sem número de páginas' : pages}${e.from == null ? '' : ', ${spanOfDays(e.from!, e.until!)}'}',
     };
     final loan = s.openLoan(e.book.id);
-    final wish = s.statusOf(e.book) == BookStatus.wishlist;
+    final wish = !atHand(e.book) && const {BookStatus.wishlist, BookStatus.notStarted}.contains(s.statusOf(e.book));
     final code = next && loan == null ? s.locationCode(e.book.id) : null;
     return InkWell(
       onTap: () => _openBook(context, e.book.id),

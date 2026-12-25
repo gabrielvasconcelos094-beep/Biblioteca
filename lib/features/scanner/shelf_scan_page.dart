@@ -429,7 +429,7 @@ String? scannedNote(ShelfScan scan, ScannedBook b, int? shelfId) {
     case ScannedState.owned:
       final row = s.book(b.bookId!);
       if (row == null) return null;
-      if (row.wishlist) return 'Sai da lista de desejos';
+      if (row.acquisition == 'none') return 'Passa a estar na estante';
       final loc = s.locationOf(row.id);
       final sh = loc == null ? null : s.shelf(loc.shelfId);
       if (sh == null) return 'Já está na biblioteca';

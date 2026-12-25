@@ -165,7 +165,7 @@ void main() {
     await settle(t);
     await idle(t);
     await settle(t);
-    expect(find.text('Como este livro entra?'), findsOneWidget);
+    expect(find.text('Você tem este livro?'), findsOneWidget);
     expect(find.text('O Cortiço'), findsWidgets);
     expect(find.text('304 páginas, Ática, 1997'), findsOneWidget);
     await t.ensureVisible(find.text('Adicionar à biblioteca'));

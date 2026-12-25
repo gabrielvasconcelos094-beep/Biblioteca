@@ -143,7 +143,7 @@ void main() {
   testWidgets('sorteio: ninguém sai duas vezes antes de todos, e dá para começar o sorteado', (t) async {
     final s = await Screens.open(t);
     await s.show(t, RandomDrawPage(random: Random(3)));
-    final pool = s.store.snap.withStatus(BookStatus.notStarted);
+    final pool = s.store.snap.waiting;
     final out = <String>[];
     for (var i = 0; i < pool.length; i++) {
       await t.tap(find.text(i == 0 ? 'Sortear um livro' : 'Sortear outro'));

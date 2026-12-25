@@ -224,16 +224,17 @@ void main() {
     expect(s.items.single.data?.title, 'Um');
   });
 
-  test('livro da lista de desejos que está na estante deixa de ser desejo', () async {
+  test('livro que se queria ler e não se tinha: está na estante, passa a ser do acervo e continua em “quero ler”', () async {
     final id = await owned('Desejado', code: a.value);
     await store.setStatus(id, BookStatus.wishlist);
+    await store.setPossession([id], print: false);
     await store.reload();
     final s = open(shelf)..add(a);
     final r = await s.save(shelfId: shelf);
     await store.reload();
-    expect(store.snap.book(id)!.wishlist, isFalse);
+    expect((store.snap.book(id)!.wishlist, store.snap.book(id)!.acquisition), (true, 'owned'));
     await r.undo();
     await store.reload();
-    expect(store.snap.book(id)!.wishlist, isTrue);
+    expect((store.snap.book(id)!.wishlist, store.snap.book(id)!.acquisition), (true, 'none'));
   });
 }

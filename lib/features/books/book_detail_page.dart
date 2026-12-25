@@ -20,6 +20,7 @@ import '../../domain/found_data.dart';
 import '../../domain/reading_pace.dart';
 import '../../domain/reading_plan.dart';
 import '../../domain/favorites.dart';
+import '../../domain/possession.dart';
 import '../../domain/snapshot.dart';
 import '../stats/ratings_page.dart' show RereadChoice;
 import '../rewind/favorites_page.dart';
@@ -143,7 +144,8 @@ class _BookDetailPageState extends State<BookDetailPage> {
                         children: [
                           if (onlyIsbn(b)) ...[_OnlyIsbn(book: b), const SizedBox(height: 14)],
                           _NowPanel(book: b, status: status),
-                          if (status != BookStatus.wishlist) ...[const SizedBox(height: 14), PlaceSection(book: b)],
+                          const SizedBox(height: 14),
+                          PlaceSection(book: b),
                           _PlanMembership(book: b, status: status),
                           DiarySection(book: b),
                           NotesSection(book: b),
@@ -198,7 +200,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                             const PopupMenuItem(value: 'edit', child: Text('Editar dados')),
                             const PopupMenuItem(value: 'complete', child: Text('Buscar dados nas fontes')),
                             PopupMenuItem(value: 'cover', child: Text(b.coverFile == null ? 'Adicionar capa' : 'Trocar capa')),
-                            if (status != BookStatus.wishlist && s.openLoan(b.id) == null)
+                            if (b.acquisition != 'none' && s.openLoan(b.id) == null)
                               const PopupMenuItem(value: 'lend', child: Text('Emprestar para alguém')),
                             const PopupMenuItem(value: 'delete', child: Text('Excluir livro')),
                           ],
@@ -527,8 +529,11 @@ class _NowPanel extends StatelessWidget {
           ),
         ];
       case BookStatus.notStarted:
+      case BookStatus.wishlist:
+        final wanted = status == BookStatus.wishlist;
         body = [
-          title('Ainda não começou'),
+          title(wanted ? 'Quero ler' : 'Ainda não começou'),
+          if (!atHand(book)) line(wanted ? 'Você ainda não tem este livro.' : 'Você não tem este livro.'),
           if (total != null)
             line(
               '${thousands(total)} páginas, ${about(total)} de leitura${speed.basis == SpeedBasis.language ? ' no seu ritmo em ${languageLabel(book.languageCode).toLowerCase()}' : ''}.',
@@ -538,19 +543,12 @@ class _NowPanel extends StatelessWidget {
               main(Icons.play_arrow, 'Começar a ler', () => set(BookStatus.reading, 'Boa leitura!')),
               second('Já li', () => markAsRead(context, id)),
             ],
-            [small('Passar para a lista de desejos', () => set(BookStatus.wishlist, 'Agora está na lista de desejos.'))],
-          ),
-        ];
-      case BookStatus.wishlist:
-        body = [
-          title('Na lista de desejos'),
-          line('Desde ${fmt.date(book.createdAt)}.'),
-          actions(
             [
-              main(Icons.inventory_2_outlined, 'Já tenho o livro', () => set(BookStatus.notStarted, 'Agora está na sua estante.')),
-              second('Começar a ler', () => set(BookStatus.reading, 'Boa leitura!')),
+              if (wanted)
+                small('Tirar de “Quero ler”', () => set(BookStatus.notStarted, 'Saiu de “Quero ler”.'))
+              else
+                small('Quero ler', () => set(BookStatus.wishlist, 'Está em “Quero ler”.')),
             ],
-            [small('Já li', () => markAsRead(context, id))],
           ),
         ];
       case BookStatus.done:
@@ -567,7 +565,7 @@ class _NowPanel extends StatelessWidget {
                 'Em um dia só.'
               else if (days > 1)
                 'Em $days dias${secs >= 60 ? ', com ${Fmt.duration(secs)} no cronômetro' : ''}.',
-              if (r?.finishedAt == null) 'Sem data de término registrada.',
+              if (r?.finishedAt == null) r != null && startKnown(r) ? 'Começou em ${fmt.date(r.startedAt)}, sem data de término.' : 'Sem data de término registrada.',
             ].join(' '),
           ),
           if (summary != null)

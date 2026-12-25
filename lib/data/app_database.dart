@@ -50,10 +50,12 @@ class Books extends Table {
   TextColumn get seriesName => text().nullable()();
   RealColumn get seriesIndex => real().nullable()();
 
-  /// Lista de desejos (ainda não possuo).
+  /// "Quero ler": só a vontade. Desde a v9 não diz nada sobre a posse, que está em
+  /// [acquisition] e em [digital] (veja `domain/possession.dart`).
   BoolColumn get wishlist => boolean().withDefault(const Constant(false))();
 
-  /// owned | purchased | rented | borrowed | none (lido, mas não está com a pessoa)
+  /// O exemplar IMPRESSO: owned | purchased | rented | borrowed | none (não tenho).
+  /// [price], [acquiredAt] e [dueAt] são dele.
   TextColumn get acquisition => text().withDefault(const Constant('owned'))();
   RealColumn get price => real().nullable()();
   DateTimeColumn get acquiredAt => dateTime().nullable()();
@@ -82,6 +84,16 @@ class Books extends Table {
   /// Ano em que a obra foi escrita; negativo = antes de Cristo.
   /// [publishedYear] continua sendo o ano da edição.
   IntColumn get originalYear => integer().nullable()();
+
+  // ---- v9 ----
+  /// O exemplar DIGITAL, à parte do impresso: um livro pode estar nos dois acervos.
+  /// kindle | other (outro formato digital); nulo = não tenho.
+  TextColumn get digital => text().nullable()();
+
+  /// O digital foi comprado? Nulo = não se disse.
+  BoolColumn get digitalBought => boolean().nullable()();
+  RealColumn get digitalPrice => real().nullable()();
+  DateTimeColumn get digitalAt => dateTime().nullable()();
 }
 
 /// Uma "leitura" de um livro (permite ler de novo). O status do livro é
@@ -117,6 +129,9 @@ class ReadingSessions extends Table {
 
   /// v6: o que a pessoa escreveu no diário ao guardar a sessão.
   TextColumn get comment => text().nullable()();
+
+  /// v9: o Gostômetro neste momento da leitura, de 1 (detestando) a 5 (adorando).
+  IntColumn get mood => integer().nullable()();
 }
 
 /// Avanço de página registrado fora do cronômetro (ex.: "estou na página 142").
@@ -144,6 +159,9 @@ class PageMarks extends Table {
 
   /// v6: o que a pessoa escreveu no diário neste momento da leitura.
   TextColumn get comment => text().nullable()();
+
+  /// v9: o Gostômetro, como em [ReadingSessions.mood].
+  IntColumn get mood => integer().nullable()();
 }
 
 /// Livro emprestado A ALGUÉM (v4): o Localizador avisa que ele não está na
@@ -329,7 +347,7 @@ class AppDatabase extends _$AppDatabase {
       });
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -398,7 +416,7 @@ class AppDatabase extends _$AppDatabase {
               await m.addColumn(readingSessions, readingSessions.comment);
             }
             // A leitura de uma marca passa a poder faltar: só refazendo a tabela.
-            if (from >= 3) await m.alterTable(TableMigration(pageMarks, newColumns: [pageMarks.percent, pageMarks.comment]));
+            if (from >= 3) await m.alterTable(TableMigration(pageMarks, newColumns: [pageMarks.percent, pageMarks.comment, pageMarks.mood]));
           }
           if (from < 7) {
             await m.createTable(tagCategories);
@@ -412,8 +430,34 @@ class AppDatabase extends _$AppDatabase {
             // Nada muda nas tabelas: o vocabulário cresceu.
             await seedVocabulary(this, growing: true);
           }
+          if (from < 9) {
+            for (final c in [books.digital, books.digitalBought, books.digitalPrice, books.digitalAt]) {
+              await m.addColumn(books, c);
+            }
+            if (from >= 2) await m.addColumn(readingSessions, readingSessions.mood);
+            // Antes da v6 a tabela acabou de ser refeita, já com a coluna.
+            if (from >= 6) await m.addColumn(pageMarks, pageMarks.mood);
+            await splitPossession();
+          }
         },
       );
+
+  /// Até a v8, "Quero ler" também queria dizer "não tenho", e o livro digital era
+  /// um livro como os outros, com o formato anotado. Passa cada fato para o seu
+  /// lugar, sem mudar o que a pessoa disse. Serve à migração e às cópias antigas.
+  Future<void> splitPossession() async {
+    // Desejado, sem leitura nem lugar na estante: o "tenho" era só o valor inicial.
+    const onlyWished = "wishlist = 1 AND acquisition = 'owned' AND id NOT IN (SELECT book_id FROM reads) "
+        'AND id NOT IN (SELECT book_id FROM book_locations)';
+    await customStatement("UPDATE books SET acquisition = 'none' WHERE $onlyWished");
+    await customStatement("UPDATE books SET digital = 'other' WHERE format IN ('ebook', 'audio') AND acquisition IN ('owned', 'purchased')");
+    // Com lugar na estante ou já emprestado a alguém, há também um exemplar impresso.
+    await customStatement(
+      'UPDATE books SET digital_bought = CASE WHEN acquisition = \'purchased\' OR price IS NOT NULL THEN 1 END, '
+      "digital_price = price, digital_at = acquired_at, acquisition = 'none', price = NULL, acquired_at = NULL "
+      'WHERE digital IS NOT NULL AND id NOT IN (SELECT book_id FROM book_locations) AND id NOT IN (SELECT book_id FROM loans)',
+    );
+  }
 
   Future<void> _createLocationIndex() => customStatement(
         'CREATE UNIQUE INDEX IF NOT EXISTS idx_location_slot '

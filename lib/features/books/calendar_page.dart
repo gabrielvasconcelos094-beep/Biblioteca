@@ -360,7 +360,7 @@ class _DaySheet extends StatelessWidget {
   Future<void> _log(BuildContext context) async {
     final s = context.read<LibraryStore>().snap;
     Navigator.pop(context);
-    final b = await pickBook(page, title: 'O que você leu neste dia?', where: (b) => s.statusOf(b) != BookStatus.wishlist);
+    final b = await pickBook(page, title: 'O que você leu neste dia?', where: (b) => !s.onlyWished(b));
     if (b != null && page.mounted) await addManualSession(page, b.id, day: day);
   }
 
@@ -369,7 +369,7 @@ class _DaySheet extends StatelessWidget {
     Navigator.pop(context);
     final messenger = ScaffoldMessenger.of(page);
     final b = await pickBook(page,
-        title: 'Qual livro terminou neste dia?', where: (b) => store.snap.statusOf(b) != BookStatus.wishlist);
+        title: 'Qual livro terminou neste dia?', where: (b) => !store.snap.onlyWished(b));
     if (b == null || !page.mounted) return;
     final now = DateTime.now();
     final at = dayOf(day) == dayOf(now) ? now : DateTime(day.year, day.month, day.day, 12);

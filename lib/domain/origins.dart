@@ -121,10 +121,6 @@ class Origins {
 Origins originsOf(Snapshot s, DateRange r) {
   final seen = <int>{};
   return originsOfBooks([
-    // "Já li, não lembro quando" entra só na conta de todos os tempos.
-    if (r.start == null && r.end == null)
-      for (final x in s.reads)
-        if (x.status == 'done' && x.finishedAt == null && seen.add(x.bookId)) ?s.book(x.bookId),
     for (final f in finishedIn(s, r))
       if (seen.add(f.book.id)) f.book,
   ]);

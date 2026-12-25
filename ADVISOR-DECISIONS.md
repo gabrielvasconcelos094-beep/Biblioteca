@@ -493,3 +493,34 @@ Cada defeito virou um caso em `test/logic_review_test.dart` ou no teste da tela,
 | Um cartão só, com a escolha do lado por onde olhar; cada barra tem o total e a parte lida | Oito gráficos em sequência seriam uma parede |
 | "Lidos em cada idioma" entrou nesse cartão | Era a mesma conta |
 | Esperando por você: até três livros por ler, com duas coisas em comum com um de que a pessoa gostou, e o motivo escrito | Sugestão sem motivo é sorteio, e uma coisa só em comum é coincidência |
+
+## v1.15.0 — Ter e ler, acervo digital, datas e Gostômetro (sem Advisor)
+
+### Posse e situação de leitura
+| Decisão | Por quê |
+|---|---|
+| O impresso continua em `acquisition` (tenho, comprei, emprestado, alugado, não tenho); o digital ganha campos próprios, com preço e data | Um livro pode estar nos dois formatos, e o preço de um não é o do outro |
+| "Quero ler" deixa de dizer que a pessoa não tem o livro. Quem quer ler e não tem fica fora da biblioteca, da pilha e das contagens do acervo | São duas perguntas; juntas, uma apagava a resposta da outra |
+| A fila para ler, o sorteio e as sugestões usam o que está com a pessoa e não foi começado, com os "quero ler" na frente | Marcar "quero ler" num livro da estante não pode tirá-lo da fila |
+| "Quero ler" num livro já começado ou lido não faz nada; antes, apagava as leituras | Vontade não desfaz história. Para reler há "Pretendo reler" |
+| Migração: desejado sem leitura nem lugar vira "quero ler" e "não tenho"; o digital que era "tenho" ou "comprei" vai para o acervo digital, com preço e data; com lugar na estante ou já emprestado a alguém, fica nos dois | É o que os dados antigos diziam, sem adivinhar mais nada |
+| Os e-books antigos entram como "Outro digital", e uma lista marca vários como Kindle de uma vez | O app nunca soube se eram do Kindle |
+| Cópias feitas antes desta versão passam pela mesma separação ao restaurar | Trocar de celular não pode trazer a mistura de volta |
+| Sem o impresso, o lugar na estante fica livre; pôr num lugar é dizer que se tem | Um livro não ocupa a prateleira sem estar nela |
+| No cadastro rápido, só Kindle; "Outro digital" fica na edição | É o que se usa todo dia; o resto não precisa ocupar a tela |
+
+### Datas
+| Decisão | Por quê |
+|---|---|
+| As mesmas cinco opções no cadastro, na ficha e em vários livros de uma vez | Uma pergunta só, com as mesmas palavras |
+| Só o início informado: o livro é lido, sem ano. As páginas não vão para o mês do começo | Começar em março não diz que se leu em março |
+| Lidos sem data de término passam a contar em "Todos os anos" e nos números por idioma | O app já prometia isso, e contava só as páginas |
+
+### Gostômetro
+| Decisão | Por quê |
+|---|---|
+| Um campo opcional nos registros que já existiam (página e sessão) | Um histórico só; o que foi marcado aparece junto do comentário e da página |
+| Detestando, Não estou gostando, Neutro, Estou gostando, Estou adorando; tocar de novo tira | Cinco passos iguais em torno do neutro, e nenhuma obrigação |
+| A curva passa por todos os pontos e não sobe nem desce além deles | Uma curva suave comum inventaria picos que ninguém registrou |
+| O eixo é a parte do livro, em páginas ou em %, como a pessoa registra; no mesmo ponto vale a última indicação | Datas diriam quando se leu, não onde o livro mudou |
+| Não entra na nota, nas médias nem na retrospectiva | É o caminho, não o veredito |

@@ -101,7 +101,7 @@ void main() {
     }
   }
 
-  Future<void> open_(WidgetTester t, {bool sequence = false, AddAs addAs = AddAs.shelf, bool passing = false}) async {
+  Future<void> open_(WidgetTester t, {bool sequence = false, AddAs addAs = AddAs.none, bool passing = false}) async {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
@@ -231,7 +231,9 @@ void main() {
     await open_(t);
     final y = DateTime.now().year - 1;
     await tapText(t, 'Já li');
-    await tapText(t, 'Em $y');
+    await tapText(t, 'Outro ano');
+    await tapText(t, '$y');
+    expect(find.text('Em $y'), findsOneWidget);
     await tapText(t, 'Adicionar à biblioteca');
     expect(find.text('Lido em $y.'), findsOneWidget);
     final s = await snap(t);
@@ -391,7 +393,7 @@ void main() {
     await t.pump(const Duration(seconds: 9));
     await idle(t);
     expect(find.text('O Cortiço'), findsWidgets);
-    expect(find.text('Como este livro entra?'), findsOneWidget);
+    expect(find.text('Você tem este livro?'), findsOneWidget);
     await tapText(t, 'Cancelar');
     expect((await snap(t)).books, isEmpty, reason: 'nada é gravado sem confirmar');
   });

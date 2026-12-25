@@ -133,10 +133,10 @@ void main() {
     await store.setCurrentPage(id, 10, now: DateTime(2027, 5, 1));
     await store.reload();
     expect((diary(id).length, store.snap.currentPage(book(id)), totals(store.snap, DateRange.year(2027)).pages), (3, 10, 10));
-    // E a lista de desejos também não apaga.
+    // Querer ler não mexe numa leitura que já existe.
     await store.setStatus(id, BookStatus.wishlist);
     await store.reload();
-    expect(diary(id), hasLength(2));
+    expect((diary(id).length, store.snap.statusOf(book(id))), (3, BookStatus.reading));
   });
 
   test('mudar a data do término leva junto o comentário escrito ao terminar', () async {

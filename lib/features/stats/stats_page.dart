@@ -3,11 +3,13 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/cloth.dart';
+import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/rewind.dart' show openRewinds;
 import '../../domain/snapshot.dart';
+import '../../domain/shelf_stats.dart';
 import '../../domain/stats.dart';
 import '../rewind/rewind_page.dart';
 import 'fill_origins.dart';
@@ -66,6 +68,7 @@ class StatsPage extends StatefulWidget {
 
 class _StatsPageState extends State<StatsPage> {
   late StatsSection _section = widget.start;
+  Holdings _holdings = Holdings.print;
   late DateTime _now = widget.now ?? DateTime.now();
   late Period _period = Period.year(_now.year);
 
@@ -107,7 +110,9 @@ class _StatsPageState extends State<StatsPage> {
           onSelectionChanged: (v) => setState(() => _section = v.first),
         ),
         if (_section != StatsSection.collection)
-          _PeriodBar(period: _period, years: years, now: _now, onChanged: (v) => setState(() => _period = v)),
+          _PeriodBar(period: _period, years: years, now: _now, onChanged: (v) => setState(() => _period = v))
+        else
+          _HoldingsTabs(chosen: _holdings, count: (h) => s.books.where(h.has).length, onChanged: (h) => setState(() => _holdings = h)),
       ]),
     );
 
@@ -148,7 +153,7 @@ class _StatsPageState extends State<StatsPage> {
             StatsSection.languages => [LanguagesSection(period: _period, now: _now)],
             StatsSection.origins => const [],
             StatsSection.themes => [ThemesSection(period: _period)],
-            StatsSection.collection => collectionSection(context, _now),
+            StatsSection.collection => collectionSection(context, _now, _holdings),
           },
         ]),
       ),
@@ -159,6 +164,55 @@ class _StatsPageState extends State<StatsPage> {
       Cloth(child: SizedBox(height: MediaQuery.paddingOf(context).top, width: double.infinity)),
       Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: body)),
     ]);
+  }
+}
+
+/// As duas abas do Acervo, com quantos livros há em cada uma.
+class _HoldingsTabs extends StatelessWidget {
+  final Holdings chosen;
+  final int Function(Holdings) count;
+  final ValueChanged<Holdings> onChanged;
+  const _HoldingsTabs({required this.chosen, required this.count, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(children: [
+        for (final h in Holdings.values)
+          Expanded(
+            child: Semantics(
+              button: true,
+              inMutuallyExclusiveGroup: true,
+              selected: h == chosen,
+              label: '${h.label}, ${plural(count(h), 'livro', 'livros')}',
+              excludeSemantics: true,
+              onTap: () => onChanged(h),
+              child: InkWell(
+                onTap: () => onChanged(h),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 11),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: h == chosen ? p.mark : p.hairline, width: h == chosen ? 3 : 1)),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(h == Holdings.print ? Icons.shelves : Icons.tablet_android_outlined, size: 19, color: h == chosen ? p.accent : p.muted),
+                      const SizedBox(width: 7),
+                      Text(h.label, style: context.display(TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: h == chosen ? p.text : p.muted))),
+                      const SizedBox(width: 7),
+                      Text('${count(h)}', style: TextStyle(fontSize: 14, color: p.muted)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
   }
 }
 

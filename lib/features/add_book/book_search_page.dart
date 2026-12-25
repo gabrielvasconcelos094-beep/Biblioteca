@@ -24,7 +24,7 @@ import 'entry_fields.dart';
 
 /// Busca por título/autor na internet e cadastra o escolhido (ou devolve o que
 /// já estava na biblioteca); `null` se desistiu.
-Future<AddOutcome?> searchAndAddBook(BuildContext context, {String initial = '', AddAs addAs = AddAs.shelf, bool passing = false}) async {
+Future<AddOutcome?> searchAndAddBook(BuildContext context, {String initial = '', AddAs addAs = AddAs.none, bool passing = false}) async {
   final r = await Navigator.of(context)
       .push<BookSearchResult>(MaterialPageRoute(builder: (_) => BookSearchPage(initial: initial)));
   if (r == null || !context.mounted) return null;
@@ -33,7 +33,7 @@ Future<AddOutcome?> searchAndAddBook(BuildContext context, {String initial = '',
 
 /// Cadastra um resultado: com ISBN, passa pela folha de confirmação normal
 /// (que completa os dados pelo ISBN); sem ISBN, uma confirmação própria.
-Future<AddOutcome?> addSearchResult(BuildContext context, BookSearchResult r, {AddAs addAs = AddAs.shelf, bool passing = false}) async {
+Future<AddOutcome?> addSearchResult(BuildContext context, BookSearchResult r, {AddAs addAs = AddAs.none, bool passing = false}) async {
   final repo = context.read<BookRepository>();
   if (r.isbn != null) {
     final existing = await repo.findByIsbn(r.isbn!);

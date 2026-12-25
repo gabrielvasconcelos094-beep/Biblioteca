@@ -236,13 +236,14 @@ List<MedalMark> _track(Snapshot s, MedalKind kind) {
         mark(i + 1, n.reviewedAt, n.bookId);
       }
     case MedalKind.owned:
-      final mine = [for (final b in s.books) if (s.statusOf(b) != BookStatus.wishlist) b]
+      final mine = [...s.library]
         ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
       for (final (i, b) in mine.indexed) {
         mark(i + 1, b.createdAt, b.id);
       }
     case MedalKind.placed:
-      final mine = [for (final b in s.books) if (s.statusOf(b) != BookStatus.wishlist) b];
+      // Livro só digital não tem lugar para ter.
+      final mine = [for (final b in s.library) if (b.acquisition != 'none' || s.locationOf(b.id) != null) b];
       if (mine.length >= 10) mark(mine.where((b) => s.locationOf(b.id) != null).length * 100 ~/ mine.length, null);
   }
   return out;

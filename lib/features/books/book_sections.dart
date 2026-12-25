@@ -11,6 +11,7 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
+import '../../domain/possession.dart';
 import '../../domain/classes.dart' show shortName;
 import '../../domain/days.dart';
 import '../../domain/found_data.dart';
@@ -29,6 +30,7 @@ import 'book_edit_page.dart';
 import 'book_list_page.dart';
 import 'complete_sheet.dart';
 import 'finish_date.dart';
+import 'possession_chips.dart';
 import 'loan_sheet.dart';
 
 /// Título de seção da ficha, com ação opcional à direita.
@@ -87,8 +89,9 @@ class PlaceSection extends StatelessWidget {
               TextButton(onPressed: () => bookReturned(context, loan), child: const Text('Voltou')),
             ]),
           ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 6, shelf == null ? 8 : 2),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 10, 12, 0), child: PossessionChips(book)),
+        if (book.acquisition == 'none' && shelf == null) const SizedBox(height: 10) else Padding(
+          padding: EdgeInsets.fromLTRB(16, 4, 6, shelf == null ? 8 : 2),
           child: Row(children: [
             Icon(Icons.place_outlined, color: p.accent),
             const SizedBox(width: 12),
@@ -178,18 +181,21 @@ class _NotesSectionState extends State<NotesSection> {
 
 // ── datas da leitura ──────────────────────────────────────────────────────
 
-/// Muda início e fim de uma leitura; "não lembro" vale para os dois.
+/// Muda início e fim de uma leitura; qualquer um pode ficar em branco.
 Future<void> editReadDates(BuildContext context, ReadRow read) async {
   final store = context.read<LibraryStore>();
   final messenger = ScaffoldMessenger.of(context);
-  final r = await showSheet<(DateTime, FinishDate)>(
-    context: context,
-    builder: (_) => _DatesSheet(read: read),
-  );
+  final r = await askReadDates(context, read);
   if (r == null) return;
   final undo = await store.undoable(read.bookId, () => store.updateReadDates(read.id, r.$1, r.$2.date, yearOnly: r.$2.yearOnly));
   undoSnack(messenger, 'Datas atualizadas.', undo);
 }
+
+/// O começo e o fim a guardar; nulo = desistiu.
+Future<(DateTime, FinishDate)?> askReadDates(BuildContext context, ReadRow read) => showSheet<(DateTime, FinishDate)>(
+      context: context,
+      builder: (_) => _DatesSheet(read: read),
+    );
 
 class _DatesSheet extends StatefulWidget {
   final ReadRow read;
@@ -203,41 +209,30 @@ class _DatesSheetState extends State<_DatesSheet> {
   late FinishDate _end = FinishDate.of(widget.read);
   bool get _closed => widget.read.status == 'done' || widget.read.status == 'gaveUp';
 
-  Future<DateTime?> _pick(DateTime? initial, String help, {DateTime? first, DateTime? last}) {
-    final now = DateTime.now();
-    final lo = first ?? DateTime(1920), hi = last ?? now;
-    var at = initial ?? hi;
-    if (at.isBefore(lo)) at = lo;
-    if (at.isAfter(hi)) at = hi;
-    return showDatePicker(context: context, initialDate: at, firstDate: lo, lastDate: hi, helpText: help);
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final fmt = Fmt.of(context.read<LibraryStore>());
-    Widget line(String label, String value, VoidCallback pick, VoidCallback? forget) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Row(children: [
-            SizedBox(width: 74, child: Text(label, style: TextStyle(color: p.muted))),
-            Expanded(child: OutlinedButton(onPressed: pick, child: Text(value))),
-            if (_closed) TextButton(onPressed: forget, child: const Text('Não lembro')),
-          ]),
-        );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 14, 20),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('Datas da leitura', style: context.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: p.text))),
-        const SizedBox(height: 14),
-        line('Início', _start == null ? 'Sem data' : fmt.date(_start!), () async {
-          final d = await _pick(_start, 'Data de início', last: _closed && !_end.yearOnly ? _end.date : null);
-          if (d != null) setState(() => _start = d);
-        }, _start == null ? null : () => setState(() => _start = null)),
         if (_closed)
-          line('Término', _end.date == null ? 'Sem data' : fmt.finished(_end.date!, yearOnly: _end.yearOnly), () async {
-            final d = await _pick(_end.date, 'Data de término', first: _start == null ? null : dayOf(_start!));
-            if (d != null) setState(() => _end = FinishDate(d.add(const Duration(hours: 12))));
-          }, _end.date == null ? null : () => setState(() => _end = const FinishDate(null))),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('Uma não depende da outra: deixe em branco a que você não lembra.', style: TextStyle(color: p.muted, height: 1.35)),
+          ),
+        const SizedBox(height: 16),
+        DateFields(
+          start: _start,
+          end: _end.date,
+          yearOnly: _end.yearOnly,
+          open: !_closed,
+          onChanged: (a, b) => setState(() {
+            _start = a;
+            // Só muda o término quem mexeu nele: "só o ano" continua só o ano.
+            if (b != _end.date) _end = b == null ? const FinishDate(null) : FinishDate.day(b);
+          }),
+        ),
         if (_closed && widget.read.status == 'done')
           Align(
             alignment: Alignment.centerLeft,
@@ -427,19 +422,32 @@ class _AboutSectionState extends State<AboutSection> {
     ]);
   }
 
+  /// O impresso e o digital, cada um com o seu preço e a sua data.
   static String _acq(BookRow b, Fmt fmt) {
-    final base = switch (b.acquisition) {
+    String money(double v) => 'por R\$ ${v.toStringAsFixed(2).replaceAll('.', ',')}';
+    final print = switch (b.acquisition) {
       'purchased' => 'Comprado',
       'rented' => 'Alugado',
       'borrowed' => 'Emprestado de alguém',
-      'none' => 'Não tenho',
+      'none' => null,
       _ => 'Tenho',
     };
+    final both = print != null && b.digital != null;
     return [
-      base,
-      if (b.price != null) 'por R\$ ${b.price!.toStringAsFixed(2).replaceAll('.', ',')}',
-      if (b.acquiredAt != null) 'em ${fmt.date(b.acquiredAt!)}',
-      if (b.dueAt != null) 'com devolução em ${fmt.date(b.dueAt!)}',
-    ].join(' ');
+      if (print != null)
+        [
+          both ? 'Impresso: ${print.toLowerCase()}' : print,
+          if (b.price != null) money(b.price!),
+          if (b.acquiredAt != null) 'em ${fmt.date(b.acquiredAt!)}',
+          if (b.dueAt != null) 'com devolução em ${fmt.date(b.dueAt!)}',
+        ].join(' '),
+      if (b.digital case final d?)
+        [
+          [digitalLabel(d), if (b.digitalBought ?? false) 'comprado'].join(', '),
+          if (b.digitalPrice != null) money(b.digitalPrice!),
+          if (b.digitalAt != null) 'em ${fmt.date(b.digitalAt!)}',
+        ].join(' '),
+      if (print == null && b.digital == null) 'Não tenho',
+    ].join('\n');
   }
 }

@@ -61,10 +61,13 @@ void main() {
     expect(s.currentPage(s.book(b)!), 50);
   });
 
-  test('"não iniciado" e "quero ler" apagam histórico, mas dá para desfazer', () async {
+  test('"não iniciado" apaga a leitura, mas dá para desfazer; "quero ler" não apaga nada', () async {
     final a = await book('A');
     await store.setCurrentPage(a, 80, now: DateTime(2026, 12, 2));
-    final undo = await store.undoable(a, () => store.setStatus(a, BookStatus.wishlist));
+    await store.setStatus(a, BookStatus.wishlist);
+    await store.reload();
+    expect(store.snap.statusOf(store.snap.book(a)!), BookStatus.reading);
+    final undo = await store.undoable(a, () => store.setStatus(a, BookStatus.notStarted));
     await store.reload();
     expect(store.snap.readsOf(a), isEmpty);
     await undo();

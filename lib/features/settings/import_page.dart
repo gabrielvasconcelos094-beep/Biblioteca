@@ -325,7 +325,7 @@ class _ImportReviewPageState extends State<ImportReviewPage> {
                   ),
                 ),
               ],
-              if (by[BookStatus.wishlist] case final w?) ...[
+              if (lib.books.where((b) => b.wishedOnly).length case final w when w > 0) ...[
                 const SizedBox(height: 12),
                 SoftCard(
                   padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
@@ -336,8 +336,8 @@ class _ImportReviewPageState extends State<ImportReviewPage> {
                       onChanged: (v) => setState(() => _owned = v!),
                       child: Column(children: [
                         for (final (v, label) in [
-                          (false, 'Ainda não tenho: ${w == 1 ? 'vai' : 'vão'} para a lista de desejos'),
-                          (true, 'Já tenho: ${w == 1 ? 'fica' : 'ficam'} por começar'),
+                          (false, 'Ainda não tenho'),
+                          (true, 'Já tenho: ${w == 1 ? 'entra' : 'entram'} também no meu acervo'),
                         ])
                           RadioListTile(value: v, dense: true, contentPadding: EdgeInsets.zero, title: Text(label, style: const TextStyle(fontSize: 15))),
                       ]),

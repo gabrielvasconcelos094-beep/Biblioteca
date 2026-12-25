@@ -19,8 +19,13 @@ class DateRange {
       (start == null || !start!.isAfter(DateTime(d.year))) && (end == null || !end!.isBefore(DateTime(d.year + 1)));
 
   /// A leitura [r] terminou neste período?
+  /// A que não tem data de término só entra na conta de todos os tempos.
   bool finished(ReadRow r) =>
-      r.status == 'done' && r.finishedAt != null && (r.yearOnly ? containsYearOf(r.finishedAt!) : contains(r.finishedAt!));
+      r.status == 'done' &&
+      switch (r.finishedAt) {
+        null => start == null && end == null,
+        final at => r.yearOnly ? containsYearOf(at) : contains(at),
+      };
 
   /// As páginas de [e] foram lidas neste período?
   bool hasEvent(PageEvent e) => e.yearOnly ? containsYearOf(e.at) : contains(e.at);
@@ -30,7 +35,8 @@ class DateRange {
 }
 
 /// Métricas de um grupo (idioma, mês…). Definições:
-/// - **livros**: leituras concluídas (`done`) com `finishedAt` no período;
+/// - **livros**: leituras concluídas (`done`) com `finishedAt` no período; em todos os
+///   tempos, também as que não têm data de término;
 /// - **páginas**: avanços das leituras no período ([Snapshot.eventsOf]: sessões,
 ///   "estou na página…" e o que faltava registrar quando o livro foi concluído),
 ///   sem contar duas vezes a mesma página;

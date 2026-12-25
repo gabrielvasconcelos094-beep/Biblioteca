@@ -10,19 +10,20 @@ import '../../data/library_store.dart';
 import '../../domain/days.dart';
 import '../../domain/snapshot.dart';
 import 'comment_box.dart';
+import 'liking.dart';
 
 /// Registra à mão uma sessão que não passou pelo cronômetro, em [day] ou agora.
 Future<void> addManualSession(BuildContext context, int bookId, {DateTime? day}) async {
   final store = context.read<LibraryStore>();
   final messenger = ScaffoldMessenger.of(context);
-  final r = await showSheet<(DateTime, int, int, int, String)>(
+  final r = await showSheet<(DateTime, int, int, int, String, int?)>(
     context: context,
     builder: (_) => _SessionSheet(bookId: bookId, day: day),
   );
   if (r == null) return;
-  final (at, minutes, from, to, comment) = r;
+  final (at, minutes, from, to, comment, mood) = r;
   final undo = await store.undoable(
-      bookId, () => store.addSession(bookId, startedAt: at, seconds: minutes * 60, startPage: from, endPage: to, comment: comment));
+      bookId, () => store.addSession(bookId, startedAt: at, seconds: minutes * 60, startPage: from, endPage: to, comment: comment, mood: mood));
   forgetComment(bookId);
   undoSnack(messenger, 'Sessão registrada.', undo);
 }
@@ -44,6 +45,7 @@ class _SessionSheetState extends State<_SessionSheet> {
     _ => DateTime.now().subtract(const Duration(minutes: 30)),
   };
   final _comment = TextEditingController();
+  int? _mood;
   String? _error;
 
   @override
@@ -83,7 +85,7 @@ class _SessionSheetState extends State<_SessionSheet> {
       setState(() => _error = e);
       return;
     }
-    Navigator.pop(context, (_when, m, from, to!, _comment.text));
+    Navigator.pop(context, (_when, m, from, to!, _comment.text, _mood));
   }
 
   @override
@@ -130,7 +132,8 @@ class _SessionSheetState extends State<_SessionSheet> {
               ),
             ),
           ]),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
+          LikingPicker(value: _mood, onChanged: (v) => setState(() => _mood = v)),
           CommentBox(bookId: widget.bookId, controller: _comment),
           if (_error != null)
             Padding(

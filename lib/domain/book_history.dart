@@ -1,5 +1,6 @@
 import '../data/app_database.dart';
 import 'days.dart';
+import 'liking.dart';
 import 'snapshot.dart';
 
 /// Um acontecimento na vida do livro, para a linha do tempo da ficha.
@@ -10,6 +11,9 @@ sealed class HistoryEntry {
 
   /// O que a pessoa escreveu no diário neste momento.
   String? get comment => null;
+
+  /// O Gostômetro neste momento.
+  Liking? get liking => null;
 }
 
 final class ReadStarted extends HistoryEntry {
@@ -34,6 +38,8 @@ final class SessionDone extends HistoryEntry {
   const SessionDone(super.at, this.session);
   @override
   String? get comment => session.comment;
+  @override
+  Liking? get liking => Liking.of(session.mood);
 }
 
 final class PageMarked extends HistoryEntry {
@@ -44,6 +50,8 @@ final class PageMarked extends HistoryEntry {
   const PageMarked(super.at, this.mark, {this.yearOnly = false});
   @override
   String? get comment => mark.comment;
+  @override
+  Liking? get liking => Liking.of(mark.mood);
 }
 
 final class LentOut extends HistoryEntry {

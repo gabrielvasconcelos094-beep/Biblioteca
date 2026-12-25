@@ -9,6 +9,11 @@ import 'package:sqlite3/sqlite3.dart' as raw;
 /// Bancos antigos existem de verdade no aparelho do usuário: cada migração é
 /// testada a partir do esquema EXATO da versão (o da v3 foi extraído do código
 /// publicado na 1.7.0 e está em `fixtures/schema_v3.sql`).
+/// Tira do banco de hoje o que a versão 9 acrescentou.
+const _before9 = 'ALTER TABLE books DROP COLUMN digital; ALTER TABLE books DROP COLUMN digital_bought;'
+    'ALTER TABLE books DROP COLUMN digital_price; ALTER TABLE books DROP COLUMN digital_at;'
+    'ALTER TABLE reading_sessions DROP COLUMN mood; ALTER TABLE page_marks DROP COLUMN mood;';
+
 /// Tira do banco de hoje o que a versão 7 acrescentou.
 const _before7 = 'DELETE FROM book_tags; DELETE FROM tags; DROP TABLE tag_categories;'
     'ALTER TABLE tags DROP COLUMN code; ALTER TABLE tags DROP COLUMN category_id; ALTER TABLE tags DROP COLUMN broader_id;'
@@ -61,6 +66,7 @@ INSERT INTO app_settings VALUES ('goal_books_2027','30');
     await up.select(up.books).get();
     await up.close();
     raw.sqlite3.open(file.path)
+      ..execute(_before9)
       ..execute(_before7)
       ..execute('ALTER TABLE books DROP COLUMN origin_country; ALTER TABLE books DROP COLUMN original_year;'
           'ALTER TABLE reads DROP COLUMN year_only;'
@@ -83,6 +89,7 @@ INSERT INTO app_settings VALUES ('goal_books_2027','30');
     await up.select(up.books).get();
     await up.close();
     raw.sqlite3.open(file.path)
+      ..execute(_before9)
       ..execute(_before7)
       ..execute('''
 INSERT INTO books (id,title,authors,metadata_status,created_at,updated_at) VALUES (2,'Outro','["B"]','manual',1700000000,1700000000);
@@ -108,6 +115,7 @@ PRAGMA user_version = 6;''')
     final all = (await up.select(up.tags).get()).length;
     await up.close();
     raw.sqlite3.open(file.path)
+      ..execute(_before9)
       ..execute("DELETE FROM tags WHERE code IN ('solarpunk','negritude','soneto'); PRAGMA user_version = 7;")
       ..dispose();
     final db = AppDatabase(NativeDatabase(file));
@@ -116,6 +124,58 @@ PRAGMA user_version = 6;''')
     expect(codes, containsAll(['solarpunk', 'negritude']));
     expect(codes, isNot(contains('soneto')));
     expect(codes.length, all - 1);
+    await expectCurrentSchema(db);
+  });
+
+  test('migração v8→v9: a posse sai de “quero ler” e o digital ganha o seu lugar; nada mais muda', () async {
+    final dir = Directory.systemTemp.createTempSync('bib_mig9');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = v3File(dir);
+    final up = AppDatabase(NativeDatabase(file));
+    await up.select(up.books).get();
+    await up.close();
+    String book(int id, String title, {String have = 'owned', int wish = 0, String? format, double? price, int? at}) =>
+        "INSERT INTO books (id,title,authors,metadata_status,created_at,updated_at,acquisition,wishlist,format,price,acquired_at) "
+        "VALUES ($id,'$title','[]','manual',1700000000,1700000000,'$have',$wish,${format == null ? 'NULL' : "'$format'"},${price ?? 'NULL'},${at ?? 'NULL'});";
+    raw.sqlite3.open(file.path)
+      ..execute(_before9)
+      ..execute([
+        book(2, 'Desejado', wish: 1),
+        book(3, 'Desejado, com lugar', wish: 1),
+        book(4, 'Desejado, emprestado', wish: 1, have: 'borrowed'),
+        book(5, 'Digital comprado', have: 'purchased', format: 'ebook', price: 19.9, at: 1700000500),
+        book(6, 'Digital com lugar na estante', format: 'ebook'),
+        book(7, 'Digital de biblioteca', have: 'borrowed', format: 'ebook'),
+        book(8, 'Impresso comprado', have: 'purchased', format: 'print', price: 50),
+        book(9, 'Digital só desejado', wish: 1, format: 'ebook'),
+        "INSERT INTO book_locations (book_id,shelf_id,position) VALUES (3,1,2),(6,1,3);",
+        "INSERT INTO reads (book_id,status,started_at,finished_at,current_page) VALUES (5,'done',1700000000,1700900000,0);",
+        "UPDATE reading_sessions SET comment = 'Bom começo.', percent = 12;",
+        'PRAGMA user_version = 8;',
+      ].join('\n'))
+      ..dispose();
+    final db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    final l = {for (final b in await db.select(db.books).get()) b.id: b};
+    expect({for (final b in l.values) b.id: (b.acquisition, b.digital, b.wishlist)}, {
+      1: ('owned', null, false),
+      2: ('none', null, true),
+      3: ('owned', null, true),
+      4: ('borrowed', null, true),
+      5: ('none', 'other', false),
+      6: ('owned', 'other', false),
+      7: ('borrowed', null, false),
+      8: ('purchased', null, false),
+      9: ('none', null, true),
+    });
+    expect((l[5]!.price, l[5]!.digitalPrice, l[5]!.digitalBought, l[5]!.acquiredAt, l[5]!.digitalAt),
+        (null, 19.9, true, null, DateTime.fromMillisecondsSinceEpoch(1700000500 * 1000)));
+    expect((l[8]!.price, l[8]!.digitalPrice, l[1]!.rating), (50, null, 4.5));
+    expect(await db.select(db.reads).get(), hasLength(2));
+    expect(await db.select(db.bookLocations).get(), hasLength(3));
+    final x = (await db.select(db.readingSessions).get()).single;
+    expect((x.comment, x.percent, x.mood, x.endPage), ('Bom começo.', 12, null, 30));
+    expect((await db.select(db.pageMarks).get()).single.mood, isNull);
     await expectCurrentSchema(db);
   });
 
@@ -129,6 +189,7 @@ PRAGMA user_version = 6;''')
     // O que a 1.11.1 deixa no aparelho: sem os campos do diário, e a leitura de
     // cada marca obrigatória.
     raw.sqlite3.open(file.path)
+      ..execute(_before9)
       ..execute(_before7)
       ..execute('''
 ALTER TABLE reading_sessions DROP COLUMN percent; ALTER TABLE reading_sessions DROP COLUMN comment;

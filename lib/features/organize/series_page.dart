@@ -77,7 +77,7 @@ class SeriesCard extends StatelessWidget {
     final v = view;
     final authors = {for (final b in v.books) s.authorsOf(b).firstOrNull}..remove(null);
     final open = v.reading ?? v.next;
-    final wished = v.reading == null && v.next != null && s.statusOf(v.next!) == BookStatus.wishlist;
+    final wished = v.reading == null && v.next != null && s.onlyWished(v.next!);
     String the(BookRow b) => b.seriesIndex == null ? b.title : 'o volume ${volumeText(b.seriesIndex!)}';
     return SoftCard(
       padding: EdgeInsets.zero,
@@ -117,7 +117,7 @@ class SeriesCard extends StatelessWidget {
               child: switch (0) {
                 _ when v.reading != null => FilledButton.tonal(
                     onPressed: () => _open(context, BookDetailPage(bookId: v.reading!.id)), child: Text('Continuar ${the(v.reading!)}')),
-                _ when wished => Text('${toSentence(the(v.next!))} está na lista de desejos.', style: TextStyle(color: p.muted)),
+                _ when wished => Text('${toSentence(the(v.next!))} ainda falta na estante.', style: TextStyle(color: p.muted)),
                 _ when v.next != null => FilledButton.tonal(
                     onPressed: () async {
                       await store.setStatus(v.next!.id, BookStatus.reading);
@@ -215,8 +215,8 @@ class _SeriesStripState extends State<SeriesStrip> {
                     width: _w,
                     height: h,
                     child: Stack(clipBehavior: Clip.none, children: [
-                      Opacity(opacity: status == BookStatus.wishlist ? .5 : 1, child: CoverImage(b, width: _w, radius: 5)),
-                      if (status == BookStatus.wishlist) const Positioned(right: -4, top: -4, child: _Wished()),
+                      Opacity(opacity: s.onlyWished(b) ? .5 : 1, child: CoverImage(b, width: _w, radius: 5)),
+                      if (s.onlyWished(b)) const Positioned(right: -4, top: -4, child: _Wished()),
                       if (status == BookStatus.done) const Positioned(right: -4, top: -4, child: _Read()),
                       if (status == BookStatus.reading || status == BookStatus.paused)
                         Positioned(
@@ -244,7 +244,7 @@ class _SeriesStripState extends State<SeriesStrip> {
   }
 }
 
-/// Ainda não é meu: está na lista de desejos.
+/// Ainda não é meu: quero ler.
 class _Wished extends StatelessWidget {
   const _Wished();
   @override
@@ -313,7 +313,7 @@ Future<void> _findVolume(BuildContext context, SeriesView v, int from, {int? to}
               style: ctx.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: ctx.pal.text))),
         ),
         for (final (i, icon, title, sub) in const [
-          (0, Icons.favorite_border, 'Quero ler', 'Buscar pelo nome e pôr na lista de desejos'),
+          (0, Icons.favorite_border, 'Quero ler', 'Buscar pelo nome e guardar para depois'),
           (1, Icons.qr_code_scanner, 'Está comigo', 'Ler o código de barras e cadastrar'),
           (2, Icons.menu_book_outlined, 'Já está na biblioteca', 'Escolher o livro e pôr nesta série'),
         ])

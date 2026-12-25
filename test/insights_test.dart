@@ -2,6 +2,7 @@ import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/domain/insights.dart';
 import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/domain/stats.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 
 BookRow book(int id, {String? lang = 'pt', int? pages, String authors = '["A"]', double? rating, String? original, String translators = '[]'}) =>
@@ -105,8 +106,9 @@ void main() {
     final s = Snapshot(books: [
       book(1, pages: 300),
       book(2, lang: 'de', pages: 100),
-      book(3),
-      book(4, pages: 999).copyWith(wishlist: true),
+      book(3).copyWith(wishlist: true, acquisition: 'none', digital: const Value('kindle')),
+      book(4, pages: 999).copyWith(wishlist: true, acquisition: 'none'),
+      book(6, pages: 999).copyWith(acquisition: 'none'),
       book(5, lang: 'de', pages: 500),
     ], reads: [
       ReadRow(id: 1, bookId: 5, status: 'reading', startedAt: DateTime(2026), currentPage: 100, yearOnly: false),

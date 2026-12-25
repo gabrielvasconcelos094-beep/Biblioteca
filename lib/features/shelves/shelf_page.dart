@@ -10,7 +10,6 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/shelf_order.dart';
-import '../../domain/snapshot.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_picker.dart';
 import '../books/loan_sheet.dart';
@@ -222,7 +221,7 @@ Future<void> putBooksOn(BuildContext context, int shelfId) async {
     title: 'Pôr em ${shelfName(s, sh)}',
     hint: 'Toque na ordem em que estão na prateleira, da esquerda para a direita.',
     ok: (n) => 'Pôr ${plural(n, 'livro', 'livros')}',
-    where: (b) => !here.contains(b.id) && s.statusOf(b) != BookStatus.wishlist,
+    where: (b) => !here.contains(b.id) && !s.onlyWished(b),
     first: (b) => s.locationOf(b.id) == null,
     firstLabel: 'Sem lugar',
     otherLabel: 'Já em outra prateleira',

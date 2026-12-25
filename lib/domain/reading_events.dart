@@ -114,7 +114,9 @@ List<PageEvent> computeReadEvents(
   final finalPos = done ? (b.pageCount ?? math.max(pos, read.currentPage)) : read.currentPage;
   final rest = finalPos - pos;
   if (rest > 0) {
-    final at = done && read.finishedAt != null ? read.finishedAt! : (lastAt ?? read.startedAt);
+    // Lido, sem o dia do fim: o começo, se conhecido, não diz quando estas páginas
+    // foram lidas.
+    final at = done ? read.finishedAt ?? lastAt ?? kUnknownDate : lastAt ?? read.startedAt;
     // "Já li" num toque só (sem nenhum registro e com início = fim): o livro foi
     // lido fora do app, em dia que não se conhece.
     final outside = lastAt == null && done && at.difference(read.startedAt).inMinutes < 30;

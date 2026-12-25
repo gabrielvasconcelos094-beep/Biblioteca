@@ -33,11 +33,11 @@ class LanguagePage extends StatelessWidget {
     final name = languageLabel(code), lower = name.toLowerCase();
     final color = languageColor(code, dark: p.dark);
     final m = languageStats(s, const DateRange.all()).where((x) => x.code == code).firstOrNull?.m ?? Metrics();
-    final owned = [for (final b in s.books) if (b.languageCode == code && s.statusOf(b) != BookStatus.wishlist) b];
+    final owned = [for (final b in s.books) if (b.languageCode == code && !s.onlyWished(b)) b];
     // releitura não repete o livro
     final done = {for (final f in finishedIn(s, const DateRange.all()).reversed) if (f.book.languageCode == code) f.book.id: f.book}.values.toList();
     final reading = [for (final b in s.withStatus(BookStatus.reading)) if (b.languageCode == code) b];
-    final next = [for (final b in owned) if (s.statusOf(b) == BookStatus.notStarted) b];
+    final next = [for (final b in owned) if (s.isWaiting(b)) b];
     final byYear = yearlyByLanguage(s);
     final years = [for (final y in byYear.keys) if ((byYear[y]![code]?.pages ?? 0) > 0 || (byYear[y]![code]?.books ?? 0) > 0) y]..sort();
     final share = originalShare(s, const DateRange.all(), language: code);

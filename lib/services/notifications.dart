@@ -161,7 +161,7 @@ bool reminderSkipsToday(LibraryStore store, DateTime now) =>
   if (private) return ('Hora de ler', 'Reserve um tempo para a leitura hoje.');
   final reading = s.withStatus(BookStatus.reading);
   if (reading.isEmpty) {
-    final next = s.withStatus(BookStatus.notStarted);
+    final next = s.waiting;
     return ('Hora de ler', next.isEmpty ? 'Reserve um tempo para um livro hoje.' : 'Que tal começar ${next.first.title}?');
   }
   final b = lastRead(s, reading);

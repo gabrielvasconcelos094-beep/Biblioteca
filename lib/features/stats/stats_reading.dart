@@ -56,7 +56,7 @@ List<Widget> readingSection(BuildContext context, Period period, DateTime now) {
 
   return [
     _Summary(period: period, now: now, t: t, days: days),
-    if (period.kind == PeriodKind.all ? done.isNotEmpty : period.kind != PeriodKind.month && done.any((f) => !f.read.yearOnly)) _PilesCard(key: ValueKey(period.label), period: period, done: done),
+    if (period.kind == PeriodKind.all ? done.any((f) => isKnownDate(f.at)) : period.kind != PeriodKind.month && done.any((f) => !f.read.yearOnly)) _PilesCard(key: ValueKey(period.label), period: period, done: done),
     if (period.kind == PeriodKind.month && done.isNotEmpty) _MonthBooks(done: [for (final f in done) f.book]),
     if (period.kind == PeriodKind.year) _MapCard(key: ValueKey('mapa ${period.year}'), year: period.year, now: now),
     if (period.kind == PeriodKind.month)
@@ -190,7 +190,7 @@ class _PilesCardState extends State<_PilesCard> {
     final yearly = widget.period.kind == PeriodKind.all;
     final List<Pile> piles;
     if (yearly) {
-      final first = widget.done.first.at.year, last = widget.done.last.at.year;
+      final first = widget.done.firstWhere((f) => isKnownDate(f.at)).at.year, last = widget.done.last.at.year;
       // mais de 12 anos não cabem lado a lado: ficam os mais recentes
       piles = [
         for (var y = math.max(first, last - 11); y <= last; y++)
@@ -204,12 +204,12 @@ class _PilesCardState extends State<_PilesCard> {
       ];
     }
     // Não se inventa o mês de quem só sabe o ano.
-    final loose = yearly ? 0 : widget.done.where((f) => f.read.yearOnly).length;
+    final loose = widget.done.where((f) => yearly ? !isKnownDate(f.at) : f.read.yearOnly).length;
     final at = _at ?? piles.lastIndexWhere((x) => x.books.isNotEmpty);
     final x = piles[at.clamp(0, piles.length - 1)];
     return StatCard(
       title: yearly ? 'Pilhas de cada ano' : 'Pilhas do ano',
-      says: 'Cada fatia é um livro, da grossura das páginas dele${loose == 0 ? '' : '. ${loose == 1 ? '1 livro fica' : '$loose livros ficam'} de fora: só se sabe o ano'}',
+      says: 'Cada fatia é um livro, da grossura das páginas dele${loose == 0 ? '' : '. ${loose == 1 ? '1 livro fica' : '$loose livros ficam'} de fora: ${yearly ? 'sem data de término' : 'só se sabe o ano'}'}',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         BookPiles(piles: piles, selected: at, onSelect: (i) => setState(() => _at = i)),
         const SizedBox(height: 14),

@@ -99,7 +99,7 @@ void main() {
       book(2, 'The Waves', authors: '["Virginia Woolf"]', lang: 'en', rating: 3),
       book(3, 'Água Viva', authors: '["Clarice Lispector"]'),
       book(4, '1984', authors: '["George Orwell"]', original: 'en'),
-      book(5, 'Ulysses', authors: '["James Joyce"]', wishlist: true),
+      book(5, 'Ulysses', authors: '["James Joyce"]', wishlist: true).copyWith(acquisition: 'none'),
     ], reads: [
       read(1, 1, 'done', DateTime(2024, 3, 1), to: DateTime(2024, 4, 1)),
       read(2, 2, 'done', DateTime(2026, 3, 1), to: DateTime(2026, 4, 1)),
@@ -112,7 +112,7 @@ void main() {
           ['#: 1984', 'A: Água Viva', 'C: O Cortiço', 'U: Ulysses', 'W: The Waves']);
     });
 
-    test('desejo não se mistura à biblioteca, mas aparece quando é procurado', () {
+    test('só desejado não se mistura à biblioteca, mas aparece quando é procurado', () {
       const q = LibraryQuery(ownedFirst: true);
       expect(titles(q.run(s, s.books)), isNot(contains('Ulysses')));
       expect(titles(const LibraryQuery(ownedFirst: true, text: 'joyce').run(s, s.books)), ['Ulysses']);

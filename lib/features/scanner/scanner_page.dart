@@ -12,12 +12,12 @@ import 'isbn_scanner.dart';
 /// Leitor de ISBN para cadastrar: lê o código, mostra o livro e grava depois da
 /// confirmação. Dá para emendar um livro no outro sem sair da câmera.
 class ScannerPage extends StatefulWidget {
-  /// Situação sugerida na folha de cadastro (lista de desejos, por exemplo).
+  /// Situação sugerida na folha de cadastro ("Quero ler", por exemplo).
   final AddAs addAs;
 
   /// O livro é para outra tarefa (a lista da meta, uma série): lê um e volta.
   final bool passing;
-  const ScannerPage({super.key, this.addAs = AddAs.shelf, this.passing = false});
+  const ScannerPage({super.key, this.addAs = AddAs.none, this.passing = false});
 
   @override
   State<ScannerPage> createState() => _ScannerPageState();

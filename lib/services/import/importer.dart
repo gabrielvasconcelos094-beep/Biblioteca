@@ -96,7 +96,7 @@ class LibraryImporter {
             final edition = id == null && joinEditions ? index.edition(b) : null;
             id ??= edition;
             if (id == null) {
-              id = await _insert(b, wished: b.wished && !wishedAreOwned);
+              id = await _insert(b, b.possession(owned: wishedAreOwned));
               index.add(b, id);
               rep.added.add(id);
               await _extras(id, b, rep, tagIds, collectionIds);
@@ -132,7 +132,7 @@ class LibraryImporter {
     return rep;
   }
 
-  Future<int> _insert(IncomingBook b, {required bool wished}) {
+  Future<int> _insert(IncomingBook b, ({String print, String? digital}) have) {
     final now = DateTime.now();
     final reading = b.reads.isNotEmpty;
     return db.into(db.books).insert(BooksCompanion.insert(
@@ -153,7 +153,9 @@ class LibraryImporter {
           seriesName: Value(b.series),
           seriesIndex: Value(b.series == null ? null : b.volume),
           rating: Value(b.rating),
-          wishlist: Value(wished && !reading),
+          wishlist: Value(b.wished && !reading),
+          acquisition: Value(have.print),
+          digital: Value(have.digital),
           metadataStatus: (b.authors.isEmpty ? MetadataStatus.partial : MetadataStatus.complete).name,
           createdAt: b.addedAt ?? now,
           updatedAt: now,

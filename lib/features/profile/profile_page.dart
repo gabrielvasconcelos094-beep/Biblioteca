@@ -11,7 +11,6 @@ import '../../domain/library_query.dart';
 import '../../domain/medals.dart';
 import '../../domain/rewind.dart' show openRewinds;
 import '../../domain/series.dart';
-import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
 import '../../services/auto_backup.dart';
 import '../achievements/medals_page.dart';
@@ -56,7 +55,7 @@ class ProfilePage extends StatelessWidget {
     final series = seriesViews(s);
     final underway = series.where((v) => v.started && !v.complete).length;
     final loose = const BookFilter(unplaced: true).apply(s).length;
-    final owned = s.books.where((b) => s.statusOf(b) != BookStatus.wishlist).length;
+    final owned = s.library.length;
     String? count(int n, String one, String many) => n == 0 ? null : plural(n, one, many);
     return Column(children: [
       CurvedHeader(

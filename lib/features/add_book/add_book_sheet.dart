@@ -17,7 +17,9 @@ import '../../data/book_repository.dart';
 import '../../data/cover_store.dart';
 import '../../data/library_store.dart';
 import '../../domain/found_data.dart';
+import '../../domain/possession.dart';
 import '../../domain/snapshot.dart';
+import '../books/possession_chips.dart';
 import '../books/cover_picker.dart';
 import '../diagnostics/diagnostic_log.dart';
 import '../settings/data_sources_page.dart';
@@ -39,7 +41,7 @@ Future<AddOutcome?> showAddBookSheet(
   BuildContext context,
   Isbn13 isbn, {
   BookMetadata? seed,
-  AddAs addAs = AddAs.shelf,
+  AddAs addAs = AddAs.none,
   ValueChanged<int>? onAnother,
   bool passing = false,
 }) async {
@@ -337,7 +339,7 @@ class _DuplicateState extends State<_Duplicate> {
           onTap: () => go(next),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Este livro já é seu', style: TextStyle(color: p.muted)),
+      Text(s.onlyWished(b) ? 'Este livro já está em “Quero ler”' : atHand(b) ? 'Este livro já é seu' : 'Este livro já está na biblioteca', style: TextStyle(color: p.muted)),
       const SizedBox(height: 8),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         CoverImage(b, width: 72, radius: 8),
@@ -368,9 +370,10 @@ class _DuplicateState extends State<_Duplicate> {
         ),
       ]),
       const SizedBox(height: 10),
+      PossessionChips(b),
+      const SizedBox(height: 4),
       if (active) action(Icons.menu_book, 'Atualizar o progresso (${s.percentOf(b) != null ? '${s.percentOf(b)}%' : 'página ${s.currentPage(b)}'})', AfterAdd.updatePage),
-      if (st != BookStatus.wishlist)
-        action(Icons.timer_outlined, active ? 'Continuar lendo com o cronômetro' : 'Ler agora com o cronômetro', AfterAdd.readNow),
+      action(Icons.timer_outlined, active ? 'Continuar lendo com o cronômetro' : 'Ler agora com o cronômetro', AfterAdd.readNow),
       action(Icons.place_outlined, code == null ? 'Definir o lugar na estante' : 'Mudar de lugar', AfterAdd.changePlace),
       const SizedBox(height: 8),
       FilledButton(onPressed: () => go(AfterAdd.open), child: const Text('Abrir a ficha')),

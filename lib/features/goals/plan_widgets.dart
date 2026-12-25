@@ -535,7 +535,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
       _Filter.all => st != BookStatus.done && st != BookStatus.gaveUp,
       _Filter.reading => st == BookStatus.reading || st == BookStatus.paused,
       _Filter.wish => st == BookStatus.wishlist,
-      _Filter.shelf => st == BookStatus.notStarted,
+      _Filter.shelf => s.isWaiting(b),
       _Filter.read => st == BookStatus.done || st == BookStatus.gaveUp,
     };
     if (!ok) return false;

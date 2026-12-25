@@ -59,13 +59,13 @@ class YearHeat {
   }
 }
 
-/// Leitura concluída no período.
+/// Leitura concluída no período. [at] = [kUnknownDate] quando não se sabe o dia.
 typedef Finished = ({BookRow book, DateTime at, ReadRow read});
 
 List<Finished> finishedIn(Snapshot s, DateRange r) => [
       for (final x in s.reads)
         if (r.finished(x))
-          if (s.book(x.bookId) case final b?) (book: b, at: x.finishedAt!, read: x),
+          if (s.book(x.bookId) case final b?) (book: b, at: x.finishedAt ?? kUnknownDate, read: x),
     ]..sort((a, b) => a.at.compareTo(b.at));
 
 /// Segundos de leitura em cada hora do dia. A sessão que atravessa horas (ou a
@@ -186,7 +186,7 @@ UnreadPile unreadPile(Snapshot s, {required int fallback, Iterable<BookRow>? boo
   // a velocidade só depende do idioma para um livro ainda sem sessões
   final speeds = <String?, ReadingSpeed>{};
   for (final b in books ?? s.books) {
-    if (s.statusOf(b) != BookStatus.notStarted) continue;
+    if (!s.isWaiting(b)) continue;
     out.books++;
     out.byLanguage[b.languageCode] = (out.byLanguage[b.languageCode] ?? 0) + 1;
     final n = b.pageCount;

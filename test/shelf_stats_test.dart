@@ -3,6 +3,7 @@ import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/data/book_repository.dart';
 import 'package:biblioteca/data/library_store.dart';
 import 'package:biblioteca/domain/library_query.dart';
+import 'package:biblioteca/domain/possession.dart';
 import 'package:biblioteca/domain/shelf_stats.dart';
 import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/domain/vocabulary.dart';
@@ -40,23 +41,24 @@ void main() {
       return b;
     }
 
-    List<BookRow> owned() => [for (final b in store.snap.books) if (isOwned(store.snap, b)) b];
+    List<BookRow> owned() => [for (final b in store.snap.books) if (hasPrint(b)) b];
     ShelfAxis axis(String code) => ShelfAxis.all(store.snap).singleWhere((a) => a.dimension?.code == code);
 
-    test('só conta o que é da pessoa: desejado, emprestado, alugado e o que ela não tem ficam fora', () async {
+    test('só conta o que é da pessoa: emprestado, alugado e o que ela não tem ficam fora; querer ler não muda nada', () async {
       final a = await add('Tenho'), b = await add('Comprei', have: 'purchased');
-      await add('Quero', status: BookStatus.wishlist);
+      final c = await add('Tenho e quero ler', status: BookStatus.wishlist);
+      await add('Só quero', have: 'none', status: BookStatus.wishlist);
       for (final x in ['borrowed', 'rented', 'none']) {
         await add(x, have: x, read: true);
       }
-      expect(owned().map((x) => x.id).toSet(), {a, b});
+      expect(owned().map((x) => x.id).toSet(), {a, b, c});
     });
 
     test('tirar do acervo não mexe nas leituras, tira de "sem lugar", e desfaz cada um como era', () async {
       final a = await add('A', read: true, rating: 4), b = await add('B', have: 'purchased');
       await store.updateBook(b, const BooksCompanion(price: Value(30)));
       await store.reload();
-      final undo = await store.setAcquisition([a, b], 'none');
+      final undo = await store.setPossession([a, b], print: false);
       await store.reload();
       expect(owned(), isEmpty);
       expect((store.snap.readsOf(a).single.status, store.snap.book(a)!.rating, store.snap.book(b)!.price), ('done', 4, 30));

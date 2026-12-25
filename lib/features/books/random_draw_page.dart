@@ -26,7 +26,7 @@ typedef DrawPool = ({String label, List<BookRow> books});
 /// um livro e menos que todos.
 List<DrawPool> drawPools(LibraryStore store, DateTime now) {
   final s = store.snap;
-  final all = s.withStatus(BookStatus.notStarted);
+  final all = s.waiting;
   final byAge = [...all]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
   final langs = <String, List<BookRow>>{};
   for (final b in all) {

@@ -127,6 +127,7 @@ IncomingLibrary readRows(List<List<String>> all) {
     final declared = languageFromName(at('language') ?? '');
     final guessed = declared == null && isbn != null ? languageHintFromIsbn(isbn) : null;
     final shelfNames = {'read', 'to-read', 'currently-reading', 'did-not-finish', fold(at('status') ?? '')};
+    final have = _holdings(at('holdings'));
     books.add(IncomingBook(
       title: title,
       subtitle: at('subtitle'),
@@ -146,7 +147,9 @@ IncomingLibrary readRows(List<List<String>> all) {
       volume: volume,
       rating: rating != null && rating > 0 ? rating : null,
       addedAt: date('added'),
-      wished: status == 'wished' && !owned,
+      wished: status == 'wished',
+      acquisition: have?.print ?? (owned && status == 'wished' && !_onKindle(at('format')) ? 'owned' : null),
+      digital: have?.digital ?? (_onKindle(at('format')) && (owned || status != 'wished') ? 'kindle' : null),
       reads: reads,
       notes: [
         if (at('review') case final r?) IncomingNote('summary', _withoutTags(r), at: end),
@@ -203,6 +206,7 @@ const _names = <String, List<String>>{
   'times': ['readcount', 'vezeslido', 'leituras'],
   'added': ['dateadded', 'adicionadoem', 'datadecadastro', 'incluidoem'],
   'page': ['paginaatual', 'currentpage'],
+  'holdings': ['acervo'],
   'owned': ['owned', 'ownedcopies', 'tenho', 'possuo'],
   'review': ['myreview', 'review', 'resenha', 'comentario', 'comentarios', 'opiniao'],
   'private': ['privatenotes', 'anotacoes', 'observacoes', 'notas', 'notes'],
@@ -227,6 +231,23 @@ String? _statusOf(String? raw) => switch (_plain(raw ?? '')) {
       'notstarted' || 'naoiniciado' || 'naolido' || 'unread' || 'paraler' || 'tbr' || 'naocomecado' => 'waiting',
       _ => null,
     };
+
+bool _onKindle(String? raw) => fold(raw ?? '').contains('kindle');
+
+/// A coluna "Acervo" da planilha do Biblio: "Na estante; Kindle", "Não tenho".
+({String print, String? digital})? _holdings(String? raw) {
+  if (raw == null) return null;
+  final l = {for (final x in raw.split(';')) _plain(x)};
+  final print = l.contains('naestante')
+      ? 'owned'
+      : l.contains('emprestado')
+      ? 'borrowed'
+      : l.contains('alugado')
+      ? 'rented'
+      : 'none';
+  final digital = l.contains('kindle') ? 'kindle' : (l.contains('outrodigital') ? 'other' : null);
+  return print == 'none' && digital == null && !l.contains('naotenho') ? null : (print: print, digital: digital);
+}
 
 String? _format(String? raw) {
   final s = fold(raw ?? '');

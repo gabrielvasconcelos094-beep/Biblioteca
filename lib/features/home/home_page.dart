@@ -33,7 +33,7 @@ const kHomeCards = <String, String>{
   'quote': 'Um trecho por dia',
   'shelves': 'Onde está…?',
   'calendar': 'Páginas por dia do mês',
-  'lists': 'Desejos, emprestados, pausados…',
+  'lists': 'Quero ler, emprestados, pausados…',
   'collections': 'Coleções',
   'tags': 'Autores, séries, tags e idiomas',
   'rewind': 'Retrospectivas',

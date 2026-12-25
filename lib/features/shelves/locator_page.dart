@@ -10,6 +10,7 @@ import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
 import '../../domain/library_query.dart';
+import '../../domain/possession.dart';
 import '../../domain/snapshot.dart';
 import '../add_book/add_book_launcher.dart';
 import '../books/book_detail_page.dart';
@@ -74,7 +75,7 @@ class _LocatorPageState extends State<LocatorPage> {
     final q = _q.text.trim();
     final found = q.isEmpty ? const <BookRow>[] : [for (final b in s.books) if (LibraryQuery.matchesText(s, b, q)) b];
     // Quem tem lugar vem antes; o livro aberto de propósito, antes de todos.
-    int rank(BookRow b) => b.id == _openId ? 0 : (s.locationOf(b.id) != null ? 1 : (s.statusOf(b) == BookStatus.wishlist ? 3 : 2));
+    int rank(BookRow b) => b.id == _openId ? 0 : (s.locationOf(b.id) != null ? 1 : (s.onlyWished(b) ? 3 : 2));
     final results = [for (var r = 0; r < 4; r++) for (final b in found) if (rank(b) == r) b];
     final shelves = q.length < 2 ? const <ShelfRow>[] : _shelvesFor(s, q);
     final opened = _openId ?? results.firstOrNull?.id;
@@ -267,7 +268,7 @@ class _Result extends StatelessWidget {
     final code = s.locationCode(book.id);
     final loan = s.openLoan(book.id);
     final near = shelfNeighbors(s, book.id);
-    final wish = s.statusOf(book) == BookStatus.wishlist;
+    final wish = s.onlyWished(book);
     return Material(
       color: p.card,
       elevation: 1.5,
@@ -299,7 +300,7 @@ class _Result extends StatelessWidget {
                         child: Text('${shelfName(s, sh)}, posição ${loc!.position}', style: TextStyle(color: p.text, height: 1.35)),
                       ),
                   ] else
-                    Text(wish ? 'Na lista de desejos' : 'Sem lugar definido', style: TextStyle(color: p.muted)),
+                    Text(wish ? 'Você quer ler, mas ainda não tem' : book.acquisition == 'none' ? possessionText(book) : 'Sem lugar definido', style: TextStyle(color: p.muted)),
                 ]),
               ),
             ]),
