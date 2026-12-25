@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/heart.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
@@ -66,9 +67,13 @@ class _LibraryViewState extends State<LibraryView> {
     if (_scroll.hasClients && widget.header == null) _scroll.jumpTo(0);
   }
 
+  /// Os filtros somam escolhas; o ano não: escolher um solta o outro.
   void _toggle(Facet f, String key) => setState(() {
         final set = _picked[f] ??= {};
-        if (!set.remove(key)) set.add(key);
+        if (!set.remove(key)) {
+          if (f == Facet.readYear) set.clear();
+          set.add(key);
+        }
         if (set.isEmpty) _picked.remove(f);
       });
 
@@ -123,6 +128,7 @@ class _LibraryViewState extends State<LibraryView> {
                     : BulkBar(
                         ids: [for (final id in shown) if (_sel.contains(id)) id, for (final id in _sel) if (!shown.contains(id)) id],
                         total: shown.length,
+                        collectionId: widget.filter.collectionId,
                         onAll: () => setState(() => _sel.addAll(shown)),
                         onClear: () => setState(_sel.clear),
                       ),
@@ -473,7 +479,7 @@ class BookCell extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: '${[b.title, ...s.authorsOf(b)].join(', ')}. ${bookBrief(s, b)}',
+      label: '${[b.title, ...s.authorsOf(b)].join(', ')}. ${bookBrief(s, b)}${s.isFavorite(b.id) ? ', favorito' : ''}',
       excludeSemantics: true,
       onTap: onTap,
       onLongPress: onLongPress,
@@ -521,10 +527,14 @@ class BookCell extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 13, height: 1.2, fontWeight: FontWeight.w600, color: p.text)),
-          if (st == BookStatus.done && b.rating != null)
-            MiniStars(b.rating!)
-          else
-            Text(bookBrief(s, b), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.3, color: p.muted)),
+          Row(children: [
+            Flexible(
+              child: st == BookStatus.done && b.rating != null
+                  ? MiniStars(b.rating!)
+                  : Text(bookBrief(s, b), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.3, color: p.muted)),
+            ),
+            if (s.isFavorite(b.id)) const Padding(padding: EdgeInsets.only(left: 5), child: MiniHeart(size: 13)),
+          ]),
         ]),
       ),
     );
@@ -609,6 +619,7 @@ class BookLine extends StatelessWidget {
                     ),
                 ]),
               ),
+              if (trailing == null && s.isFavorite(b.id)) const Padding(padding: EdgeInsets.only(left: 8), child: MiniHeart(size: 16)),
               if (trailing != null)
                 trailing!
               else if (b.rating != null)

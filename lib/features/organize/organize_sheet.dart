@@ -7,6 +7,7 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/classes.dart' show tagNamed;
+import '../../domain/collections.dart';
 
 /// Tags e coleções de um livro, numa folha só: marca as que existem e cria as
 /// que faltam sem sair dali.
@@ -101,15 +102,16 @@ class _OrganizeSheetState extends State<_OrganizeSheet> {
     final nav = Navigator.of(context);
     final id = widget.bookId;
     final made = [for (final n in _created) await store.createCollection(n)];
-    await store.setBookTags(id, _tags);
-    await store.setBookCollections(id, {..._cols, ...made});
+    final undo = await store.undoable(id, () async {
+      await store.setBookTags(id, _tags);
+      await store.setBookCollections(id, {..._cols, ...made});
+    });
     nav.pop();
     final same = made.isEmpty && _tags.length == _oldTags.length && _tags.containsAll(_oldTags) &&
         _cols.length == _oldCols.length && _cols.containsAll(_oldCols);
     if (same) return;
     undoSnack(widget.messenger, 'Tags e coleções salvas', () async {
-      await store.setBookTags(id, _oldTags);
-      await store.setBookCollections(id, _oldCols);
+      await undo();
       for (final c in made) {
         await store.deleteCollection(c);
       }
@@ -163,6 +165,7 @@ class _OrganizeSheetState extends State<_OrganizeSheet> {
               Wrap(spacing: 8, runSpacing: 2, children: [
                 for (final c in s.collections)
                   FilterChip(
+                    avatar: c.kind == kFavoritesKind && !_cols.contains(c.id) ? const Icon(Icons.favorite_border, size: 18) : null,
                     label: Text(c.name),
                     selected: _cols.contains(c.id),
                     onSelected: (v) => setState(() => v ? _cols.add(c.id) : _cols.remove(c.id)),

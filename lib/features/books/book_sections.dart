@@ -22,6 +22,7 @@ import '../classes/class_picker.dart';
 import '../notes/note_edit_page.dart';
 import '../notes/note_page.dart';
 import '../notes/note_tile.dart';
+import '../organize/collection_page.dart';
 import '../organize/organize_sheet.dart';
 import '../shelves/shelf_picker.dart';
 import '../shelves/spines.dart';
@@ -405,9 +406,9 @@ class _AboutSectionState extends State<AboutSection> {
           Wrap(spacing: 8, runSpacing: 4, children: [
             for (final c in cols)
               ActionChip(
-                avatar: const Icon(Icons.collections_bookmark_outlined, size: 16),
-                label: Text(c.name),
-                onPressed: () => list(BookFilter(collectionId: c.id), c.name),
+                avatar: Icon(collectionIcon(c), size: 16),
+                label: Text(s.rankIn(c.id, b.id) == null ? c.name : '${c.name}, ${s.rankIn(c.id, b.id)}º'),
+                onPressed: () => openPage(context, CollectionPage(c.id)),
               ),
             for (final t in tags) ActionChip(label: Text('#${t.name}'), onPressed: () => list(BookFilter(tagId: t.id), '#${t.name}')),
             if (s.classesOf(b.id).isEmpty)

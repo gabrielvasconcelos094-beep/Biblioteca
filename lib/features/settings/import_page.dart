@@ -231,6 +231,7 @@ class _ImportReviewPageState extends State<ImportReviewPage> {
       if (lib.reads > 0) plural(lib.reads, 'leitura', 'leituras'),
       if (lib.notes > 0) plural(lib.notes, 'anotação', 'anotações'),
       if (lib.tags.length case final t when t > 0) plural(t, 'tag', 'tags'),
+      if (lib.favorites case final f when f > 0) plural(f, 'favorito', 'favoritos'),
       if (lib.collections.length case final c when c > 0) plural(c, 'coleção', 'coleções'),
       if (lib.yearGoals.isNotEmpty)
         '${lib.yearGoals.length == 1 ? 'a meta' : 'as metas'} de ${_and([for (final y in lib.yearGoals.keys.toList()..sort()) '$y'])}',

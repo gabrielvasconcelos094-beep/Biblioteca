@@ -18,7 +18,7 @@ class CsvService {
     'Formato', 'Situação', 'Nota', 'Início', 'Fim', 'Vezes lido', 'Página atual', 'Localização', 'Série', 'Volume', 'Coleções', 'Tags',
     'Preço', 'Comprado em', 'Adicionado em',
     'País de origem', 'Escrito em',
-    'Acervo', 'Preço do digital', 'Digital desde', 'Datas das leituras', //
+    'Acervo', 'Preço do digital', 'Digital desde', 'Datas das leituras', 'Favorito', 'Ranking', //
   ];
 
   /// Todas as leituras do livro, da primeira à última: "2020-01-02 a 2020-02-03",
@@ -32,6 +32,9 @@ class CsvService {
     ].join('; ');
   }
 
+  /// Tags e coleções numa célula só: o ponto e vírgula do nome não pode virar outro.
+  static String _names(Iterable<String> names) => names.map((n) => n.replaceAll(RegExp(r'\s*;\s*'), ', ')).join('; ');
+
   static String _q(String? v) {
     final s = v ?? '';
     // Planilhas executam o que começa com = + - @; um apóstrofo desarma.
@@ -44,9 +47,9 @@ class CsvService {
     String d(DateTime? x) => x == null || !isKnownDate(x) ? '' : x.toIso8601String().substring(0, 10);
     String n(double? x) => x == null ? '' : (x == x.roundToDouble() ? '${x.round()}' : '$x'.replaceAll('.', ','));
     String language(String? code) => code == null ? '' : languageLabel(code);
-    final collections = {for (final c in s.collections) c.id: c.name};
     for (final k in s.books) {
       final r = s.latestRead(k.id);
+      final inside = [for (final c in s.collections) if (s.collectionIdsOf(k.id).contains(c.id)) c];
       final times = s.readsOf(k.id).where((x) => x.status == 'done').length;
       b.writeln([
         for (final v in [k.title, k.subtitle, s.authorsOf(k).join('; '), s.translatorsOf(k).join('; ')]) _q(v),
@@ -56,7 +59,7 @@ class CsvService {
           language(k.languageCode), language(k.originalLanguage), k.pageCount, k.publisher, k.publishedYear,
           k.format == null ? '' : formatLabel(k.format!), statusLabel(s.statusOf(k)), n(k.rating),
           d(r != null && startKnown(r) ? r.startedAt : null), r != null && r.yearOnly ? '${r.finishedAt?.year ?? ''}' : d(r?.finishedAt), times == 0 ? '' : times, r?.currentPage, s.locationCode(k.id),
-          k.seriesName, n(k.seriesIndex), [for (final c in s.collectionIdsOf(k.id)) ?collections[c]].join('; '), s.tagNamesOf(k.id).join('; '),
+          k.seriesName, n(k.seriesIndex), _names([for (final c in inside) c.name]), _names(s.tagNamesOf(k.id)),
           k.price?.toStringAsFixed(2).replaceAll('.', ','), d(k.acquiredAt), d(k.createdAt),
           k.originCountry == null ? '' : countryName(k.originCountry!), k.originalYear == null ? '' : originalYearText(k.originalYear!),
           [
@@ -64,7 +67,8 @@ class CsvService {
             if (k.digital case final d?) digitalLabel(d),
             if (!atHand(k)) 'Não tenho',
           ].join('; '),
-          k.digitalPrice?.toStringAsFixed(2).replaceAll('.', ','), d(k.digitalAt), cycles(s.readsOf(k.id)), //
+          k.digitalPrice?.toStringAsFixed(2).replaceAll('.', ','), d(k.digitalAt), cycles(s.readsOf(k.id)),
+          s.isFavorite(k.id) ? 'Sim' : '', _names([for (final c in inside) if (s.rankIn(c.id, k.id) case final n?) '${c.name}: $n']), //
         ])
           _q(v?.toString()),
       ].join(';'));

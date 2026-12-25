@@ -8,6 +8,7 @@ import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/cover_store.dart';
 import '../../data/library_store.dart';
+import '../../domain/collections.dart' show isFavoritesName;
 import '../../domain/days.dart';
 import '../../domain/goals.dart';
 import '../../domain/snapshot.dart';
@@ -81,6 +82,7 @@ class LibraryImporter {
     void Function(int done)? onProgress,
   }) async {
     final rep = ImportReport();
+    final loved = lib.favoritesName;
     final index = _Index.of(store.snap);
     final known = plan(store.snap, lib.books, join: joinEditions).known.values.toSet();
     final hadTags = {for (final t in store.snap.allTags) t.id};
@@ -99,12 +101,13 @@ class LibraryImporter {
               id = await _insert(b, b.possession(owned: wishedAreOwned));
               index.add(b, id);
               rep.added.add(id);
-              await _extras(id, b, rep, tagIds, collectionIds);
+              await _extras(id, b, rep, tagIds, collectionIds, loved);
             } else if (complete) {
-              final gained = await _complete(id, b, otherEdition: edition != null) | await _extras(id, b, rep, tagIds, collectionIds);
+              final gained = await _complete(id, b, otherEdition: edition != null) | await _extras(id, b, rep, tagIds, collectionIds, loved);
               if (gained && !rep.added.contains(id) && !rep.completed.contains(id)) rep.completed.add(id);
             }
           }
+          await _rank(lib, index, collectionIds, hadCollections);
           await _place(lib, index, rep);
           await CatchUp.enqueue(db, rep.coverUrls);
           for (final e in lib.yearGoals.entries) {
@@ -207,7 +210,7 @@ class LibraryImporter {
     return false;
   }
 
-  Future<bool> _extras(int id, IncomingBook b, ImportReport rep, Map<String, int> tagIds, Map<String, int> collectionIds) async {
+  Future<bool> _extras(int id, IncomingBook b, ImportReport rep, Map<String, int> tagIds, Map<String, int> collectionIds, String? loved) async {
     final row = await (db.select(db.books)..where((x) => x.id.equals(id))).getSingle();
     var gained = await _reads(row, b, rep);
 
@@ -229,11 +232,17 @@ class LibraryImporter {
     }
     final inCollections = {for (final c in await (db.select(db.collectionBooks)..where((c) => c.bookId.equals(id))).get()) c.collectionId};
     for (final n in b.collections) {
-      final c = collectionIds[fold(n)] ??=
-          await db.into(db.collections).insert(CollectionsCompanion.insert(name: n, createdAt: DateTime.now()));
+      final c = collectionIds[fold(n)] ??= await (n == loved || isFavoritesName(n) ? store.favoritesId(name: n) : store.createCollection(n));
       if (!inCollections.add(c)) continue;
-      await db.into(db.collectionBooks).insert(CollectionBooksCompanion.insert(collectionId: c, bookId: id));
+      await store.addBooksToCollection(c, [id]);
       gained = true;
+    }
+    if (b.favorite) {
+      final c = await store.favoritesId();
+      if (inCollections.add(c)) {
+        await store.addBooksToCollection(c, [id]);
+        gained = true;
+      }
     }
 
     var hasCover = row.coverFile != null || BookRepository.coverEditedByUser(row);
@@ -315,6 +324,23 @@ class LibraryImporter {
       }
     }
     return true;
+  }
+
+  /// O ranking do arquivo vale nas coleções que chegaram com ele. Uma que já existia
+  /// aqui fica na ordem que a pessoa lhe deu, com os livros novos no fim.
+  Future<void> _rank(IncomingLibrary lib, _Index index, Map<String, int> collectionIds, Set<int> had) async {
+    final places = <int, List<(int, int)>>{};
+    for (final b in lib.books) {
+      final id = b.ranks.isEmpty ? null : index.find(b);
+      if (id == null) continue;
+      for (final e in b.ranks.entries) {
+        if (collectionIds[fold(e.key)] case final c? when !had.contains(c)) (places[c] ??= []).add((e.value, id));
+      }
+    }
+    for (final e in places.entries) {
+      await store.setCollectionRanked(e.key, true);
+      await store.orderCollection(e.key, [for (final (_, id) in e.value..sort((a, b) => a.$1.compareTo(b.$1))) id]);
+    }
   }
 
   /// Prateleiras citadas pelo código, quando existem aqui. A ordem do arquivo é

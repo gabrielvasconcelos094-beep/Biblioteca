@@ -17,6 +17,7 @@ import '../books/book_list_page.dart';
 import '../books/page_sheet.dart';
 import '../books/random_draw_page.dart';
 import '../notes/note_edit_page.dart';
+import '../organize/collection_page.dart';
 import '../organize/index_page.dart' show FannedCovers;
 import '../organize/organize_pages.dart';
 import '../shelves/locator_page.dart';
@@ -495,13 +496,13 @@ class CollectionsStrip extends StatelessWidget {
               child: SizedBox(
                 width: 158,
                 child: SoftCard(
-                  onTap: () => _open(context, BookListPage(filter: BookFilter(collectionId: c.id), title: c.name)),
+                  onTap: () => _open(context, CollectionPage(c.id)),
                   padding: const EdgeInsets.fromLTRB(14, 14, 10, 10),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     if (s.booksInCollection(c.id) case final l when l.isNotEmpty)
                       FannedCovers(l.take(4).toList(), width: 48)
                     else
-                      Icon(Icons.collections_bookmark_outlined, size: 44, color: p.muted.withValues(alpha: .5)),
+                      Icon(collectionIcon(c), size: 44, color: p.muted.withValues(alpha: .5)),
                     const Spacer(),
                     Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
                     Text(plural(s.booksInCollection(c.id).length, 'livro', 'livros'), style: TextStyle(color: p.muted, fontSize: 13)),

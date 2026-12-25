@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../data/app_database.dart';
+import 'collections.dart';
 import 'days.dart';
 import 'possession.dart';
 import 'reading_events.dart';
@@ -362,7 +363,36 @@ class Snapshot {
   List<BookRow> _inOrder(Set<int>? ids) =>
       ids == null || ids.isEmpty ? const [] : [for (final b in books) if (ids.contains(b.id)) b];
 
-  List<BookRow> booksInCollection(int collectionId) => _inOrder(_booksByCollection[collectionId]);
+  /// Os livros de uma coleção: num ranking, do primeiro ao último lugar; nas
+  /// outras, como em [books].
+  List<BookRow> booksInCollection(int collectionId) =>
+      (collection(collectionId)?.ranked ?? false) ? rankedBooks(collectionId) : _inOrder(_booksByCollection[collectionId]);
+
+  CollectionRow? collection(int id) => collections.where((c) => c.id == id).firstOrNull;
+
+  /// Na ordem guardada, também se a coleção não está como ranking agora.
+  List<BookRow> rankedBooks(int collectionId) => [for (final id in _ranking[collectionId] ?? const <int>[]) ?_byId[id]];
+
+  late final Map<int, List<int>> _ranking = () {
+    final rows = [...collectionBooks]
+      ..sort((a, b) => a.position != b.position ? a.position.compareTo(b.position) : a.bookId.compareTo(b.bookId));
+    final out = <int, List<int>>{};
+    for (final r in rows) {
+      (out[r.collectionId] ??= []).add(r.bookId);
+    }
+    return out;
+  }();
+
+  /// O lugar do livro (1 = o primeiro) numa coleção mostrada como ranking.
+  int? rankIn(int collectionId, int bookId) {
+    if (!(collection(collectionId)?.ranked ?? false)) return null;
+    final i = _ranking[collectionId]?.indexOf(bookId) ?? -1;
+    return i < 0 ? null : i + 1;
+  }
+
+  /// A coleção que o coração enche; nula enquanto não há favorito nenhum.
+  late final CollectionRow? favorites = collections.where((c) => c.kind == kFavoritesKind).firstOrNull;
+  bool isFavorite(int bookId) => favorites != null && collectionIdsOf(bookId).contains(favorites!.id);
 
   /// Com esta tag ou, numa classificação, com alguma que faça parte dela.
   List<BookRow> booksWithTag(int tagId) => _inOrder(_booksByTag[tagId]);

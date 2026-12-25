@@ -41,6 +41,7 @@ import 'package:biblioteca/features/notes/review_page.dart';
 import 'package:biblioteca/features/notes/review_settings.dart';
 import 'package:biblioteca/features/library/library_view.dart';
 import 'package:biblioteca/features/organize/index_page.dart';
+import 'package:biblioteca/features/organize/collection_page.dart';
 import 'package:biblioteca/features/organize/organize_pages.dart';
 import 'package:biblioteca/features/organize/roles_page.dart';
 import 'package:biblioteca/features/organize/series_page.dart';
@@ -246,6 +247,16 @@ BookSearch _search() {
 }
 
 /// Um diário com páginas, porcentagens e comentários.
+/// Favoritos com cinco livros e um ranking com sete.
+Future<void> _ranked(Screens s) async {
+  final read = [for (final b in s.store.snap.books) if (b.rating != null) b.id];
+  await s.store.setFavorite(read.take(5), true);
+  final id = await s.store.createCollection('Romances da vida');
+  await s.store.addBooksToCollection(id, read.reversed.take(7));
+  await s.store.setCollectionRanked(id, true);
+  await s.store.reload();
+}
+
 Future<void> _writtenDiary(Screens s) async {
   final id = s.ids['Der Steppenwolf']!, now = DateTime.now();
   for (final (i, page, mood) in const [(0, 72, 3), (1, 76, 2), (2, 80, 4)]) {
@@ -1087,7 +1098,17 @@ final tourScreens = <TourScreen>[
     await s.shot(t, 'organizar_folha');
   }),
   TourScreen('nota', (s) => NoteEditPage(bookId: s.ids['Crime e Castigo']!)),
-  TourScreen('colecoes', (_) => const CollectionsPage()),
+  TourScreen('colecoes_vazias', (_) => const CollectionsPage()),
+  TourScreen('colecoes', (_) => const CollectionsPage(), before: _ranked),
+  TourScreen('ranking', (s) => CollectionPage(s.store.snap.collections.firstWhere((c) => c.ranked).id), before: _ranked, then: (t, s) async {
+    await t.tap(find.text('2'));
+    await s.settle(t, 4);
+    await s.shot(t, 'ranking_lugar');
+  }),
+  TourScreen('ranking_escuro', (s) => CollectionPage(s.store.snap.collections.firstWhere((c) => c.ranked).id), before: _ranked, theme: 'night'),
+  TourScreen('livro_favorito', (s) => BookDetailPage(bookId: s.store.snap.booksInCollection(s.store.snap.favorites!.id).first.id), before: _ranked, scroll: [1500]),
+  TourScreen('inicio_colecoes', (_) => const MainShell(), before: _ranked, scroll: [900, 900]),
+  TourScreen('favoritos', (s) => CollectionPage(s.store.snap.favorites!.id), before: _ranked),
   TourScreen('series', (_) => const SeriesPage(), then: (t, s) async {
     await t.tap(find.byTooltip('Editar a série').first);
     await s.settle(t, 4);

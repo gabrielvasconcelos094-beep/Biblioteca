@@ -169,10 +169,15 @@ IncomingLibrary readRows(List<List<String>> all) {
         if (at('private') case final r?) IncomingNote('thought', _withoutTags(r)),
       ],
       tags: [
-        for (final t in (at('tags') ?? '').split(RegExp(r'[,;]')))
+        for (final t in (at('tags') ?? '').split(RegExp(source == IncomingSource.biblioteca ? ';' : '[,;]')))
           if (t.trim() case final n when n.isNotEmpty && !shelfNames.contains(fold(n))) n,
       ],
       collections: [for (final c in (at('collections') ?? '').split(';')) if (c.trim().isNotEmpty) c.trim()],
+      favorite: _yes(at('favorite')),
+      ranks: {
+        for (final x in (at('ranking') ?? '').split(';'))
+          if (RegExp(r'^(.+): ?(\d{1,6})$').firstMatch(x.trim()) case final m?) m[1]!.trim(): int.parse(m[2]!),
+      },
       shelf: at('place')?.replaceFirst(RegExp(r'-\d+$'), ''),
     ));
   }
@@ -225,6 +230,8 @@ const _names = <String, List<String>>{
   'review': ['myreview', 'review', 'resenha', 'comentario', 'comentarios', 'opiniao'],
   'private': ['privatenotes', 'anotacoes', 'observacoes', 'notas', 'notes'],
   'tags': ['tags', 'etiquetas', 'bookshelves', 'categorias', 'generos', 'genero', 'genre', 'genres'],
+  'favorite': ['favorito', 'favorita', 'favoritos', 'favorite', 'favourite', 'favorited'],
+  'ranking': ['ranking'],
   'collections': ['colecoes', 'colecao', 'collections', 'collection'],
   'series': ['serie', 'series'],
   'volume': ['volume', 'numero', 'seriesnumber'],

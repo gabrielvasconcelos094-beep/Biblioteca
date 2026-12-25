@@ -6346,8 +6346,30 @@ class $CollectionsTable extends Collections
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
   @override
-  List<GeneratedColumn> get $columns => [id, name, createdAt];
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _rankedMeta = const VerificationMeta('ranked');
+  @override
+  late final GeneratedColumn<bool> ranked = GeneratedColumn<bool>(
+    'ranked',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("ranked" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, createdAt, kind, ranked];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -6379,6 +6401,18 @@ class $CollectionsTable extends Collections
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
+    if (data.containsKey('ranked')) {
+      context.handle(
+        _rankedMeta,
+        ranked.isAcceptableOrUnknown(data['ranked']!, _rankedMeta),
+      );
+    }
     return context;
   }
 
@@ -6400,6 +6434,14 @@ class $CollectionsTable extends Collections
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      ),
+      ranked: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}ranked'],
+      )!,
     );
   }
 
@@ -6413,10 +6455,18 @@ class CollectionRow extends DataClass implements Insertable<CollectionRow> {
   final int id;
   final String name;
   final DateTime createdAt;
+
+  /// 'favorites' na que o coração enche (só uma); nulo nas outras.
+  final String? kind;
+
+  /// Mostrada como ranking: os livros valem pela posição.
+  final bool ranked;
   const CollectionRow({
     required this.id,
     required this.name,
     required this.createdAt,
+    this.kind,
+    required this.ranked,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6424,6 +6474,10 @@ class CollectionRow extends DataClass implements Insertable<CollectionRow> {
     map['id'] = Variable<int>(id);
     map['name'] = Variable<String>(name);
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || kind != null) {
+      map['kind'] = Variable<String>(kind);
+    }
+    map['ranked'] = Variable<bool>(ranked);
     return map;
   }
 
@@ -6432,6 +6486,8 @@ class CollectionRow extends DataClass implements Insertable<CollectionRow> {
       id: Value(id),
       name: Value(name),
       createdAt: Value(createdAt),
+      kind: kind == null && nullToAbsent ? const Value.absent() : Value(kind),
+      ranked: Value(ranked),
     );
   }
 
@@ -6444,6 +6500,8 @@ class CollectionRow extends DataClass implements Insertable<CollectionRow> {
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String>(json['name']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      kind: serializer.fromJson<String?>(json['kind']),
+      ranked: serializer.fromJson<bool>(json['ranked']),
     );
   }
   @override
@@ -6453,20 +6511,31 @@ class CollectionRow extends DataClass implements Insertable<CollectionRow> {
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String>(name),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'kind': serializer.toJson<String?>(kind),
+      'ranked': serializer.toJson<bool>(ranked),
     };
   }
 
-  CollectionRow copyWith({int? id, String? name, DateTime? createdAt}) =>
-      CollectionRow(
-        id: id ?? this.id,
-        name: name ?? this.name,
-        createdAt: createdAt ?? this.createdAt,
-      );
+  CollectionRow copyWith({
+    int? id,
+    String? name,
+    DateTime? createdAt,
+    Value<String?> kind = const Value.absent(),
+    bool? ranked,
+  }) => CollectionRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    createdAt: createdAt ?? this.createdAt,
+    kind: kind.present ? kind.value : this.kind,
+    ranked: ranked ?? this.ranked,
+  );
   CollectionRow copyWithCompanion(CollectionsCompanion data) {
     return CollectionRow(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      ranked: data.ranked.present ? data.ranked.value : this.ranked,
     );
   }
 
@@ -6475,46 +6544,60 @@ class CollectionRow extends DataClass implements Insertable<CollectionRow> {
     return (StringBuffer('CollectionRow(')
           ..write('id: $id, ')
           ..write('name: $name, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('kind: $kind, ')
+          ..write('ranked: $ranked')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, createdAt);
+  int get hashCode => Object.hash(id, name, createdAt, kind, ranked);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is CollectionRow &&
           other.id == this.id &&
           other.name == this.name &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.kind == this.kind &&
+          other.ranked == this.ranked);
 }
 
 class CollectionsCompanion extends UpdateCompanion<CollectionRow> {
   final Value<int> id;
   final Value<String> name;
   final Value<DateTime> createdAt;
+  final Value<String?> kind;
+  final Value<bool> ranked;
   const CollectionsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.ranked = const Value.absent(),
   });
   CollectionsCompanion.insert({
     this.id = const Value.absent(),
     required String name,
     required DateTime createdAt,
+    this.kind = const Value.absent(),
+    this.ranked = const Value.absent(),
   }) : name = Value(name),
        createdAt = Value(createdAt);
   static Insertable<CollectionRow> custom({
     Expression<int>? id,
     Expression<String>? name,
     Expression<DateTime>? createdAt,
+    Expression<String>? kind,
+    Expression<bool>? ranked,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (createdAt != null) 'created_at': createdAt,
+      if (kind != null) 'kind': kind,
+      if (ranked != null) 'ranked': ranked,
     });
   }
 
@@ -6522,11 +6605,15 @@ class CollectionsCompanion extends UpdateCompanion<CollectionRow> {
     Value<int>? id,
     Value<String>? name,
     Value<DateTime>? createdAt,
+    Value<String?>? kind,
+    Value<bool>? ranked,
   }) {
     return CollectionsCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
       createdAt: createdAt ?? this.createdAt,
+      kind: kind ?? this.kind,
+      ranked: ranked ?? this.ranked,
     );
   }
 
@@ -6542,6 +6629,12 @@ class CollectionsCompanion extends UpdateCompanion<CollectionRow> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (ranked.present) {
+      map['ranked'] = Variable<bool>(ranked.value);
+    }
     return map;
   }
 
@@ -6550,7 +6643,9 @@ class CollectionsCompanion extends UpdateCompanion<CollectionRow> {
     return (StringBuffer('CollectionsCompanion(')
           ..write('id: $id, ')
           ..write('name: $name, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('kind: $kind, ')
+          ..write('ranked: $ranked')
           ..write(')'))
         .toString();
   }
@@ -6588,8 +6683,20 @@ class $CollectionBooksTable extends CollectionBooks
       'REFERENCES books (id) ON DELETE CASCADE',
     ),
   );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
   @override
-  List<GeneratedColumn> get $columns => [collectionId, bookId];
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [collectionId, bookId, position];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -6621,6 +6728,12 @@ class $CollectionBooksTable extends CollectionBooks
     } else if (isInserting) {
       context.missing(_bookIdMeta);
     }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    }
     return context;
   }
 
@@ -6638,6 +6751,10 @@ class $CollectionBooksTable extends CollectionBooks
         DriftSqlType.int,
         data['${effectivePrefix}book_id'],
       )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
     );
   }
 
@@ -6651,12 +6768,21 @@ class CollectionBookRow extends DataClass
     implements Insertable<CollectionBookRow> {
   final int collectionId;
   final int bookId;
-  const CollectionBookRow({required this.collectionId, required this.bookId});
+
+  /// O lugar na coleção, a partir de 0, pode ter vãos. Guardado também quando ela
+  /// não está como ranking, para a ordem não se perder.
+  final int position;
+  const CollectionBookRow({
+    required this.collectionId,
+    required this.bookId,
+    required this.position,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['collection_id'] = Variable<int>(collectionId);
     map['book_id'] = Variable<int>(bookId);
+    map['position'] = Variable<int>(position);
     return map;
   }
 
@@ -6664,6 +6790,7 @@ class CollectionBookRow extends DataClass
     return CollectionBooksCompanion(
       collectionId: Value(collectionId),
       bookId: Value(bookId),
+      position: Value(position),
     );
   }
 
@@ -6675,6 +6802,7 @@ class CollectionBookRow extends DataClass
     return CollectionBookRow(
       collectionId: serializer.fromJson<int>(json['collectionId']),
       bookId: serializer.fromJson<int>(json['bookId']),
+      position: serializer.fromJson<int>(json['position']),
     );
   }
   @override
@@ -6683,13 +6811,15 @@ class CollectionBookRow extends DataClass
     return <String, dynamic>{
       'collectionId': serializer.toJson<int>(collectionId),
       'bookId': serializer.toJson<int>(bookId),
+      'position': serializer.toJson<int>(position),
     };
   }
 
-  CollectionBookRow copyWith({int? collectionId, int? bookId}) =>
+  CollectionBookRow copyWith({int? collectionId, int? bookId, int? position}) =>
       CollectionBookRow(
         collectionId: collectionId ?? this.collectionId,
         bookId: bookId ?? this.bookId,
+        position: position ?? this.position,
       );
   CollectionBookRow copyWithCompanion(CollectionBooksCompanion data) {
     return CollectionBookRow(
@@ -6697,6 +6827,7 @@ class CollectionBookRow extends DataClass
           ? data.collectionId.value
           : this.collectionId,
       bookId: data.bookId.present ? data.bookId.value : this.bookId,
+      position: data.position.present ? data.position.value : this.position,
     );
   }
 
@@ -6704,44 +6835,51 @@ class CollectionBookRow extends DataClass
   String toString() {
     return (StringBuffer('CollectionBookRow(')
           ..write('collectionId: $collectionId, ')
-          ..write('bookId: $bookId')
+          ..write('bookId: $bookId, ')
+          ..write('position: $position')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(collectionId, bookId);
+  int get hashCode => Object.hash(collectionId, bookId, position);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is CollectionBookRow &&
           other.collectionId == this.collectionId &&
-          other.bookId == this.bookId);
+          other.bookId == this.bookId &&
+          other.position == this.position);
 }
 
 class CollectionBooksCompanion extends UpdateCompanion<CollectionBookRow> {
   final Value<int> collectionId;
   final Value<int> bookId;
+  final Value<int> position;
   final Value<int> rowid;
   const CollectionBooksCompanion({
     this.collectionId = const Value.absent(),
     this.bookId = const Value.absent(),
+    this.position = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CollectionBooksCompanion.insert({
     required int collectionId,
     required int bookId,
+    this.position = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : collectionId = Value(collectionId),
        bookId = Value(bookId);
   static Insertable<CollectionBookRow> custom({
     Expression<int>? collectionId,
     Expression<int>? bookId,
+    Expression<int>? position,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (collectionId != null) 'collection_id': collectionId,
       if (bookId != null) 'book_id': bookId,
+      if (position != null) 'position': position,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -6749,11 +6887,13 @@ class CollectionBooksCompanion extends UpdateCompanion<CollectionBookRow> {
   CollectionBooksCompanion copyWith({
     Value<int>? collectionId,
     Value<int>? bookId,
+    Value<int>? position,
     Value<int>? rowid,
   }) {
     return CollectionBooksCompanion(
       collectionId: collectionId ?? this.collectionId,
       bookId: bookId ?? this.bookId,
+      position: position ?? this.position,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -6767,6 +6907,9 @@ class CollectionBooksCompanion extends UpdateCompanion<CollectionBookRow> {
     if (bookId.present) {
       map['book_id'] = Variable<int>(bookId.value);
     }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -6778,6 +6921,7 @@ class CollectionBooksCompanion extends UpdateCompanion<CollectionBookRow> {
     return (StringBuffer('CollectionBooksCompanion(')
           ..write('collectionId: $collectionId, ')
           ..write('bookId: $bookId, ')
+          ..write('position: $position, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -13078,12 +13222,16 @@ typedef $$CollectionsTableCreateCompanionBuilder =
       Value<int> id,
       required String name,
       required DateTime createdAt,
+      Value<String?> kind,
+      Value<bool> ranked,
     });
 typedef $$CollectionsTableUpdateCompanionBuilder =
     CollectionsCompanion Function({
       Value<int> id,
       Value<String> name,
       Value<DateTime> createdAt,
+      Value<String?> kind,
+      Value<bool> ranked,
     });
 
 final class $$CollectionsTableReferences
@@ -13138,6 +13286,16 @@ class $$CollectionsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get ranked => $composableBuilder(
+    column: $table.ranked,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> collectionBooksRefs(
     Expression<bool> Function($$CollectionBooksTableFilterComposer f) f,
   ) {
@@ -13187,6 +13345,16 @@ class $$CollectionsTableOrderingComposer
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get ranked => $composableBuilder(
+    column: $table.ranked,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CollectionsTableAnnotationComposer
@@ -13206,6 +13374,12 @@ class $$CollectionsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<bool> get ranked =>
+      $composableBuilder(column: $table.ranked, builder: (column) => column);
 
   Expression<T> collectionBooksRefs<T extends Object>(
     Expression<T> Function($$CollectionBooksTableAnnotationComposer a) f,
@@ -13264,20 +13438,28 @@ class $$CollectionsTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> kind = const Value.absent(),
+                Value<bool> ranked = const Value.absent(),
               }) => CollectionsCompanion(
                 id: id,
                 name: name,
                 createdAt: createdAt,
+                kind: kind,
+                ranked: ranked,
               ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
                 required String name,
                 required DateTime createdAt,
+                Value<String?> kind = const Value.absent(),
+                Value<bool> ranked = const Value.absent(),
               }) => CollectionsCompanion.insert(
                 id: id,
                 name: name,
                 createdAt: createdAt,
+                kind: kind,
+                ranked: ranked,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -13343,12 +13525,14 @@ typedef $$CollectionBooksTableCreateCompanionBuilder =
     CollectionBooksCompanion Function({
       required int collectionId,
       required int bookId,
+      Value<int> position,
       Value<int> rowid,
     });
 typedef $$CollectionBooksTableUpdateCompanionBuilder =
     CollectionBooksCompanion Function({
       Value<int> collectionId,
       Value<int> bookId,
+      Value<int> position,
       Value<int> rowid,
     });
 
@@ -13415,6 +13599,11 @@ class $$CollectionBooksTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$CollectionsTableFilterComposer get collectionId {
     final $$CollectionsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -13471,6 +13660,11 @@ class $$CollectionBooksTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$CollectionsTableOrderingComposer get collectionId {
     final $$CollectionsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -13527,6 +13721,9 @@ class $$CollectionBooksTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
   $$CollectionsTableAnnotationComposer get collectionId {
     final $$CollectionsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -13606,20 +13803,24 @@ class $$CollectionBooksTableTableManager
               ({
                 Value<int> collectionId = const Value.absent(),
                 Value<int> bookId = const Value.absent(),
+                Value<int> position = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CollectionBooksCompanion(
                 collectionId: collectionId,
                 bookId: bookId,
+                position: position,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required int collectionId,
                 required int bookId,
+                Value<int> position = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CollectionBooksCompanion.insert(
                 collectionId: collectionId,
                 bookId: bookId,
+                position: position,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

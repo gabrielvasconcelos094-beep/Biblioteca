@@ -585,3 +585,28 @@ Cada defeito virou um caso em `test/logic_review_test.dart` ou no teste da tela,
 | Na exportação em texto, toda nota própria saía como "reflexão" | Sai com o nome do seu tipo |
 
 A nova regra dos grupos muda de propósito um teste antigo: em ordem de leitura, do mais recente ao mais antigo, o que está em andamento vem primeiro.
+
+## v1.18.0 — Um ano por vez, favoritos e ranking (sem Advisor)
+
+### Pedidos
+| Decisão | Por quê |
+|---|---|
+| Escolher um ano solta o outro; tocar no mesmo mostra todos. Os demais filtros continuam a somar | Foi o pedido, e só o ano atrapalhava |
+| Favoritos é uma coleção de verdade, com uma marca própria, e não um campo à parte no livro | Entra sozinha nos filtros, na página inicial e nas cópias, e pode mudar de nome sem deixar de ser a do coração |
+| Uma coleção que já se chame Favoritos (ou Meus favoritos) passa a ser a do coração | Quem já a tinha feito à mão não fica com duas |
+| Os cinco favoritos do ano continuam à parte | São outra escolha: a de um ano, para a retrospectiva |
+| O ranking é um modo de ver qualquer coleção; a ordem fica guardada também fora dele | Desligar não pode apagar o trabalho de ordenar |
+| "Por estrelas" é um botão, com desfazer, e nunca acontece sozinho | A ordem é de quem a deu |
+| Além de arrastar, dá para tocar no número e escolher o lugar | Arrastar do 40º ao 2º é penoso, e nem todo mundo consegue |
+
+### Importar e exportar
+| O que se viu | Como ficou |
+|---|---|
+| A cópia de segurança não tinha onde levar a marca dos favoritos, o ranking e a ordem | Formato 8. As cópias antigas continuam a abrir: os livros ficam na ordem em que entraram, e a coleção Favoritos é reconhecida |
+| Uma ligação solta (livro ou coleção que não existe) numa cópia impedia a restauração inteira | A ligação é deixada de lado e o resto entra |
+| A planilha não dizia favorito nem lugar no ranking | Duas colunas novas no fim; as planilhas antigas continuam a ser lidas |
+| Tag com vírgula no nome voltava da planilha como duas | Na planilha do Biblio, só o ponto e vírgula separa |
+| Importar uma lista antiga podia mexer na ordem de um ranking daqui | O ranking do arquivo só vale numa coleção que chega com ele; numa que já existia, os livros novos vão para o fim |
+| Salvar tags e coleções de um livro tirava-o e punha-o de volta em cada coleção | Só muda o que mudou, e o lugar de cada um fica |
+
+A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam marcados juntos.

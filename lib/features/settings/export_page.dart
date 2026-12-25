@@ -102,7 +102,7 @@ class _ExportPageState extends State<ExportPage> {
         _Export(
           icon: Icons.table_chart_outlined,
           title: 'Lista de livros',
-          about: 'Planilha com título, autores, ISBN, idioma, situação, nota, datas, coleções, tags e lugar na estante. Abre no Excel e no Google Planilhas.',
+          about: 'Planilha com título, autores, ISBN, idioma, situação, nota, datas, favoritos, coleções com o lugar no ranking, tags e lugar na estante. Abre no Excel e no Google Planilhas.',
           subject: 'Meus livros',
           // o BOM faz o Excel reconhecer os acentos
           make: s.books.isEmpty ? null : (s) => fileToShare('biblio-livros-$day.csv', '\uFEFF${CsvService.export(s)}'),

@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart' show Database;
 
+import '../domain/collections.dart';
 import 'vocabulary_seed.dart';
 
 part 'app_database.g.dart';
@@ -246,12 +247,22 @@ class Collections extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text()();
   DateTimeColumn get createdAt => dateTime()();
+
+  /// 'favorites' na que o coração enche (só uma); nulo nas outras.
+  TextColumn get kind => text().nullable()();
+
+  /// Mostrada como ranking: os livros valem pela posição.
+  BoolColumn get ranked => boolean().withDefault(const Constant(false))();
 }
 
 @DataClassName('CollectionBookRow')
 class CollectionBooks extends Table {
   IntColumn get collectionId => integer().references(Collections, #id, onDelete: KeyAction.cascade)();
   IntColumn get bookId => integer().references(Books, #id, onDelete: KeyAction.cascade)();
+
+  /// O lugar na coleção, a partir de 0, pode ter vãos. Guardado também quando ela
+  /// não está como ranking, para a ordem não se perder.
+  IntColumn get position => integer().withDefault(const Constant(0))();
   @override
   Set<Column> get primaryKey => {collectionId, bookId};
 }
@@ -375,7 +386,7 @@ class AppDatabase extends _$AppDatabase {
         } on Object {/* sem a cópia, a migração continua sendo tudo ou nada */}
       };
 
-  static const currentVersion = 10;
+  static const currentVersion = 11;
 
   @override
   int get schemaVersion => currentVersion;
@@ -477,6 +488,14 @@ class AppDatabase extends _$AppDatabase {
             if (from >= 2) await _add(m, reads, reads.startKnown);
             await markUnknownStarts();
           }
+          if (from < 11) {
+            if (from >= 2) {
+              await _add(m, collections, collections.kind);
+              await _add(m, collections, collections.ranked);
+              await _add(m, collectionBooks, collectionBooks.position);
+            }
+            await orderCollections();
+          }
           await customStatement('PRAGMA user_version = $to');
         }),
       );
@@ -486,6 +505,20 @@ class AppDatabase extends _$AppDatabase {
   Future<void> _add(Migrator m, TableInfo<Table, dynamic> t, GeneratedColumn<Object> c) async {
     final has = await customSelect('PRAGMA table_info("${t.actualTableName}")').get();
     if (!has.any((r) => r.read<String>('name') == c.name)) await m.addColumn(t, c);
+  }
+
+  /// Até a v10, as coleções não tinham ordem nem a dos favoritos: os livros ficam na
+  /// ordem em que entraram, e uma coleção já chamada Favoritos passa a ser a do
+  /// coração. Serve à migração e às cópias antigas.
+  Future<void> orderCollections() async {
+    await customStatement('UPDATE collection_books SET position = (SELECT COUNT(*) FROM collection_books x '
+        'WHERE x.collection_id = collection_books.collection_id AND x.rowid < collection_books.rowid)');
+    final all = await customSelect("SELECT id, name FROM collections ORDER BY id").get();
+    for (final c in all) {
+      if (!isFavoritesName(c.read<String>('name'))) continue;
+      await customStatement("UPDATE collections SET kind = '$kFavoritesKind' WHERE id = ${c.read<int>('id')}");
+      break;
+    }
   }
 
   /// Até a v9, "não sei quando comecei" era o início igual ao término, ou sem data

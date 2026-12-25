@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/cloth.dart';
 import '../../core/book_tint.dart';
+import '../../core/heart.dart';
 import '../../core/languages.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
@@ -189,6 +190,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                             ),
                           ),
                         ),
+                        HeartButton(b.id, color: Colors.white),
                         IconButton(
                           tooltip: 'Compartilhar',
                           icon: const Icon(Icons.share_outlined, color: Colors.white),

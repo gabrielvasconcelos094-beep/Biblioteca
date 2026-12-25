@@ -213,6 +213,29 @@ PRAGMA user_version = 6;''')
     expect(dump(), before);
   });
 
+  test('migração v10→v11: os livros guardam a ordem em que entraram, e a coleção Favoritos vira a do coração', () async {
+    final dir = Directory.systemTemp.createTempSync('bib_mig11');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = v3File(dir);
+    final up = AppDatabase(NativeDatabase(file));
+    await up.select(up.books).get();
+    await up.close();
+    raw.sqlite3.open(file.path)
+      ..execute('ALTER TABLE collections DROP COLUMN kind; ALTER TABLE collections DROP COLUMN ranked;'
+          'ALTER TABLE collection_books DROP COLUMN position; PRAGMA user_version = 10;')
+      ..execute("INSERT INTO books (id,title,metadata_status,created_at,updated_at) VALUES (21,'B','manual',1,1),(22,'C','manual',1,1);"
+          "INSERT INTO collections (id,name,created_at) VALUES (31,'Clube',5),(32,'Meus favoritos',6),(33,'Favoritos',7);"
+          'INSERT INTO collection_books (collection_id,book_id) VALUES (31,22),(31,1),(32,21),(31,21);')
+      ..dispose();
+    final db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    final cols = {for (final c in await db.select(db.collections).get()) if (c.id > 30) c.id: (c.name, c.kind, c.ranked)};
+    expect(cols, {31: ('Clube', null, false), 32: ('Meus favoritos', 'favorites', false), 33: ('Favoritos', null, false)});
+    expect({for (final r in await db.select(db.collectionBooks).get()) if (r.collectionId > 30) (r.collectionId, r.bookId): r.position},
+        {(31, 22): 0, (31, 1): 1, (31, 21): 2, (32, 21): 0});
+    await expectCurrentSchema(db);
+  });
+
   test('migração v5→v6: marcas e sessões da 1.11 viram o diário, sem perder nada', () async {
     final dir = Directory.systemTemp.createTempSync('bib_mig6');
     addTearDown(() => dir.deleteSync(recursive: true));

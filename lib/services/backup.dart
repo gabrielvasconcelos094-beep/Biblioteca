@@ -23,13 +23,13 @@ class BackupContent {
   DateTime? get exportedAt => DateTime.tryParse(data['exportedAt'] as String? ?? '');
 }
 
-/// Backup de TODAS as tabelas e capas. Formato atual (`.zip` desde a v3; a v4 traz o diário, a v5 as classificações, a v6 a posse à parte da situação e o Gostômetro, a v7 o começo de cada leitura à parte): `.zip` com
+/// Backup de TODAS as tabelas e capas. Formato atual (`.zip` desde a v3; a v4 traz o diário, a v5 as classificações, a v6 a posse à parte da situação e o Gostômetro, a v7 o começo de cada leitura à parte, a v8 os favoritos e a ordem das coleções): `.zip` com
 /// `biblioteca.json` + `covers/…`; os `.json` das versões 1 e 2 (capas em base64)
 /// continuam sendo aceitos. A senha de bloqueio e o cronômetro em andamento não
 /// entram no arquivo — e restaurar não mexe nos deste aparelho.
 class BackupService {
   static const format = 'biblioteca-backup';
-  static const version = 7;
+  static const version = 8;
   final AppDatabase db;
   final CoverStore covers;
   BackupService(this.db, this.covers);
@@ -173,6 +173,8 @@ class BackupService {
     'pageMarks': {'undated': false},
     'notes': {'reviewLevel': 0},
     'tags': {'hidden': false, 'sortOrder': 0},
+    'collections': {'ranked': false},
+    'collectionBooks': {'position': 0},
   };
 
   /// Restaura SUBSTITUINDO todos os dados (ou tudo, ou nada). As capas novas só
@@ -196,6 +198,9 @@ class BackupService {
     final reads = l('reads').map(ReadRow.fromJson).where((r) => bookIds.contains(r.bookId)).toList();
     final readIds = {for (final r in reads) r.id};
     final names = {for (final k in books) ?k.coverFile};
+    final tags = l('tags').map(TagRow.fromJson).toList(), collections = l('collections').map(CollectionRow.fromJson).toList();
+    final shelves = l('shelves').map(ShelfRow.fromJson).toList();
+    final tagIds = {for (final t in tags) t.id}, collectionIds = {for (final c in collections) c.id}, shelfIds = {for (final x in shelves) x.id};
     final rows = <TableInfo<Table, dynamic>, List<Insertable<dynamic>>>{
       db.books: books,
       db.reads: reads,
@@ -207,13 +212,16 @@ class BackupService {
       db.loans: l('loans').map(LoanRow.fromJson).where((r) => bookIds.contains(r.bookId)).toList(),
       db.notes: l('notes').map(NoteRow.fromJson).where((r) => bookIds.contains(r.bookId)).toList(),
       db.tagCategories: l('tagCategories').map(TagCategoryRow.fromJson).toList(),
-      db.tags: l('tags').map(TagRow.fromJson).toList(),
-      db.bookTags: l('bookTags').map(BookTagRow.fromJson).toList(),
-      db.collections: l('collections').map(CollectionRow.fromJson).toList(),
-      db.collectionBooks: l('collectionBooks').map(CollectionBookRow.fromJson).toList(),
+      db.tags: tags,
+      db.bookTags: l('bookTags').map(BookTagRow.fromJson).where((r) => bookIds.contains(r.bookId) && tagIds.contains(r.tagId)).toList(),
+      db.collections: collections,
+      db.collectionBooks: l('collectionBooks')
+          .map(CollectionBookRow.fromJson)
+          .where((r) => bookIds.contains(r.bookId) && collectionIds.contains(r.collectionId))
+          .toList(),
       db.bookcases: l('bookcases').map(BookcaseRow.fromJson).toList(),
-      db.shelves: l('shelves').map(ShelfRow.fromJson).toList(),
-      db.bookLocations: l('locations').map(LocationRow.fromJson).toList(),
+      db.shelves: shelves,
+      db.bookLocations: l('locations').map(LocationRow.fromJson).where((r) => bookIds.contains(r.bookId) && shelfIds.contains(r.shelfId)).toList(),
       db.pendingLookups: l('pending').map(PendingRow.fromJson).toList(),
     };
     final settings = [
@@ -248,6 +256,7 @@ class BackupService {
         // Antes da v6, "quero ler" dizia também "não tenho".
         if ((m['version'] as int? ?? 0) < 6) await db.splitPossession();
         if ((m['version'] as int? ?? 0) < 7) await db.markUnknownStarts();
+        if ((m['version'] as int? ?? 0) < 8) await db.orderCollections();
         // Cópia de antes das classificações: o vocabulário entra agora.
         if (m['tagCategories'] == null) {
           await seedVocabulary(db);

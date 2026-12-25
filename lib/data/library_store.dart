@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/text.dart' show fold;
+import '../domain/collections.dart';
 import '../domain/days.dart';
 import '../domain/reading_events.dart' show pageAt;
 import '../domain/reread.dart';
@@ -77,7 +78,8 @@ class LibraryStore extends ChangeNotifier {
         tags: await db.select(db.tags).get(),
         categories: await db.select(db.tagCategories).get(),
         bookTags: await db.select(db.bookTags).get(),
-        collections: await db.select(db.collections).get(),
+        // A dos favoritos primeiro.
+        collections: (await (db.select(db.collections)..orderBy([(c) => OrderingTerm.asc(c.kind.isNull()), (c) => OrderingTerm.asc(c.id)])).get()),
         collectionBooks: await db.select(db.collectionBooks).get(),
         bookcases: await (db.select(db.bookcases)
               ..orderBy([(b) => OrderingTerm.asc(b.sortOrder), (b) => OrderingTerm.asc(b.id)]))
@@ -201,9 +203,7 @@ class LibraryStore extends ChangeNotifier {
           notes: await (db.select(db.notes)..where((r) => r.bookId.equals(bookId))).get(),
           loans: await (db.select(db.loans)..where((r) => r.bookId.equals(bookId))).get(),
           tags: [for (final t in await (db.select(db.tags)..where((t) => t.id.isIn(tagIds))).get()) t.name],
-          collections: [
-            for (final c in await (db.select(db.collectionBooks)..where((c) => c.bookId.equals(bookId))).get()) c.collectionId,
-          ],
+          collections: await (db.select(db.collectionBooks)..where((c) => c.bookId.equals(bookId))).get(),
           location: await (db.select(db.bookLocations)..where((l) => l.bookId.equals(bookId))).getSingleOrNull(),
           pending: book.isbn13 == null
               ? null
@@ -234,11 +234,8 @@ class LibraryStore extends ChangeNotifier {
         }
         await setBookTags(id, m.tags);
         for (final c in m.collections) {
-          final exists = await (db.select(db.collections)..where((x) => x.id.equals(c))).getSingleOrNull();
-          if (exists != null) {
-            await db.into(db.collectionBooks).insert(CollectionBooksCompanion.insert(collectionId: c, bookId: id),
-                mode: InsertMode.insertOrIgnore);
-          }
+          final exists = await (db.select(db.collections)..where((x) => x.id.equals(c.collectionId))).getSingleOrNull();
+          if (exists != null) await db.into(db.collectionBooks).insert(c, mode: InsertMode.insertOrIgnore);
         }
         final loc = m.location;
         if (loc != null && await (db.select(db.shelves)..where((x) => x.id.equals(loc.shelfId))).getSingleOrNull() != null) {
@@ -746,9 +743,71 @@ class LibraryStore extends ChangeNotifier {
     await reload();
   }
 
-  Future<int> createCollection(String name) => db
-      .into(db.collections)
-      .insert(CollectionsCompanion.insert(name: name.trim(), createdAt: DateTime.now()));
+  /// Criada à mão com o nome Favoritos, já é a do coração (se ainda não há outra).
+  Future<int> createCollection(String name) => db.transaction(() async => db.into(db.collections).insert(CollectionsCompanion.insert(
+      name: name.trim(),
+      createdAt: DateTime.now(),
+      kind: Value(isFavoritesName(name) && await _favorites() == null ? kFavoritesKind : null))));
+
+  Future<CollectionRow?> _favorites() => (db.select(db.collections)
+        ..where((c) => c.kind.equals(kFavoritesKind))
+        ..limit(1))
+      .getSingleOrNull();
+
+  /// A coleção dos favoritos. Se ainda não há, adota a que já tem esse nome ou cria.
+  Future<int> favoritesId({String name = kFavoritesName}) => db.transaction(() async {
+        if (await _favorites() case final c?) return c.id;
+        final same = (await db.select(db.collections).get()).where((c) => isFavoritesName(c.name)).firstOrNull;
+        if (same == null) {
+          final id = await createCollection(name);
+          await (db.update(db.collections)..where((c) => c.id.equals(id))).write(const CollectionsCompanion(kind: Value(kFavoritesKind)));
+          return id;
+        }
+        await (db.update(db.collections)..where((c) => c.id.equals(same.id))).write(const CollectionsCompanion(kind: Value(kFavoritesKind)));
+        return same.id;
+      });
+
+  /// Marca (ou desmarca) livros como favoritos. Quem já está fica no seu lugar.
+  Future<void> setFavorite(Iterable<int> bookIds, bool on) async {
+    if (on) return addBooksToCollection(await favoritesId(), bookIds);
+    if (await _favorites() case final c?) await removeFromCollection(c.id, bookIds);
+  }
+
+  Future<void> removeFromCollection(int id, Iterable<int> bookIds) =>
+      (db.delete(db.collectionBooks)..where((c) => c.collectionId.equals(id) & c.bookId.isIn(bookIds))).go();
+
+  /// Como ranking ou não. A ordem guardada não muda.
+  Future<void> setCollectionRanked(int id, bool on) =>
+      (db.update(db.collections)..where((c) => c.id.equals(id))).write(CollectionsCompanion(ranked: Value(on)));
+
+  /// Do primeiro ao último lugar. Quem não está em [bookIds] fica depois, na ordem
+  /// em que já estava.
+  Future<Undo> orderCollection(int id, List<int> bookIds) => db.transaction(() async {
+        final now = await (db.select(db.collectionBooks)
+              ..where((c) => c.collectionId.equals(id))
+              ..orderBy([(c) => OrderingTerm.asc(c.position), (c) => OrderingTerm.asc(c.bookId)]))
+            .get();
+        Future<void> write(Iterable<int> order) => db.batch((b) {
+              for (final (i, book) in order.indexed) {
+                b.update(db.collectionBooks, CollectionBooksCompanion(position: Value(i)),
+                    where: ($CollectionBooksTable c) => c.collectionId.equals(id) & c.bookId.equals(book));
+              }
+            });
+        final before = [for (final r in now) r.bookId];
+        await write({...bookIds.where(before.contains), ...before});
+        return () => write(before);
+      });
+
+  /// O lugar seguinte ao último.
+  Future<int> _lastPosition(int id) async {
+    final top = db.collectionBooks.position.max();
+    final row = await (db.selectOnly(db.collectionBooks)
+          ..addColumns([top])
+          ..where(db.collectionBooks.collectionId.equals(id)))
+        .getSingle();
+    return (row.read(top) ?? -1) + 1;
+  }
+
   Future<void> renameCollection(int id, String name) => (db.update(db.collections)
         ..where((c) => c.id.equals(id)))
       .write(CollectionsCompanion(name: Value(name.trim())));
@@ -767,11 +826,12 @@ class LibraryStore extends ChangeNotifier {
         });
   }
 
-  /// Põe (ou tira) vários livros numa coleção de uma vez.
+  /// Põe vários livros numa coleção, no fim da ordem. Os que já estão nela ficam onde estão.
   Future<void> addBooksToCollection(int id, Iterable<int> bookIds) => db.transaction(() async {
-        for (final b in bookIds) {
+        final at = await _lastPosition(id);
+        for (final (i, b) in bookIds.indexed) {
           await db.into(db.collectionBooks)
-              .insert(CollectionBooksCompanion.insert(collectionId: id, bookId: b), mode: InsertMode.insertOrIgnore);
+              .insert(CollectionBooksCompanion.insert(collectionId: id, bookId: b, position: Value(at + i)), mode: InsertMode.insertOrIgnore);
         }
       });
 
@@ -963,12 +1023,11 @@ class LibraryStore extends ChangeNotifier {
         });
   }
 
+  /// O livro fica nestas coleções, e só nelas. Nas em que já estava, no mesmo lugar.
   Future<void> setBookCollections(int bookId, Set<int> ids) => db.transaction(() async {
-        await (db.delete(db.collectionBooks)..where((c) => c.bookId.equals(bookId))).go();
+        await (db.delete(db.collectionBooks)..where((c) => c.bookId.equals(bookId) & c.collectionId.isNotIn(ids))).go();
         for (final id in ids) {
-          await db.into(db.collectionBooks).insert(
-              CollectionBooksCompanion.insert(collectionId: id, bookId: bookId),
-              mode: InsertMode.insertOrIgnore);
+          await addBooksToCollection(id, [bookId]);
         }
       });
 
@@ -1151,7 +1210,9 @@ class BookMemento {
   final List<NoteRow> notes;
   final List<LoanRow> loans;
   final List<String> tags;
-  final List<int> collections;
+
+  /// Em que coleções está, e em que lugar de cada uma.
+  final List<CollectionBookRow> collections;
   final LocationRow? location;
   final PendingRow? pending;
   const BookMemento({

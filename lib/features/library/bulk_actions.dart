@@ -12,6 +12,7 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
+import '../../domain/collections.dart';
 import '../../domain/found_data.dart';
 import '../../domain/snapshot.dart';
 import '../../services/auto_backup.dart';
@@ -19,6 +20,7 @@ import '../../services/catch_up.dart';
 import '../books/finish_sheet.dart';
 import '../classes/class_picker.dart';
 import '../goals/goals_page.dart' show maybeCelebrateYearGoal;
+import '../organize/collection_page.dart' show collectionIcon;
 import '../shelves/shelf_picker.dart';
 
 /// Barra que substitui a busca enquanto há livros selecionados.
@@ -26,8 +28,11 @@ class BulkBar extends StatelessWidget {
   /// Selecionados, na ordem em que aparecem na lista.
   final List<int> ids;
   final int total;
+
+  /// Aberta numa coleção: dá para tirar os livros dela.
+  final int? collectionId;
   final VoidCallback onAll, onClear;
-  const BulkBar({super.key, required this.ids, required this.total, required this.onAll, required this.onClear});
+  const BulkBar({super.key, required this.ids, required this.total, this.collectionId, required this.onAll, required this.onClear});
 
   @override
   Widget build(BuildContext context) {
@@ -195,6 +200,13 @@ class BulkBar extends StatelessWidget {
       undoSnack(messenger, '${plural(picked.length, 'classificação', 'classificações')} em $n.', undo);
     }
 
+    final loved = ids.isNotEmpty && ids.every(store.snap.isFavorite);
+    Future<void> favorite() =>
+        apply(loved ? '$n fora dos favoritos.' : '$n em ${store.snap.favorites?.name ?? 'Favoritos'}.', () => store.setFavorite(ids, !loved));
+
+    final here = collectionId == null ? null : store.snap.collection(collectionId!);
+    Future<void> leave() => apply('$n fora de ${here!.name}.', () => store.removeFromCollection(here.id, ids));
+
     Future<void> collection() async {
       final s = store.snap;
       final id = await showSheet<int>(
@@ -208,7 +220,7 @@ class BulkBar extends StatelessWidget {
             ),
             for (final c in s.collections)
               ListTile(
-                leading: const Icon(Icons.collections_bookmark_outlined),
+                leading: Icon(collectionIcon(c)),
                 title: Text(c.name),
                 subtitle: Text(plural(s.booksInCollection(c.id).length, 'livro', 'livros')),
                 onTap: () => Navigator.pop(ctx, c.id),
@@ -314,7 +326,9 @@ class BulkBar extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
           child: Row(children: [
             for (final (icon, label, go) in [
+              if (here != null && here.kind != kFavoritesKind) (Icons.remove_circle_outline, 'Tirar da coleção', leave),
               (Icons.swap_horiz, 'Situação', status),
+              (loved ? Icons.heart_broken_outlined : Icons.favorite_border, loved ? 'Tirar dos favoritos' : 'Favoritar', favorite),
               (Icons.inventory_2_outlined, 'Acervo', own),
               (Icons.place_outlined, 'Lugar', place),
               (Icons.category_outlined, 'Classificar', classes),

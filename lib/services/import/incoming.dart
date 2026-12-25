@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../data/app_database.dart' show BookRow;
+import '../../domain/collections.dart';
 import '../../domain/snapshot.dart' show BookStatus;
 
 enum IncomingSource {
@@ -78,6 +79,12 @@ class IncomingBook {
   final List<IncomingRead> reads;
   final List<IncomingNote> notes;
   final List<String> tags, collections;
+
+  /// Marcado como favorito no arquivo.
+  final bool favorite;
+
+  /// Coleção → lugar no ranking dela (1 = o primeiro).
+  final Map<String, int> ranks;
   final Uint8List? cover;
   final String? coverUrl;
 
@@ -111,6 +118,8 @@ class IncomingBook {
     this.notes = const [],
     this.tags = const [],
     this.collections = const [],
+    this.favorite = false,
+    this.ranks = const {},
     this.cover,
     this.coverUrl,
     this.shelf,
@@ -182,4 +191,18 @@ class IncomingLibrary {
   int get notes => books.fold(0, (n, b) => n + b.notes.length);
   Set<String> get tags => {for (final b in books) ...b.tags};
   Set<String> get collections => {for (final b in books) ...b.collections};
+
+  /// O nome que o arquivo dá à coleção dos favoritos: a que tem exatamente os livros
+  /// marcados com o coração. Só a planilha do Biblio diz isso: nela, a coleção pode
+  /// ter sido rebatizada; noutras listas, vale o nome.
+  String? get favoritesName {
+    final loved = books.where((b) => b.favorite).toList();
+    if (loved.isEmpty || source != IncomingSource.biblioteca) return null;
+    final same = [
+      for (final n in loved.first.collections)
+        if (books.every((b) => b.favorite == b.collections.contains(n))) n,
+    ];
+    return same.where(isFavoritesName).firstOrNull ?? same.firstOrNull;
+  }
+  int get favorites => books.where((b) => b.favorite || b.collections.any(isFavoritesName)).length;
 }

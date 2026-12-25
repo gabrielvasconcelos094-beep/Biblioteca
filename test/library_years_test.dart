@@ -40,7 +40,7 @@ void main() {
     await s.settle(t, 3);
   }
 
-  testWidgets('os anos ficam sob a situação; tocar mostra só o que se leu neles, e soma', (t) async {
+  testWidgets('os anos ficam sob a situação; tocar mostra só o que se leu nele, e um ano solta o outro', (t) async {
     final (s, names) = await open(t);
     final status = find.widgetWithText(FilterChip, 'Lido').evaluate().isEmpty ? find.byType(FilterChip).first : find.widgetWithText(FilterChip, 'Lido');
     final now = DateTime.now().year;
@@ -56,13 +56,14 @@ void main() {
     expect(find.byType(InputChip), findsNothing, reason: 'o ano marcado já se vê na faixa');
 
     await tapYear(t, s, 2011);
-    expect((on(t, 2011), on(t, 2012)), (true, true));
-    expect(find.text('2 livros'), findsOneWidget);
+    expect((on(t, 2011), on(t, 2012)), (true, false));
+    expect(find.text('1 livro'), findsOneWidget);
+    expect(find.text(names[0]), findsWidgets);
+    expect(find.text(names[1]), findsNothing);
 
     await t.tap(year(2011));
     await s.settle(t, 2);
-    await t.tap(year(2012));
-    await s.settle(t, 2);
+    expect(on(t, 2011), isFalse, reason: 'tocar de novo mostra todos');
     expect(find.byType(BookCell).evaluate().length, greaterThan(2));
     await s.close(t);
   });
