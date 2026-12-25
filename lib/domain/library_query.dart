@@ -310,7 +310,8 @@ class LibraryQuery {
           if (key == k) label[k] = l;
         }
       }
-      label[k] ??= k;
+      // Nenhum livro mais nela: o nome da situação continua o de sempre.
+      label[k] ??= f == Facet.status ? statusLabel(BookStatus.values.byName(k)) : k;
     }
     final keys = n.keys.toList();
     switch (f) {

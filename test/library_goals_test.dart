@@ -161,6 +161,7 @@ void main() {
     await t.tap(find.textContaining('para “Quero ler”'));
     await s.settle(t, 8);
     expect(loose(), isEmpty);
+    expect(status('Na estante'), findsOneWidget, reason: 'vazia, a guia aberta mantém o nome');
     await t.tap(find.text('Desfazer'));
     await s.settle(t, 8);
     expect(loose(), before);

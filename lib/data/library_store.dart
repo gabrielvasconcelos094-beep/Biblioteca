@@ -255,6 +255,13 @@ class LibraryStore extends ChangeNotifier {
   /// nesse meio-tempo, continua lá.
   Future<Undo> undoable(int bookId, Future<void> Function() action) => undoableAll([bookId], action);
 
+  /// A mesma situação para vários livros, de uma vez só: a lista muda junta.
+  Future<Undo> setStatusAll(List<int> ids, BookStatus target) => undoableAll(ids, () => db.transaction(() async {
+        for (final id in ids) {
+          await setStatus(id, target);
+        }
+      }));
+
   /// Como [undoable], para vários livros: ou tudo volta, ou nada.
   Future<Undo> undoableAll(Iterable<int> bookIds, Future<void> Function() action) async {
     final before = [for (final id in bookIds) ?await capture(id)];

@@ -402,11 +402,7 @@ class _LibraryViewState extends State<LibraryView> {
           label: Text(one ? 'Passar este para “Quero ler”' : 'Passar estes ${ids.length} para “Quero ler”'),
           onPressed: () async {
             final messenger = ScaffoldMessenger.of(context);
-            final undo = await store.undoableAll(ids, () async {
-              for (final id in ids) {
-                await store.setStatus(id, BookStatus.wishlist);
-              }
-            });
+            final undo = await store.setStatusAll(ids, BookStatus.wishlist);
             undoSnack(messenger, '${plural(ids.length, 'livro', 'livros')} em “Quero ler”.', undo);
           },
         ),
