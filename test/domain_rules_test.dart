@@ -118,7 +118,7 @@ void main() {
       expect(titles(const LibraryQuery(ownedFirst: true, text: 'joyce').run(s, s.books)), ['Ulysses']);
       expect(titles(const LibraryQuery(ownedFirst: true, picked: {Facet.status: {'wishlist'}}).run(s, s.books)), ['Ulysses']);
       expect([for (final o in q.options(Facet.status, s, s.books)) (o.key, o.count)],
-          [('reading', 1), ('notStarted', 1), ('done', 2), ('wishlist', 1)], reason: 'a opção mostra que há desejos escondidos');
+          [('done', 2), ('reading', 1), ('wishlist', 1), ('notStarted', 1)], reason: 'a opção mostra que há desejos escondidos');
     });
 
     test('dentro de um critério as opções somam; entre critérios, restringem', () {

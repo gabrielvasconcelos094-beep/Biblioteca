@@ -274,7 +274,7 @@ class _LibraryViewState extends State<LibraryView> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  contentPadding: EdgeInsets.zero,
                   hintText: 'Título, autor, ISBN, tag…',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _q.text.isEmpty

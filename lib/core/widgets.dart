@@ -251,7 +251,11 @@ class CurvedHeader extends StatelessWidget {
                 onTap: onTitleTap,
                 behavior: HitTestBehavior.opaque,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: context.display(const TextStyle(color: fg, fontSize: 29, fontWeight: FontWeight.w600, height: 1.15))),
+                  // Uma palavra só encolhe em vez de se partir ao meio.
+                  if (title.contains(' '))
+                    Text(title, style: context.display(const TextStyle(color: fg, fontSize: 29, fontWeight: FontWeight.w600, height: 1.15)))
+                  else
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(title, style: context.display(const TextStyle(color: fg, fontSize: 29, fontWeight: FontWeight.w600, height: 1.15)))),
                   if (subtitle != null)
                     Text(subtitle!, style: TextStyle(color: p.soft, fontSize: 14)),
                 ]),
