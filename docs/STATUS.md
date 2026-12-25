@@ -147,6 +147,7 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Lido sem data de término:** entra na conta de todos os anos e em nenhum ano ou mês. O começo sozinho não diz quando as páginas foram lidas.
 - **Ajuda de uma IA:** a qualidade das respostas é da IA usada. O app confere formato, título, datas impossíveis e contradições com a biblioteca, não se o ano está certo.
 - **Histórico do Skoob:** depende do que a IA consegue ler nas capturas. O app percebe arquivo cortado, registros a menos e datas impossíveis, não uma palavra trocada. Convém comparar alguns registros com as telas.
+- **Emojis no emulador:** no Android 9 emulado, os emojis dos comentários saem em branco no app, embora o texto esteja guardado certo. Fora dele, a mesma tela com a mesma fonte os desenha. Num aparelho, ainda não foi conferido.
 - **Classificações:** as contas valem para os livros classificados, e o app diz quantos são. A ficha de origem não muda com a tradição literária, nem o contrário.
 - **Cópia de segurança:** a desta versão (formato 9) não abre em versões anteriores do app.
 - **PDF:** títulos em escritas que a fonte do app não tem (japonês, cirílico, grego) entram como imagem e não podem ser pesquisados no arquivo.

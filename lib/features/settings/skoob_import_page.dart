@@ -83,7 +83,7 @@ class _SkoobImportPageState extends State<SkoobImportPage> {
           ),
         );
     return Scaffold(
-      appBar: ClothBar(title: const Text('Importar histórico do Skoob')),
+      appBar: ClothBar(title: const Text('Histórico do Skoob')),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, bottomGap(context)), children: [
         Text(
             'Uma IA que lê imagens copia o seu histórico das capturas de tela para um arquivo, e o Biblio guarda cada registro na ficha do livro. O texto não é alterado, e as suas leituras, datas e notas não mudam.',
@@ -108,10 +108,10 @@ class _SkoobImportPageState extends State<SkoobImportPage> {
             'Aos poucos, um livro de cada vez, em quantas mensagens precisar. Abra os comentários longos antes de capturar. A IA responde com um resumo a cada envio; quando acabar, escreva FINALIZAR. Com muitos livros, finalize de três em três: arquivos pequenos saem melhores, e o Biblio aceita um depois do outro.',
             const []),
         step(3, 'Traga o arquivo', 'Você confere tudo antes de guardar. Se um registro já estiver no Biblio, ele não entra de novo.', [
+          if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_error!, style: TextStyle(color: p.danger, height: 1.35))),
           OutlinedButton.icon(onPressed: _file, icon: const Icon(Icons.file_open_outlined, size: 19), label: const Text('Escolher o arquivo')),
           const SizedBox(height: 8),
           OutlinedButton.icon(onPressed: _paste, icon: const Icon(Icons.content_paste, size: 19), label: const Text('Colar a resposta copiada')),
-          if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: TextStyle(color: p.danger, height: 1.35))),
         ]),
         if (past.isNotEmpty) ...[
           Padding(
@@ -244,7 +244,7 @@ class _SkoobReviewPageState extends State<SkoobReviewPage> {
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
-        appBar: ClothBar(title: const Text('Conferir antes de importar')),
+        appBar: ClothBar(title: const Text('Conferir')),
         body: Column(children: [
           Expanded(
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 20), children: [

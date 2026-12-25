@@ -68,6 +68,27 @@ void main() {
     await s.close(t);
   });
 
+  testWidgets('um livro do ano que já está em releitura continua entre os lidos dele, e o número da faixa é o da lista', (t) async {
+    final (s, names) = await open(t);
+    await t.runAsync(() async {
+      await s.store.startReread(s.store.snap.books.firstWhere((b) => b.title == names[1]).id, startedAt: DateTime.now());
+      await s.store.reload();
+    });
+    await s.settle(t, 3);
+    final done = find.byWidgetPredicate((w) => w is FilterChip && w.label is CountLabel && (w.label as CountLabel).name == 'Lido');
+    await t.scrollUntilVisible(done, 120, scrollable: find.ancestor(of: find.byKey(const ValueKey('metas')), matching: find.byType(Scrollable)).first);
+    await s.settle(t, 2);
+    await t.tap(done);
+    await s.settle(t, 3);
+    expect(find.text(names[1]), findsNothing, reason: 'agora a situação dele é Lendo');
+    await tapYear(t, s, 2012);
+    expect(on(t, 2012), isTrue);
+    expect(t.widget<FilterChip>(done).selected, isTrue);
+    expect(find.text('1 livro'), findsOneWidget);
+    expect(find.text(names[1]), findsWidgets);
+    await s.close(t);
+  });
+
   Finder status(String name) => find.byWidgetPredicate((w) => w is FilterChip && w.label is CountLabel && (w.label as CountLabel).name == name);
   bool picked(WidgetTester t, String name) => t.widget<FilterChip>(status(name)).selected;
 

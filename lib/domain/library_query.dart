@@ -258,11 +258,15 @@ class LibraryQuery {
   bool get hidesWished => ownedFirst && text.trim().isEmpty && !_picksWished;
   bool get _picksWished => (picked[Facet.status]?.contains(BookStatus.wishlist.name) ?? false) || (picked[Facet.acquisition]?.contains('none') ?? false);
 
+  /// Com um ano marcado, quem diz o que foi lido é o ano, e não a situação de agora:
+  /// um livro lido naquele ano e já em releitura continua entre os lidos dele.
+  bool get _saysYear => picked[Facet.readYear]?.isNotEmpty ?? false;
+
   List<BookRow> _filtered(Snapshot s, List<BookRow> base, {Facet? except}) => [
         for (final b in base)
           if (matchesText(s, b, text) &&
               !(hidesWished && except != Facet.status && except != Facet.acquisition && s.onlyWished(b)) &&
-              picked.entries.every((e) => _skips(except, e.key) || e.value.isEmpty || _fits(e.key, e.value, s, b)))
+              picked.entries.every((e) => _skips(except, e.key) || e.value.isEmpty || (e.key == Facet.status && _saysYear) || _fits(e.key, e.value, s, b)))
             b,
       ];
 

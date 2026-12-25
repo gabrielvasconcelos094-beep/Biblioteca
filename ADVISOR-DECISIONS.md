@@ -619,6 +619,7 @@ A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam mar
 | As situações ficam sempre à vista; tocar numa que não é "Lido" solta o ano, e tocar num ano solta a situação que não é "Lido" | As duas faixas respondem a perguntas diferentes, e nenhuma deve sumir com a outra |
 | "Metas" abre na meta do ano; se não há uma, no ano mais próximo que tenha | Abrir numa tela vazia seria um passo a mais |
 | No ano corrente, o gráfico das páginas fica no "Plano completo"; nos anteriores, ele aparece e a previsão sai | Foi o que as imagens marcadas mostraram |
+| Com "Lido" e um ano marcados, quem decide é o ano: o livro terminado nele e já em releitura continua na lista | A faixa dizia 22 e a lista mostrava 21. Achado no emulador |
 | Os anos usam a cor principal do tema | Valem para os 21 temas sem uma cor à parte |
 | A ordem do Início é uma lista de nomes; um quadro que surgir numa versão nova entra no lugar padrão | A ordem de quem a escolheu não se perde numa atualização |
 
@@ -626,6 +627,7 @@ A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam mar
 | Decisão | Motivo |
 |---|---|
 | O documento supunha sete toques na versão para as opções de desenvolvedor. O app não tinha isso, só cinco toques no título do Início para o diagnóstico. Foi feito como descrito | Aproveitar o que não existe não era possível; os cinco toques ficam como estavam |
+| A contagem dos sete toques aparece no lugar do texto da versão | Um aviso no pé da tela poderia cobrir o que se está tocando |
 | Uma tabela própria, que nenhum cálculo lê | Isolamento por construção, em vez de uma exceção em cada conta |
 | Um arquivo cortado é recusado por inteiro; um livro com registros a menos começa desligado | Uma importação parcial não pode parecer completa |
 | Só associa sozinho com título e autor iguais e um único candidato | Na dúvida, quem sabe é a pessoa |
