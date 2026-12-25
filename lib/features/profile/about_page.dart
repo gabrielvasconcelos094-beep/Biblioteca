@@ -44,14 +44,13 @@ class _AboutPageState extends State<AboutPage> {
     final store = context.read<LibraryStore>();
     final on = store.devMode;
     _reset?.cancel();
-    _reset = Timer(const Duration(seconds: 2), () => _taps = 0);
-    final left = 7 - ++_taps;
-    if (left == 0) {
-      _taps = 0;
+    _reset = Timer(const Duration(seconds: 3), () => setState(() => _taps = 0));
+    setState(() => _taps++);
+    if (_taps == 7) {
+      _reset?.cancel();
+      setState(() => _taps = 0);
       store.setDevMode(!on);
       toast(context, on ? 'Opções de desenvolvedor desligadas.' : 'Opções de desenvolvedor ligadas. Elas estão no Perfil.');
-    } else if (left <= 3) {
-      toast(context, '${left == 1 ? 'Falta 1 toque' : 'Faltam $left toques'} para ${on ? 'desligar' : 'ligar'} as opções de desenvolvedor.');
     }
   }
 
@@ -95,10 +94,21 @@ class _AboutPageState extends State<AboutPage> {
                       behavior: HitTestBehavior.opaque,
                       excludeFromSemantics: true,
                       onTap: _tap,
-                      child: Text(
-                          '${v.data == null ? '' : 'Versão ${v.data}. '}Aplicativo independente de organização de leitura. Os dados ficam só neste aparelho.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: p.muted, fontSize: 13, height: 1.4)),
+                      // A contagem ocupa o lugar do texto: um aviso embaixo poderia cobri-lo.
+                      child: Stack(alignment: Alignment.center, children: [
+                        Opacity(
+                          opacity: _taps < 4 ? 1 : 0,
+                          child: Text(
+                              '${v.data == null ? '' : 'Versão ${v.data}. '}Aplicativo independente de organização de leitura. Os dados ficam só neste aparelho.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: p.muted, fontSize: 13, height: 1.4)),
+                        ),
+                        if (_taps >= 4)
+                          Text(
+                              '${_taps == 6 ? 'Falta 1 toque' : 'Faltam ${7 - _taps} toques'} para ${context.read<LibraryStore>().devMode ? 'desligar' : 'ligar'} as opções de desenvolvedor.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: p.text, fontSize: 13, height: 1.4)),
+                      ]),
                     ),
                   ),
                 ),

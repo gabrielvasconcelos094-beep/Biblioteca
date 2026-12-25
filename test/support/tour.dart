@@ -456,7 +456,10 @@ final tourScreens = <TourScreen>[
       await s.shot(t, 'biblioteca_metas_${theme}_proxima');
       await go(find.textContaining('Ir aos'));
       await s.shot(t, 'biblioteca_metas_${theme}_livros');
-      await go(find.byKey(ValueKey('meta ${y - 1}')));
+      // Com letra larga, o ano que passou está mais adiante na faixa.
+      final last = find.byKey(ValueKey('meta ${y - 1}'));
+      await t.scrollUntilVisible(last, 120, scrollable: find.ancestor(of: find.byKey(ValueKey('meta ${y + 1}')), matching: find.byType(Scrollable)).first);
+      await go(last);
       await s.shot(t, 'biblioteca_metas_${theme}_passada');
       await go(find.textContaining('Ir aos'));
       await s.shot(t, 'biblioteca_metas_${theme}_passada_livros');

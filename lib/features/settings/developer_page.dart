@@ -6,7 +6,6 @@ import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
-import '../diagnostics/diagnostics_page.dart';
 import 'skoob_import_page.dart';
 
 /// Ferramentas que não são do dia a dia. Só se chega aqui depois de sete toques na
@@ -23,26 +22,17 @@ class DeveloperPage extends StatelessWidget {
         Card(
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
-          child: Column(children: [
-            ListTile(
+          child: ListTile(
               leading: const Icon(Icons.inventory_2_outlined),
               title: const Text('Importar histórico do Skoob'),
               subtitle: const Text('Das capturas de tela para a ficha de cada livro, com a ajuda de uma IA'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => go(const SkoobImportPage()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.bug_report_outlined),
-              title: const Text('Diagnóstico do leitor'),
-              subtitle: const Text('O registro técnico da câmera'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => go(const DiagnosticsPage()),
-            ),
-          ]),
+          ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-          child: Text('Desligar esconde estas ferramentas. O que já foi importado continua nos livros.', style: TextStyle(color: context.pal.muted, height: 1.4)),
+          child: Text('Desligar esconde esta página. O que já foi importado continua nos livros.', style: TextStyle(color: context.pal.muted, height: 1.4)),
         ),
         OutlinedButton(
           onPressed: () async {

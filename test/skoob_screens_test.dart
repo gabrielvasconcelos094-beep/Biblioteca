@@ -29,7 +29,7 @@ void main() {
       await t.scrollUntilVisible(v, 300, scrollable: find.byType(Scrollable).first);
       await s.settle(t, 2);
       for (var i = 0; i < n; i++) {
-        await t.tap(v);
+        await t.tap(v, warnIfMissed: true);
         await t.pump(const Duration(milliseconds: 120));
       }
       await s.settle(t, 14);
@@ -38,10 +38,10 @@ void main() {
     await taps(6);
     expect(s.store.devMode, isFalse);
     expect(find.textContaining('Falta 1 toque'), findsOneWidget);
-    await t.pump(const Duration(seconds: 3));
+    await t.pump(const Duration(seconds: 4));
     await taps(1);
     expect(s.store.devMode, isFalse, reason: 'os toques têm de ser seguidos');
-    await t.pump(const Duration(seconds: 3));
+    await t.pump(const Duration(seconds: 4));
     await taps(7);
     expect(s.store.devMode, isTrue);
 
@@ -54,7 +54,7 @@ void main() {
     expect(find.text('Importar histórico do Skoob'), findsOneWidget);
     Navigator.of(t.element(find.text('Importar histórico do Skoob'))).pop();
     await s.settle(t, 6);
-    await t.pump(const Duration(seconds: 3));
+    await t.pump(const Duration(seconds: 4));
     await taps(7);
     expect(s.store.devMode, isFalse);
     await s.close(t);
