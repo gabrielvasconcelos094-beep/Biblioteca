@@ -6,6 +6,8 @@ Aplicativo Android para cuidar dos próprios livros: cadastrar pela câmera, sab
 
 Funciona sem conta, sem anúncio e sem servidor próprio. A internet só é usada para buscar título, autor e capa; o resto vive no aparelho.
 
+Há também uma [versão para iPhone](iphone/README.md), gerada a partir deste mesmo código.
+
 | Início | Biblioteca | Ficha do livro |
 |---|---|---|
 | ![Início](docs/capturas/inicio.png) | ![Biblioteca](docs/capturas/biblioteca.png) | ![Ficha do livro](docs/capturas/livro.png) |

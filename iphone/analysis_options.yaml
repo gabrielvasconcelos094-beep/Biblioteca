@@ -1,0 +1,5 @@
+# Estas peças só compilam na árvore que montar.py cria: o analisador do app
+# Android não deve olhar para elas.
+analyzer:
+  exclude:
+    - "**"

@@ -1,0 +1,3 @@
+# Fontes que não respondem a pedidos de outro site: passam por este endereço.
+/_fontes/books.google.com/*  https://books.google.com/:splat  200
+/_fontes/sru.k10plus.de/*    https://sru.k10plus.de/:splat    200

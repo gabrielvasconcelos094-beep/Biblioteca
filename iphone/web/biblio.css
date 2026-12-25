@@ -1,0 +1,14 @@
+html, body { margin: 0; height: 100%; background: #451a37; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+#abertura { position: fixed; inset: 0; display: grid; place-items: center; }
+.folha { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: flex-end; justify-content: center; background: rgb(20 8 16 / .55); font: 17px/1.45 -apple-system, system-ui, sans-serif; color: #2a1c24; }
+.folha.inteira { background: #451a37; align-items: center; overflow: auto; }
+.folha > div { box-sizing: border-box; width: 100%; max-width: 440px; padding: 26px 24px calc(20px + env(safe-area-inset-bottom)); background: #f1e6d2; border-radius: 26px 26px 0 0; }
+.folha.inteira > div { margin: 20px; padding-bottom: 22px; border-radius: 26px; }
+.folha h1 { margin: 0 0 8px; font: 600 25px/1.2 Georgia, serif; }
+.folha p { margin: 0 0 14px; }
+.folha ol { margin: 0 0 18px; padding-left: 24px; }
+.folha li { margin: 0 0 10px; padding-left: 4px; }
+.folha li svg { width: 21px; height: 21px; vertical-align: -4px; }
+.folha button { display: block; box-sizing: border-box; width: 100%; min-height: 50px; border: 0; border-radius: 25px; font: 600 17px -apple-system, system-ui, sans-serif; background: #6b2c5c; color: #fff; }
+.folha button.leve { margin-top: 6px; background: none; color: #6b2c5c; }
+.folha button:focus-visible { outline: 3px solid #e9b44c; outline-offset: 2px; }

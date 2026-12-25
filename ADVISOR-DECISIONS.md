@@ -650,3 +650,15 @@ A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam mar
 | Na Biblioteca, as metas só mostram: ritmo ideal, gráfico e livros | O plano completo está a um toque |
 | O "+" some ao descer uma lista e na guia Metas; volta ao subir | Ele cobria o fim do gráfico e dos cartões |
 | Relógio e bateria sempre claros, e a faixa dos botões do Android na cor da tela | Os cabeçalhos são escuros em todos os temas, e o relógio ficava preto sobre roxo |
+
+## Biblio para iPhone (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| Site instalável pelo Safari, e não app da App Store | A loja exige conta paga e um Mac; o pedido era uma opção gratuita |
+| Uma receita que copia o código do Android e ajusta a cópia, em vez de mexer no app ou manter dois projetos | O Android não pode mudar, e as melhorias dele precisam chegar ao iPhone |
+| A receita para quando um trecho esperado mudou, ou quando sobra uma biblioteca que o navegador não tem | O compilador da web aceita `dart:io` e só falha no uso: foi assim que o PDF quebrou no primeiro teste |
+| O mesmo SQLite, em WebAssembly, e o mesmo formato de cópia | A biblioteca passa de um aparelho ao outro sem conversão |
+| Leitor (ZXing) e texto da foto (Tesseract) vão junto do site | Funcionam sem internet e nenhuma foto sai do aparelho |
+| "Fotografar" ao lado da câmera ao vivo | A câmera ao vivo num site instalado é a parte menos garantida do iPhone |
+| Google Books e K10plus passam por um desvio no próprio endereço | Eles não respondem a pedidos feitos por outro site |
