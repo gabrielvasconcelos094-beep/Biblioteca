@@ -47,7 +47,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Nota em estrelas: tocar ou arrastar as anima, com faíscas; com as animações do Android desligadas, só o desenho muda | T, E |
 | Biblioteca: os anos em que se leu numa faixa sob a situação, com quantos livros cada um tem; escolher um solta o outro | T, E |
 | Favoritos: o coração na página do livro, ou em vários de uma vez, enche a coleção Favoritos, que pode mudar de nome | T, E |
-| Coleções: um livro pode estar em várias; qualquer uma vira ranking, com a ordem dada arrastando, escolhendo o lugar ou pelas estrelas | T, E |
+| Coleções: um livro pode estar em várias; qualquer uma vira ranking, com a ordem dada arrastando, escolhendo o lugar ou pelas estrelas | T, E (no emulador, arrastando) |
 | Cronômetro que continua com a tela apagada, com controles na notificação e no widget | T, E |
 | Meta do ano como projeto: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, previsão, dias de descanso, sugestões | T, E |
 | Cerimônia da meta do ano seguinte, com ficha selada para compartilhar | T, E |
