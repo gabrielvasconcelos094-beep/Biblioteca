@@ -27,8 +27,8 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Sete fontes de dados, na ordem do país do ISBN; o livro entra só com o ISBN se nenhuma responder e se completa depois | T, R |
 | Capas de várias fontes, conferidas antes de gravar; capa de outra edição, foto com recorte, galeria ou link | T, R (15 de 15 livros da amostra tinham capa) |
 | Ao adicionar: entrar na meta de um ano, dizer em que ano terminou de ler, e, se quiser, país de origem e ano em que a obra foi escrita (à mão, sem busca automática) | T |
-| Ter o livro e lê-lo são coisas separadas: na estante, no Kindle, nos dois ou em nenhum, com qualquer situação de leitura; no cadastro, na ficha, na edição e em vários livros de uma vez | T, E |
-| Quando leu: hoje, outro dia, só o ano, início e término (um ou os dois) ou não lembro, sem inventar o que não se sabe | T, E |
+| Ter o livro e lê-lo são coisas separadas: na estante, no Kindle, nos dois ou em nenhum, com qualquer situação de leitura; no cadastro, na ficha, na edição e em vários livros de uma vez | T, E (no emulador, a ficha) |
+| Quando leu: hoje, outro dia, só o ano, início e término (um ou os dois) ou não lembro, sem inventar o que não se sabe | T, E (no emulador, hoje e só o início) |
 | Quem traduziu separado de quem escreveu, no cadastro e numa conferência dos livros que já estavam na biblioteca | T, R (25 duplas de nomes) |
 
 ### Estantes
@@ -104,7 +104,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | 21 temas, claros e escuros, cada um com o desenho do seu tecido, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |
 | Leitor de tela: tudo o que se toca tem nome e pode ser acionado por ele, e as estrelas se ajustam sem arrastar | T |
 | Nada que se toca fica embaixo dos botões de navegação do celular, conferido em todas as telas | T |
-| Banco v9, com migração a partir das versões 1 a 8; a passagem para a 9 separa a posse da situação de leitura e o digital do impresso, sem mexer em leituras, notas e diário | T, E |
+| Banco v9, com migração a partir das versões 1 a 8; a passagem para a 9 separa a posse da situação de leitura e o digital do impresso, sem mexer em leituras, notas e diário | T, E (no emulador, da 8 para a 9) |
 
 ## Fontes de dados, vistas ao vivo
 

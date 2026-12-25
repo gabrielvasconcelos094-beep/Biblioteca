@@ -10,7 +10,9 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/liking.dart';
 
-/// A carinha de um nível, no tamanho pedido: quem a desenha é a fonte do sistema.
+/// A carinha de um nível, desenhada pelo app: igual em qualquer celular (os emojis
+/// do sistema mudam de um para outro, e há aparelho em que o app não os mostra) e
+/// nítida em qualquer tamanho.
 class LikingFace extends StatelessWidget {
   final Liking liking;
   final double size;
@@ -20,12 +22,95 @@ class LikingFace extends StatelessWidget {
   const LikingFace(this.liking, {super.key, required this.size, this.spoken = false});
 
   @override
-  Widget build(BuildContext context) => Text(
-        liking.emoji,
-        semanticsLabel: spoken ? liking.label : '',
-        textScaler: TextScaler.noScaling,
-        style: TextStyle(fontSize: size, height: 1.15, fontFamilyFallback: const ['emoji']),
+  Widget build(BuildContext context) => Semantics(
+        label: spoken ? liking.label : null,
+        child: CustomPaint(size: Size.square(size), painter: _FacePainter(liking)),
       );
+}
+
+class _FacePainter extends CustomPainter {
+  final Liking liking;
+  const _FacePainter(this.liking);
+
+  static const _ink = Color(0xFF55300E), _red = Color(0xFFD92B4B);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..translate(size.width / 2, size.height / 2)
+      ..scale(size.shortestSide / 2 * .96);
+    const all = Rect.fromLTRB(-1, -1, 1, 1);
+    final (light, deep, edge) = liking == Liking.hating
+        ? (const Color(0xFFFFBE73), const Color(0xFFEC8038), const Color(0xFFC9601C))
+        : (const Color(0xFFFFE680), const Color(0xFFF8B932), const Color(0xFFD88F14));
+    canvas
+      ..drawCircle(Offset.zero, 1, Paint()..shader = RadialGradient(center: const Alignment(-.3, -.45), radius: .95, colors: [light, deep]).createShader(all))
+      ..drawCircle(Offset.zero, .965, _line(.07, edge));
+    switch (liking) {
+      case Liking.hating:
+        for (final x in const [-1.0, 1.0]) {
+          canvas.drawPath(Path()..addPolygon([Offset(.62 * x, -.42), Offset(.22 * x, -.2), Offset(.62 * x, .02)], false), _line(.15));
+        }
+        canvas.drawPath(
+            Path()
+              ..moveTo(-.46, .56)
+              ..quadraticBezierTo(-.3, .24, -.15, .46)
+              ..quadraticBezierTo(0, .7, .15, .46)
+              ..quadraticBezierTo(.3, .24, .46, .56),
+            _line(.15));
+      case Liking.notLiking:
+        _eyes(canvas, -.06);
+        for (final x in const [-1.0, 1.0]) {
+          canvas.drawLine(Offset(.62 * x, -.4), Offset(.26 * x, -.54), _line(.11));
+        }
+        canvas.drawPath(Path()..moveTo(-.42, .6)..quadraticBezierTo(0, .18, .42, .6), _line(.15));
+      case Liking.neutral:
+        _eyes(canvas, -.18);
+        canvas.drawLine(const Offset(-.4, .4), const Offset(.4, .4), _line(.15));
+      case Liking.liking:
+        _eyes(canvas, -.2);
+        canvas.drawPath(Path()..moveTo(-.5, .24)..quadraticBezierTo(0, .84, .5, .24), _line(.15));
+      case Liking.loving:
+        for (final x in const [-.42, .42]) {
+          canvas.drawPath(_heart(Offset(x, -.24), .37), Paint()..color = _red);
+        }
+        final mouth = Path()
+          ..moveTo(-.56, .18)
+          ..quadraticBezierTo(0, .32, .56, .18)
+          ..cubicTo(.52, .92, -.52, .92, -.56, .18)
+          ..close();
+        canvas
+          ..drawPath(mouth, Paint()..color = _ink)
+          ..save()
+          ..clipPath(mouth)
+          ..drawOval(const Rect.fromLTRB(-.32, .5, .32, 1), Paint()..color = const Color(0xFFF0697F))
+          ..restore();
+    }
+    canvas.restore();
+  }
+
+  static Paint _line(double w, [Color color = _ink]) => Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = w
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round
+    ..color = color;
+
+  static void _eyes(Canvas canvas, double y) {
+    for (final x in const [-.36, .36]) {
+      canvas.drawOval(Rect.fromCenter(center: Offset(x, y), width: .25, height: .36), Paint()..color = _ink);
+    }
+  }
+
+  static Path _heart(Offset c, double r) => Path()
+    ..moveTo(c.dx, c.dy + r)
+    ..cubicTo(c.dx - r * 1.7, c.dy - r * .1, c.dx - r * .8, c.dy - r * 1.35, c.dx, c.dy - r * .4)
+    ..cubicTo(c.dx + r * .8, c.dy - r * 1.35, c.dx + r * 1.7, c.dy - r * .1, c.dx, c.dy + r)
+    ..close();
+
+  @override
+  bool shouldRepaint(_FacePainter old) => old.liking != liking;
 }
 
 /// O Gostômetro num registro: uma linha, cinco carinhas, nenhuma obrigação. Tocar
@@ -67,7 +152,7 @@ class LikingPicker extends StatelessWidget {
                 child: AnimatedOpacity(
                   duration: Duration(milliseconds: still ? 0 : 160),
                   opacity: now == null ? .8 : (l == now ? 1 : .4),
-                  child: LikingFace(l, size: l == now ? 27 : 23),
+                  child: LikingFace(l, size: l == now ? 30 : 26),
                 ),
               ),
             ),
@@ -180,7 +265,7 @@ class _LikingChartState extends State<LikingChart> {
                       width: 24,
                       top: _CurvePainter.y(l.level.toDouble(), box.maxHeight) - 10,
                       height: 20,
-                      child: ExcludeSemantics(child: Center(child: LikingFace(l, size: 14))),
+                      child: ExcludeSemantics(child: Center(child: LikingFace(l, size: 16))),
                     ),
                 ]),
               ),
@@ -205,7 +290,7 @@ class _LikingChartState extends State<LikingChart> {
         Semantics(
           liveRegion: true,
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            LikingFace(chosen.liking, size: 20),
+            LikingFace(chosen.liking, size: 22),
             const SizedBox(width: 9),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

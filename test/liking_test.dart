@@ -125,7 +125,7 @@ void main() {
       expect(find.byType(LikingPicker), findsOneWidget);
       await t.enterText(find.byType(TextField).first, page);
       for (final f in faces) {
-        await t.tap(find.descendant(of: find.byType(LikingPicker), matching: find.text(f)));
+        await t.tap(find.descendant(of: find.byType(LikingPicker), matching: find.byTooltip(f)));
         await s.settle(t, 2);
       }
       await t.tap(find.text('Salvar progresso'));
@@ -135,8 +135,8 @@ void main() {
     await register('120');
     expect(s.store.snap.marksOf(id).length, marks + 1);
     expect(s.store.snap.marksOf(id).every((m) => m.mood == null), isTrue, reason: 'não responder não registra nada');
-    await register('130', faces: ['😐', '😍']);
-    await register('140', faces: ['🙂', '🙂']);
+    await register('130', faces: ['Neutro', 'Estou adorando']);
+    await register('140', faces: ['Estou gostando', 'Estou gostando']);
     expect({for (final m in s.store.snap.marksOf(id)) m.toPage: m.mood}, containsPair(130, 5));
     expect({for (final m in s.store.snap.marksOf(id)) m.toPage: m.mood}, containsPair(140, null));
     await s.close(t);

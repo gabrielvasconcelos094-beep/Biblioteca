@@ -361,7 +361,7 @@ final tourScreens = <TourScreen>[
     await t.tap(find.text('Atualizar progresso'));
     await s.settle(t, 5);
     await s.shot(t, 'progresso_folha');
-    await t.tap(find.text('😍').last);
+    await t.tap(find.byTooltip('Estou adorando').last);
     await t.tap(find.text('Adicionar comentário'));
     await s.settle(t, 4);
     await t.enterText(find.byType(TextField).last, 'O teatro mágico, enfim. Preciso reler este capítulo com calma.');
@@ -599,8 +599,8 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 2);
     await t.tap(find.text('Atualizar progresso'));
     await s.settle(t, 5);
-    await _reachIn(t, find.text('😍').last);
-    await t.tap(find.text('😍').last);
+    await _reachIn(t, find.byTooltip('Estou adorando').last);
+    await t.tap(find.byTooltip('Estou adorando').last);
     await _reachIn(t, find.text('Terminei o livro'));
     await t.tap(find.text('Terminei o livro'));
     await s.settle(t, 14);

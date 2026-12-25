@@ -522,5 +522,6 @@ Cada defeito virou um caso em `test/logic_review_test.dart` ou no teste da tela,
 | Um campo opcional nos registros que já existiam (página e sessão) | Um histórico só; o que foi marcado aparece junto do comentário e da página |
 | Detestando, Não estou gostando, Neutro, Estou gostando, Estou adorando; tocar de novo tira | Cinco passos iguais em torno do neutro, e nenhuma obrigação |
 | A curva passa por todos os pontos e não sobe nem desce além deles | Uma curva suave comum inventaria picos que ninguém registrou |
+| As carinhas são desenhadas pelo app, não pela fonte de emojis do sistema | No Android 9 emulado, o app instalado não mostrava os emojis; desenhadas, são iguais em todo celular |
 | O eixo é a parte do livro, em páginas ou em %, como a pessoa registra; no mesmo ponto vale a última indicação | Datas diriam quando se leu, não onde o livro mudou |
 | Não entra na nota, nas médias nem na retrospectiva | É o caminho, não o veredito |

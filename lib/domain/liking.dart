@@ -4,14 +4,14 @@ import 'snapshot.dart';
 /// O Gostômetro: o quanto se está gostando do livro num momento da leitura. É uma
 /// anotação do próprio registro do diário, sempre opcional; não é a nota do livro.
 enum Liking {
-  hating('😖', 'Detestando'),
-  notLiking('🙁', 'Não estou gostando'),
-  neutral('😐', 'Neutro'),
-  liking('🙂', 'Estou gostando'),
-  loving('😍', 'Estou adorando');
+  hating('Detestando'),
+  notLiking('Não estou gostando'),
+  neutral('Neutro'),
+  liking('Estou gostando'),
+  loving('Estou adorando');
 
-  final String emoji, label;
-  const Liking(this.emoji, this.label);
+  final String label;
+  const Liking(this.label);
 
   /// Como é guardado: de 1 a 5.
   int get level => index + 1;

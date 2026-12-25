@@ -137,7 +137,7 @@ class _ExactDialogState extends State<_ExactDialog> {
             onPressed: _start == null && _end == null
                 ? null
                 : () => Navigator.pop(context, _end == null ? FinishDate(null, start: _start) : FinishDate.day(_end!, start: _start)),
-            child: const Text('Usar estas datas'),
+            child: const Text('Usar datas'),
           ),
         ],
       );

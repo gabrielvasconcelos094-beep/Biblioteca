@@ -236,7 +236,7 @@ class DiaryEntry extends StatelessWidget {
                   const SizedBox(width: 7),
                   Tooltip(
                     message: l.label,
-                    child: LikingFace(l, size: 17, spoken: true),
+                    child: LikingFace(l, size: 19, spoken: true),
                   ),
                 ])
               else
