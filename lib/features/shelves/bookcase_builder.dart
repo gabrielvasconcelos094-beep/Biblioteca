@@ -244,7 +244,7 @@ class _Count extends StatelessWidget {
       IconButton(tooltip: 'Menos uma $one', onPressed: onLess, icon: const Icon(Icons.remove_circle_outline)),
       SizedBox(
         width: 34,
-        child: Text('$value', textAlign: TextAlign.center, semanticsLabel: '$value ${label.toLowerCase()}', style: context.display(TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: p.text))),
+        child: Text('$value', textAlign: TextAlign.center, semanticsLabel: value == 1 ? '1 ${label.toLowerCase().replaceFirst(RegExp(r's$'), '')}' : '$value ${label.toLowerCase()}', style: context.display(TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: p.text))),
       ),
       IconButton(tooltip: 'Mais uma $one', onPressed: onMore, icon: const Icon(Icons.add_circle_outline)),
     ]);

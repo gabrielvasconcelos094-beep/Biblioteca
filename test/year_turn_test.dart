@@ -5,6 +5,7 @@ import 'package:biblioteca/core/widgets.dart';
 import 'package:biblioteca/domain/goals.dart';
 import 'package:biblioteca/domain/reading_plan.dart';
 import 'package:biblioteca/domain/snapshot.dart';
+import 'package:biblioteca/domain/stats.dart' show booksDoneInYear;
 import 'package:biblioteca/features/goals/goal_cards.dart';
 import 'package:biblioteca/features/goals/goals_page.dart';
 import 'package:biblioteca/features/home/home_invites.dart';
@@ -131,6 +132,32 @@ void main() {
       await s.store.reload();
       expect(party(), isTrue);
     });
+    await s.close(t);
+  });
+
+  testWidgets('o último livro de dezembro, registrado em janeiro, dá a festa da meta do ano dele', (t) async {
+    final s = await Screens.open(t);
+    final last = DateTime.now().year - 1;
+    await t.runAsync(() async {
+      await s.store.addPastRead(s.ids['Dom Casmurro']!, finishedAt: DateTime(last, 12, 30, 12));
+      await s.store.reload();
+      await s.store.saveYearGoal(YearGoal(year: last, books: booksDoneInYear(s.store.snap, last)));
+      await s.store.reload();
+    });
+    await s.show(
+      t,
+      Scaffold(body: Builder(builder: (context) => TextButton(onPressed: () => maybeCelebrateYearGoal(context, year: last), child: const Text('registrar')))),
+    );
+    await t.tap(find.text('registrar'));
+    await s.settle(t, 6);
+    expect(find.text('Você atingiu sua meta anual!'), findsOneWidget);
+    expect(find.textContaining('em $last.'), findsOneWidget);
+    expect(find.textContaining('restante do ano'), findsNothing);
+    await t.tap(find.text('Continuar'));
+    await s.settle(t, 6);
+    await t.tap(find.text('registrar'));
+    await s.settle(t, 6);
+    expect(find.text('Você atingiu sua meta anual!'), findsNothing, reason: 'uma vez só');
     await s.close(t);
   });
 }
