@@ -57,7 +57,7 @@ Future<void> markAsRead(BuildContext context, int bookId) async {
   final undo = await store.undoable(bookId, () => store.addPastRead(bookId, finishedAt: d.date, yearOnly: d.yearOnly, startedAt: d.start));
   await store.reload();
   undoSnack(messenger, 'Marcado como lido.', undo);
-  if (page.mounted) await maybeCelebrateYearGoal(page);
+  if (page.mounted) await maybeCelebrateYearGoal(page, year: d.date?.year);
 }
 
 /// Conclui a leitura em andamento e abre a folha de despedida do livro.
@@ -83,7 +83,8 @@ Future<void> finishBook(BuildContext context, int bookId, {DateTime? when, int? 
     context: page,
     builder: (_) => FinishSheet(bookId: bookId, undo: undo, medals: newMedals(had, medalStates(store.snap))),
   );
-  if (undone != true && page.mounted) await maybeCelebrateYearGoal(page);
+  // A data pode ter sido mudada na folha.
+  if (undone != true && page.mounted) await maybeCelebrateYearGoal(page, year: store.snap.latestRead(bookId)?.finishedAt?.year);
 }
 
 /// Resumo da leitura em frases: duração, tempo e lugar no ano.

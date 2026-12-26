@@ -234,7 +234,7 @@ void main() {
       final y = DateTime.now().year;
       final ids = [for (var i = 0; i < 5; i++) await book('L$i')];
       await store.saveYearGoal(YearGoal(year: y, books: 5, bookIds: ids, motto: 'x', days: const ReadingDays({1, 2})));
-      final undo = await store.closeYearWith(y, 3, ids.sublist(3));
+      final undo = await store.closeYearWith(y, 3, ids.sublist(3), carry: true);
       await store.reload();
       expect(store.yearGoal(y)!.books, 3);
       expect(store.yearGoal(y)!.bookIds, ids.take(3));
@@ -249,12 +249,24 @@ void main() {
       expect(store.snap.settings[goalKey('list', y + 1)], isNull);
     });
 
+    test('sem dizer que sim, nenhum livro passa para o ano seguinte', () async {
+      final y = DateTime.now().year;
+      final ids = [for (var i = 0; i < 4; i++) await book('L$i')];
+      await store.saveYearGoal(YearGoal(year: y, books: 4, bookIds: ids));
+      final other = await book('Escolhido');
+      await store.saveYearGoal(YearGoal(year: y + 1, books: 2, bookIds: [other]));
+      await store.closeYearWith(y, 1, ids.sublist(1), carry: false);
+      await store.reload();
+      expect(store.yearGoal(y)!.bookIds, [ids.first]);
+      expect((store.yearGoal(y + 1)!.books, store.yearGoal(y + 1)!.bookIds.single), (2, other));
+    });
+
     test('com meta no ano seguinte, a lista dela cresce sem repetir', () async {
       final y = DateTime.now().year;
       final ids = [for (var i = 0; i < 4; i++) await book('L$i')];
       await store.saveYearGoal(YearGoal(year: y, books: 4, bookIds: ids));
       await store.saveYearGoal(YearGoal(year: y + 1, books: 2, bookIds: [ids[3], await book('Já lá')]));
-      final undo = await store.closeYearWith(y, 1, ids.sublist(1));
+      final undo = await store.closeYearWith(y, 1, ids.sublist(1), carry: true);
       await store.reload();
       final next = store.yearGoal(y + 1)!;
       expect(next.bookIds.toSet().length, 4);

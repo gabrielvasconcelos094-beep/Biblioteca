@@ -4,6 +4,7 @@ import '../data/library_store.dart';
 import '../domain/favorites.dart';
 import '../domain/goals.dart';
 import '../domain/home_cards.dart';
+import '../domain/stats.dart' show booksDoneInYear;
 
 /// Preferências do usuário, guardadas na tabela `app_settings` (entram no
 /// backup). Cada getter tem padrão; cada setter grava e notifica pela store.
@@ -63,6 +64,8 @@ extension Prefs on LibraryStore {
           e.value == null ? await removeSetting(e.key) : await putSetting(e.key, e.value!);
         }
         if (g.year == DateTime.now().year) await removeSetting(kLegacyGoalKey);
+        // Meta que subiu além do que já se leu volta a ser comemorada quando for cumprida.
+        if (booksDoneInYear(snap, g.year) < g.books) await removeSetting(goalKey('congrats', g.year));
       });
 
   /// Muda só o número de livros (mantém os outros campos da meta).
@@ -81,9 +84,10 @@ extension Prefs on LibraryStore {
     await saveYearGoal(g.copyWith(bookIds: ids, free: free, books: ids.length > g.books ? ids.length : g.books));
   }
 
-  /// Fecha o ano com [books] livros: os ids em [later] saem da lista deste ano
-  /// e vão para a do seguinte, mesmo que ele ainda não tenha meta.
-  Future<Undo> closeYearWith(int year, int books, List<int> later) async {
+  /// Fecha o ano com [books] livros: os ids em [later] saem da lista deste ano. Só
+  /// com [carry], que é a pessoa quem decide, vão para a do seguinte, mesmo que ele
+  /// ainda não tenha meta.
+  Future<Undo> closeYearWith(int year, int books, List<int> later, {required bool carry}) async {
     await reload(); // lê o valor gravado, não o snapshot da tela
     final g = yearGoal(year);
     if (g == null) return () async {};
@@ -93,7 +97,7 @@ extension Prefs on LibraryStore {
     final list = <int>{...parseIdList(before[goalKey('list', year + 1)]), ...later}.toList();
     await db.transaction(() async {
       await saveYearGoal(g.copyWith(books: books, bookIds: [for (final id in g.bookIds) if (!later.contains(id)) id]));
-      if (later.isEmpty) return;
+      if (later.isEmpty || !carry) return;
       next == null
           ? await putSetting(goalKey('list', year + 1), list.join(','))
           : await saveYearGoal(next.copyWith(bookIds: list, books: list.length > next.books ? list.length : next.books));
@@ -122,7 +126,11 @@ extension Prefs on LibraryStore {
   Future<void> removeFromYearGoalList(int year, int bookId) async {
     await reload(); // lê o valor gravado, não o snapshot da tela
     final g = yearGoal(year);
-    if (g == null) return;
+    if (g == null) {
+      // Guardado para uma meta que ainda não foi feita.
+      final kept = parseIdList(setting(goalKey('list', year)))..remove(bookId);
+      return kept.isEmpty ? removeSetting(goalKey('list', year)) : putSetting(goalKey('list', year), kept.join(','));
+    }
     await setYearGoalList(year, [for (final id in g.bookIds) if (id != bookId) id]);
   }
 

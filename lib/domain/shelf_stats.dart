@@ -10,18 +10,25 @@ import 'reread.dart';
 import 'snapshot.dart';
 import 'vocabulary.dart';
 
-/// Os dois acervos, cada um por si. Um livro que se tem no papel e na tela está nos
-/// dois; os emprestados, os alugados e os que não se tem, em nenhum.
+/// O acervo inteiro e os dois de que ele é feito. Um livro que se tem no papel e na tela
+/// está nos dois, e conta uma vez só no inteiro; os emprestados, os alugados e os que não
+/// se tem, em nenhum.
 enum Holdings {
-  print('Acervo físico'),
-  digital('Acervo digital');
+  all('Acervo inteiro', 'Todos'),
+  print('Acervo físico', 'Físico'),
+  digital('Acervo digital', 'Digital');
 
-  final String label;
-  const Holdings(this.label);
+  final String label, short;
+  const Holdings(this.label, this.short);
 
-  bool has(BookRow b) => this == print ? hasPrint(b) : hasDigital(b);
-  double? price(BookRow b) => this == print ? b.price : b.digitalPrice;
-  DateTime? since(BookRow b) => this == print ? b.acquiredAt : b.digitalAt;
+  bool has(BookRow b) => switch (this) { all => isOwned(b), print => hasPrint(b), digital => hasDigital(b) };
+
+  /// As compras deste acervo: o preço e o dia em que entrou. O livro comprado no papel
+  /// e na tela são duas.
+  Iterable<(double, DateTime?)> buys(BookRow b) sync* {
+    if (this != digital && hasPrint(b) && (b.price ?? 0) > 0) yield (b.price!, b.acquiredAt);
+    if (this != print && hasDigital(b) && (b.digitalPrice ?? 0) > 0) yield (b.digitalPrice!, b.digitalAt);
+  }
 }
 
 /// Uma parte do acervo e quanto dela já foi lido.
@@ -113,6 +120,14 @@ class ShelfMatch {
   const ShelfMatch(this.book, this.like, this.shared);
 }
 
+/// O que faz de duas edições o mesmo livro: o título principal (o subtítulo muda de uma
+/// para a outra) e alguém em comum na autoria. Duas fichas são da mesma obra quando
+/// dividem uma destas chaves.
+Set<String> workKeys(Snapshot s, BookRow b) {
+  final title = sortTitle(b.title.split(RegExp(r'[:(]| [-–—] ')).first.trim(), b.languageCode);
+  return {for (final a in s.authorsOf(b)) '$title|${fold(a)}'};
+}
+
 /// Dos que esperam na estante, os que mais se parecem com o que a pessoa avaliou
 /// com quatro estrelas ou mais ou quer reler. Um autor por vez.
 List<ShelfMatch> shelfMatches(Snapshot s, List<BookRow> owned, {int max = 3}) {
@@ -125,8 +140,10 @@ List<ShelfMatch> shelfMatches(Snapshot s, List<BookRow> owned, {int max = 3}) {
       });
   final loved = [for (final b in classified) if (s.wasRead(b) && ((b.rating ?? 0) >= 4 || rereadOf(s, b) == Reread.again)) (b, says(b))];
   final out = <(double, ShelfMatch)>[];
+  final read = {for (final b in s.books) if (s.wasRead(b)) ...workKeys(s, b)};
   for (final b in owned) {
-    if (!s.isWaiting(b) || s.wasRead(b)) continue;
+    // Quem leu outra edição não está esperando por este: ele só se pareceria consigo.
+    if (!s.isWaiting(b) || s.wasRead(b) || workKeys(s, b).any(read.contains)) continue;
     final mine = says(b);
     (double, ShelfMatch)? best;
     for (final (x, theirs) in loved) {

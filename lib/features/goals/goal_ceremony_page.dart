@@ -77,7 +77,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
     _langOn = existing?.langCode != null;
     _lang = existing?.langCode ?? _suggestLanguage();
     _langBooks = existing?.langBooks ?? (_books ~/ 4).clamp(1, _books);
-    _daily = store.dailyGoalMinutes <= 0 ? _round(planFor(s, _books, widget.year, store.pagesPerHour, _days, _now).minutesPerDay, 5) : store.dailyGoalMinutes;
+    _daily = store.dailyGoalMinutes; // quem a desligou não a vê voltar sozinha
     // Livros levados do ano anterior esperam aqui, mesmo antes de haver meta.
     _list = existing?.bookIds.toList() ?? parseIdList(s.settings[goalKey('list', widget.year)]);
     if (_list.length > _books) _books = _list.length;
@@ -640,11 +640,11 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
       _ExtraTile(
         icon: Icons.wb_sunny_outlined,
         title: 'Meta diária',
-        subtitle: 'O plano pede cerca de ${plan.minutesPerDay} min ${_days.everyDay ? 'por dia' : 'em cada dia de leitura'}.',
+        subtitle: 'O plano pede cerca de ${plan.minutesPerDay} min ${_days.everyDay ? 'por dia' : 'em cada dia de leitura'}.${widget.year > _now.year ? ' A meta diária vale desde já.' : ''}',
         on: true,
         value: _daily == 0 ? 'sem meta diária' : '$_daily minutos por dia',
         onMinus: _daily > 0 ? () => setState(() => _daily = (_daily - 5).clamp(0, 600)) : null,
-        onPlus: () => setState(() => _daily = (_daily + 5).clamp(0, 600)),
+        onPlus: () => setState(() => _daily = _daily == 0 ? _round(plan.minutesPerDay, 5).clamp(5, 600) : (_daily + 5).clamp(0, 600)),
       ),
     ], bottom: _primary('Continuar', () => _go(4)));
   }

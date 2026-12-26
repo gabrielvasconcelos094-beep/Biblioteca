@@ -492,7 +492,28 @@ final tourScreens = <TourScreen>[
         before: (s) => s.store.setLibraryView(v)),
   TourScreen('indices', (_) => const IndexPage()),
   TourScreen('estantes', (_) => const ShelvesPage(), scroll: [500]),
-  TourScreen('estante', (s) => BookcasePage(bookcaseId: s.store.snap.bookcases.first.id)),
+  TourScreen('estante', (s) => BookcasePage(bookcaseId: s.store.snap.bookcases.first.id), then: (t, s) async {
+    await t.tap(find.text('Prateleiras'));
+    await s.settle(t);
+    await s.shot(t, 'estante_forma');
+    await t.tap(find.byTooltip('Mais uma coluna'));
+    await s.settle(t);
+    await t.tap(find.textContaining('Salvar com'));
+    await s.settle(t);
+    await s.shot(t, 'estante_tres');
+  }),
+  TourScreen('estante_sem_letra', (s) => BookcasePage(bookcaseId: s.store.snap.bookcases.last.id), then: (t, s) async {
+    await t.tap(find.text('Prateleiras'));
+    await s.settle(t);
+    await t.tap(find.byTooltip('Mais uma coluna'));
+    await s.settle(t);
+    await s.shot(t, 'estante_sem_letra_forma');
+  }),
+  TourScreen('estante_nova', (s) => const ShelvesPage(), then: (t, s) async {
+    await t.tap(find.text('Nova estante'));
+    await s.settle(t);
+    await s.shot(t, 'estante_nova_forma');
+  }),
   TourScreen('prateleira', (s) => ShelfPage(shelfId: s.store.snap.shelves.first.id), then: (t, s) async {
     await t.tap(find.text('Pôr livros'));
     await s.settle(t);
@@ -562,7 +583,7 @@ final tourScreens = <TourScreen>[
     await _reach(t, find.text('Vontade de reler'));
     await s.shot(t, 'releitura');
   }),
-  TourScreen('mapa', (s) => WorldMapPage(origins: originsOf(s.store.snap, const DateRange.all()), where: '')),
+  TourScreen('mapa', (s) => WorldMapPage(origins: originsOf(s.store.snap, const DateRange.all()), title: 'O mundo que você leu', about: (l) => '${l.length} livros lidos')),
   TourScreen('mapa_escuro', (_) => const StatsPage(start: StatsSection.origins), theme: 'night'),
   TourScreen('preencher_origens', (_) => const StatsPage(start: StatsSection.origins), then: (t, s) async {
     await t.tap(find.textContaining('sem país ou ano').first);
@@ -662,7 +683,7 @@ final tourScreens = <TourScreen>[
     await t.tap(find.text('Acervo'));
     await s.settle(t);
     await s.shot(t, 'acervo');
-    for (final i in [2, 3, 4]) {
+    for (final i in [2, 3, 4, 5, 6]) {
       await t.drag(find.byType(Scrollable).first, const Offset(0, -620));
       await s.settle(t, 3);
       await s.shot(t, 'acervo_$i');
@@ -675,7 +696,7 @@ final tourScreens = <TourScreen>[
   }, then: (t, s) async {
     await t.tap(find.text('Acervo'));
     await s.settle(t);
-    await t.tap(find.text('Acervo digital'));
+    await t.tap(find.text('Digital'));
     await s.settle(t, 4);
     await s.shot(t, 'acervo_digital');
     for (final i in [2, 3]) {
@@ -687,7 +708,7 @@ final tourScreens = <TourScreen>[
   TourScreen('acervo_digital_vazio', (_) => const StatsPage(), theme: 'night', then: (t, s) async {
     await t.tap(find.text('Acervo'));
     await s.settle(t);
-    await t.tap(find.text('Acervo digital'));
+    await t.tap(find.text('Digital'));
     await s.settle(t, 4);
     await s.shot(t, 'acervo_digital_vazio');
   }),

@@ -25,7 +25,7 @@ import '../../domain/possession.dart';
 import '../../domain/snapshot.dart';
 import '../stats/ratings_page.dart' show RereadChoice;
 import '../rewind/favorites_page.dart';
-import '../../domain/goals.dart' show plannedYears;
+import '../../domain/goals.dart' show goalKey, parseIdList, plannedYears;
 import '../goals/plan_widgets.dart';
 import '../timer/reading_timer_page.dart';
 import 'book_edit_page.dart';
@@ -643,7 +643,19 @@ class _PlanMembership extends StatelessWidget {
     final rows = <Widget>[];
     for (final y in [now.year, now.year + 1]) {
       final g = store.yearGoal(y, now: now);
-      if (g == null) continue;
+      if (g == null) {
+        // Guardado para uma meta que ainda não foi feita: dá para ver e desistir.
+        if (!parseIdList(store.setting(goalKey('list', y))).contains(book.id)) continue;
+        rows.add(SwitchListTile(
+          dense: true,
+          secondary: Icon(Icons.route, color: p.accent),
+          title: Text('Guardado para a meta de $y', style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: const Text('Já entra escolhido quando você criar a meta'),
+          value: true,
+          onChanged: (_) => togglePlanBook(context, y, book.id),
+        ));
+        continue;
+      }
       final inList = g.bookIds.contains(book.id);
       if (!inList && (status == BookStatus.done || status == BookStatus.gaveUp) && y == now.year) continue;
       String sub;

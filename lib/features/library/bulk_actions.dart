@@ -12,6 +12,7 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
+import '../../domain/goals.dart' show goalKey;
 import '../../domain/collections.dart';
 import '../../domain/found_data.dart';
 import '../../domain/snapshot.dart';
@@ -39,7 +40,8 @@ class BulkBar extends StatelessWidget {
     final store = context.watch<LibraryStore>();
     final p = context.pal;
     final now = DateTime.now();
-    final goalYear = [now.year, now.year + 1].where((y) => store.yearGoal(y, now: now) != null).firstOrNull;
+    // O ano seguinte está sempre aberto: sem meta ainda, os livros ficam guardados.
+    final goalYears = [if (store.yearGoal(now.year, now: now) != null) now.year, now.year + 1];
 
     /// Faz a mudança em todos, avisa com "Desfazer" e sai da seleção.
     Future<void> apply(String said, Future<void> Function() action) async {
@@ -248,14 +250,17 @@ class BulkBar extends StatelessWidget {
       await apply('$n em $name.', () => store.addBooksToCollection(id, ids));
     }
 
-    Future<void> goal() async {
+    Future<void> goal(int year) async {
       final messenger = ScaffoldMessenger.of(context);
-      final before = store.yearGoal(goalYear!)!;
+      final before = store.yearGoal(year), kept = store.setting(goalKey('list', year));
       for (final id in ids) {
-        await store.addToYearGoalList(goalYear, id);
+        await store.addToYearGoalList(year, id);
       }
       onClear();
-      undoSnack(messenger, '$n na meta de $goalYear.', () => store.saveYearGoal(before));
+      undoSnack(messenger, before == null ? '$n para a meta de $year, quando você a criar.' : '$n na meta de $year.', () async {
+        if (before != null) return store.saveYearGoal(before);
+        kept == null ? await store.removeSetting(goalKey('list', year)) : await store.putSetting(goalKey('list', year), kept);
+      });
     }
 
     /// Pergunta às fontes o que falta; só entra no que está em branco.
@@ -337,7 +342,7 @@ class BulkBar extends StatelessWidget {
               (Icons.category_outlined, 'Classificar', classes),
               (Icons.sell_outlined, 'Tags', tags),
               (Icons.collections_bookmark_outlined, 'Coleção', collection),
-              if (goalYear != null) (Icons.flag_outlined, 'Meta de $goalYear', goal),
+              for (final y in goalYears) (Icons.flag_outlined, 'Meta de $y', () => goal(y)),
               (Icons.travel_explore, 'Buscar dados', complete),
               (Icons.delete_outline, 'Excluir', delete),
             ])

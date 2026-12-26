@@ -68,7 +68,7 @@ class StatsPage extends StatefulWidget {
 
 class _StatsPageState extends State<StatsPage> {
   late StatsSection _section = widget.start;
-  Holdings _holdings = Holdings.print;
+  Holdings _holdings = Holdings.all;
   late DateTime _now = widget.now ?? DateTime.now();
   late Period _period = Period.year(_now.year);
 
@@ -83,9 +83,36 @@ class _StatsPageState extends State<StatsPage> {
     if (at != null) Scrollable.ensureVisible(at, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
   }
 
+  final _scroll = ScrollController();
+  final _header = GlobalKey();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Outra guia, ou outro acervo, começa do começo, e não do meio de onde se estava.
+  void _go(VoidCallback change) {
+    setState(change);
+    final head = _header.currentContext?.size?.height ?? 0;
+    if (_scroll.hasClients && _scroll.offset > head) _scroll.jumpTo(head);
+  }
+
+  /// Do Acervo à relação dos livros sem país ou ano, que mora nas Origens.
+  void _fillOrigins() {
+    _go(() => _section = StatsSection.origins);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _toFill();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    _now = widget.now ?? DateTime.now();
+    final now = widget.now ?? DateTime.now();
+    // Virou o ano com o app aberto: quem via o ano corrente passa ao novo.
+    if (now.year != _now.year && _period.kind == PeriodKind.year && _period.year == _now.year) _period = Period.year(now.year);
+    _now = now;
     final s = context.watch<LibraryStore>().snap;
     final p = context.pal;
     final years = {...activityYears(s), _now.year}.toList()..sort((a, b) => b.compareTo(a));
@@ -107,19 +134,19 @@ class _StatsPageState extends State<StatsPage> {
             ButtonSegment(value: StatsSection.collection, label: _Fit('Acervo')),
           ],
           selected: {_section},
-          onSelectionChanged: (v) => setState(() => _section = v.first),
+          onSelectionChanged: (v) => _go(() => _section = v.first),
         ),
         if (_section != StatsSection.collection)
           _PeriodBar(period: _period, years: years, now: _now, onChanged: (v) => setState(() => _period = v))
         else
-          _HoldingsTabs(chosen: _holdings, count: (h) => s.books.where(h.has).length, onChanged: (h) => setState(() => _holdings = h)),
+          _HoldingsTabs(chosen: _holdings, count: (h) => s.books.where(h.has).length, onChanged: (h) => _go(() => _holdings = h)),
       ]),
     );
 
-    final body = CustomScrollView(slivers: [
+    final body = CustomScrollView(controller: _scroll, slivers: [
       if (widget.inShell)
         SliverToBoxAdapter(
-          child: CurvedHeader(above: MediaQuery.paddingOf(context).top, title: 'Números', subtitle: 'O ano, os idiomas e o acervo', actions: [
+          child: KeyedSubtree(key: _header, child: CurvedHeader(above: MediaQuery.paddingOf(context).top, title: 'Números', subtitle: 'O ano, os idiomas e o acervo', actions: [
             // a retrospectiva só existe a partir de 1º de dezembro; os números, sempre
             if (rewind != null) IconButton(
               tooltip: 'Retrospectiva de $rewind',
@@ -127,7 +154,7 @@ class _StatsPageState extends State<StatsPage> {
               onPressed: () => Navigator.of(context)
                   .push(MaterialPageRoute<void>(builder: (_) => RewindPage(year: rewind))),
             ),
-          ]),
+          ])),
         ),
       PinnedHeaderSliver(child: ColoredBox(color: p.background, child: controls)),
       if (_section == StatsSection.origins) ...[
@@ -153,7 +180,7 @@ class _StatsPageState extends State<StatsPage> {
             StatsSection.languages => [LanguagesSection(period: _period, now: _now)],
             StatsSection.origins => const [],
             StatsSection.themes => [ThemesSection(period: _period)],
-            StatsSection.collection => collectionSection(context, _now, _holdings),
+            StatsSection.collection => collectionSection(context, _now, _holdings, onFill: _fillOrigins),
           },
         ]),
       ),
@@ -167,7 +194,7 @@ class _StatsPageState extends State<StatsPage> {
   }
 }
 
-/// As duas abas do Acervo, com quantos livros há em cada uma.
+/// O acervo inteiro, o físico e o digital, com quantos livros há em cada um.
 class _HoldingsTabs extends StatelessWidget {
   final Holdings chosen;
   final int Function(Holdings) count;
@@ -200,9 +227,9 @@ class _HoldingsTabs extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(h == Holdings.print ? Icons.shelves : Icons.tablet_android_outlined, size: 19, color: h == chosen ? p.accent : p.muted),
+                      Icon(switch (h) { Holdings.all => Icons.auto_stories_outlined, Holdings.print => Icons.shelves, Holdings.digital => Icons.tablet_android_outlined }, size: 19, color: h == chosen ? p.accent : p.muted),
                       const SizedBox(width: 7),
-                      Text(h.label, style: context.display(TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: h == chosen ? p.text : p.muted))),
+                      Text(h.short, style: context.display(TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: h == chosen ? p.text : p.muted))),
                       const SizedBox(width: 7),
                       Text('${count(h)}', style: TextStyle(fontSize: 14, color: p.muted)),
                     ]),

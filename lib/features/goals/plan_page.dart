@@ -24,6 +24,7 @@ import '../books/page_sheet.dart';
 import '../shelves/shelves_page.dart' show CodePlate;
 import '../stats/stats_themes.dart' show GoalPortrait;
 import '../timer/reading_timer_page.dart';
+import 'goal_cards.dart' show closingLines;
 import 'goal_widgets.dart';
 import 'goals_page.dart';
 import 'plan_chart.dart';
@@ -182,6 +183,12 @@ class PlanToday extends StatelessWidget {
         Text('Hoje é dia de descanso', style: context.display(const TextStyle(fontSize: 25, fontWeight: FontWeight.w600, color: Colors.white))),
         if (plan.pagesToday > 0) line('${plural(plan.pagesToday, 'página lida', 'páginas lidas')} mesmo assim: viram folga.', strong: true),
         line(_next(), strong: plan.pagesToday == 0),
+      ];
+    } else if (plan.outOfReach) {
+      act = true;
+      body = [
+        ...closingLines(context, plan, more: 'A previsão, logo abaixo, mostra com quantos livros dá para fechar.'),
+        if (plan.pagesToday > 0) line('Hoje, ${plural(plan.pagesToday, 'página lida', 'páginas lidas')}.', strong: true),
       ];
     } else if (plan.todayLeft > 0) {
       act = true;

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
 import '../../data/library_store.dart';
+import '../../domain/days.dart';
 import '../../domain/snapshot.dart';
 import '../../services/launch_actions.dart';
 import '../add_book/add_book_launcher.dart';
@@ -28,8 +29,27 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _tab = 0;
+
+  /// O dia que as telas estão mostrando.
+  DateTime _day = dayOf(DateTime.now());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// O app fica aberto por trás de um dia para o outro: na volta, a data, a meta do
+  /// ano e os convites são os de hoje.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final today = dayOf(DateTime.now());
+    if (state != AppLifecycleState.resumed || today == _day) return;
+    _day = today;
+    context.read<LibraryStore>().reload();
+  }
 
   /// Abas já visitadas: as outras só são montadas quando abertas.
   final _seen = {0};
@@ -56,6 +76,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _actions?.removeListener(_launch);
     super.dispose();
   }

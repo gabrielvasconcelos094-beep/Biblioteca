@@ -212,7 +212,7 @@ class _ShelfStripState extends State<ShelfStrip> {
               padding: const EdgeInsets.symmetric(horizontal: _side),
               itemCount: books.length + (widget.onAdd == null ? 0 : 1),
               itemBuilder: (_, i) {
-                if (i == books.length) return _Gap(height: widget.height * .86, empty: books.isEmpty, onTap: widget.onAdd!);
+                if (i == books.length) return _Gap(height: widget.height * .86, room: box.maxWidth - _side * 2 - 8, empty: books.isEmpty, onTap: widget.onAdd!);
                 final b = books[i];
                 final on = b.id == widget.highlight;
                 return Semantics(
@@ -308,10 +308,10 @@ class SpineStrip extends StatelessWidget {
 
 /// O vão livre da prateleira.
 class _Gap extends StatelessWidget {
-  final double height;
+  final double height, room;
   final bool empty;
   final VoidCallback onTap;
-  const _Gap({required this.height, required this.empty, required this.onTap});
+  const _Gap({required this.height, required this.room, required this.empty, required this.onTap});
   @override
   Widget build(BuildContext context) {
     final ink = context.pal.text.withValues(alpha: .78);
@@ -327,13 +327,13 @@ class _Gap extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
           child: Container(
             height: height,
-            width: empty ? 150 : 48,
+            width: empty ? room.clamp(48.0, 150.0) : 48,
             margin: const EdgeInsets.only(left: 4),
             decoration: BoxDecoration(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(4)), border: Border.all(color: ink.withValues(alpha: .4))),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(Icons.add, color: ink),
-              if (empty) Text('Pôr livros aqui', style: TextStyle(color: ink, fontSize: 13)),
+              if (empty) Text('Pôr livros aqui', textAlign: TextAlign.center, style: TextStyle(color: ink, fontSize: 13)),
             ]),
           ),
         ),

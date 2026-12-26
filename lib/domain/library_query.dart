@@ -277,13 +277,13 @@ class LibraryQuery {
   static bool _skips(Facet? of, Facet picked) =>
       picked == of || (of == Facet.status && picked == Facet.readYear) || (of == Facet.readYear && picked == Facet.status);
 
-  /// Marca ou desmarca [key] em [picked]. Os filtros somam escolhas; o ano não:
-  /// escolher um solta o outro. Só os livros lidos têm ano: qualquer outra situação
+  /// Marca ou desmarca [key] em [picked]. Os filtros somam escolhas; a situação e o
+  /// ano não: escolher um solta o outro. Só os livros lidos têm ano: qualquer outra situação
   /// solta o ano, e o ano solta qualquer outra situação.
   static void togglePicked(Map<Facet, Set<String>> picked, Facet f, String key) {
     final set = picked[f] ??= {};
     if (!set.remove(key)) {
-      if (f == Facet.readYear) set.clear();
+      if (f == Facet.readYear || f == Facet.status) set.clear();
       set.add(key);
       final done = BookStatus.done.name;
       if (f == Facet.status && key != done) picked.remove(Facet.readYear);

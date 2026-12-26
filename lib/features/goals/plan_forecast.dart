@@ -28,7 +28,8 @@ class ForecastCard extends StatefulWidget {
 
 class _ForecastCardState extends State<ForecastCard> {
   /// O que a pessoa experimentou. Sem isso vale o que a meta pede hoje, que sobe
-  /// quando se lê devagar e desce quando se lê depressa.
+  /// quando se lê devagar e desce quando se lê depressa; se ela já não cabe no ano,
+  /// o ritmo de verdade.
   int? _picked;
 
   YearPlan get plan => widget.plan;
@@ -36,7 +37,7 @@ class _ForecastCardState extends State<ForecastCard> {
   int get _needed => math.max(1, plan.neededPerDay);
   int? get _recover => plan.catchUpDays == 14 ? plan.catchUpPerDay() : null;
   int get _max => ((math.max(math.max(_own, _needed), _recover ?? 0) * 1.3).ceil() / 10).ceil() * 10 + 10;
-  int get _perDay => (_picked ?? _needed).clamp(1, _max);
+  int get _perDay => (_picked ?? (plan.outOfReach && _own > 0 ? _own : _needed)).clamp(1, _max);
 
   void _set(int v) {
     final to = v.clamp(1, _max);
@@ -48,14 +49,58 @@ class _ForecastCardState extends State<ForecastCard> {
   Future<void> _close(int books, List<PlanEntry> later) async {
     final store = context.read<LibraryStore>();
     final messenger = ScaffoldMessenger.of(context);
-    final undo = await store.closeYearWith(plan.year, books, [for (final e in later) e.book.id]);
+    // Nenhum livro muda de ano sem a pessoa dizer que sim.
+    final carry = later.isEmpty ? false : await _askLater(books, later);
+    if (carry == null) return;
+    final undo = await store.closeYearWith(plan.year, books, [for (final e in later) e.book.id], carry: carry);
     if (mounted) setState(() => _picked = null);
     undoSnack(
       messenger,
       later.isEmpty
           ? 'A meta de ${plan.year} agora é de ${plural(books, 'livro', 'livros')}.'
-          : 'Meta de ${plural(books, 'livro', 'livros')}. ${later.length == 1 ? 'O outro foi' : 'Os outros ${later.length} foram'} para a lista de ${plan.year + 1}.',
+          : 'Meta de ${plural(books, 'livro', 'livros')}. ${carry ? '${later.length == 1 ? 'O outro foi' : 'Os outros ${later.length} foram'} para a lista de ${plan.year + 1}.' : '${later.length == 1 ? 'O outro saiu' : 'Os outros ${later.length} saíram'} da lista.'}',
       undo,
+    );
+  }
+
+  /// O que fazer com os que não cabem: só tirar da lista, ou levar para o ano
+  /// seguinte, dizendo o que isso muda na meta dele. Nulo = desistiu.
+  Future<bool?> _askLater(int books, List<PlanEntry> later) {
+    final y = plan.year + 1;
+    final settings = context.read<LibraryStore>().snap.settings;
+    final next = readGoal(settings, y);
+    final list = {...?next?.bookIds, for (final e in later) e.book.id}.length;
+    final one = later.length == 1;
+    return showSheet<bool>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+              child: Text(one ? 'E o livro que não cabe em ${plan.year}?' : 'E os ${later.length} livros que não cabem em ${plan.year}?',
+                  style: ctx.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: ctx.pal.text))),
+            ),
+            ListTile(
+              leading: const Icon(Icons.playlist_remove),
+              title: Text('Só tirar da lista de ${plan.year}'),
+              subtitle: Text(one ? 'Continua na biblioteca, fora de qualquer meta' : 'Continuam na biblioteca, fora de qualquer meta'),
+              onTap: () => Navigator.pop(ctx, false),
+            ),
+            ListTile(
+              leading: const Icon(Icons.redo),
+              title: Text('Levar para a lista de $y'),
+              subtitle: Text(next == null
+                  ? '$y ainda não tem meta: ${one ? 'ele já entra escolhido' : 'eles já entram escolhidos'} quando você a criar'
+                  : list > next.books
+                      ? 'A meta de $y sobe de ${next.books} para $list'
+                      : 'A meta de $y continua de ${plural(next.books, 'livro', 'livros')}'),
+              onTap: () => Navigator.pop(ctx, true),
+            ),
+            const SizedBox(height: 8),
+          ]),
+        ),
+      ),
     );
   }
 
@@ -151,7 +196,7 @@ class _ForecastCardState extends State<ForecastCard> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                '${later.length == 1 ? 'O livro que não cabe vai' : 'Os ${later.length} que não cabem vão'} para a lista de ${plan.year + 1}.',
+                'Você escolhe se ${later.length == 1 ? 'o livro que não cabe vai' : 'os ${later.length} que não cabem vão'} para ${plan.year + 1}.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: p.muted, fontSize: 13),
               ),

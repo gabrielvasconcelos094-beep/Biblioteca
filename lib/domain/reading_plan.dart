@@ -182,6 +182,22 @@ class YearPlan {
   }
 
   int get minutesPerDay => (neededPerDay / pagesPerHour * 60).ceil();
+
+  /// Cumprir a meta pediria mais de cinco horas por dia, bem acima do que se lê: o
+  /// número deixou de ajudar, e o que interessa é com quantos livros o ano fecha.
+  bool get outOfReach => started && !over && !finished && minutesPerDay > 300 && neededPerDay > pace * 1.5;
+
+  /// Dias de calendário até o fim do ano, contando hoje.
+  int get calendarLeft => math.max(0, daysBetween(now, end));
+  int get missingBooks => math.max(0, goal.books - booksDone);
+
+  /// "Faltam 48 livros para a meta. No seu ritmo, o ano fecha com 7."
+  String get closingText {
+    final left = missingBooks == 0 ? 'Faltam páginas da lista.' : '${remaining(missingBooks, 'livro', 'livros')} para a meta.';
+    final n = booksBy(pace.round());
+    return pace < 1 || n >= goal.books ? left : '$left No seu ritmo, o ano fecha com $n.';
+  }
+
   int get todayLeft => restToday ? 0 : math.max(0, neededPerDay - pagesToday);
 
   /// Páginas que "deveriam" estar lidas no começo de hoje (linha reta).
@@ -321,6 +337,7 @@ class YearPlan {
     if (finished) return 'Plano concluído!';
     if (over) return 'O ano terminou';
     if (restToday) return 'Hoje é dia de descanso';
+    if (outOfReach) return '${remaining(missingBooks, 'livro', 'livros')}, e o ano tem mais ${plural(calendarLeft, 'dia', 'dias')}';
     if (todayLeft > 0) return 'Hoje, ${pages(todayLeft)} para ${behind ? 'fechar o ano' : 'ficar no ritmo'}';
     return behind ? 'Mínimo de hoje feito' : 'Meta de hoje cumprida';
   }

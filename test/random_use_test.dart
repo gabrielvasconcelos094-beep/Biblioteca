@@ -1,0 +1,122 @@
+import 'dart:math';
+import 'package:biblioteca/data/app_database.dart';
+import 'package:biblioteca/data/book_repository.dart';
+import 'package:biblioteca/data/library_store.dart';
+import 'package:biblioteca/domain/book_history.dart';
+import 'package:biblioteca/domain/snapshot.dart';
+import 'package:biblioteca/domain/stats.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Uso ao acaso, com semente fixa: começar, pausar, voltar, largar, retomar,
+/// registrar página, minutos ou porcentagem, terminar, reler, apagar e desfazer. Em
+/// qualquer ordem, o histórico de cada livro tem de continuar fazendo sentido.
+void main() {
+  for (final seed in [1, 2, 3, 4, 5, 6]) {
+    test('uso ao acaso, semente $seed', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final store = LibraryStore(db);
+      addTearDown(() async {
+        store.dispose();
+        await db.close();
+      });
+      final rnd = Random(seed);
+      final ids = [
+        for (var i = 0; i < 6; i++)
+          await BookRepository(db).insert(BookDraft(
+              isbn13: null, title: 'L$i', authors: const ['A'], pageCount: i == 0 ? null : 60 + 50 * i, languageCode: 'pt', status: MetadataStatus.manual)),
+      ];
+      await store.reload();
+      var now = DateTime(2024, 1, 1, 9);
+      final log = <String>[];
+      final written = <String>{};
+      for (var step = 0; step < 260; step++) {
+        now = now.add(Duration(hours: 1 + rnd.nextInt(70), minutes: rnd.nextInt(60)));
+        final id = ids[rnd.nextInt(ids.length)];
+        final b = store.snap.book(id)!;
+        final was = store.snap.statusOf(b);
+        final reads = store.snap.readsOf(id).length;
+        final open = store.snap.readsOf(id).where((r) => r.status == 'reading' || r.status == 'paused').firstOrNull;
+        final page = open?.currentPage ?? 0;
+        String? words() {
+          if (rnd.nextInt(3) != 0) return null;
+          final w = 'c$step';
+          written.add(w);
+          return w;
+        }
+
+        String op;
+        switch (rnd.nextInt(10)) {
+          case 0:
+            op = 'lendo';
+            await store.setStatus(id, BookStatus.reading, now: now);
+          case 1:
+            op = 'pausa';
+            await store.setStatus(id, BookStatus.paused, now: now);
+          case 2:
+            op = 'larga';
+            await store.setStatus(id, BookStatus.gaveUp, now: now);
+          case 3 || 4:
+            op = 'termina';
+            if (open == null) {
+              op = 'nada';
+            } else {
+              await store.finishWith(id, now: now, comment: words());
+            }
+          case 5 || 6:
+            op = 'página';
+            await store.setCurrentPage(id, page + rnd.nextInt(60), now: now, comment: words());
+          case 7:
+            op = 'por cento';
+            await store.setCurrentPage(id, page, percent: 1 + rnd.nextInt(99), now: now, comment: words());
+          case 8:
+            op = 'sessão';
+            final from = page;
+            await store.addSession(id, startedAt: now.subtract(const Duration(minutes: 40)), seconds: 2400, startPage: from, endPage: from + rnd.nextInt(50), comment: words());
+          default:
+            op = 'desfaz';
+            final undo = await store.undoable(id, () => store.setStatus(id, rnd.nextBool() ? BookStatus.done : BookStatus.notStarted, now: now));
+            await undo();
+            await store.reload();
+            expect(store.snap.statusOf(store.snap.book(id)!), was);
+            expect(store.snap.readsOf(id).length, reads);
+        }
+        await store.reload();
+        log.add('$step L${ids.indexOf(id)} $op $now ($was)');
+        final s = store.snap;
+        final why = 'semente $seed\n${log.where((l) => l.contains(' L${ids.indexOf(id)} ')).toList().reversed.take(8).join('\n')}';
+        final rs = s.readsOf(id);
+        expect(rs.where((r) => r.status == 'reading' || r.status == 'paused').length, lessThan(2), reason: why);
+        expect(rs.length, greaterThanOrEqualTo(reads), reason: why);
+        for (final (i, r) in rs.indexed) {
+          if (r.finishedAt case final f?) expect(f.isBefore(r.startedAt), isFalse, reason: why);
+          if (r.status == 'done' || r.status == 'gaveUp') expect(r.finishedAt, isNotNull, reason: why);
+          if (r.status == 'reading' || r.status == 'paused') expect((r.finishedAt, i), (null, rs.length - 1), reason: why);
+          if (i > 0) expect(r.startedAt.isBefore(rs[i - 1].finishedAt!), isFalse, reason: why);
+          expect(startKnown(r), isTrue, reason: why);
+        }
+        if (op == 'termina') {
+          expect(s.statusOf(s.book(id)!), BookStatus.done, reason: why);
+          expect(rs.last.finishedAt, now, reason: why);
+        }
+        final h = bookHistory(s, id);
+        expect(h.whereType<ReadStarted>().length, rs.length, reason: why);
+        expect({for (final x in bookDiary(s, id, onlyComments: true)) for (final e in x.entries) e.comment}.length,
+            {for (final m in s.marksOf(id)) ?m.comment, for (final x in s.sessionsOf(id)) ?x.comment}.length, reason: why);
+        for (final r in rs) {
+          for (final x in bookDiary(s, id, readId: r.id)) {
+            expect(x.day!.isBefore(dayOf(r.startedAt)), isFalse, reason: '$why\n${x.day} antes de ${r.startedAt}');
+            if (r.finishedAt case final f?) expect(x.day!.isAfter(dayOf(f)), isFalse, reason: '$why\n${x.day} depois de $f');
+          }
+          final ev = s.eventsOf(r);
+          if (r.status == 'done' && s.book(id)!.pageCount != null) {
+            expect(ev.fold<int>(0, (a, e) => a + e.pages), s.book(id)!.pageCount, reason: why);
+          }
+        }
+      }
+      final s = store.snap;
+      expect({for (final m in s.marks) ?m.comment, for (final x in s.sessions) ?x.comment}, written, reason: 'nenhum comentário se perde');
+      expect(activityYears(s), contains(2024));
+    });
+  }
+}

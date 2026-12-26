@@ -8,11 +8,13 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
+import '../../domain/shelf_grid.dart';
 import '../../domain/snapshot.dart';
 import '../books/book_list_page.dart';
+import 'bookcase_builder.dart';
+import 'bookcase_view.dart';
 import 'labels_page.dart';
 import 'locator_page.dart';
-import 'shelf_page.dart';
 import 'shelf_picker.dart';
 import 'spines.dart';
 
@@ -59,7 +61,7 @@ class ShelvesPage extends StatelessWidget {
       floatingActionButton: s.bookcases.isEmpty
           ? null
           : FloatingActionButton.extended(
-              onPressed: () => showNewShelf(context),
+              onPressed: () => newBookcase(context),
               icon: const Icon(Icons.add),
               label: const Text('Nova estante'),
             ),
@@ -84,7 +86,7 @@ class ShelvesPage extends StatelessWidget {
                   ),
                 ),
               for (final bc in s.bookcases)
-                Padding(padding: const EdgeInsets.only(bottom: 18), child: _CaseCard(bookcase: bc)),
+                Padding(padding: const EdgeInsets.only(bottom: 18), child: BookcaseCard(bookcase: bc)),
             ]),
     );
   }
@@ -102,8 +104,8 @@ class _FirstBookcase extends StatelessWidget {
       Text('Cada livro com endereço', style: context.display(TextStyle(fontSize: 26, height: 1.15, fontWeight: FontWeight.w600, color: p.text))),
       const SizedBox(height: 10),
       Text(
-        'Crie uma estante e as prateleiras dela. Cada livro ganha um código com a estante, a prateleira e a posição, '
-        'e o Localizador mostra exatamente onde ele está.',
+        'Diga quantas colunas e fileiras a sua estante tem, e as prateleiras já nascem com nome: a letra é a coluna, '
+        'e o número, a fileira. Cada livro ganha um código, e o Localizador mostra exatamente onde ele está.',
         style: TextStyle(color: p.text, height: 1.45),
       ),
       const SizedBox(height: 24),
@@ -112,7 +114,7 @@ class _FirstBookcase extends StatelessWidget {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(children: [
-            for (final (i, (code, what)) in const [('LF', 'estante'), ('B2', 'prateleira'), ('07', 'sétimo livro')].indexed) ...[
+            for (final (i, (code, what)) in const [('LF', 'estante'), ('B2', 'coluna B, fileira 2'), ('07', 'sétimo livro')].indexed) ...[
               if (i > 0)
                 Padding(
                   padding: const EdgeInsets.only(left: 8, right: 8, bottom: 22),
@@ -128,7 +130,7 @@ class _FirstBookcase extends StatelessWidget {
       ),
       const SizedBox(height: 24),
       FilledButton.icon(
-        onPressed: () => showNewShelf(context),
+        onPressed: () => newBookcase(context),
         icon: const Icon(Icons.add),
         label: const Text('Criar minha primeira estante'),
       ),
@@ -136,9 +138,16 @@ class _FirstBookcase extends StatelessWidget {
   }
 }
 
-class _CaseCard extends StatelessWidget {
+/// Cria uma estante e a abre.
+Future<void> newBookcase(BuildContext context) async {
+  final id = await showNewBookcase(context);
+  if (id != null && context.mounted) _open(context, BookcasePage(bookcaseId: id));
+}
+
+/// Uma estante em miniatura, com o nome e quantos livros tem. Toque para abri-la.
+class BookcaseCard extends StatelessWidget {
   final BookcaseRow bookcase;
-  const _CaseCard({required this.bookcase});
+  const BookcaseCard({super.key, required this.bookcase});
   @override
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
@@ -166,20 +175,7 @@ class _CaseCard extends StatelessWidget {
               CodePlate(bookcase.code, size: 14),
             ]),
           ),
-          BookcaseFrame(children: [
-            for (final sh in shelves.take(5)) IgnorePointer(child: ShelfStrip(shelfId: sh.id, height: 56, plate: false)),
-            if (shelves.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(18),
-                child: Text('Nenhuma prateleira ainda', textAlign: TextAlign.center, style: TextStyle(color: p.muted)),
-              ),
-            if (shelves.length > 5)
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Text('e mais ${plural(shelves.length - 5, 'prateleira', 'prateleiras')}',
-                    textAlign: TextAlign.center, style: TextStyle(color: p.muted, fontSize: 13)),
-              ),
-          ]),
+          BookcaseThumb(bookcaseId: bookcase.id),
         ]),
       ),
     );
@@ -235,7 +231,7 @@ class CodePlate extends StatelessWidget {
       );
 }
 
-/// Uma estante: as prateleiras de cima a baixo, com as lombadas legíveis.
+/// Uma estante: as colunas lado a lado e as fileiras empilhadas, com as lombadas legíveis.
 class BookcasePage extends StatelessWidget {
   final int bookcaseId;
   const BookcasePage({super.key, required this.bookcaseId});
@@ -247,6 +243,8 @@ class BookcasePage extends StatelessWidget {
     final bc = s.bookcase(bookcaseId);
     if (bc == null) return const Scaffold(body: SizedBox());
     final shelves = s.shelvesOf(bookcaseId);
+    // As de letra e número têm lugar certo; só as de nome próprio se ordenam à mão.
+    final named = ShelfGrid.of(shelves).others;
     final n = shelves.fold<int>(0, (a, x) => a + s.locationsOn(x.id).length);
     return Scaffold(
       appBar: ClothBar(
@@ -257,51 +255,47 @@ class BookcasePage extends StatelessWidget {
             tooltip: 'Mais opções da estante',
             onSelected: (v) => switch (v) {
               'edit' => editBookcase(context, bc),
+              'shape' => shapeBookcase(context, bc),
+              'one' => showNewShelf(context, bookcaseId: bc.id),
               'labels' => _open(context, LabelsPage(shelves: {for (final x in shelves) x.id})),
               'order' => _reorder(
                   context,
                   title: 'Ordem das prateleiras',
                   hint: 'De cima para baixo, como na estante.',
                   items: [
-                    for (final x in shelves) (x.id, 'Prateleira ${x.label}', plural(s.locationsOn(x.id).length, 'livro', 'livros')),
+                    for (final x in named) (x.id, 'Prateleira ${x.label}', plural(s.locationsOn(x.id).length, 'livro', 'livros')),
                   ],
-                  onDone: store.reorderShelves,
+                  onDone: (ids) => store.reorderShelves([for (final x in shelves) if (!ids.contains(x.id)) x.id, ...ids]),
                 ),
               _ => _delete(context, bc, n),
             },
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'edit', child: Text('Nome e sigla')),
+              const PopupMenuItem(value: 'shape', child: Text('Colunas e fileiras')),
+              const PopupMenuItem(value: 'one', child: Text('Criar uma prateleira só')),
               if (shelves.isNotEmpty) const PopupMenuItem(value: 'labels', child: Text('Imprimir etiquetas')),
-              if (shelves.length > 1) const PopupMenuItem(value: 'order', child: Text('Ordem das prateleiras')),
+              if (named.length > 1) const PopupMenuItem(value: 'order', child: Text('Ordem das prateleiras')),
               const PopupMenuItem(value: 'delete', child: Text('Excluir estante')),
             ],
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showNewShelf(context, bookcaseId: bc.id),
+        onPressed: () => shapeBookcase(context, bc),
         icon: const Icon(Icons.add),
-        label: const Text('Prateleira'),
+        label: const Text('Prateleiras'),
       ),
       body: ListView(padding: EdgeInsets.fromLTRB(12, 14, 12, bottomGap(context, 100)), children: [
-        BookcaseFrame(children: [
-          if (shelves.isEmpty)
+        if (shelves.isEmpty)
+          BookcaseFrame(children: [
             Padding(
               padding: const EdgeInsets.all(28),
-              child: Text('Nenhuma prateleira ainda. Crie a primeira no botão abaixo.',
+              child: Text('Nenhuma prateleira ainda. Diga quantas colunas e fileiras ela tem no botão abaixo.',
                   textAlign: TextAlign.center, style: TextStyle(color: context.pal.text)),
             ),
-          for (final sh in shelves) ...[
-            ShelfStrip(
-              shelfId: sh.id,
-              height: 122,
-              plate: false,
-              onTap: (b) => showShelfBook(context, b.id),
-              onAdd: () => putBooksOn(context, sh.id),
-            ),
-            _ShelfEdge(shelf: sh, count: s.locationsOn(sh.id).length),
-          ],
-        ]),
+          ])
+        else
+          BookcaseView(bookcaseId: bookcaseId),
       ]),
     );
   }
@@ -319,38 +313,6 @@ class BookcasePage extends StatelessWidget {
     Navigator.pop(context);
     final undo = await store.deleteBookcase(bc.id);
     undoSnack(messenger, '${bc.name} excluída.', undo);
-  }
-}
-
-/// A frente da tábua: diz qual é a prateleira e leva a ela.
-class _ShelfEdge extends StatelessWidget {
-  final ShelfRow shelf;
-  final int count;
-  const _ShelfEdge({required this.shelf, required this.count});
-  @override
-  Widget build(BuildContext context) {
-    final wood = Color.lerp(woodOf(context.pal), Colors.black, .22)!;
-    return Material(
-      color: wood,
-      child: InkWell(
-        onTap: () => _open(context, ShelfPage(shelfId: shelf.id)),
-        child: Semantics(
-          button: true,
-          label: 'Prateleira ${shelf.label}, ${plural(count, 'livro', 'livros')}',
-          excludeSemantics: true,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            child: Row(children: [
-              CodePlate(shelf.label),
-              const SizedBox(width: 12),
-              Expanded(child: Text(count == 0 ? 'Vazia' : plural(count, 'livro', 'livros'), style: const TextStyle(color: Colors.white))),
-              const Text('Arrumar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-              const Icon(Icons.chevron_right, color: Colors.white, size: 20),
-            ]),
-          ),
-        ),
-      ),
-    );
   }
 }
 

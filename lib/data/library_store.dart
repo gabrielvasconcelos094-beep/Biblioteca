@@ -11,6 +11,7 @@ import '../domain/reading_events.dart' show pageAt;
 import '../domain/reread.dart';
 import '../domain/review.dart';
 import '../domain/skoob_file.dart' show SkoobRecord;
+import '../domain/shelf_grid.dart';
 import '../domain/snapshot.dart';
 import 'app_database.dart';
 import 'book_repository.dart';
@@ -1153,17 +1154,72 @@ class LibraryStore extends ChangeNotifier {
         }
       });
 
-  Future<int> addShelf(int bookcaseId, String label) {
-    final l = normalizeCode(label);
-    if (l.isEmpty) throw ArgumentError('Rótulo da prateleira obrigatório.');
-    final order = _snap.shelves.where((s) => s.bookcaseId == bookcaseId).length;
-    return db.into(db.shelves).insert(
-        ShelvesCompanion.insert(bookcaseId: bookcaseId, label: l, sortOrder: Value(order)));
+  /// [up]: a fileira 1 embaixo, quando a estante ainda não diz.
+  Future<int> addShelf(int bookcaseId, String label, {bool up = false}) => db.transaction(() async {
+        final l = normalizeCode(label);
+        if (l.isEmpty) throw ArgumentError('Rótulo da prateleira obrigatório.');
+        final before = await _shelvesIn(bookcaseId);
+        final id = await db.into(db.shelves).insert(ShelvesCompanion.insert(bookcaseId: bookcaseId, label: l, sortOrder: Value(before.length)));
+        await _arrangeShelves(bookcaseId, ShelfGrid.direction(before) ?? up);
+        return id;
+      });
+
+  Future<List<ShelfRow>> _shelvesIn(int bookcaseId) => (db.select(db.shelves)
+        ..where((x) => x.bookcaseId.equals(bookcaseId))
+        ..orderBy([(x) => OrderingTerm.asc(x.sortOrder), (x) => OrderingTerm.asc(x.label)]))
+      .get();
+
+  /// Guarda as prateleiras na ordem em que se veem: coluna por coluna, de cima para baixo.
+  Future<void> _arrangeShelves(int bookcaseId, bool up) async {
+    final now = await _shelvesIn(bookcaseId);
+    // O sentido vem de fora: a que acabou de entrar está no fim e diria outra coisa.
+    final spots = {for (final x in now) x.id: ShelfSpot.of(x.label)};
+    final placed = [for (final x in now) if (spots[x.id] != null) x]
+      ..sort((a, b) {
+        final p = spots[a.id]!, q = spots[b.id]!;
+        return p.column != q.column || !up ? p.compareTo(q) : q.compareTo(p);
+      });
+    await reorderShelves([for (final x in placed) x.id, for (final x in now) if (spots[x.id] == null) x.id]);
   }
 
-  Future<void> renameShelf(int id, String label) => (db.update(db.shelves)
-        ..where((s) => s.id.equals(id)))
-      .write(ShelvesCompanion(label: Value(normalizeCode(label))));
+  /// Põe a estante na forma pedida, de uma vez: [rename] troca rótulos, [add] cria e
+  /// [remove] tira, e só tira a que está vazia. Desfazer devolve a forma de antes, sem
+  /// mexer no lugar de nenhum livro.
+  Future<Undo> shapeBookcase(int bookcaseId, {Map<int, String> rename = const {}, List<String> add = const [], Set<int> remove = const {}, required bool up}) async {
+    late final List<ShelfRow> before;
+    final made = <int>[];
+    await db.transaction(() async {
+      before = await _shelvesIn(bookcaseId);
+      for (final id in remove) {
+        if ((await _onShelf(id)).isEmpty) await (db.delete(db.shelves)..where((x) => x.id.equals(id))).go();
+      }
+      for (final e in rename.entries) {
+        await (db.update(db.shelves)..where((x) => x.id.equals(e.key))).write(ShelvesCompanion(label: Value(normalizeCode(e.value))));
+      }
+      for (final l in add) {
+        made.add(await db.into(db.shelves).insert(ShelvesCompanion.insert(bookcaseId: bookcaseId, label: normalizeCode(l), sortOrder: const Value(1 << 20))));
+      }
+      await _arrangeShelves(bookcaseId, up);
+    });
+    return () => db.transaction(() async {
+          for (final id in made) {
+            if ((await _onShelf(id)).isEmpty) await (db.delete(db.shelves)..where((x) => x.id.equals(id))).go();
+          }
+          final now = {for (final x in await _shelvesIn(bookcaseId)) x.id: x.label};
+          for (final x in before) {
+            // Uma criada nesse meio-tempo, já com livros, fica com o rótulo dela.
+            if (now.entries.any((e) => e.key != x.id && e.value == x.label)) continue;
+            await db.into(db.shelves).insertOnConflictUpdate(x);
+          }
+        });
+  }
+
+  Future<void> renameShelf(int id, String label) => db.transaction(() async {
+        final row = await (db.select(db.shelves)..where((x) => x.id.equals(id))).getSingle();
+        final up = ShelfGrid.direction(await _shelvesIn(row.bookcaseId)) ?? false;
+        await (db.update(db.shelves)..where((s) => s.id.equals(id))).write(ShelvesCompanion(label: Value(normalizeCode(label))));
+        await _arrangeShelves(row.bookcaseId, up);
+      });
 
   Future<Undo> deleteShelf(int id) async {
     final row = await (db.select(db.shelves)..where((s) => s.id.equals(id))).getSingleOrNull();

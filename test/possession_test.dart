@@ -87,7 +87,7 @@ void main() {
       expect((unreadPile(s, fallback: 40).books, unreadPile(s, fallback: 40).pages), (3, 350));
       expect({for (final b in s.library) b.id}, {shelf, kindle, quiet, read});
       expect({for (final b in s.withStatus(BookStatus.wishlist)) b.id}, {shelf, kindle, wish});
-      expect([for (final h in Holdings.values) s.books.where(h.has).length], [2, 1]);
+      expect([for (final h in Holdings.values) s.books.where(h.has).length], [3, 2, 1]);
       // Filtrar por posse encontra cada um, qualquer que seja a situação.
       Set<int> by(String v) => {for (final b in LibraryQuery(picked: {Facet.acquisition: {v}}).run(s, s.books)) b.id};
       expect(by('kindle'), {kindle});
@@ -100,8 +100,12 @@ void main() {
           acquisition: const Value('purchased'), price: const Value(50), acquiredAt: Value(DateTime(2025, 3)),
           digital: const Value('kindle'), digitalBought: const Value(true), digitalPrice: const Value(20), digitalAt: Value(DateTime(2026, 2))));
       await set(id, BookStatus.done);
-      expect([for (final h in Holdings.values) (h.has(book(id)), h.price(book(id)), h.since(book(id)))],
-          [(true, 50, DateTime(2025, 3)), (true, 20, DateTime(2026, 2))]);
+      expect(Holdings.values.every((h) => h.has(book(id))), isTrue);
+      expect([for (final h in Holdings.values) h.buys(book(id)).toList()], [
+        [(50.0, DateTime(2025, 3)), (20.0, DateTime(2026, 2))],
+        [(50.0, DateTime(2025, 3))],
+        [(20.0, DateTime(2026, 2))],
+      ]);
       expect(totals(store.snap, DateRange.year(2026)).books, 1);
     });
 

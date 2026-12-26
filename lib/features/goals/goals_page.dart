@@ -51,7 +51,6 @@ class GoalsPage extends StatelessWidget {
     final current = store.yearGoal(t.year, now: t);
     final next = store.yearGoal(t.year + 1, now: t);
     final history = goalYears(s.settings, now: t).where((y) => y < t.year).toList();
-    final showNext = next != null || t.month >= 10;
 
     return Scaffold(
       appBar: ClothBar(title: const Text('Metas anuais')),
@@ -67,19 +66,18 @@ class GoalsPage extends StatelessWidget {
             )
           else
             _CurrentGoal(goal: current, now: t),
-          if (showNext) ...[
-            const SizedBox(height: 16),
-            if (next == null)
-              GoalInvite(
-                year: t.year + 1,
-                title: '${t.year + 1} está chegando',
-                text: 'Escolha os livros, veja quantas páginas por dia eles pedem e sele o seu ano.',
-                button: 'Planejar ${t.year + 1}',
-                highlight: true,
-              )
-            else
-              _NextGoal(goal: next, now: t),
-          ],
+          const SizedBox(height: 16),
+          // O ano seguinte fica sempre aberto para preparar.
+          if (next == null)
+            GoalInvite(
+              year: t.year + 1,
+              title: t.month >= 10 ? '${t.year + 1} está chegando' : 'Já pensando em ${t.year + 1}?',
+              text: 'Escolha os livros, veja quantas páginas por dia eles pedem e sele o seu ano. A meta começa a valer em 1º de janeiro.',
+              button: 'Planejar ${t.year + 1}',
+              highlight: true,
+            )
+          else
+            _NextGoal(goal: next, now: t),
           if (history.isNotEmpty) ...[
             const SizedBox(height: 22),
             Padding(
@@ -425,10 +423,14 @@ class _HistoryRow extends StatelessWidget {
 }
 
 /// Comemoração ao atingir a meta do ano (uma vez por ano; respeita "Parabéns").
-Future<void> maybeCelebrateYearGoal(BuildContext context) async {
+/// [year]: o ano em que o livro terminou, quando não é o de agora (o último de
+/// dezembro costuma ser registrado em janeiro).
+Future<void> maybeCelebrateYearGoal(BuildContext context, {int? year}) async {
   final store = context.read<LibraryStore>();
   await store.reload();
-  final now = DateTime.now();
+  final today = DateTime.now();
+  final past = year == today.year - 1;
+  final now = past ? DateTime(year!, 12, 31) : today;
   if (!store.congrats || !shouldCelebrateYearGoal(store.snap, store.snap.settings, now)) return;
   await store.markYearGoalCelebrated(now.year);
   if (!context.mounted) return;
@@ -460,7 +462,7 @@ Future<void> maybeCelebrateYearGoal(BuildContext context) async {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '${plural(goal.books, 'livro', 'livros')} em ${goal.year}. Divirta-se lendo o restante do ano.',
+                      '${plural(goal.books, 'livro', 'livros')} em ${goal.year}.${past ? '' : ' Divirta-se lendo o restante do ano.'}',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: context.pal.soft, height: 1.35),
                     ),

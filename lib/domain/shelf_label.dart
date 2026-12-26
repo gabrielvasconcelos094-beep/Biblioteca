@@ -24,6 +24,14 @@ ShelfRow? shelfByCode(Snapshot s, String code) {
   for (final sh in s.shelves) {
     if (s.shelfCode(sh) == code) return sh;
   }
+  // Etiqueta impressa quando a estante tinha uma coluna só, sem letra: a "SA-3" de então
+  // é a SA-A3 de agora.
+  final old = RegExp(r'^(.+)-(\d{1,2})$').firstMatch(code);
+  if (old != null) {
+    for (final sh in s.shelves) {
+      if (s.shelfCode(sh) == '${old.group(1)}-A${old.group(2)}') return sh;
+    }
+  }
   return null;
 }
 

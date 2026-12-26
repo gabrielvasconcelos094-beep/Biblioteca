@@ -100,6 +100,8 @@ void main() {
       await add('Uma coisa só', author: 'W', classes: 'ficcao solidao');
       await add('Como o morno', author: 'V', classes: 'ficcao guerra poder');
       await add('De outra pessoa', author: 'U', classes: 'ficcao solidao memoria modernismo', have: 'borrowed');
+      // Outra edição de um livro já lido não espera: só se pareceria consigo mesma.
+      await add('Amado: edição de bolso', author: 'X', classes: 'ficcao solidao memoria modernismo');
       final m = shelfMatches(store.snap, owned()).single;
       expect((m.book.id, m.like.id), (yes, loved));
       expect({for (final t in m.shared) t.name}, {'Solidão', 'Memória'});
@@ -112,6 +114,9 @@ void main() {
     await t.tap(find.text('Acervo'));
     await s.settle(t, 4);
     expect(find.textContaining('Você já leu 19 deles', findRichText: true), findsOneWidget);
+    expect(find.text('32'), findsWidgets, reason: 'o total do acervo');
+    await t.scrollUntilVisible(find.widgetWithText(ChoiceChip, 'Idioma'), 300, scrollable: find.byType(Scrollable).first);
+    await s.settle(t, 2);
     await t.tap(find.widgetWithText(ChoiceChip, 'Idioma'));
     await s.settle(t, 2);
     expect(find.descendant(of: find.byType(BarRow), matching: find.text('Português')), findsOneWidget);

@@ -445,6 +445,12 @@ void main() {
       await t.ensureVisible(find.text('Fechar 2027 com 2 livros'));
       await t.pump(const Duration(seconds: 1));
       await t.tap(find.text('Fechar 2027 com 2 livros'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      // Pergunta antes: nenhum livro muda de ano sozinho.
+      expect(find.text('Só tirar da lista de 2027'), findsOneWidget);
+      expect(store.yearGoal(2027, now: mar1)!.books, 4);
+      await t.tap(find.text('Levar para a lista de 2028'));
       for (var i = 0; i < 6; i++) {
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
         await t.pump(const Duration(milliseconds: 200));

@@ -11,6 +11,7 @@ import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
 import '../../domain/library_query.dart';
 import '../../domain/possession.dart';
+import '../../domain/shelf_grid.dart';
 import '../../domain/snapshot.dart';
 import '../add_book/add_book_launcher.dart';
 import '../books/book_detail_page.dart';
@@ -297,7 +298,7 @@ class _Result extends StatelessWidget {
                     if (open)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: Text('${shelfName(s, sh)}, posição ${loc!.position}', style: TextStyle(color: p.text, height: 1.35)),
+                        child: Text('${s.bookcase(sh.bookcaseId)?.name}, ${spotText(sh.label) ?? 'prateleira ${sh.label}'}, posição ${loc!.position}', style: TextStyle(color: p.text, height: 1.35)),
                       ),
                   ] else
                     Text(wish ? 'Você quer ler, mas ainda não tem' : book.acquisition == 'none' ? possessionText(book) : 'Sem lugar definido', style: TextStyle(color: p.muted)),

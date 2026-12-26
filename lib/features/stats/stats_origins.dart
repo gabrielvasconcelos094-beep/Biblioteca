@@ -30,34 +30,16 @@ class OriginsSection extends StatefulWidget {
 }
 
 class _OriginsSectionState extends State<OriginsSection> {
-  String? _country;
-  int? _era;
-  bool _allCountries = false, _byContinent = false;
-
-  @override
-  void didUpdateWidget(OriginsSection old) {
-    super.didUpdateWidget(old);
-    if (old.period.label != widget.period.label) {
-      _country = null;
-      _era = null;
-    }
-  }
-
-  void _open(List<BookRow> books, String title) => Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => BookListPage(filter: BookFilter(only: {for (final b in books) b.id}), title: title)));
-
   @override
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
     final p = context.pal;
     final o = originsOf(s, widget.period.range);
-    final counts = {for (final c in o.countries) c.code: c.books.length};
-    final line = eras(o.dated);
-    final busy = busiestEra(line);
     final empty = withoutOrigin(s).length;
     final where = widget.period.kind == PeriodKind.all ? '' : ' em ${widget.period.label.toLowerCase()}';
+    String about(List<BookRow> l) => '${l.isEmpty ? 'nenhum livro lido' : plural(l.length, 'livro lido', 'livros lidos')}$where';
 
-    if (o.countries.isEmpty && line.isEmpty) {
+    if (o.countries.isEmpty && o.dated.isEmpty) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         StatCard(
           title: 'O mundo que você leu',
@@ -71,12 +53,6 @@ class _OriginsSectionState extends State<OriginsSection> {
         ),
       ]);
     }
-
-    final picked = _country;
-    final continents = o.continents;
-    final top = o.countries.isEmpty ? 1 : o.countries.first.books.length;
-    final shown = _allCountries ? o.countries : o.countries.take(6).toList();
-    final era = _era == null || _era! >= line.length ? null : line[_era!];
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
@@ -97,85 +73,168 @@ class _OriginsSectionState extends State<OriginsSection> {
           ),
         ),
       if (o.countries.isNotEmpty) ...[
-        StatCard(
-          title: 'O mundo que você leu',
-          says: picked == null ? 'Toque num país para ver os livros' : null,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            WorldMapView(counts: counts, selected: picked, onSelect: (c) => setState(() => _country = c == picked ? null : c)),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              alignment: Alignment.topCenter,
-              child: picked == null
-                  ? _Scale(top)
-                  : _CountryBooks(picked, o.country(picked)?.books ?? const [], where: where),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WorldMapPage(origins: o, where: where))),
-                icon: const Icon(Icons.zoom_in, size: 20),
-                label: const Text('Ampliar o mapa'),
-              ),
-            ),
-          ]),
-        ),
-        StatCard(
-          title: _byContinent ? 'Continentes mais lidos' : 'Países mais lidos',
-          says: _byContinent
-              ? '${plural(o.withCountry, 'livro', 'livros')} de ${plural(continents.length, 'continente', 'continentes')}'
-              : '${plural(o.withCountry, 'livro', 'livros')} de ${plural(o.countries.length, 'país', 'países')}',
-          trailing: SeeButton(() => setState(() => _byContinent = !_byContinent), label: _byContinent ? 'Países' : 'Continentes'),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (_byContinent)
-              for (final c in continents)
-                BarRow(
-                  label: c.name,
-                  value: '${(c.books.length * 100 / o.withCountry).round()}%',
-                  fraction: c.books.length / continents.first.books.length,
-                  detail: '${plural(c.books.length, 'livro', 'livros')} de ${plural(c.countries, 'país', 'países')}',
-                  onTap: () => _open(c.books, c.name),
-                )
-            else for (final c in shown)
-              BarRow(
-                leading: Flag(c.code, size: 32),
-                label: c.name,
-                value: plural(c.books.length, 'livro', 'livros'),
-                fraction: c.books.length / top,
-                onTap: () => _open(c.books, c.name),
-              ),
-            if (!_byContinent && o.countries.length > 6)
-              TextButton(
-                onPressed: () => setState(() => _allCountries = !_allCountries),
-                child: Text(_allCountries ? 'Mostrar menos' : 'Ver os ${o.countries.length} países'),
-              ),
-          ]),
-        ),
+        WorldCard(o, key: ValueKey('mapa ${widget.period.label}'), title: 'O mundo que você leu', about: about),
+        CountriesCard(o, title: 'Países mais lidos', continents: 'Continentes mais lidos'),
       ],
-      if (line.isNotEmpty)
-        StatCard(
-          title: 'Linha do tempo',
-          says: [
-            if (line.length > 1 && busy!.books.length > 1)
-              '${busy.decade ? 'A década de ${busy.from}' : 'O s${busy.label.substring(1)}'} é a época que mais aparece, com ${busy.books.length} livros.',
-            'O mais antigo é ${o.dated.first.title}, de ${originalYearText(o.dated.first.originalYear!)}.',
-          ].join(' '),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            BookTimeline(eras: line, selected: _era, onSelect: (i) => setState(() => _era = i == _era ? null : i)),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              alignment: Alignment.topCenter,
-              child: era == null
-                  ? const SizedBox(width: double.infinity)
-                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      const SizedBox(height: 12),
-                      Text(era.label, style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
-                      if (ratingText(era.books) case final x?) Text(x, style: TextStyle(color: p.muted, fontSize: 13)),
-                      for (final b in era.books) _DatedBook(b),
-                    ]),
-            ),
-          ]),
-        ),
+      if (o.dated.isNotEmpty) TimelineCard(o, key: ValueKey('linha ${widget.period.label}')),
     ]);
+  }
+}
+
+/// O mapa-múndi com os países de um conjunto de livros acesos.
+class WorldCard extends StatefulWidget {
+  final Origins origins;
+  final String title;
+
+  /// O que dizer dos livros de um país ("3 livros lidos em 2026").
+  final String Function(List<BookRow>) about;
+  const WorldCard(this.origins, {super.key, required this.title, required this.about});
+  @override
+  State<WorldCard> createState() => _WorldCardState();
+}
+
+class _WorldCardState extends State<WorldCard> {
+  String? _country;
+
+  @override
+  Widget build(BuildContext context) {
+    final o = widget.origins, picked = _country;
+    return StatCard(
+      title: widget.title,
+      says: picked == null ? 'Toque num país para ver os livros' : null,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        WorldMapView(
+            counts: {for (final c in o.countries) c.code: c.books.length}, selected: picked, onSelect: (c) => setState(() => _country = c == picked ? null : c)),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          alignment: Alignment.topCenter,
+          child: picked == null
+              ? _Scale(o.countries.isEmpty ? 1 : o.countries.first.books.length)
+              : _CountryBooks(picked, o.country(picked)?.books ?? const [], about: widget.about),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute<void>(builder: (_) => WorldMapPage(origins: o, title: widget.title, about: widget.about))),
+            icon: const Icon(Icons.zoom_in, size: 20),
+            label: const Text('Ampliar o mapa'),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// O ranking dos países, ou dos continentes, de um conjunto de livros.
+class CountriesCard extends StatefulWidget {
+  final Origins origins;
+  final String title, continents;
+
+  /// No acervo, a barra diz também quanto já foi lido.
+  final bool Function(BookRow)? read;
+  const CountriesCard(this.origins, {super.key, required this.title, required this.continents, this.read});
+  @override
+  State<CountriesCard> createState() => _CountriesCardState();
+}
+
+class _CountriesCardState extends State<CountriesCard> {
+  bool _all = false, _byContinent = false;
+  static const _few = 6;
+
+  void _open(List<BookRow> books, String title) => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => BookListPage(filter: BookFilter(only: {for (final b in books) b.id}), title: title)));
+
+  @override
+  Widget build(BuildContext context) {
+    final o = widget.origins, continents = o.continents, read = widget.read;
+    final shown = _all ? o.countries : o.countries.take(_few).toList();
+    Widget row(String name, List<BookRow> books, int top, {Widget? leading, String? value, String? detail}) {
+      final done = read == null ? books.length : books.where(read).length;
+      return BarRow(
+        leading: leading,
+        label: name,
+        value: value ?? plural(books.length, 'livro', 'livros'),
+        fraction: done / top,
+        whole: read == null ? null : books.length / top,
+        detail: [?detail, if (read != null) readOf(done, books.length)].join(', ').ifNotEmpty,
+        onTap: () => _open(books, name),
+      );
+    }
+
+    return StatCard(
+      title: _byContinent ? widget.continents : widget.title,
+      says: _byContinent
+          ? '${plural(o.withCountry, 'livro', 'livros')} de ${plural(continents.length, 'continente', 'continentes')}'
+          : '${plural(o.withCountry, 'livro', 'livros')} de ${plural(o.countries.length, 'país', 'países')}',
+      trailing: SeeButton(() => setState(() => _byContinent = !_byContinent), label: _byContinent ? 'Países' : 'Continentes'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (_byContinent)
+          for (final c in continents)
+            row(c.name, c.books, continents.first.books.length,
+                value: '${(c.books.length * 100 / o.withCountry).round()}%', detail: '${plural(c.books.length, 'livro', 'livros')} de ${plural(c.countries, 'país', 'países')}')
+        else
+          for (final c in shown) row(c.name, c.books, o.countries.first.books.length, leading: Flag(c.code, size: 32)),
+        if (!_byContinent && o.countries.length > _few)
+          TextButton(onPressed: () => setState(() => _all = !_all), child: Text(_all ? 'Mostrar menos' : 'Ver os ${o.countries.length} países')),
+      ]),
+    );
+  }
+}
+
+/// "3 já lidos", "nenhum lido", "todos lidos".
+String readOf(int done, int all) => done == 0 ? (all == 1 ? 'por ler' : 'nenhum lido') : done == all ? (all == 1 ? 'já lido' : 'todos lidos') : done == 1 ? 'um já lido' : '$done já lidos';
+
+extension on String {
+  String? get ifNotEmpty => isEmpty ? null : this;
+}
+
+/// Os livros de um conjunto, da obra mais antiga à mais nova.
+class TimelineCard extends StatefulWidget {
+  final Origins origins;
+  const TimelineCard(this.origins, {super.key});
+  @override
+  State<TimelineCard> createState() => _TimelineCardState();
+}
+
+class _TimelineCardState extends State<TimelineCard> {
+  int? _era;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal, o = widget.origins;
+    final line = eras(o.dated), busy = busiestEra(line);
+    final era = _era == null || _era! >= line.length ? null : line[_era!];
+    return StatCard(
+      title: 'Linha do tempo',
+      says: [
+        if (line.length > 1 && busy!.books.length > 1)
+          '${busy.decade ? 'A década de ${busy.from}' : 'O s${busy.label.substring(1)}'} é a época que mais aparece, com ${busy.books.length} livros.',
+        'O mais antigo é ${o.dated.first.title}, de ${originalYearText(o.dated.first.originalYear!)}.',
+      ].join(' '),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        BookTimeline(eras: line, selected: _era, onSelect: (i) => setState(() => _era = i == _era ? null : i)),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          alignment: Alignment.topCenter,
+          child: era == null
+              ? const SizedBox(width: double.infinity)
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  const SizedBox(height: 12),
+                  Text(era.label, style: TextStyle(fontWeight: FontWeight.w600, color: p.text)),
+                  if (ratingText(era.books) case final x?) Text(x, style: TextStyle(color: p.muted, fontSize: 13)),
+                  // Um acervo grande tem épocas com dezenas: a lista inteira abre à parte.
+                  for (final b in era.books.take(12)) _DatedBook(b),
+                  if (era.books.length > 12)
+                    TextButton(
+                      onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(builder: (_) => BookListPage(filter: BookFilter(only: {for (final b in era.books) b.id}), title: era.label))),
+                      child: Text('Ver os ${era.books.length} livros'),
+                    ),
+                ]),
+        ),
+      ]),
+    );
   }
 }
 
@@ -217,8 +276,8 @@ class _Scale extends StatelessWidget {
 class _CountryBooks extends StatelessWidget {
   final String code;
   final List<BookRow> books;
-  final String where;
-  const _CountryBooks(this.code, this.books, {required this.where});
+  final String Function(List<BookRow>) about;
+  const _CountryBooks(this.code, this.books, {required this.about});
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
@@ -239,7 +298,7 @@ class _CountryBooks extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(countryName(code), style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
-              Text([?continentOf(code), books.isEmpty ? 'nenhum livro lido$where' : '${plural(books.length, 'livro lido', 'livros lidos')}$where'].join(', '), style: TextStyle(color: p.muted)),
+              Text([?continentOf(code), about(books)].join(', '), style: TextStyle(color: p.muted)),
             ]),
           ),
         ]),
@@ -409,8 +468,9 @@ class _LinePainter extends CustomPainter {
 /// O mapa em tela cheia: aproxima com dois dedos, toca e vê os livros.
 class WorldMapPage extends StatefulWidget {
   final Origins origins;
-  final String where;
-  const WorldMapPage({super.key, required this.origins, required this.where});
+  final String title;
+  final String Function(List<BookRow>) about;
+  const WorldMapPage({super.key, required this.origins, required this.title, required this.about});
   @override
   State<WorldMapPage> createState() => _WorldMapPageState();
 }
@@ -424,7 +484,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
     final o = widget.origins;
     final counts = {for (final c in o.countries) c.code: c.books.length};
     return Scaffold(
-      appBar: ClothBar(title: const Text('O mundo que você leu')),
+      appBar: ClothBar(title: Text(widget.title)),
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: ColoredBox(
@@ -450,7 +510,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
           padding: EdgeInsets.fromLTRB(20, 0, 20, bottomGap(context, 16)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             if (_country case final c?)
-              _CountryBooks(c, o.country(c)?.books ?? const [], where: widget.where)
+              _CountryBooks(c, o.country(c)?.books ?? const [], about: widget.about)
             else
               Padding(
                 padding: const EdgeInsets.only(top: 16),

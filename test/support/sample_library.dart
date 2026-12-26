@@ -212,14 +212,16 @@ Future<Map<String, int>> fillSampleLibrary(AppDatabase db, LibraryStore store, {
   // estantes
   final sala = await store.createBookcase('Sala', 'SA');
   final quarto = await store.createBookcase('Quarto', 'QU');
-  final a1 = await store.addShelf(sala, 'A1');
+  final a1 = await store.addShelf(sala, 'A1', up: true);
   final a2 = await store.addShelf(sala, 'A2');
-  await store.addShelf(sala, 'A3');
+  await store.shapeBookcase(sala, add: ['A3', 'B1'], up: true);
+  await store.reload();
+  final b1 = store.snap.shelves.firstWhere((x) => x.label == 'B1').id;
   final q1 = await store.addShelf(quarto, '1');
   final order = ids.keys.toList();
   for (var i = 0; i < 28; i++) {
     if (i == 26) continue;
-    await store.assignLocation(ids[order[i]]!, i < 13 ? a1 : (i < 23 ? a2 : q1));
+    await store.assignLocation(ids[order[i]]!, i < 13 ? a1 : (i < 19 ? a2 : (i < 23 ? b1 : q1)));
   }
   await store.setLastShelfId(a2);
 

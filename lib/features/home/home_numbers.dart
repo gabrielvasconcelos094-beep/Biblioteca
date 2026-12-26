@@ -37,7 +37,7 @@ class TodayCard extends StatelessWidget {
     final pages = pagesToday(s, now);
     final yg = store.yearGoal(now.year, now: now);
     final plan = yg == null ? null : buildPlan(s, yg, now, pagesPerHour: store.pagesPerHour);
-    final need = plan == null || !plan.started || plan.finished || plan.restToday ? 0 : plan.neededPerDay;
+    final need = plan == null || !plan.started || plan.finished || plan.restToday || plan.outOfReach ? 0 : plan.neededPerDay;
     const names = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
     const full = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
     final accent = p.accent;
@@ -197,7 +197,7 @@ class YearCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             [
-              if (plan != null && plan.started && !plan.finished) ...[plan.statusLabel, plan.todayShort] else ?pace?.label,
+              if (plan != null && plan.started && !plan.finished) ...[if (!plan.outOfReach) plan.statusLabel, plan.todayShort] else ?pace?.label,
             ].map((x) => x.endsWith('.') ? x : '$x.').join(' '),
             style: TextStyle(color: p.text, height: 1.35),
           ),

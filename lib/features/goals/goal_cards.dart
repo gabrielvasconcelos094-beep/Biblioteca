@@ -9,6 +9,7 @@ import 'goal_widgets.dart' show GoalColors;
 import 'goals_page.dart' show GoalInvite;
 import 'plan_chart.dart';
 import 'plan_page.dart';
+import 'plan_widgets.dart' show fmtN;
 
 /// A meta de um ano dentro da biblioteca, só para olhar: o ritmo ideal e o gráfico
 /// do ano, acima dos livros. Previsão, prateleira e ajustes ficam no plano completo.
@@ -96,6 +97,9 @@ class IdealPace extends StatelessWidget {
         ]),
       );
     }
+    if (plan.outOfReach) {
+      return ClothCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: closingLines(context, plan, more: 'No plano completo dá para fechar ${plan.year} com os livros que cabem.')));
+    }
     return ClothCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(plan.started ? 'Ritmo ideal para cumprir a meta' : 'Ritmo ideal, a partir de 1º de janeiro', style: soft),
@@ -112,4 +116,21 @@ class IdealPace extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// O fim de um ano em que a meta já não cabe: quantos dias há, quantos livros faltam
+/// e com quantos o ano fecha, em vez de centenas de páginas por dia.
+List<Widget> closingLines(BuildContext context, YearPlan plan, {required String more}) {
+  final soft = TextStyle(color: context.pal.soft, height: 1.35);
+  final n = plan.calendarLeft;
+  return [
+    Text.rich(TextSpan(children: [
+      TextSpan(text: '$n', style: context.display(const TextStyle(fontSize: 58, fontWeight: FontWeight.w600, color: Colors.white, height: 1.05))),
+      TextSpan(text: n == 1 ? ' dia até o fim do ano' : ' dias até o fim do ano', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white)),
+    ])),
+    const SizedBox(height: 4),
+    Text(plan.closingText, style: const TextStyle(color: Colors.white, height: 1.35)),
+    const SizedBox(height: 4),
+    Text('Cumprir tudo pediria ${fmtN(plan.neededPerDay)} páginas por dia. $more', style: soft),
+  ];
 }

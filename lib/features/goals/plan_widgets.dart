@@ -899,8 +899,7 @@ Future<void> openPlanEditor(BuildContext context, int year, {DateTime? now}) => 
 Future<void> togglePlanBook(BuildContext context, int year, int bookId) async {
   final store = context.read<LibraryStore>();
   final g = store.yearGoal(year);
-  if (g == null) return;
-  if (g.bookIds.contains(bookId)) {
+  if ((g?.bookIds ?? parseIdList(store.setting(goalKey('list', year)))).contains(bookId)) {
     await store.removeFromYearGoalList(year, bookId);
     if (context.mounted) toast(context, 'Tirado da meta de $year.');
   } else {
