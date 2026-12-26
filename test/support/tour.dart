@@ -298,6 +298,19 @@ OriginAnswers _aiAnswer(Screens s) => readOriginAnswer(
         '{"id": ${b.id}, "titulo": "${b.title}", "pais": "GB", "ano": ${const [1887, 1890, 1902][i]}, "confianca": "${i == 0 ? 'media' : 'alta'}"}',
     ].join());
 
+/// A resposta de uma revisão: o primeiro muda de país, o segundo de ano, o terceiro é duvidoso.
+OriginAnswers _aiReview(Screens s) {
+  final l = [for (final b in s.store.snap.books) if (b.originCountry != null && b.originalYear != null) b];
+  Map<String, Object?> row(int i, String? country, int year, String trust) =>
+      {'id': l[i].id, 'titulo': l[i].title, 'pais': country, 'ano': year, 'confianca': trust};
+  return readOriginAnswer(s.store.snap, review: true, jsonEncode([
+    row(0, 'AO', l[0].originalYear!, 'alta'),
+    row(1, l[1].originCountry, l[1].originalYear! - 3, 'alta'),
+    row(2, 'AR', l[2].originalYear!, 'baixa'),
+    row(3, l[3].originCountry, l[3].originalYear!, 'alta'),
+  ]));
+}
+
 /// Um livro que entrou só com o ISBN.
 Future<void> _onlyIsbn(Screens s) async {
   await s.flow.saveWithIsbnOnly((parseManual('9788535914849') as IsbnAccepted).isbn);
@@ -664,6 +677,12 @@ final tourScreens = <TourScreen>[
   TourScreen('ia_classes_conferir', (s) => CheckClassesPage(answers: _aiClasses(s)), scroll: [600, 500]),
   TourScreen('sobre', (_) => const AboutPage(), scroll: [700]),
   TourScreen('ia', (_) => const AiOriginsPage()),
+  TourScreen('ia_rever_tags', (_) => const AiClassesPage.review()),
+  TourScreen('ia_rever_tags_conferir', (s) => CheckClassesPage(answers: _aiClasses(s), review: true), scroll: [500]),
+  TourScreen('ia_rever_origens', (_) => const AiOriginsPage.review()),
+  TourScreen('ia_rever_origens_conferir', (s) => CheckOriginsPage(answers: _aiReview(s), review: true)),
+  TourScreen('temas_revisao', (_) => const StatsPage(start: StatsSection.themes), before: (s) => s.store.setDevMode(true)),
+  TourScreen('origens_revisao', (_) => const StatsPage(start: StatsSection.origins), before: (s) => s.store.setDevMode(true)),
   TourScreen('ia_conferir', (s) => CheckOriginsPage(answers: _aiAnswer(s)), then: (t, s) async {
     await t.tap(find.byTooltip('Corrigir').first);
     await s.settle(t, 3);

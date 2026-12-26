@@ -1,4 +1,4 @@
-# Estado do projeto (v1.21.0)
+# Estado do projeto (v1.22.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -115,6 +115,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Lembrete diário na hora marcada, aviso de devolução na véspera, aviso de revisão | T, E |
 | Início: escolher os quadros que aparecem e arrastá-los para a ordem que quiser | T, E |
 | Histórico do Skoob: ferramenta nas opções de desenvolvedor (sete toques na versão), do arquivo feito por uma IA à ficha de cada livro, com conferência, sem repetir e sem contar como leitura. Protocolo, formato e viabilidade em [`skoob/`](skoob/LEIA-ME.md) | T, E (a extração de capturas reais por uma IA, não) |
+| Rever com uma IA as tags, os países e os anos já preenchidos, por ano de leitura: com as opções de desenvolvedor ligadas, em Números (Temas e Origens). A IA responde sem ver o que há hoje, e nada é trocado sem a pessoa marcar; antes da primeira troca fica uma cópia de segurança | T |
 | Widget, atalhos do ícone | T, E |
 | Bloqueio por senha ou biometria, com escolha de quando pedir de novo | T, E (biometria só em T) |
 | 21 temas, claros e escuros, cada um com o desenho do seu tecido, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |

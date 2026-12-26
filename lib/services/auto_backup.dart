@@ -13,7 +13,8 @@ import 'device.dart';
 enum BackupReason {
   restore('antes-de-restaurar', 'Antes de restaurar'),
   import('antes-de-importar', 'Antes de importar'),
-  delete('antes-de-excluir', 'Antes de excluir vários livros');
+  delete('antes-de-excluir', 'Antes de excluir vários livros'),
+  review('antes-de-rever', 'Antes de rever com uma IA');
 
   final String prefix, label;
   const BackupReason(this.prefix, this.label);
@@ -30,7 +31,7 @@ class SavedBackup {
   final BackupReason? before;
   const SavedBackup(this.file, this.at, this.books, this.bytes, {this.before});
 
-  static final _name = RegExp(r'^(biblioteca|antes-de-restaurar|antes-de-importar|antes-de-excluir)-(\d{4})-(\d\d)-(\d\d)-(\d\d)h(\d\d)-(\d+)-livros?\.zip$');
+  static final _name = RegExp(r'^(biblioteca|antes-de-restaurar|antes-de-importar|antes-de-excluir|antes-de-rever)-(\d{4})-(\d\d)-(\d\d)-(\d\d)h(\d\d)-(\d+)-livros?\.zip$');
 
   static String nameFor(DateTime t, int books, {BackupReason? before}) {
     String two(int v) => v.toString().padLeft(2, '0');

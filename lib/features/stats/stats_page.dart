@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/cloth.dart';
+import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -11,7 +12,10 @@ import '../../domain/rewind.dart' show openRewinds;
 import '../../domain/snapshot.dart';
 import '../../domain/shelf_stats.dart';
 import '../../domain/stats.dart';
+import '../classes/ai_classes_page.dart';
 import '../rewind/rewind_page.dart';
+import '../settings/ai_review.dart';
+import 'ai_origins_page.dart';
 import 'fill_origins.dart';
 import 'stats_collection.dart';
 import 'stats_languages.dart';
@@ -143,6 +147,10 @@ class _StatsPageState extends State<StatsPage> {
       ]),
     );
 
+    // Só com as opções de desenvolvedor: abre no ano que se está vendo.
+    final review = context.read<LibraryStore>().devMode && s.books.isNotEmpty;
+    final seen = _period.kind == PeriodKind.all ? null : _period.year;
+
     final body = CustomScrollView(controller: _scroll, slivers: [
       if (widget.inShell)
         SliverToBoxAdapter(
@@ -163,6 +171,12 @@ class _StatsPageState extends State<StatsPage> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (review)
+                ReviewCard(
+                  title: 'Rever países e anos com uma IA',
+                  about: 'Também os já preenchidos, um ano de leitura por vez',
+                  page: AiOriginsPage.review(year: seen),
+                ),
               Listener(onPointerDown: (_) => _filling = false, child: OriginsSection(period: _period, onFill: _toFill)),
               SizedBox(key: _fillHead),
             ]),
@@ -179,7 +193,15 @@ class _StatsPageState extends State<StatsPage> {
             StatsSection.reading => readingSection(context, _period, _now),
             StatsSection.languages => [LanguagesSection(period: _period, now: _now)],
             StatsSection.origins => const [],
-            StatsSection.themes => [ThemesSection(period: _period)],
+            StatsSection.themes => [
+                if (review)
+                  ReviewCard(
+                    title: 'Rever as tags com uma IA',
+                    about: 'Também as já marcadas, um ano de leitura por vez',
+                    page: AiClassesPage.review(year: seen),
+                  ),
+                ThemesSection(period: _period),
+              ],
             StatsSection.collection => collectionSection(context, _now, _holdings, onFill: _fillOrigins),
           },
         ]),

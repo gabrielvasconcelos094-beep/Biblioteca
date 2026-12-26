@@ -13,6 +13,7 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/origins.dart';
+import '../settings/ai_review.dart' show originsRewritten;
 import 'ai_origins_page.dart';
 
 /// A relação de TODOS os livros que ainda não dizem o país ou o ano, com os dois
@@ -44,6 +45,7 @@ class _FillOriginsState extends State<FillOrigins> {
   void initState() {
     super.initState();
     _list();
+    originsRewritten.addListener(_refresh);
   }
 
   /// A aba voltou a aparecer: a relação se refaz com o que mudou lá fora.
@@ -82,6 +84,7 @@ class _FillOriginsState extends State<FillOrigins> {
 
   @override
   void dispose() {
+    originsRewritten.removeListener(_refresh);
     unawaited(_flush());
     for (final f in _years.values) {
       f.dispose();

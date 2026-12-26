@@ -11,6 +11,7 @@ import '../../domain/class_answer.dart';
 import '../../domain/classes.dart';
 import '../books/book_picker.dart' show pickBooks;
 import '../settings/ai_exchange.dart';
+import '../settings/ai_review.dart';
 import 'class_editor.dart';
 
 enum _Which { without, classified, chosen }
@@ -18,7 +19,14 @@ enum _Which { without, classified, chosen }
 /// Classificar com a ajuda de uma IA qualquer. Fica aberta depois de gravar: numa
 /// biblioteca grande são vários pedidos.
 class AiClassesPage extends StatefulWidget {
-  const AiClassesPage({super.key});
+  /// Rever do zero os livros de um ano, classificados ou não: a IA não vê o que está
+  /// marcado hoje, e a conferência mostra a diferença.
+  final bool review;
+  final int? year;
+  const AiClassesPage({super.key})
+      : review = false,
+        year = null;
+  const AiClassesPage.review({super.key, this.year}) : review = true;
   @override
   State<AiClassesPage> createState() => _AiClassesPageState();
 }
@@ -26,10 +34,12 @@ class AiClassesPage extends StatefulWidget {
 class _AiClassesPageState extends State<AiClassesPage> {
   late _Which _which = withoutClasses(context.read<LibraryStore>().snap).isEmpty ? _Which.classified : _Which.without;
   Set<int> _chosen = {};
+  late int? _year = reviewYear(context.read<LibraryStore>().snap, widget.year);
+  final _backup = ReviewBackup();
 
   Future<String?> _read(String text) async {
     final store = context.read<LibraryStore>(), messenger = ScaffoldMessenger.of(context);
-    final a = readClassAnswer(store.snap, text, again: _which != _Which.without);
+    final a = readClassAnswer(store.snap, text, again: widget.review || _which != _Which.without);
     if (a.total == 0) return 'Não encontrei a lista de livros nesta resposta. Peça à IA: “devolva a lista inteira em JSON”.';
     if (a.found.isEmpty && a.ideas.isEmpty) {
       return a.blank > 0
@@ -38,8 +48,9 @@ class _AiClassesPageState extends State<AiClassesPage> {
               ? 'Nenhum livro desta resposta foi reconhecido na sua biblioteca.'
               : 'Os livros desta resposta já estão classificados assim.';
     }
-    final ok = await Navigator.of(context).push(MaterialPageRoute<ClassChanges>(builder: (_) => CheckClassesPage(answers: a)));
+    final ok = await Navigator.of(context).push(MaterialPageRoute<ClassChanges>(builder: (_) => CheckClassesPage(answers: a, review: widget.review)));
     if (ok == null || ok.isEmpty) return null;
+    if (widget.review && (!mounted || !await _backup.keep(context))) return null;
     final undo = await store.changeTags(ok);
     await store.reload();
     undoSnack(messenger, '${plural(ok.length, 'livro classificado', 'livros classificados')}.', undo);
@@ -50,6 +61,27 @@ class _AiClassesPageState extends State<AiClassesPage> {
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
     final p = context.pal;
+    if (widget.review) {
+      final books = booksToReview(s, _year);
+      return Scaffold(
+        appBar: ClothBar(title: const Text('Rever as tags')),
+        body: AiExchange(
+          key: ValueKey(_year),
+          books: books,
+          perRequest: kClassBooksPerRequest,
+          about: 'o seu vocabulário e ${plural(books.length < kClassBooksPerRequest ? books.length : kClassBooksPerRequest, 'livro', 'livros')}',
+          fileName: 'biblio-rever-tags${_year == null ? '' : '-$_year'}.txt',
+          subject: 'Classificação dos livros',
+          request: (l) => classRequest(s, l),
+          onAnswer: _read,
+          choice: ReviewYears(
+            year: _year,
+            onPick: (y) => setState(() => _year = y),
+            note: 'A IA avalia cada livro do zero, sem ver as tags de hoje. Na conferência você vê o que entra e o que sairia, e decide.',
+          ),
+        ),
+      );
+    }
     final without = withoutClasses(s);
     final classified = inShelfOrder(s, [for (final b in s.books) if (s.classesOf(b.id).isNotEmpty) b]);
     final books = switch (_which) {
@@ -114,7 +146,10 @@ typedef ClassChanges = Map<int, ({Set<int> add, Set<int> remove})>;
 /// A resposta, livro por livro, antes de gravar.
 class CheckClassesPage extends StatefulWidget {
   final ClassAnswers answers;
-  const CheckClassesPage({super.key, required this.answers});
+
+  /// Revisão do zero: mostra também o que continua em cada livro.
+  final bool review;
+  const CheckClassesPage({super.key, required this.answers, this.review = false});
   @override
   State<CheckClassesPage> createState() => _CheckClassesPageState();
 }
@@ -130,6 +165,19 @@ class _CheckClassesPageState extends State<CheckClassesPage> {
 
   /// Sugestões que a pessoa criou aqui.
   final _made = <TagIdea, int>{};
+
+  /// O que a IA deixaria de fora nos livros marcados, e se já saiu tudo.
+  Iterable<ClassAnswer> get _dropping => widget.answers.found.where((a) => a.drop.isNotEmpty && _use.contains(a.book.id));
+  bool get _allOut => _dropping.every((a) => a.drop.every((t) => _drop[a.book.id]?.contains(t.id) ?? false));
+
+  void _dropAll() {
+    final out = !_allOut;
+    setState(() {
+      for (final a in _dropping) {
+        _drop[a.book.id] = {if (out) for (final t in a.drop) t.id};
+      }
+    });
+  }
 
   ClassChanges get _changes {
     final add = <int, Set<int>>{};
@@ -182,6 +230,11 @@ class _CheckClassesPageState extends State<CheckClassesPage> {
               for (final d in a.doubts) Padding(padding: const EdgeInsets.only(top: 3), child: Text(d, style: TextStyle(color: p.danger, fontSize: 13))),
             ]),
           ),
+          if (widget.review)
+            if ([for (final t in s.classesOf(id)) if (!a.drop.contains(t)) t.name] case final stay when stay.isNotEmpty) ...[
+              small('Continuam: ${stay.join(', ')}'),
+              if (a.add.isNotEmpty) small('Entram'),
+            ],
           Wrap(spacing: 8, runSpacing: 2, children: [
             for (final t in a.add)
               FilterChip(
@@ -255,6 +308,17 @@ class _CheckClassesPageState extends State<CheckClassesPage> {
         () => CheckHead('Olhe com atenção', '${plural(_odd.length, 'livro tem', 'livros têm')} algo a estranhar. Marque só o que estiver certo.'),
       for (final x in _odd) () => _row(x),
       if (_good.isNotEmpty) () => CheckHead('Prontos para classificar', '${plural(_good.length, 'livro', 'livros')}. Toque numa classificação para deixá-la de fora.'),
+      if (_dropping.isNotEmpty)
+        () {
+          final n = _dropping.fold(0, (n, a) => n + a.drop.length);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: OutlinedButton(
+              onPressed: _dropAll,
+              child: Text(_allOut ? 'Manter o que a IA deixou de fora' : 'Tirar ${n == 1 ? 'a que' : 'as $n que'} a IA deixou de fora', textAlign: TextAlign.center),
+            ),
+          );
+        },
       for (final x in _good) () => _row(x),
       if (a.ideas.isNotEmpty) () => const CheckHead('A IA sentiu falta', 'Não existem no seu vocabulário. Só passam a existir se você criar.'),
       for (final x in a.ideas) () => _idea(x),

@@ -38,6 +38,8 @@ String vocabularyText(Snapshot s) {
 /// O exemplo do pedido: não é sugestão de ninguém.
 const _blankName = 'Nome da classificação';
 
+/// Com [again], o pedido leva as classificações que o livro já tem. Para rever do zero,
+/// sem ele: a IA tenderia a repetir o que está errado.
 String classRequest(Snapshot s, List<BookRow> books, {bool again = false}) {
   String line(BookRow b) {
     final about = b.description?.replaceAll(RegExp(r'\s+'), ' ').trim() ?? '';

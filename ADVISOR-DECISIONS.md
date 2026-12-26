@@ -668,6 +668,16 @@ A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam mar
 | De volta ao app em outro dia, as telas se refazem | Aberto por trás desde 31 de dezembro, ele mostrava o ano velho |
 | Páginas além da última do livro não contam | Corrigido o número de páginas para menos, o ano somava páginas que não existem |
 
+## v1.22.0: rever com uma IA (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| O pedido da revisão não diz à IA as tags, o país nem o ano de hoje | Vendo o que está marcado, ela tende a repetir o que pode estar errado |
+| Um botão tira de uma vez tudo o que a IA deixou de fora, mas começa desligado | Tirar uma a uma num ano inteiro é trabalho demais; tirar sem pedir seria apagar o que a pessoa marcou |
+| País e ano diferentes dos de hoje aparecem lado a lado, desmarcados | O que se preencheu à mão não se troca sozinho |
+| Uma cópia de segurança por visita, antes da primeira troca | Num ano com várias partes, a que interessa é a de antes de tudo, e só três ficam guardadas |
+| A revisão fica nas opções de desenvolvedor; completar o que falta continua para todos | Foi o pedido, e a troca em massa não é coisa do dia a dia |
+
 ## Biblio para iPhone (sem Advisor)
 
 | Decisão | Motivo |

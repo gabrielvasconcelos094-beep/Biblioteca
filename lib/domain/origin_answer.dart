@@ -17,15 +17,16 @@ import 'snapshot.dart';
 /// Livros por pedido: respostas longas demais a IA corta no meio.
 const kBooksPerRequest = 80;
 
-String originRequest(Snapshot s, List<BookRow> books) {
+/// Com [fresh], a IA responde do zero: o pedido não diz o que já está preenchido.
+String originRequest(Snapshot s, List<BookRow> books, {bool fresh = false}) {
   String line(BookRow b) => jsonEncode({
         'id': b.id,
         'titulo': b.subtitle == null || b.subtitle!.isEmpty ? b.title : '${b.title}: ${b.subtitle}',
         'autores': s.authorsOf(b),
         if (b.originalLanguage ?? b.languageCode case final l?) (b.originalLanguage == null ? 'idioma_da_edicao' : 'idioma_original'): languageLabel(l),
         if (b.publishedYear != null) 'ano_da_edicao': b.publishedYear,
-        'pais': b.originCountry,
-        'ano': b.originalYear,
+        'pais': fresh ? null : b.originCountry,
+        'ano': fresh ? null : b.originalYear,
         'confianca': null,
       });
   return '''
@@ -47,7 +48,8 @@ ${books.map(line).join(',\n')}
 ''';
 }
 
-/// O que a IA respondeu sobre um livro da biblioteca. Só traz o que falta nele.
+/// O que a IA respondeu sobre um livro da biblioteca. Só traz o que falta nele ou, na
+/// revisão, o que é diferente do que ele tem.
 class OriginAnswer {
   final BookRow book;
   final String? country;
@@ -57,6 +59,9 @@ class OriginAnswer {
   final List<String> doubts;
   const OriginAnswer(this.book, {this.country, this.year, this.doubts = const []});
   bool get sure => doubts.isEmpty;
+
+  /// Trocaria algo que já está preenchido.
+  bool get replaces => (country != null && book.originCountry != null) || (year != null && book.originalYear != null);
 }
 
 class OriginAnswers {
@@ -85,8 +90,9 @@ int? _yearOf(Object? v) => switch (v) {
       _ => null,
     };
 
-/// Lê a resposta e a compara com a biblioteca. Nada é gravado aqui.
-OriginAnswers readOriginAnswer(Snapshot s, String text, {DateTime? now}) {
+/// Lê a resposta e a compara com a biblioteca. Nada é gravado aqui. Com [review], o que
+/// já está preenchido também se compara.
+OriginAnswers readOriginAnswer(Snapshot s, String text, {DateTime? now, bool review = false}) {
   final items = [for (final m in looseObjects(text)) if ((m['id'] ?? m['titulo'] ?? m['title']) != null && (m.containsKey('pais') || m.containsKey('ano'))) m];
   final today = (now ?? DateTime.now()).year;
   final found = <int, OriginAnswer>{};
@@ -103,17 +109,27 @@ OriginAnswers readOriginAnswer(Snapshot s, String text, {DateTime? now}) {
     }
     final b = hit.book;
     if (hit.byTitle) doubts.add(kFoundByTitle);
-    if (b.originCountry != null && b.originalYear != null) {
+    if (!review && b.originCountry != null && b.originalYear != null) {
       complete++;
       continue;
     }
     final said = m['pais'], when = m['ano'];
-    var country = b.originCountry == null && said is String ? countryFromName(said) : null;
-    var year = b.originalYear == null ? _yearOf(when) : null;
-    if (b.originCountry == null && country == null && said is String && said.trim().isNotEmpty) doubts.add('País não reconhecido: $said');
-    if (b.originalYear == null && when != null && (year == null || year == 0 || year > today || year < -5000)) {
+    final askCountry = review || b.originCountry == null, askYear = review || b.originalYear == null;
+    var country = askCountry && said is String ? countryFromName(said) : null;
+    var year = askYear ? _yearOf(when) : null;
+    if (askCountry && country == null && said is String && said.trim().isNotEmpty) doubts.add('País não reconhecido: $said');
+    if (askYear && when != null && (year == null || year == 0 || year > today || year < -5000)) {
       doubts.add('Ano que não dá para usar: $when');
       year = null;
+    }
+    if (review) {
+      final told = country != null || year != null;
+      if (country == b.originCountry) country = null;
+      if (year == b.originalYear) year = null;
+      if (told && country == null && year == null) {
+        complete++;
+        continue;
+      }
     }
     if (country == null && year == null && doubts.isEmpty) {
       blank++;
@@ -124,6 +140,8 @@ OriginAnswers readOriginAnswer(Snapshot s, String text, {DateTime? now}) {
       for (final a in s.authorsOf(b)) {
         final known = s.authorCountry[a];
         if (known == null || known.contains(country)) continue;
+        // Na revisão, o país de hoje deste livro já aparece ao lado.
+        if (review && known.every((c) => c == b.originCountry)) continue;
         doubts.add('Na sua biblioteca, $a está em ${known.map(countryName).join(' e ')}');
         break;
       }
