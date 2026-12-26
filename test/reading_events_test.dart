@@ -6,6 +6,7 @@ import 'package:biblioteca/domain/goals.dart';
 import 'package:biblioteca/domain/reading_plan.dart';
 import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/domain/stats.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -128,5 +129,15 @@ void main() {
     await db.into(db.reads).insert(ReadsCompanion.insert(bookId: a, status: 'reading', startedAt: t));
     await store.reload();
     expect(store.snap.statusOf(store.snap.book(a)!), BookStatus.reading);
+  });
+
+  test('corrigido o número de páginas para menos, ninguém leu além da última', () async {
+    final a = await book('A', 400);
+    await store.setStatus(a, BookStatus.reading, now: DateTime(2026, 5, 1, 9));
+    await store.setCurrentPage(a, 350, now: DateTime(2026, 5, 9, 21));
+    await store.setStatus(a, BookStatus.done, now: DateTime(2026, 5, 10, 21));
+    await store.updateBook(a, const BooksCompanion(pageCount: Value(300)));
+    await store.reload();
+    expect(totals(store.snap, DateRange.year(2026)).pages, 300);
   });
 }

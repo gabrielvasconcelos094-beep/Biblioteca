@@ -318,13 +318,14 @@ void main() {
     await t.enterText(find.widgetWithText(TextField, 'Nome da estante'), 'Quarto do Léo');
     await t.pump();
     expect(find.text('QL'), findsOneWidget, reason: 'a sigla é sugerida pelo nome');
-    expect(find.text('O primeiro livro será QL-1-01'), findsOneWidget);
-    await tapText(t, 'Criar');
-    expect(find.textContaining('Quarto do Léo, prateleira 1'), findsOneWidget);
+    await tapText(t, 'Criar com 4 prateleiras');
+    // Com mais de uma, falta dizer em qual: elas já estão na folha.
+    await tapText(t, 'A2');
+    expect(find.textContaining('Quarto do Léo, prateleira A2'), findsOneWidget);
     await tapText(t, 'Adicionar à biblioteca');
     final s = await snap(t);
-    expect(s.locationCode(s.books.single.id), 'QL-1-01');
-    expect(store.setting('last_shelf'), '${s.shelves.single.id}');
+    expect(s.locationCode(s.books.single.id), 'QL-A2-01');
+    expect(store.setting('last_shelf'), '${s.shelves.singleWhere((x) => x.label == 'A2').id}');
   });
 
   testWidgets('livro que já é da biblioteca: oferece o que dá para fazer com ele agora', (t) async {

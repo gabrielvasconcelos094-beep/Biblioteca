@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:biblioteca/features/settings/developer_page.dart';
 import 'package:biblioteca/features/settings/skoob_import_page.dart';
 import 'package:biblioteca/features/books/skoob_section.dart';
+import 'package:biblioteca/domain/goals.dart';
 import 'package:biblioteca/domain/skoob_file.dart';
 import 'package:biblioteca/domain/skoob_prompt.dart';
 import 'package:biblioteca/domain/snapshot.dart';
@@ -781,15 +782,41 @@ final tourScreens = <TourScreen>[
     await s.shot(t, 'releituras_datas');
   }),
   TourScreen('recuperar', (s) => RecoveryPage(recovery: Recovery(s.dir), retry: () async {}, goBack: (_) async {}), before: (s) => s.autoBackup.save()),
-  TourScreen('acervo_paises', (_) => const StatsPage(), before: (s) async {
+  // Fim de um ano em que a meta já não cabe, e o ano seguinte por preparar.
+  for (final (name, page) in [
+    ('metas_fim_plano', (DateTime now) => ReadingPlanPage(year: now.year, now: now)),
+    ('metas_fim', (DateTime now) => GoalsPage(now: now)),
+    ('metas_fim_biblioteca', (DateTime now) => Scaffold(body: LibraryPage(now: now))),
+  ])
+    TourScreen(name, (_) => page(DateTime(DateTime.now().year, 12, 27, 12)), before: (s) async {
+      final y = DateTime.now().year;
+      await s.store.saveYearGoal(YearGoal(year: y, books: 54, setAt: DateTime(y), bookIds: [for (final b in s.store.snap.books) if (s.store.snap.statusOf(b) == BookStatus.notStarted) b.id]));
+      await s.store.removeYearGoal(y + 1);
+      await s.store.reload();
+    }, then: (t, s) async {
+      if (name == 'metas_fim_biblioteca') {
+        await t.ensureVisible(find.byKey(const ValueKey('metas')));
+        await s.settle(t, 2);
+        await t.tap(find.byKey(const ValueKey('metas')));
+      } else {
+        await t.drag(find.byType(ListView).first, const Offset(0, -600));
+      }
+      await s.settle(t, 5);
+      await s.shot(t, '${name}_2');
+    }),
+  TourScreen('acervo_idiomas', (_) => const StatsPage(), before: (s) async {
     await s.store.setPossession([s.ids['Vidas Secas']!, s.ids['Dubliners']!], print: false);
     await s.store.reload();
   }, then: (t, s) async {
     await t.tap(find.text('Acervo'));
     await s.settle(t);
-    await t.tap(find.widgetWithText(ChoiceChip, 'País'));
+    final chip = find.widgetWithText(ChoiceChip, 'Idioma');
+    await t.scrollUntilVisible(chip, 300, scrollable: find.byType(Scrollable).first, maxScrolls: 60);
+    await t.ensureVisible(chip);
+    await s.settle(t, 2);
+    await t.tap(chip);
     await s.settle(t, 4);
-    await s.shot(t, 'acervo_paises_2');
+    await s.shot(t, 'acervo_idiomas_2');
   }),
   TourScreen('calendario', (_) => const CalendarPage(), then: (t, s) async {
     await t.drag(find.byType(ListView).first, const Offset(0, -500));

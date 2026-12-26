@@ -1,4 +1,4 @@
-# Estado do projeto (v1.20.0)
+# Estado do projeto (v1.21.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -36,6 +36,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Recurso | Conferência |
 |---|---|
 | Estantes, prateleiras e posição exata, com códigos como `LF-B2-07`; criar, editar, remover, reordenar, transferir | T, E |
+| A letra é a coluna e o número é a fileira (B3: segunda coluna, terceira fileira), com as colunas desenhadas lado a lado; a estante nova sai pronta ao dizer quantas colunas e fileiras tem, e a fileira 1 pode ficar em cima ou embaixo | T, E |
 | Localizador por título, autor ou ISBN, com a prateleira desenhada e o livro destacado | T, E |
 | Etiquetas com QR em PDF para imprimir; ler a etiqueta abre a prateleira | T, E |
 
@@ -54,7 +55,9 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Coleções: um livro pode estar em várias; qualquer uma vira ranking, com a ordem dada arrastando, escolhendo o lugar ou pelas estrelas | T, E (no emulador, arrastando) |
 | Cronômetro que continua com a tela apagada, com controles na notificação e no widget | T, E |
 | Meta do ano como projeto: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, previsão, dias de descanso, sugestões | T, E |
-| Cerimônia da meta do ano seguinte, com ficha selada para compartilhar | T, E |
+| Cerimônia da meta do ano seguinte, com ficha selada para compartilhar; o ano seguinte fica aberto para preparar em qualquer mês | T, E |
+| Virada do ano: em 1º de janeiro vale a meta preparada, do zero; nenhum livro que sobrou entra nela sem a pessoa escolher | T, E |
+| Fim de ano com a meta longe: em vez de centenas de páginas por dia, quantos dias há e com quantos livros o ano fecha | T |
 | Lista da meta sem ordem: os livros do ano, na ordem que der | T |
 | Meta em PDF: livros com a bandeira do país, andamento e resumo por país, continente, idioma, autor e época | T, E |
 | Calendário, 43 medalhas | T, E |
@@ -85,7 +88,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Filtro por classificação na Biblioteca; ao digitar o nome de uma, a busca oferece os livros dela | T, E |
 | Classificar com a ajuda de uma IA à escolha: o app faz o pedido com o vocabulário e lê a resposta, conferida livro por livro | T, E (o envio a uma IA de verdade, não) |
 | Números, Temas: o que mais aparece, cruzamentos com país, século, idioma, autor e ano, pares, notas e vontade de reler | T, E |
-| Números, Acervo: duas abas, físico e digital, só com os livros que a pessoa tem; por tema, gênero, movimento, tradição, estilo, país, idioma ou autor, quantos há e quantos já foram lidos; o que já foi lido por inteiro e o que nem foi aberto; sugestões do que ler, com o motivo | T, E |
+| Números, Acervo: três abas, tudo, físico e digital, com o total de livros, as estantes, o mapa e o ranking dos países, a linha do tempo e os temas, só com os livros que a pessoa tem; por tema, gênero, movimento, tradição, estilo, país, idioma ou autor, quantos há e quantos já foram lidos; o que já foi lido por inteiro e o que nem foi aberto; sugestões do que ler, com o motivo | T, E |
 | O retrato da meta do ano e o resumo dela em PDF, com as mesmas classificações | T |
 
 ### Notas

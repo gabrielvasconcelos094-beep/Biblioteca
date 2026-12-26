@@ -651,6 +651,23 @@ A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam mar
 | O "+" some ao descer uma lista e na guia Metas; volta ao subir | Ele cobria o fim do gráfico e dos cartões |
 | Relógio e bateria sempre claros, e a faixa dos botões do Android na cor da tela | Os cabeçalhos são escuros em todos os temas, e o relógio ficava preto sobre roxo |
 
+## v1.21.0 — Estantes em colunas, acervo com mapa e virada do ano (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| Nas prateleiras, a letra é a coluna e o número é a fileira | É como se fala de uma estante, e B2 fica ao lado de A2, não embaixo |
+| Se a fileira 1 fica em cima ou embaixo, vale o que cada estante já mostrava | A atualização não pode virar de cabeça para baixo a estante de ninguém |
+| Prateleiras com outro nome ("Topo") ficam à parte, na ordem da pessoa | Nem toda estante é uma grade |
+| Diminuir uma estante nunca apaga uma prateleira com livros | O lugar dos livros foi anotado à mão |
+| Uma situação por vez nos chips da biblioteca e no filtro | Três abas acesas ao mesmo tempo não diziam o que se estava vendo |
+| O Acervo abre em "Todos"; o livro que se tem no papel e no Kindle conta uma vez | A primeira pergunta é quantos livros há |
+| "Fechar o ano com N livros" pergunta o que fazer com os que não cabem | Antes eles iam sozinhos para a lista do ano seguinte e subiam a meta dele |
+| Acima de cinco horas por dia, e bem acima do que se lê, o ritmo ideal dá lugar aos dias que restam e a com quantos livros o ano fecha | "908 páginas por dia" não ajuda ninguém |
+| A meta diária desligada continua desligada ao selar a meta do ano | Ela voltava sozinha |
+| O último livro de dezembro, registrado em janeiro, ainda dá a festa da meta do ano dele; e a meta que sobe volta a ter festa | A comemoração olhava só o ano do relógio, e uma vez só |
+| De volta ao app em outro dia, as telas se refazem | Aberto por trás desde 31 de dezembro, ele mostrava o ano velho |
+| Páginas além da última do livro não contam | Corrigido o número de páginas para menos, o ano somava páginas que não existem |
+
 ## Biblio para iPhone (sem Advisor)
 
 | Decisão | Motivo |

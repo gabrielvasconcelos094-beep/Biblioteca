@@ -62,8 +62,10 @@ List<PageEvent> computeReadEvents(
   Iterable<PageMarkRow> marks,
 ) {
   // O que foi registrado em % vale a página correspondente, também se o número de
-  // páginas só foi informado depois.
-  int page(int stored, int? percent) => percent == null || b.pageCount == null ? stored : pageAt(percent, b.pageCount!);
+  // páginas só foi informado depois. E ninguém passa da última página, também quando o
+  // número do livro foi corrigido para menos.
+  final total = (b.pageCount ?? 0) > 0 ? b.pageCount : null;
+  int page(int stored, int? percent) => total == null ? stored : (percent == null ? math.min(stored, total) : pageAt(percent, total));
   // Só um comentário, sem sair do lugar, não é um avanço; o da despedida também
   // não: a conclusão já conta as páginas.
   bool words(PageMarkRow m) => m.fromPage == m.toPage && (m.percent == null || m.percent! >= 100 && read.status == 'done');
@@ -71,9 +73,9 @@ List<PageEvent> computeReadEvents(
   final raw = <(DateTime, int, DateTime, int, int, bool, bool)>[
     for (final x in sessions)
       if (x.readId == read.id && page(x.endPage, x.percent) > 0)
-        (x.startedAt.add(Duration(seconds: x.seconds)), x.id, x.startedAt, x.startPage, page(x.endPage, x.percent), true, false),
+        (x.startedAt.add(Duration(seconds: x.seconds)), x.id, x.startedAt, page(x.startPage, null), page(x.endPage, x.percent), true, false),
     for (final m in marks)
-      if (m.readId == read.id && !words(m)) (m.at, m.id, m.at, m.fromPage, page(m.toPage, m.percent), false, m.undated),
+      if (m.readId == read.id && !words(m)) (m.at, m.id, m.at, page(m.fromPage, null), page(m.toPage, m.percent), false, m.undated),
   ]..sort((a, c) {
       final t = a.$1.compareTo(c.$1);
       return t != 0 ? t : a.$2.compareTo(c.$2);
@@ -111,7 +113,7 @@ List<PageEvent> computeReadEvents(
   }
 
   final done = read.status == 'done';
-  final finalPos = done ? (b.pageCount ?? math.max(pos, read.currentPage)) : read.currentPage;
+  final finalPos = done ? (b.pageCount ?? math.max(pos, read.currentPage)) : page(read.currentPage, null);
   final rest = finalPos - pos;
   if (rest > 0) {
     // Lido, sem o dia do fim: o começo, se conhecido, não diz quando estas páginas

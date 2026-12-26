@@ -29,7 +29,7 @@ void main() {
       await store.reload();
       var now = DateTime(2024, 1, 1, 9);
       final log = <String>[];
-      final written = <String>{};
+      final written = <String>{}, unknown = <int>{};
       for (var step = 0; step < 260; step++) {
         now = now.add(Duration(hours: 1 + rnd.nextInt(70), minutes: rnd.nextInt(60)));
         final id = ids[rnd.nextInt(ids.length)];
@@ -93,14 +93,20 @@ void main() {
           if (r.status == 'done' || r.status == 'gaveUp') expect(r.finishedAt, isNotNull, reason: why);
           if (r.status == 'reading' || r.status == 'paused') expect((r.finishedAt, i), (null, rs.length - 1), reason: why);
           if (i > 0) expect(r.startedAt.isBefore(rs[i - 1].finishedAt!), isFalse, reason: why);
-          expect(startKnown(r), isTrue, reason: why);
+          // Marcado de uma vez, sem ter começado: do começo nada se disse.
+          if (op != 'larga' || was != BookStatus.notStarted) {
+            if (!unknown.contains(r.id)) expect(startKnown(r), isTrue, reason: why);
+          } else if (r == rs.last) {
+            unknown.add(r.id);
+          }
         }
         if (op == 'termina') {
           expect(s.statusOf(s.book(id)!), BookStatus.done, reason: why);
           expect(rs.last.finishedAt, now, reason: why);
+          if (was != BookStatus.notStarted) expect(startKnown(rs.last), isTrue, reason: why);
         }
         final h = bookHistory(s, id);
-        expect(h.whereType<ReadStarted>().length, rs.length, reason: why);
+        expect((h.whereType<ReadStarted>().length, h.whereType<ReadEnded>().length), (rs.where(startKnown).length, rs.where((r) => r.finishedAt != null).length), reason: why);
         expect({for (final x in bookDiary(s, id, onlyComments: true)) for (final e in x.entries) e.comment}.length,
             {for (final m in s.marksOf(id)) ?m.comment, for (final x in s.sessionsOf(id)) ?x.comment}.length, reason: why);
         for (final r in rs) {
