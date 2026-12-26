@@ -4,9 +4,9 @@
 const DRAWER = 'biblio-{{VERSAO}}';
 const CORE = {{LISTA}};
 
-// Versões em que o toque não funcionava em alguns iPhones: quem está nelas não
-// consegue usar o app, então a nova entra na hora e a página recarrega.
-const BROKEN = ['biblio-c75c6febd5ee'];
+// 1.20.0 e 1.20.0-2, em que o toque falhava ou caía fora do lugar em alguns iPhones:
+// quem está nelas mal consegue usar o app, então a nova entra na hora e a página recarrega.
+const BROKEN = ['biblio-c75c6febd5ee', 'biblio-489f49c905b6'];
 const rescue = async () => (await caches.keys()).some((k) => BROKEN.includes(k));
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {

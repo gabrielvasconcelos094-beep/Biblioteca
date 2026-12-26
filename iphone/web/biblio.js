@@ -10,8 +10,9 @@
   // manifesto ou etiquetas de barra de status, ele usa um caminho antigo em que a
   // página desce e o toque não (WebKit 301994). Antes do 26, sem isto ela abriria
   // como uma aba. No app já instalado, nada disso é preciso.
-  const ios = +(/Version\/(\d+)/.exec(navigator.userAgent)?.[1] ?? /OS (\d+)_/.exec(navigator.userAgent)?.[1] ?? 0);
-  if (!installed && (!apple || (ios > 0 && ios < 26 && !(ios === 18 && !/Version\//.test(navigator.userAgent))))) {
+  // O 26 ainda se apresenta como 18: quem o entrega é o que ele sabe fazer.
+  const modern = !!window.CSS?.supports?.('animation-timeline', 'scroll()');
+  if (!installed && (!apple || !modern)) {
     const link = doc.createElement('link');
     link.rel = 'manifest';
     link.href = 'manifest.json';
@@ -31,7 +32,19 @@
     if (typing()) return;
     if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
     for (const e of [doc.documentElement, doc.body]) if (e.scrollTop) e.scrollTop = 0;
+    // No 26, a parte visível às vezes não volta ao topo depois do teclado (WebKit
+    // 297779), e só uma rolagem de verdade a acorda.
+    const v = window.visualViewport;
+    if (apple && v && v.offsetTop > .5 && nudges < 3) {
+      nudges++;
+      doc.documentElement.style.height = 'calc(100% + 1px)';
+      window.scrollTo(0, 1);
+      window.scrollTo(0, 0);
+      doc.documentElement.style.height = '';
+    }
   }
+  let nudges = 0;
+  for (const type of ['focusout', 'orientationchange']) window.addEventListener(type, () => { nudges = 0; }, true);
   const settleSoon = () => { for (const ms of [0, 100, 350, 800]) setTimeout(settle, ms); };
   for (const type of ['pageshow', 'resize', 'orientationchange', 'focusout', 'scroll']) window.addEventListener(type, settleSoon, true);
   doc.addEventListener('visibilitychange', settleSoon);
@@ -54,6 +67,8 @@
 
   function ready(go) {
     if (!apple || installed || sessionStorage.getItem('no-navegador')) return go();
+    // O ícone guarda este endereço: assim se sabe de que versão ele é.
+    history.replaceState(null, '', '?icone=2');
     // Os livros anotados no Safari não passam para o app instalado: instala-se antes.
     const el = sheet(`<h1>Ponha o Biblio na Tela de Início</h1>
       <p>Assim ele abre como um aplicativo, em tela cheia e sem internet.</p>
@@ -302,7 +317,7 @@
     }
   }
 
-  window.biblio = Object.assign(api, { ready, own, persist, reload, insets, share, pick, openUrl, keepOn, beep, barcodes, read, cameraStuck });
+  window.biblio = Object.assign(api, { sheet, apple, installed, modern, version: '{{VERSAO}}', ready, own, persist, reload, insets, share, pick, openUrl, keepOn, beep, barcodes, read, cameraStuck });
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

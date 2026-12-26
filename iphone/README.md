@@ -53,16 +53,30 @@ Em 25/12/2026, sem nenhum iPhone:
 - **Cópia Android → iPhone → Android**: tabelas e capas iguais, com biblioteca de exemplo.
 - **Testes de regras e dados** do app rodados dentro do navegador, com o SQLite de lá. Ficaram de fora os que dependem de arquivos ou do SQLite do Android (migração, segurança do banco, cópia automática) e os de tela.
 
-**Não foi conferido:** nada num iPhone de verdade nem no Netlify. O que mais depende disso é a câmera ao vivo, a folha de compartilhar, o teclado sobre os campos, o desempenho e as buscas que passam pelo desvio do Netlify (Google Books e K10plus).
+Em 26/12/2026, na 1.22.0:
 
-## Se o app não responder ao toque
+- **Toque deslocado**, simulado no Chromium (o dedo num ponto, o toque 62 pontos abaixo, a página mais curta que a tela): botão, campo, barra de baixo, folhas e o gesto de dois dedos, com o deslocamento fixo, com ele sumindo depois do teclado e sem deslocamento.
+- **Atualização** por cima da 1.20.0 e da 1.20.0-2: a versão nova entra na primeira abertura, com o nome guardado, e abre depois sem internet.
+- **WebKitGTK**: Números (Acervo com mapa e países, Origens, Temas), Localizador, opções de desenvolvedor e a revisão das tags de um ano com uma IA, da saída do pedido à gravação da resposta.
 
-Aconteceu com a primeira versão (1.20.0) num iPhone. A causa provável, ainda sem confirmação no aparelho, é a página ser desenhada num lugar e o toque ser ouvido em outro. A 1.20.0-2 tirou o que pode causar isso:
+**Não foi conferido:** nada num iPhone de verdade nem no Netlify. O que mais depende disso é a câmera ao vivo, a folha de compartilhar, o teclado sobre os campos, o ajuste do toque, o desempenho e as buscas que passam pelo desvio do Netlify (Google Books e K10plus).
 
-- o manifesto e as etiquetas de aplicativo não são usados do iOS 26 em diante, onde levam a um caminho com defeito (WebKit 301994);
-- a página não ocupa mais a faixa do relógio, e a etiqueta de tela já nasce igual à que o Flutter põe;
-- ao fechar o teclado, a rolagem que o iPhone deixa para trás é desfeita.
+## Se o toque falhar ou cair fora do lugar
 
-O iPhone guarda parte disso no ícone: é preciso **apagar o ícone antigo e adicionar de novo**. Isso apaga a biblioteca daquele ícone; se houver livros, envie uma cópia antes. A versão aparece no pé da tela que ensina a instalar.
+Aconteceu num iPhone: primeiro o app não respondia (1.20.0), depois os botões só atendiam um pouco acima de onde estão, e nem sempre (1.20.0-2). A causa mais provável, ainda sem confirmação no aparelho: no iOS 26, um ícone criado com manifesto e barra de status transparente, como o da 1.20.0, desenha a página abaixo da faixa do relógio e ouve o toque como se ela começasse no alto da tela (WebKit 301994). Outro projeto em Flutter mediu cerca de 62 pontos de diferença, e viu o toque voltar ao lugar depois que o teclado abre. O iPhone guarda isso no ícone, e trocar o site não o desfaz.
+
+A página não tem como descobrir sozinha o deslocamento. Desde a 1.22.0, `web/toque.js` faz assim:
+
+- na primeira abertura pelo ícone, a pessoa toca duas vezes num círculo. Se o toque cair fora, a diferença é descontada de todos os outros. Num ícone antigo, mede-se de novo depois de abrir o teclado, porque ele pode mudar o deslocamento;
+- **dois dedos parados na tela por um segundo** refazem o ajuste, em qualquer tela. No fim aparece uma linha com a versão, o deslocamento e as medidas da tela, para mandar numa captura;
+- toques que caem abaixo da página, perto da barra de baixo, são entregues ao app;
+- o corpo da página fica preso às quatro bordas, os campos têm letra de 16 pontos (menor que isso, o iPhone amplia a página) e a parte visível que não volta ao topo depois do teclado (WebKit 297779) é empurrada de volta.
+
+O ajuste contorna o defeito. O que o resolve é um ícone novo, e a biblioteca é presa ao ícone, então a ordem importa:
+
+1. No ícone antigo: Perfil, Cópia de segurança, enviar uma cópia para o app Arquivos.
+2. No Safari: abrir o endereço e adicionar à Tela de Início outra vez.
+3. No ícone novo: Perfil, Trazer uma biblioteca, escolher a cópia.
+4. Só depois de ver os livros no ícone novo, apagar o antigo.
 
 Ao mudar só a parte do iPhone, aumente `REVISAO` em `montar.py`.

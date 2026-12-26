@@ -2,7 +2,7 @@
   "name": "Biblio",
   "short_name": "Biblio",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/?icone=2",
   "scope": "/",
   "lang": "pt-BR",
   "display": "standalone",

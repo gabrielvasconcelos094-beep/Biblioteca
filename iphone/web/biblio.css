@@ -1,4 +1,7 @@
-html, body { margin: 0; height: 100%; background: #451a37; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+/* Presa pelas quatro bordas, a página acompanha a tela mesmo quando o iPhone erra a altura. */
+body { position: fixed; inset: 0; }
+html { height: 100%; }
+html, body { margin: 0; background: #451a37; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 #abertura { position: fixed; inset: 0; display: grid; place-items: center; }
 .folha { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: flex-end; justify-content: center; background: rgb(20 8 16 / .55); font: 17px/1.45 -apple-system, system-ui, sans-serif; color: #2a1c24; }
 .folha.inteira { background: #451a37; align-items: center; overflow: auto; }
@@ -13,3 +16,9 @@ html, body { margin: 0; height: 100%; background: #451a37; overscroll-behavior: 
 .folha button.leve { margin-top: 6px; background: none; color: #6b2c5c; }
 .folha button:focus-visible { outline: 3px solid #e9b44c; outline-offset: 2px; }
 .folha .versao { margin: 12px 0 0; text-align: center; font-size: 13px; color: #69565f; }
+.folha.mira { display: block; touch-action: none; }
+.folha.mira > div { position: absolute; inset: 0 0 auto; margin: calc(20px + env(safe-area-inset-top)) auto 0; padding: 22px 24px 12px; max-width: 350px; width: calc(100% - 40px); }
+.folha.mira .alvo { position: absolute; left: 50%; width: 74px; height: 74px; min-height: 0; margin: -37px 0 0 -37px; border: 3px solid #f1e6d2; border-radius: 50%; background: radial-gradient(circle, #e9b44c 0 9px, #6b2c5c 10px); }
+/* Letra menor que isto num campo faz o iPhone ampliar a página, e o toque sai do lugar. */
+flutter-view input, flutter-view textarea { font-size: 16px !important; }
+.folha.teclado input { width: 100%; box-sizing: border-box; font-size: 16px; padding: 12px; border: 1px solid #b9a78c; border-radius: 12px; background: #fff; }

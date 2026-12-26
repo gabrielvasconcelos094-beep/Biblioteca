@@ -691,3 +691,6 @@ A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam mar
 | Google Books e K10plus passam por um desvio no próprio endereço | Eles não respondem a pedidos feitos por outro site |
 | Do iOS 26 em diante, sem manifesto nem barra de status transparente; antes dele, com manifesto | No 26 eles podem deslocar o toque; antes, sem eles o ícone abriria uma aba do Safari |
 | Da 1.20.0 para a seguinte, a troca de versão é imediata, com recarga | Quem não consegue tocar em nada não tem como fechar e abrir para atualizar |
+| O deslocamento do toque é medido com a pessoa, tocando num círculo, e descontado | Nenhum número da página o denuncia, e trocar o site não muda o que o iPhone guardou no ícone |
+| Dois dedos parados refazem o ajuste, em vez de um item nos ajustes | Com o toque fora do lugar, chegar a um item de menu é justamente o que não funciona |
+| A 1.20.0-2 também é trocada na hora | Nela o toque ainda caía fora do lugar |

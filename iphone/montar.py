@@ -429,7 +429,7 @@ def letras(destino):
 
 
 # Muda quando só a parte do iPhone muda; volta a 1 com uma versão nova do app.
-REVISAO = 2
+REVISAO = 1
 
 
 def fechar(site, versao):
