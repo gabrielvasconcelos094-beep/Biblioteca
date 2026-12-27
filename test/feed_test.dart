@@ -120,6 +120,7 @@ void main() {
     }
 
     expect(s.store.snap.latestRead(id)!.medium, isNull, reason: 'supõe, mas nada se grava sozinho');
+    expect(find.semantics.byLabel('Lendo no impresso'), findsOne, reason: 'um botão à parte para o leitor de tela');
     await tap(find.text('Lendo no impresso'));
     expect(find.text('Onde você está lendo?'), findsOneWidget);
     await t.tap(find.text('No Kindle ou em outra tela'));

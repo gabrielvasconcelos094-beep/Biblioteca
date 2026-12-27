@@ -80,6 +80,7 @@ class MediumLine extends StatelessWidget {
     return Align(
       alignment: centered ? Alignment.center : Alignment.centerLeft,
       child: Semantics(
+        container: true,
         button: true,
         onTapHint: 'mudar onde ${open ? 'lê' : 'leu'}',
         child: InkWell(
