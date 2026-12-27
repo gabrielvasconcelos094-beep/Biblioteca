@@ -746,3 +746,11 @@ A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam mar
 | A resposta é da leitura, e o acervo não muda | Ler o exemplar de alguém não é ter o livro; e uma releitura pode ser noutro lugar |
 | O que se diz da leitura vale no resto: na tela o progresso começa em porcentagem, e o livro lido no digital não consta como fora da estante | Sem isso a informação ficaria isolada |
 | "No Kindle" só quando o Kindle está no acervo; nos outros casos, "No digital" | O app não sabe em que aparelho foi |
+
+## v1.25.1: as estantes de volta à vista no Acervo (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| "Ver suas estantes" volta como botão grande, logo abaixo de "Onde está…?", e o ícone do alto sai | Na 1.25.0 o caminho ficou reduzido a um link e a um ícone que quase não se viam. Foi erro: o pedido era trocar só a estante de lombadas |
+| "Destaques do acervo" sai | Pedido de quem usa |
+| Sem estante montada, só aparece o convite a montar a primeira | Não há onde procurar ainda |

@@ -7,7 +7,6 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/shelf_stats.dart';
-import '../shelves/shelves_page.dart';
 import 'stats_collection.dart';
 import 'stats_page.dart' show StatsPage;
 
@@ -54,9 +53,7 @@ class _HoldingsPageState extends State<HoldingsPage> {
               SliverToBoxAdapter(
                 child: KeyedSubtree(
                   key: _header,
-                  child: CurvedHeader(above: top, title: 'Acervo', subtitle: 'Os livros que você tem', actions: [
-                    IconButton(tooltip: 'Estantes', icon: const Icon(Icons.shelves), onPressed: () => _open(const ShelvesPage())),
-                  ]),
+                  child: CurvedHeader(above: top, title: 'Acervo', subtitle: 'Os livros que você tem'),
                 ),
               ),
               PinnedHeaderSliver(

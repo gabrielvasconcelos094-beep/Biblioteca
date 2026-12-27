@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cloth.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
@@ -14,14 +15,13 @@ import '../../data/library_store.dart';
 import '../../domain/found_data.dart';
 import '../../domain/insights.dart';
 import '../../domain/library_query.dart';
-import '../../domain/origins.dart' show originalYearText, originsOfBooks;
+import '../../domain/origins.dart' show originsOfBooks;
 import '../../domain/possession.dart';
 import '../../domain/shelf_stats.dart';
 import '../../domain/stats.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_list_page.dart';
 import '../books/book_picker.dart' show pickBooks;
-import '../books/calendar_page.dart' show monthName;
 import '../classes/explore_page.dart' show ToClassifyPage;
 import '../shelves/locator_page.dart';
 import '../shelves/shelves_page.dart';
@@ -111,7 +111,6 @@ List<Widget> collectionSection(BuildContext context, DateTime now, Holdings kind
   final sizes = shelfSizes(s, owned), sized = sizes.fold(0, (a, x) => a + x.books.length);
   final arrivals = shelfArrivals(s, owned, kind), dated = arrivals.fold(0, (a, x) => a + x.came);
   final lately = arrivals.length > 12 ? arrivals.sublist(arrivals.length - 12) : arrivals;
-  final records = shelfRecords(s, owned, kind);
 
   final origins = originsOfBooks(owned);
   final authors = {for (final b in owned) ...s.authorsOf(b)}.length;
@@ -166,17 +165,10 @@ List<Widget> collectionSection(BuildContext context, DateTime now, Holdings kind
       ]),
     ),
     // Só o livro de papel tem um lugar na estante.
-    if (!screen) WhereIsCard(unplaced: const BookFilter(unplaced: true).apply(s).length),
-    if (records.length > 1)
-      StatCard(
-        title: 'Destaques do acervo',
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final (i, (k, b)) in records.indexed) Padding(padding: EdgeInsets.only(left: i == 0 ? 0 : 16), child: _Record(k, b, kind)),
-          ]),
-        ),
-      ),
+    if (!screen) ...[
+      if (s.bookcases.isNotEmpty) const WhereIsCard(),
+      ShelvesCard(unplaced: const BookFilter(unplaced: true).apply(s).length),
+    ],
     if (origins.countries.isNotEmpty) ...[
       WorldCard(origins, key: ValueKey('mapa ${kind.name}'), title: 'O mundo no seu acervo', about: among),
       CountriesCard(origins, title: 'Países do seu acervo', continents: 'Continentes do seu acervo', read: s.wasRead),
@@ -343,51 +335,6 @@ List<Widget> collectionSection(BuildContext context, DateTime now, Holdings kind
   ];
 }
 
-/// Um livro que se destaca no acervo, e por quê.
-class _Record extends StatelessWidget {
-  final ShelfRecordKind kind;
-  final BookRow book;
-  final Holdings holdings;
-  const _Record(this.kind, this.book, this.holdings);
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<LibraryStore>().snap;
-    final p = context.pal;
-    final (label, detail) = switch (kind) {
-      ShelfRecordKind.longest => ('O mais longo', plural(book.pageCount!, 'página', 'páginas')),
-      ShelfRecordKind.shortest => ('O mais curto', plural(book.pageCount!, 'página', 'páginas')),
-      ShelfRecordKind.oldest => ('A obra mais antiga', originalYearText(book.originalYear!)),
-      ShelfRecordKind.waiting => ('Espera há mais tempo', switch (holdings.since(book)!) { final d => 'desde ${monthName(d).toLowerCase()} de ${d.year}' }),
-      ShelfRecordKind.reread => ('O mais relido', '${s.readsOf(book.id).where((r) => r.status == 'done').length} leituras'),
-    };
-    void go() => _open(context, BookDetailPage(bookId: book.id));
-    return Semantics(
-      button: true,
-      label: '$label: ${book.title}, $detail',
-      excludeSemantics: true,
-      onTap: go,
-      child: InkWell(
-        onTap: go,
-        borderRadius: BorderRadius.circular(8),
-        child: SizedBox(
-          width: 112,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            DecoratedBox(
-              decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 3))]),
-              child: CoverImage(book, width: 88, radius: 5),
-            ),
-            const SizedBox(height: 10),
-            Text(label, style: TextStyle(color: p.text, fontWeight: FontWeight.w600, height: 1.25)),
-            Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontSize: 13.5, height: 1.3)),
-            Text(detail, style: TextStyle(color: p.muted, fontSize: 13, height: 1.35)),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
 /// Lidos de uma biblioteca, vendidos, dados: as leituras ficam, o livro sai da conta.
 Future<void> _notMine(BuildContext context) async {
   final store = context.read<LibraryStore>(), messenger = ScaffoldMessenger.of(context);
@@ -507,59 +454,70 @@ class _ShelfCardState extends State<ShelfCard> {
   }
 }
 
-/// Onde está um livro de papel: a busca do Localizador e o caminho para as estantes, num
-/// card só. Sem estante nenhuma, convida a montar a primeira.
+/// Onde está um livro de papel: a busca do Localizador.
 class WhereIsCard extends StatelessWidget {
+  const WhereIsCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return StatCard(
+      title: 'Onde está…?',
+      child: Material(
+        color: p.sunken,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _open(context, const LocatorPage(autofocus: true)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            child: Row(children: [
+              Icon(Icons.search, color: p.muted, size: 22),
+              const SizedBox(width: 10),
+              Expanded(child: Text('Título, autor ou código', style: TextStyle(color: p.muted))),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// O caminho para as estantes da casa, desenhadas como são, para ver e arrumar. Sem
+/// nenhuma ainda, convida a montar a primeira.
+class ShelvesCard extends StatelessWidget {
   final int unplaced;
-  const WhereIsCard({super.key, required this.unplaced});
+  const ShelvesCard({super.key, required this.unplaced});
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
-    final p = context.pal;
     final cases = s.bookcases;
     if (cases.isEmpty) {
       return StatCard(
-        title: 'Onde está…?',
-        says: 'Monte a sua estante e dê um lugar a cada livro. Depois é só procurar o título aqui, e o app diz onde ele está.',
+        title: 'Suas estantes',
+        says: 'Diga quantas colunas e fileiras a sua estante tem, e cada livro ganha um endereço, como B3: segunda coluna, terceira fileira.',
         child: FilledButton(onPressed: () => newBookcase(context), child: const Text('Montar a primeira estante')),
       );
     }
     final placed = s.locations.length;
     return Padding(
-      padding: const EdgeInsets.only(top: 18),
-      child: SoftCard(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Onde está…?', style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
-          const SizedBox(height: 10),
-          Material(
-            color: p.sunken,
-            borderRadius: BorderRadius.circular(14),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => _open(context, const LocatorPage(autofocus: true)),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                child: Row(children: [
-                  Icon(Icons.search, color: p.muted, size: 22),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text('Título, autor ou código', style: TextStyle(color: p.muted))),
-                ]),
-              ),
-            ),
+      padding: const EdgeInsets.only(top: 14),
+      child: ClothCard(
+        onTap: () => _open(context, const ShelvesPage()),
+        padding: const EdgeInsets.fromLTRB(18, 18, 12, 18),
+        child: Row(children: [
+          const Icon(Icons.shelves, color: Colors.white, size: 34),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Ver suas estantes', style: context.display(const TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: Colors.white))),
+              Text(
+                  '${plural(placed, 'livro', 'livros')} em ${plural(cases.length, 'estante', 'estantes')}${unplaced > 0 ? ', $unplaced sem lugar' : ''}',
+                  style: const TextStyle(color: Colors.white, height: 1.35)),
+            ]),
           ),
-          const SizedBox(height: 4),
-          Row(children: [
-            Expanded(
-              child: Text(
-                  placed == 0
-                      ? 'Nenhum livro tem lugar ainda'
-                      : '${plural(placed, 'livro', 'livros')} com lugar na estante${unplaced > 0 ? ', $unplaced sem' : ''}',
-                  style: TextStyle(color: p.muted, fontSize: 13)),
-            ),
-            TextButton(onPressed: () => _open(context, const ShelvesPage()), child: const Text('Ver estantes')),
-          ]),
+          const Icon(Icons.chevron_right, color: Colors.white),
         ]),
       ),
     );

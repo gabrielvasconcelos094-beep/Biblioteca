@@ -11,6 +11,7 @@ import 'package:biblioteca/features/books/random_draw_page.dart';
 import 'package:biblioteca/features/home/home_books.dart';
 import 'package:biblioteca/features/shell/main_shell.dart';
 import 'package:biblioteca/features/stats/fill_origins.dart';
+import 'package:biblioteca/features/shelves/shelves_page.dart';
 import 'package:biblioteca/features/shelves/spines.dart' show SpineStrip;
 import 'package:biblioteca/features/stats/holdings_page.dart';
 import 'package:drift/drift.dart' show Value;
@@ -65,7 +66,7 @@ void main() {
     await s.close(t);
   });
 
-  test('o acervo: situações, tamanhos, chegadas e destaques', () {
+  test('o acervo: situações, tamanhos, e chegadas', () {
     BookRow b(int id, int pages, {DateTime? got, int? written, String? digital, DateTime? digitalAt}) => book(id, 'L$id', pages: pages)
         .copyWith(acquisition: 'owned', acquiredAt: Value(got), originalYear: Value(written), digital: Value(digital), digitalAt: Value(digitalAt));
     final books = [
@@ -84,9 +85,6 @@ void main() {
         [('Até 150 páginas', 1, 0), ('De 151 a 300', 2, 1), ('Mais de 800', 1, 0)]);
     expect([for (final x in shelfArrivals(s, books, Holdings.all)) (x.year, x.came, x.read)], [(2023, 2, 0), (2024, 0, 0), (2025, 1, 1)]);
     expect([for (final x in shelfArrivals(s, books, Holdings.print)) (x.year, x.came)], [(2023, 1), (2024, 0), (2025, 2)]);
-    expect({for (final (k, x) in shelfRecords(s, books, Holdings.all)) k: x.id},
-        {ShelfRecordKind.longest: 3, ShelfRecordKind.shortest: 1, ShelfRecordKind.oldest: 1, ShelfRecordKind.waiting: 1, ShelfRecordKind.reread: 2});
-    expect(shelfRecords(s, const [], Holdings.all), isEmpty);
   });
 
   testWidgets('a guia Acervo: escolher uma situação, e completar as origens dos livros', (t) async {
@@ -107,6 +105,16 @@ void main() {
     await t.tap(find.byType(BackButton));
     await s.settle(t, 5);
     expect(find.text('Onde está…?'), findsOneWidget);
+    // As estantes a um toque, à vista, logo abaixo da busca.
+    final shelves = find.text('Ver suas estantes');
+    await t.scrollUntilVisible(shelves, 200, scrollable: page);
+    await Scrollable.ensureVisible(t.element(shelves), alignment: .5);
+    await s.settle(t, 2);
+    await t.tap(shelves);
+    await s.settle(t, 6);
+    expect(find.byType(ShelvesPage), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await s.settle(t, 5);
     // Livro digital não tem lugar na estante.
     await t.tap(find.text('Digital'));
     await s.settle(t, 4);

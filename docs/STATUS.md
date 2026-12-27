@@ -1,4 +1,4 @@
-# Estado do projeto (v1.25.0)
+# Estado do projeto (v1.25.1)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -103,7 +103,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Filtro por classificação na Biblioteca; ao digitar o nome de uma, a busca oferece os livros dela | T, E |
 | Classificar com a ajuda de uma IA à escolha: o app faz o pedido com o vocabulário e lê a resposta, conferida livro por livro | T, E (o envio a uma IA de verdade, não) |
 | Números, Temas: o que mais aparece, cruzamentos com país, século, idioma, autor e ano, pares, notas e vontade de reler | T, E |
-| Guia Acervo: quantos livros estão lidos, em leitura, pausados, abandonados e por ler, cada número abrindo a lista; a busca "Onde está…?", só dos livros de papel; os destaques (o mais longo, o mais curto, a obra mais antiga, o que espera há mais tempo, o mais relido); quando os livros chegaram e os tamanhos | T, E |
+| Guia Acervo: quantos livros estão lidos, em leitura, pausados, abandonados e por ler, cada número abrindo a lista; a busca "Onde está…?", só dos livros de papel; o botão "Ver suas estantes"; quando os livros chegaram e os tamanhos | T, E |
 | Guia Acervo: três abas, tudo, físico e digital, com o total de livros, as estantes, o mapa e o ranking dos países, a linha do tempo e os temas, só com os livros que a pessoa tem; por tema, gênero, movimento, tradição, estilo, país, idioma ou autor, quantos há e quantos já foram lidos; o que já foi lido por inteiro e o que nem foi aberto; sugestões do que ler, com o motivo | T, E |
 | O retrato da meta do ano e o resumo dela em PDF, com as mesmas classificações | T |
 

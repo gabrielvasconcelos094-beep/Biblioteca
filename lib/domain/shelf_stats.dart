@@ -88,40 +88,6 @@ List<({int year, int came, int read})> shelfArrivals(Snapshot s, List<BookRow> b
   ];
 }
 
-enum ShelfRecordKind { longest, shortest, oldest, waiting, reread }
-
-/// Os livros que se destacam no acervo; um empate não destaca ninguém no tamanho.
-List<(ShelfRecordKind, BookRow)> shelfRecords(Snapshot s, List<BookRow> books, Holdings kind) {
-  BookRow? most(num? Function(BookRow) of, {bool alone = false}) {
-    BookRow? best;
-    num? top;
-    var ties = 0;
-    for (final b in books) {
-      final v = of(b);
-      if (v == null || (top != null && v < top)) continue;
-      ties = v == top ? ties + 1 : 0;
-      if (top == null || v > top) (best, top) = (b, v);
-    }
-    return alone && ties > 0 ? null : best;
-  }
-
-  int times(BookRow b) => s.readsOf(b.id).where((r) => r.status == 'done').length;
-  final sized = books.where((b) => (b.pageCount ?? 0) > 0).length > 1;
-  return [
-    if (sized)
-      for (final (k, of) in <(ShelfRecordKind, num? Function(BookRow))>[
-        (ShelfRecordKind.longest, (b) => (b.pageCount ?? 0) > 0 ? b.pageCount : null),
-        (ShelfRecordKind.shortest, (b) => (b.pageCount ?? 0) > 0 ? -b.pageCount! : null),
-      ])
-        if (most(of, alone: true) case final b?) (k, b),
-    if (books.where((b) => b.originalYear != null).length > 1)
-      if (most((b) => b.originalYear == null ? null : -b.originalYear!) case final b?) (ShelfRecordKind.oldest, b),
-    if (most((b) => s.isWaiting(b) && !s.wasRead(b) && kind.since(b) != null ? -kind.since(b)!.millisecondsSinceEpoch : null) case final b?)
-      (ShelfRecordKind.waiting, b),
-    if (most((b) => times(b) > 1 ? times(b) : null) case final b?) (ShelfRecordKind.reread, b),
-  ];
-}
-
 /// Uma parte do acervo e quanto dela já foi lido.
 class ShelfSlice {
   final String key, name;
