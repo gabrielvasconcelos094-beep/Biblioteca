@@ -12,13 +12,17 @@ python3 iphone/montar.py
 
 Precisa do Flutter no PATH. O resultado é `build/Biblio-iPhone-<versão>.zip`. `--destino PASTA` escolhe outra pasta; `--so-codigo` só monta o código. As bibliotecas externas (SQLite, ZXing e Tesseract em WebAssembly) são baixadas uma vez e conferidas pelo sha256 de `externos.json`.
 
-## Publicar no Netlify
+## Publicar no GitHub Pages
 
-1. Crie uma conta gratuita em netlify.com e entre nela.
-2. Na lista de projetos (**Projects**; antes, **Sites**), use a opção de publicar à mão (*Deploy manually*) e solte ali a pasta extraída do zip.
-3. Copie o endereço que aparece.
+Endereço: `https://gabrielvasconcelos094-beep.github.io/Biblioteca/`. É de graça, sem marca d'água, sem conta nova e sem banco de dados.
 
-Para atualizar, solte a pasta nova **no mesmo site**, na guia **Deploys**. O endereço não pode mudar: a biblioteca de cada pessoa fica presa a ele. A versão nova entra na segunda vez que o app for aberto.
+Uma vez só: em **Settings, Pages**, na opção **Source**, escolher **GitHub Actions**.
+
+Para publicar uma versão, copie o zip gerado para `iphone/site/Biblio-iPhone.zip` e envie. `.github/workflows/iphone.yml` põe no ar esse pacote, sem recompilar. Mudanças no app Android não publicam nada. A versão nova entra na segunda vez que o app for aberto.
+
+O endereço não pode mudar: a biblioteca de cada pessoa fica presa a ele. Por isso o repositório não pode trocar de nome, de dono, nem virar particular (na conta gratuita, o Pages exige repositório público). Não publique outro site com banco de mesmo nome nesta conta: todas as páginas de `gabrielvasconcelos094-beep.github.io` dividem o mesmo espaço no navegador.
+
+O mesmo zip serve em qualquer hospedagem de arquivos, na raiz ou numa pasta. Só no Netlify (`_redirects`) as capas do Google também aparecem.
 
 O endereço é público: quem o tiver abre o Biblio, vazio, inclusive a página "Sobre o Biblio". Os livros de cada pessoa ficam só no aparelho dela.
 
@@ -32,7 +36,7 @@ O endereço é público: quem o tiver abre o Biblio, vazio, inclusive a página 
 
 ## Levar a biblioteca do Android
 
-No Android, faça uma cópia de segurança e mande o arquivo para o iPhone. No iPhone: Perfil, Trazer uma biblioteca, Escolher o arquivo. O caminho inverso também funciona. São duas bibliotecas separadas: uma não acompanha a outra.
+No Android, faça uma cópia de segurança e mande o arquivo para o iPhone. No iPhone: Perfil, Trazer uma biblioteca, Escolher o arquivo. Vale também para trazer a biblioteca de um endereço antigo do Biblio. O caminho inverso também funciona. São duas bibliotecas separadas: uma não acompanha a outra.
 
 ## O que é diferente do Android
 
@@ -41,6 +45,7 @@ No Android, faça uma cópia de segurança e mande o arquivo para o iPhone. No i
 | Sem lembretes, widget, atalhos do ícone, vibração, digital ou rosto | O Safari não oferece isso a um site sem servidor. O bloqueio é por senha |
 | Sem lanterna nem zoom no leitor | O Safari não garante esse controle. Há o botão "Fotografar", com a câmera do próprio iPhone |
 | "Salvar" e "Compartilhar" viraram "Enviar ou guardar" | A folha de compartilhar do iPhone faz as duas coisas |
+| Sem as capas do Google e sem o catálogo K10plus | Eles não respondem a outro site. O acervo do Google responde; a capa vem da Open Library ou da Amazon, ou se põe à mão |
 | Um cartão no Início lembra de guardar uma cópia fora | Apagar o ícone apaga a biblioteca |
 | Só uma janela por vez | Duas gravando no mesmo banco poderiam estragá-lo |
 
@@ -59,7 +64,12 @@ Em 26/12/2026, na 1.22.0:
 - **Atualização** por cima da 1.20.0 e da 1.20.0-2: a versão nova entra na primeira abertura, com o nome guardado, e abre depois sem internet.
 - **WebKitGTK**: Números (Acervo com mapa e países, Origens, Temas), Localizador, opções de desenvolvedor e a revisão das tags de um ano com uma IA, da saída do pedido à gravação da resposta.
 
-**Não foi conferido:** nada num iPhone de verdade nem no Netlify. O que mais depende disso é a câmera ao vivo, a folha de compartilhar, o teclado sobre os campos, o ajuste do toque, o desempenho e as buscas que passam pelo desvio do Netlify (Google Books e K10plus).
+Em 27/12/2026, na 1.23.0, com o site servido numa pasta, como no GitHub Pages:
+
+- **Chromium**: primeira abertura, busca real por título, código lido pela câmera (vídeo simulado) e por foto, com dados e capa; restaurar uma cópia de versão anterior, concluir um livro, enviar a imagem da leitura, a cópia e a lista em PDF com as capas; abrir com o servidor desligado; atualização por cima, com a biblioteca intacta.
+- **WebKitGTK**: abrir, restaurar a cópia, concluir um livro e enviar a imagem.
+
+**Não foi conferido:** nada num iPhone de verdade. O que mais depende disso é a câmera ao vivo, a folha de compartilhar, o teclado sobre os campos, o ajuste do toque e o desempenho.
 
 ## Se o toque falhar ou cair fora do lugar
 

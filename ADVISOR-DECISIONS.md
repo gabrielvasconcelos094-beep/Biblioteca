@@ -692,6 +692,8 @@ A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam mar
 | Do iOS 26 em diante, sem manifesto nem barra de status transparente; antes dele, com manifesto | No 26 eles podem deslocar o toque; antes, sem eles o ícone abriria uma aba do Safari |
 | Da 1.20.0 para a seguinte, a troca de versão é imediata, com recarga | Quem não consegue tocar em nada não tem como fechar e abrir para atualizar |
 | O deslocamento do toque é medido com a pessoa, tocando num círculo, e descontado | Nenhum número da página o denuncia, e trocar o site não muda o que o iPhone guardou no ícone |
+| Endereço novo no GitHub Pages, com o pacote pronto no repositório | Sem marca d'água, sem conta nem banco de dados. O que vai ao ar é o que foi conferido, e mexer no Android não publica nada |
+| Acervo do Google pedido em JSON e entregue ao app em Atom | Em JSON ele responde a outros sites, e a busca deixa de depender do desvio da hospedagem |
 | Dois dedos parados refazem o ajuste, em vez de um item nos ajustes | Com o toque fora do lugar, chegar a um item de menu é justamente o que não funciona |
 | A 1.20.0-2 também é trocada na hora | Nela o toque ainda caía fora do lugar |
 

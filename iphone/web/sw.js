@@ -16,7 +16,7 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
 })()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   const again = await rescue();
-  for (const k of await caches.keys()) if (k !== DRAWER && k !== 'biblio-letras') await caches.delete(k);
+  for (const k of await caches.keys()) if (k.startsWith('biblio-') && k !== DRAWER && k !== 'biblio-letras') await caches.delete(k);
   await self.clients.claim();
   if (again) for (const w of await self.clients.matchAll({ type: 'window' })) w.navigate(w.url).catch(() => {});
 })()));
@@ -35,7 +35,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   // Letras de alfabetos que o app não traz.
   if (u.host === 'fonts.gstatic.com') return e.respondWith(kept(e.request, 'biblio-letras'));
-  if (u.origin !== location.origin || u.pathname.startsWith('/_fontes/')) return;
+  if (u.origin !== location.origin || u.pathname.startsWith('/_fontes/') || !u.href.startsWith(self.registration.scope)) return;
   if (e.request.mode === 'navigate') return e.respondWith(kept(new Request('./'), DRAWER));
   e.respondWith(kept(e.request, DRAWER));
 });

@@ -236,6 +236,12 @@ class NotificationService {
         f.troca("import 'package:device_info_plus/device_info_plus.dart';\n", "import 'package:web/web.dart' as web;\n")
         f.corta('    try {\n      final a = await DeviceInfoPlugin()', '  /// Grava `diagnostics', "    return {'browser': web.window.navigator.userAgent};\n  }\n\n")
 
+    # Fontes que o navegador não consegue consultar de outro site.
+    with A('lib/services/book_sources.dart') as f:
+        f.troca('        K10plusProvider(client),\n', '')
+    with A('packages/book_lookup/lib/src/book_search.dart') as f:
+        f.troca('      if (fallbacks && out.length < _few) await run(K10plusProvider.providerId, () => _k10plus(q));\n', '')
+
     # ── leitor ─────────────────────────────────────────────────────────────
     with A('lib/features/add_book/book_search_page.dart') as f:
         # A miniatura é baixada pela tela, sem passar pelo AppHttpClient.
@@ -284,7 +290,7 @@ class NotificationService {
     # ── sair do app: o compartilhar do iPhone também guarda ────────────────
     with A('lib/core/poster.dart') as f:
         f.corta('/// Guarda o quadro na galeria', '/// Compartilha as imagens')
-        f.texto = f.texto[:f.texto.index('Future<void> saveImages(')].rstrip() + '\n'
+        f.corta('Future<void> saveImages(', '/// As cores de fundo oferecidas')
         f.corta('    final dir = await getTemporaryDirectory();', '  } catch (_) {', '''    await LockGate.whileExternal(() => WebPage.share(files: {for (final e in images.entries) '${e.key}.png': Uint8List.fromList(e.value)}, text: text));
 ''')
         for i in ("import '../web/io.dart';\n", "import 'package:path/path.dart' as p;\n", "import '../web/path_provider.dart';\n", "import 'package:share_plus/share_plus.dart';\n", "import '../services/device.dart';\n"):
@@ -295,6 +301,8 @@ class NotificationService {
         f.troca('escolher da galeria', 'escolher das Fotos')
     with A('lib/features/books/cover_picker.dart') as f:
         f.troca("'Escolher da galeria'", "'Escolher das Fotos'")
+    with A('lib/services/list_pdf.dart') as f:
+        f.troca('f.readAsBytesSync()', 'await f.readAsBytes()')
     with A('lib/core/pdf_book.dart') as f:
         f.troca("import 'dart:io' show ZLibCodec;\n", '')
         f.troca("import 'dart:typed_data';\n", "import 'dart:typed_data';\n\nimport 'package:archive/archive.dart' show ZLibEncoder;\n")
@@ -324,8 +332,15 @@ class NotificationService {
     with A('lib/features/notes/quote_card_page.dart') as f:
         f.corta("                IconButton(tooltip: 'Guardar na galeria'", '                FilledButton.icon(')
         f.corta('  Future<void> _save() async {', '  @override\n  Widget build')
-        f.troca('  bool _cut = false, _busy = false;\n', '  bool _cut = false;\n')
+        f.troca('  bool _cut = false, _busy = false, _aside = true;\n', '  bool _cut = false, _aside = true;\n')
         f.troca("label: const Text('Enviar')", "label: const Text('Enviar ou guardar')")
+    with A('lib/features/books/reading_card_page.dart') as f:
+        f.corta("                IconButton(tooltip: 'Guardar na galeria'", '                FilledButton.icon(')
+        f.troca("label: const Text('Compartilhar')", "label: const Text('Enviar ou guardar')")
+    with A('lib/features/organize/collection_page.dart') as f:
+        f.troca("title: const Text('Enviar em PDF')", "title: const Text('Enviar ou guardar em PDF')")
+        f.corta("        ListTile(leading: const Icon(Icons.download), title: const Text('Guardar o PDF em Downloads')", "        ListTile(leading: const Icon(Icons.notes)")
+        f.troca("save: how == 'save', ", '')
     with A('lib/features/books/calendar_share_page.dart') as f:
         f.corta('              TextButton.icon(\n                onPressed: () => savePoster', '              FilledButton.icon(')
         f.troca("label: const Text('Enviar')", "label: const Text('Enviar ou guardar')")
@@ -441,9 +456,16 @@ def fechar(site, versao):
     for nome in ('skwasm.js', 'skwasm.wasm', 'skwasm_heavy.js', 'skwasm_heavy.wasm', 'skwasm_st.js', 'skwasm_st.wasm', 'wimp.js', 'wimp.wasm'):
         (site / 'canvaskit' / nome).unlink(missing_ok=True)
     shutil.rmtree(site / 'canvaskit/experimental_webparagraph', ignore_errors=True)
+    # Vale em qualquer endereço: na raiz (biblio.netlify.app/) ou numa pasta (alguem.github.io/Biblioteca/).
+    pagina = site / 'index.html'
+    if '<base href="/">' not in pagina.read_text():
+        sys.exit('index.html saiu sem o endereço de base esperado.')
+    pagina.write_text(pagina.read_text().replace('<base href="/">', '<base href="./">'))
+    # O GitHub Pages trata nomes com _ de outro jeito sem este arquivo.
+    (site / '.nojekyll').write_text('')
     js = site / 'biblio.js'
     js.write_text(js.read_text().replace('{{VERSAO}}', versao))
-    fora = re.compile(r'^(sw\.js|_headers|_redirects|index\.html|canvaskit/chromium/.*|leitor/(tesseract|nucleo|idiomas).*|.*LICENSE.*)$')
+    fora = re.compile(r'^(sw\.js|\.nojekyll|_headers|_redirects|index\.html|canvaskit/chromium/.*|leitor/(tesseract|nucleo|idiomas).*|.*LICENSE.*)$')
     todos = sorted(f.relative_to(site).as_posix() for f in site.rglob('*') if f.is_file())
     marca = hashlib.sha256()
     for n in todos:
