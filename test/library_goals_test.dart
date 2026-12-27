@@ -96,9 +96,12 @@ void main() {
     expect(find.text('Editar a lista', skipOffstage: false), findsNothing);
     await t.tap(find.text('Ir aos 4 livros'));
     await s.settle(t, 8);
-    expect(find.text('Lidos em 2029'), findsOneWidget);
-    await t.scrollUntilVisible(find.text('Ficaram sem ler'), 200, scrollable: find.byType(Scrollable).first);
+    // O que faltou vem em cima; o que se leu fica no fim, com o selo.
+    expect(find.text('Ficaram sem ler'), findsOneWidget);
     expect(find.text(s.store.snap.book(ids[1])!.title), findsWidgets);
+    await t.scrollUntilVisible(find.text('Lidos em 2029'), 200, scrollable: find.byType(Scrollable).first);
+    await s.settle(t, 2);
+    expect(find.byIcon(Icons.check_rounded), findsWidgets);
     await s.close(t);
   });
 
@@ -125,9 +128,9 @@ void main() {
     final (s, ids) = await open(t);
     final snap = s.store.snap;
     final past = goalSections(snap, buildPlan(snap, s.store.yearGoal(2029, now: now)!, now));
-    expect([for (final x in past) x.title], ['Lidos em 2029', 'Ficaram sem ler']);
-    expect([for (final b in past[0].books) b.id], [s.ids['Dom Casmurro'], ids[0]], reason: 'o mais recente primeiro');
-    expect([for (final b in past[1].books) b.id], [ids[1], ids[2]]);
+    expect([for (final x in past) x.title], ['Ficaram sem ler', 'Lidos em 2029']);
+    expect([for (final b in past[1].books) b.id], [s.ids['Dom Casmurro'], ids[0]], reason: 'o mais recente primeiro');
+    expect([for (final b in past[0].books) b.id], [ids[1], ids[2]]);
     // Escolhido para uma meta e ainda não aberto é "Quero ler"; o largado, não.
     expect(snap.statusOf(snap.book(ids[1])!), BookStatus.wishlist);
     expect(snap.book(ids[1])!.wishlist, isFalse, reason: 'nada foi gravado no livro');

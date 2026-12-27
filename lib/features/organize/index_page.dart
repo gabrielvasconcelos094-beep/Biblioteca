@@ -12,6 +12,7 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/snapshot.dart';
 import '../books/book_list_page.dart';
+import 'names_page.dart';
 import 'roles_page.dart';
 
 /// Os índices da biblioteca, como as gavetas de fichas.
@@ -109,6 +110,12 @@ class _IndexPageState extends State<IndexPage> {
       appBar: ClothBar(
         title: Text(_kind.label),
         actions: [
+          if (_kind == LibraryIndex.authors || _kind == LibraryIndex.tags)
+            IconButton(
+              tooltip: 'Mudar nomes',
+              icon: const Icon(Icons.drive_file_rename_outline),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NamesPage(tags: _kind == LibraryIndex.tags))),
+            ),
           IconButton(
             tooltip: _alpha ? 'Ordenar pela quantidade de livros' : 'Ordenar de A a Z',
             onPressed: () => setState(() => _alpha = !_alpha),

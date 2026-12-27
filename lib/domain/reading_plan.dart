@@ -429,10 +429,12 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
       continue;
     }
     final day = finishDay(read) == null ? null : read.finishedAt;
+    // A nota é a daquela leitura, e não a que o livro ganhou depois.
+    final then = state == EntryState.done ? ratedAs(b, read.rating) : b;
     if (state == EntryState.done && read.finishedAt!.isBefore(start)) {
       // lido neste ano, antes de a meta existir: conta como lido, e não adianta
       // nem cobra página nenhuma
-      entries.add(PlanEntry(book: b, pages: pages, estimated: estimated, baseline: pages, read: 0, state: state, finishedAt: day));
+      entries.add(PlanEntry(book: then, pages: pages, estimated: estimated, baseline: pages, read: 0, state: state, finishedAt: day));
       continue;
     }
     final ev = [for (final e in s.eventsOf(read)) if (e.at.isBefore(end)) e];
@@ -445,7 +447,7 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
     final baseline = math.max(0, math.min(pages, before));
     entries.add(
       PlanEntry(
-        book: b,
+        book: then,
         pages: pages,
         estimated: estimated,
         baseline: baseline,

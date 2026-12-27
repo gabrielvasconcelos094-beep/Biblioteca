@@ -193,7 +193,7 @@ class _CompareState extends State<_Compare> {
     final a = of(_a), b = of(_b);
     final speeds = {for (final x in speedByLanguage(s, widget.range)) x.code: x.pagesPerHour};
     double? rating(String? c) {
-      final l = [for (final x in s.books) if (x.languageCode == c && x.rating != null && readIn(s, x.id, widget.range)) x.rating!];
+      final l = [for (final x in {for (final f in finishedIn(s, widget.range)) f.book.id: f.book}.values) if (x.languageCode == c) ?x.rating];
       return l.isEmpty ? null : l.reduce((x, y) => x + y) / l.length;
     }
 

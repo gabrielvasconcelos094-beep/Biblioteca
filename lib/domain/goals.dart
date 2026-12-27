@@ -418,10 +418,10 @@ YearRecap yearRecap(Snapshot s, Map<String, String> st, int year, DateTime now) 
       if (!r.finished(rd)) continue;
       final better =
           fav == null ||
-          (b.rating ?? 0) > (fav.rating ?? 0) ||
-          ((b.rating ?? 0) == (fav.rating ?? 0) && rd.finishedAt!.isAfter(favAt!));
+          (rd.rating ?? 0) > (fav.rating ?? 0) ||
+          ((rd.rating ?? 0) == (fav.rating ?? 0) && rd.finishedAt!.isAfter(favAt!));
       if (better) {
-        fav = (id: b.id, title: b.title, rating: b.rating);
+        fav = (id: b.id, title: b.title, rating: rd.rating);
         favAt = rd.finishedAt;
       }
     }

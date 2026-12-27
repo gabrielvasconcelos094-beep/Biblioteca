@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
+
 import '../data/app_database.dart';
 import 'collections.dart';
 import 'days.dart';
@@ -495,3 +497,10 @@ List<BookRow> byLastRead(Snapshot s, List<BookRow> books) {
   }
   return out;
 }
+
+/// O livro com a nota [rating], sem mudar mais nada.
+BookRow ratedAs(BookRow b, double? rating) => b.rating == rating ? b : b.copyWith(rating: Value(rating));
+
+/// A nota que o livro teve no ano [year]: a da última leitura terminada nele.
+double? ratingIn(Snapshot s, int bookId, int year) =>
+    s.readsOf(bookId).where((r) => r.rating != null && r.status == 'done' && r.finishedAt?.year == year).lastOrNull?.rating;

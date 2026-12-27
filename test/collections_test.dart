@@ -270,7 +270,7 @@ void main() {
     expect(s.store.snap.collection(id)!.ranked, isTrue);
     expect(now(), books);
 
-    await t.tap(find.text('Por estrelas'));
+    await t.tap(find.text('Classificar por estrelas'));
     await s.settle(t, 4);
     expect(now(), [d, c, b, a]);
     await t.pump(const Duration(seconds: 8));

@@ -30,14 +30,18 @@ Future<void> deliver(BuildContext context, Future<File> Function() make, {requir
 Future<File> reportFile(Report r) async => bytesToShare(r.file, await reportPdf(r));
 
 /// Pergunta o destino do documento e o entrega.
-Future<void> sendReport(BuildContext context, Report r, {required String about}) async {
+Future<void> sendReport(BuildContext context, Report r, {required String about}) =>
+    sendPdf(context, '${r.title} de ${r.big}', () => reportFile(r), about: about);
+
+/// O mesmo, para qualquer documento em PDF.
+Future<void> sendPdf(BuildContext context, String title, Future<File> Function() make, {required String about}) async {
   final save = await showSheet<bool>(
     context: context,
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
-          child: Text('${r.title} de ${r.big} em PDF', style: ctx.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: ctx.pal.text))),
+          child: Text('$title em PDF', style: ctx.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: ctx.pal.text))),
         ),
         Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 6), child: Text(about, style: TextStyle(color: ctx.pal.muted, height: 1.4))),
         ListTile(leading: const Icon(Icons.share), title: const Text('Enviar'), onTap: () => Navigator.pop(ctx, false)),
@@ -47,5 +51,5 @@ Future<void> sendReport(BuildContext context, Report r, {required String about})
     ),
   );
   if (save == null || !context.mounted) return;
-  await deliver(context, () => reportFile(r), save: save, subject: '${r.title} de ${r.big}');
+  await deliver(context, make, save: save, subject: title);
 }

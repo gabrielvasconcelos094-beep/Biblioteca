@@ -23,13 +23,13 @@ class BackupContent {
   DateTime? get exportedAt => DateTime.tryParse(data['exportedAt'] as String? ?? '');
 }
 
-/// Backup de TODAS as tabelas e capas. Formato atual (`.zip` desde a v3; a v4 traz o diário, a v5 as classificações, a v6 a posse à parte da situação e o Gostômetro, a v7 o começo de cada leitura à parte, a v8 os favoritos e a ordem das coleções, a v9 o histórico do Skoob): `.zip` com
+/// Backup de TODAS as tabelas e capas. Formato atual (`.zip` desde a v3; a v4 traz o diário, a v5 as classificações, a v6 a posse à parte da situação e o Gostômetro, a v7 o começo de cada leitura à parte, a v8 os favoritos e a ordem das coleções, a v9 o histórico do Skoob, a v10 a nota e o exemplar de cada leitura, a citação dos comentários, a cor da lombada e o livro deitado): `.zip` com
 /// `biblioteca.json` + `covers/…`; os `.json` das versões 1 e 2 (capas em base64)
 /// continuam sendo aceitos. A senha de bloqueio e o cronômetro em andamento não
 /// entram no arquivo — e restaurar não mexe nos deste aparelho.
 class BackupService {
   static const format = 'biblioteca-backup';
-  static const version = 9;
+  static const version = 10;
   final AppDatabase db;
   final CoverStore covers;
   BackupService(this.db, this.covers);
@@ -261,6 +261,7 @@ class BackupService {
         if ((m['version'] as int? ?? 0) < 6) await db.splitPossession();
         if ((m['version'] as int? ?? 0) < 7) await db.markUnknownStarts();
         if ((m['version'] as int? ?? 0) < 8) await db.orderCollections();
+        if ((m['version'] as int? ?? 0) < 10) await db.rateReads();
         // Cópia de antes das classificações: o vocabulário entra agora.
         if (m['tagCategories'] == null) {
           await seedVocabulary(db);

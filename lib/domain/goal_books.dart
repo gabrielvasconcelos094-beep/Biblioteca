@@ -5,8 +5,9 @@ import 'reading_plan.dart';
 import 'snapshot.dart';
 import 'stats.dart';
 
-/// Os livros da meta de um ano, em trechos, para vê-los como na biblioteca: o que
-/// falta ler, o que já foi lido e, quando o ano acabou, o que ficou para trás.
+/// Os livros da meta de um ano, todos, em trechos, para vê-los como na biblioteca: em
+/// cima o que falta ler (ou ficou sem ler, se o ano acabou) e, por último, o que já foi
+/// lido.
 ///
 /// "Lido" é tudo o que se terminou no ano, da lista ou não: é assim que a meta conta.
 List<LibrarySection> goalSections(Snapshot s, YearPlan plan) {
@@ -28,14 +29,13 @@ List<LibrarySection> goalSections(Snapshot s, YearPlan plan) {
   final gone = LibrarySection('Abandonados', [for (final e in plan.entries) if (e.state == EntryState.gaveUp && !at.containsKey(e.book.id)) e.book]);
   return [
     if (plan.over) ...[
-      read,
       LibrarySection('Ficaram pela metade', of(EntryState.reading)),
       LibrarySection('Ficaram sem ler', of(EntryState.upcoming)),
     ] else ...[
       LibrarySection('Para ler em ${plan.year}', [for (final e in queue) e.book]),
-      read,
     ],
     gone,
+    read,
   ].where((x) => x.books.isNotEmpty).toList();
 }
 

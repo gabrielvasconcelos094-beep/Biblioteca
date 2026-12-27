@@ -1,13 +1,20 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/material.dart' show Colors;
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../core/app_logo.dart';
 import '../core/pdf_book.dart';
+import '../core/stars.dart';
+import '../core/text.dart' show fold;
+import '../core/widgets.dart' show BookCoverArt;
 import '../domain/report.dart';
+
+part 'list_pdf.dart';
 
 const _plum = 0x451A38, _cream = 0xF1E6D2, _ink = 0x2B1A26, _soft = 0x69565F, _rule = 0xDDD0C4;
 const _left = 48.0, _right = 48.0, _foot = 52.0;
@@ -33,6 +40,7 @@ class _Press {
   double _y = 0;
   final _flags = <String, PdfImage?>{};
   final _pictures = <(String, bool, double, int), PdfImage>{};
+  final _drawn = <String, PdfImage>{};
   static double get _wide => PdfSheet.width - _left - _right;
 
   Future<PdfImage?> _flag(String cc) async {
@@ -144,7 +152,12 @@ class _Press {
     for (final s in r.sections) {
       await _section(s);
     }
-    // O pé vai por último: só agora se sabe quantas folhas são.
+    await _feet();
+    return _book.save();
+  }
+
+  /// O pé vai por último: só no fim se sabe quantas folhas são.
+  Future<void> _feet() async {
     for (final (i, p) in _book.sheets.indexed) {
       _page = p;
       final y = PdfSheet.height - 28;
@@ -153,7 +166,6 @@ class _Press {
       final n = '${i + 1} de ${_book.sheets.length}';
       await _write(n, PdfSheet.width - _right - _width(n, 9, false), y, 9, rgb: _soft);
     }
-    return _book.save();
   }
 
   Future<void> _cover(Report r) async {

@@ -164,7 +164,37 @@ class LibraryStore extends ChangeNotifier {
     await updateBook(bookId, BooksCompanion(coverFile: Value(rel), coverColor: const Value(null)), edited: {BookRepository.coverField});
   }
 
-  Future<void> setRating(int id, double? rating) => updateBook(id, BooksCompanion(rating: Value(rating)));
+  /// A nota do livro. Fica na leitura mais recente, a que está aberta ou a que se
+  /// largou inclusive; as de antes continuam com a sua. Tirar a nota (nulo) tira a que
+  /// se vê, e volta a valer a da leitura anterior que tem uma.
+  Future<void> setRating(int id, double? rating) => db.transaction(() async {
+        final reads = await _readsOf(id);
+        final on = rating != null ? reads.lastOrNull : reads.where((r) => r.rating != null).lastOrNull;
+        if (on != null) return setReadRating(on.id, rating);
+        await updateBook(id, BooksCompanion(rating: Value(rating)));
+      });
+
+  /// A nota de uma leitura, e só dela.
+  Future<void> setReadRating(int readId, double? rating) => db.transaction(() async {
+        final r = await (db.select(db.reads)..where((x) => x.id.equals(readId))).getSingleOrNull();
+        if (r == null) return;
+        await (db.update(db.reads)..where((x) => x.id.equals(readId))).write(ReadsCompanion(rating: Value(rating)));
+        await _syncRating(r.bookId, orNone: true);
+      });
+
+  /// A nota do livro é a da leitura mais recente que tem uma. Sem nenhuma, o livro
+  /// guarda a que já tinha, a não ser que a pessoa a tenha acabado de tirar ([orNone]).
+  Future<void> _syncRating(int bookId, {bool orNone = false}) async {
+    final last = (await _readsOf(bookId)).where((r) => r.rating != null).lastOrNull?.rating;
+    if (last != null || orNone) await updateBook(bookId, BooksCompanion(rating: Value(last)));
+  }
+
+  /// Em que exemplar se lê ou se leu: print | digital | both; nulo = não se disse.
+  Future<void> setReadMedium(int readId, String? medium) =>
+      (db.update(db.reads)..where((x) => x.id.equals(readId))).write(ReadsCompanion(medium: Value(medium)));
+
+  /// A cor da lombada dita pela pessoa; nulo = volta a ser a da capa.
+  Future<void> setSpineColor(int bookId, int? argb) => updateBook(bookId, BooksCompanion(spineColor: Value(argb)));
 
   /// Diz de vários livros se são da pessoa, no papel ([print]) e na tela ([digital]:
   /// 'kindle', 'other' ou nulo). A situação de leitura não muda; o que não foi dito
@@ -440,6 +470,8 @@ class LibraryStore extends ChangeNotifier {
             finishedAt: Value(t),
             currentPage: Value(page),
           ));
+          // Nota dada antes de haver leitura: é desta, a primeira.
+          if (reads.length < 2 && target == BookStatus.done) await db.rateReads([bookId]);
           await clearWish();
         case BookStatus.notStarted:
           if (last != null) await _dropRead(last.id);
@@ -457,7 +489,7 @@ class LibraryStore extends ChangeNotifier {
   /// Apaga uma leitura. O que a pessoa escreveu no diário fica no livro, sem
   /// contar em nenhuma estatística; o resto vai junto.
   Future<void> _dropRead(int readId) => db.transaction(() async {
-        for (final x in await (db.select(db.readingSessions)..where((x) => x.readId.equals(readId) & (x.comment.isNotNull() | x.mood.isNotNull()))).get()) {
+        for (final x in await (db.select(db.readingSessions)..where((x) => x.readId.equals(readId) & (x.comment.isNotNull() | x.mood.isNotNull() | x.quote.isNotNull()))).get()) {
           await db.into(db.pageMarks).insert(PageMarksCompanion.insert(
               bookId: x.bookId,
               at: x.startedAt.add(Duration(seconds: x.seconds)),
@@ -465,34 +497,37 @@ class LibraryStore extends ChangeNotifier {
               toPage: x.endPage,
               percent: Value(x.percent),
               comment: Value(x.comment),
-              mood: Value(x.mood)));
+              mood: Value(x.mood),
+              quote: Value(x.quote)));
         }
-        await (db.delete(db.pageMarks)..where((m) => m.readId.equals(readId) & m.comment.isNull() & m.mood.isNull())).go();
+        await (db.delete(db.pageMarks)..where((m) => m.readId.equals(readId) & m.comment.isNull() & m.mood.isNull() & m.quote.isNull())).go();
+        final book = (await (db.select(db.reads)..where((r) => r.id.equals(readId))).getSingleOrNull())?.bookId;
         await (db.delete(db.reads)..where((r) => r.id.equals(readId))).go();
+        if (book != null) await _syncRating(book);
       });
 
   static String? _words(String? comment) => switch (comment?.trim()) { null || '' => null, final c => c };
 
   /// Muda o que está escrito no diário; vazio tira o comentário e deixa o
   /// progresso. De uma leitura já apagada, sem comentário nem Gostômetro, não sobra
-  /// nada a mostrar: some o registro.
-  Future<Undo> setMarkComment(PageMarkRow m, String? comment) => undoable(m.bookId, () async {
-        final c = _words(comment);
-        if (c == null && m.readId == null && m.mood == null) {
+  /// nada a mostrar: some o registro. [quote]: o trecho do livro que ele acompanha.
+  Future<Undo> setMarkComment(PageMarkRow m, String? comment, {String? quote}) => undoable(m.bookId, () async {
+        final c = _words(comment), q = _words(quote);
+        if (c == null && q == null && m.readId == null && m.mood == null) {
           await (db.delete(db.pageMarks)..where((x) => x.id.equals(m.id))).go();
         } else {
-          await (db.update(db.pageMarks)..where((x) => x.id.equals(m.id))).write(PageMarksCompanion(comment: Value(c)));
+          await (db.update(db.pageMarks)..where((x) => x.id.equals(m.id))).write(PageMarksCompanion(comment: Value(c), quote: Value(q)));
         }
       });
 
-  Future<Undo> setSessionComment(SessionRow x, String? comment) => undoable(
+  Future<Undo> setSessionComment(SessionRow x, String? comment, {String? quote}) => undoable(
       x.bookId,
       () => (db.update(db.readingSessions)..where((s) => s.id.equals(x.id)))
-          .write(ReadingSessionsCompanion(comment: Value(_words(comment)))));
+          .write(ReadingSessionsCompanion(comment: Value(_words(comment)), quote: Value(_words(quote)))));
 
   /// Muda ou tira (nulo) o Gostômetro de um registro já feito.
   Future<Undo> setMarkMood(PageMarkRow m, int? mood) => undoable(m.bookId, () async {
-        if (mood == null && m.readId == null && m.comment == null) {
+        if (mood == null && m.readId == null && m.comment == null && m.quote == null) {
           await (db.delete(db.pageMarks)..where((x) => x.id.equals(m.id))).go();
         } else {
           await (db.update(db.pageMarks)..where((x) => x.id.equals(m.id))).write(PageMarksCompanion(mood: Value(mood)));
@@ -504,14 +539,14 @@ class LibraryStore extends ChangeNotifier {
 
   /// Conclui a leitura em andamento e guarda, no mesmo momento, o que a pessoa
   /// escreveu ao chegar ao fim e o quanto estava gostando.
-  Future<void> finishWith(int bookId, {DateTime? now, int? percent, String? comment, int? mood}) => db.transaction(() async {
+  Future<void> finishWith(int bookId, {DateTime? now, int? percent, String? comment, int? mood, String? quote}) => db.transaction(() async {
         final t = now ?? DateTime.now();
         await setStatus(bookId, BookStatus.done, now: t);
-        final c = _words(comment);
-        if (c == null && mood == null) return;
+        final c = _words(comment), q = _words(quote);
+        if (c == null && q == null && mood == null) return;
         final r = await _latestRead(bookId);
         await db.into(db.pageMarks).insert(PageMarksCompanion.insert(
-            readId: Value(r.id), bookId: bookId, at: t, fromPage: r.currentPage, toPage: r.currentPage, percent: Value(percent), comment: Value(c), mood: Value(mood)));
+            readId: Value(r.id), bookId: bookId, at: t, fromPage: r.currentPage, toPage: r.currentPage, percent: Value(percent), comment: Value(c), mood: Value(mood), quote: Value(q)));
       });
 
   /// Atualiza a página atual; ao chegar na última página conclui a leitura.
@@ -522,7 +557,7 @@ class LibraryStore extends ChangeNotifier {
   /// páginas do livro, a página não muda. [comment]: o que ela escreveu; [mood]: o
   /// quanto está gostando. Cada
   /// chamada acrescenta um registro: nenhum anterior é alterado.
-  Future<void> setCurrentPage(int bookId, int page, {DateTime? now, bool logMark = true, bool undated = false, int? percent, String? comment, int? mood}) =>
+  Future<void> setCurrentPage(int bookId, int page, {DateTime? now, bool logMark = true, bool undated = false, int? percent, String? comment, int? mood, String? quote}) =>
       db.transaction(() async {
         final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
         if (book == null) return;
@@ -534,8 +569,8 @@ class LibraryStore extends ChangeNotifier {
         final total = book.pageCount;
         final at = percent == null ? page : (total == null ? last.currentPage : pageAt(percent, total));
         final p = at < 0 ? 0 : (total != null && at > total ? total : at);
-        final words = _words(comment);
-        if (logMark && (p != last.currentPage || percent != null || words != null || mood != null)) {
+        final words = _words(comment), cited = _words(quote);
+        if (logMark && (p != last.currentPage || percent != null || words != null || cited != null || mood != null)) {
           await db.into(db.pageMarks).insert(PageMarksCompanion.insert(
               readId: Value(last.id),
               bookId: bookId,
@@ -545,7 +580,8 @@ class LibraryStore extends ChangeNotifier {
               undated: Value(undated),
               percent: Value(percent),
               comment: Value(words),
-              mood: Value(mood)));
+              mood: Value(mood),
+              quote: Value(cited)));
         }
         await (db.update(db.reads)..where((r) => r.id.equals(last.id))).write(ReadsCompanion(
             currentPage: Value(p), status: last.status == 'paused' ? const Value('reading') : const Value.absent()));
@@ -588,6 +624,8 @@ class LibraryStore extends ChangeNotifier {
             ));
         await (db.update(db.books)..where((b) => b.id.equals(bookId)))
             .write(const BooksCompanion(wishlist: Value(false)));
+        final all = await _readsOf(bookId);
+        if (all.length == 1) await db.rateReads([bookId]);
       });
 
   /// As leituras do livro, da primeira à mais recente (ver [compareReads]).
@@ -630,6 +668,8 @@ class LibraryStore extends ChangeNotifier {
           await (db.update(db.pageMarks)..where((m) => m.readId.equals(readId) & m.at.equals(was) & m.fromPage.equalsExp(m.toPage)))
               .write(PageMarksCompanion(at: Value(finishedAt)));
         }
+        // Com outra data, a mais recente pode ser outra.
+        if (old != null) await _syncRating(old.bookId);
       });
 
   Future<Undo> deleteRead(ReadRow read) =>
@@ -653,7 +693,7 @@ class LibraryStore extends ChangeNotifier {
   /// Registra uma sessão de leitura (cronômetro ou manual). A de um dia em que o
   /// livro, hoje já lido, estava em leitura fica naquela leitura.
   Future<void> addSession(int bookId,
-          {required DateTime startedAt, required int seconds, required int startPage, required int endPage, int? percent, String? comment, int? mood}) =>
+          {required DateTime startedAt, required int seconds, required int startPage, required int endPage, int? percent, String? comment, int? mood, String? quote}) =>
       db.transaction(() async {
         final book = await (db.select(db.books)..where((b) => b.id.equals(bookId))).getSingleOrNull();
         if (book == null) return;
@@ -672,6 +712,7 @@ class LibraryStore extends ChangeNotifier {
               percent: Value(percent),
               comment: Value(_words(comment)),
               mood: Value(mood),
+              quote: Value(_words(quote)),
             ));
         if (past != null) return; // a leitura já acabou: página e situação ficam como estão
         // Sessão antiga registrada depois não faz a página atual andar para trás.
@@ -1079,6 +1120,39 @@ class LibraryStore extends ChangeNotifier {
               authors: Value(b.authors),
               translators: Value(b.translators),
               userEditedFields: Value(b.userEditedFields),
+            ));
+          }
+        });
+  }
+
+  /// Muda o nome de quem escreveu (ou traduziu) em todos os livros. Se [to] já está na
+  /// lista de um deles, fica uma vez só. É escolha da pessoa: as consultas não voltam
+  /// ao nome de antes. Desfazer não mexe no que se tiver editado depois.
+  Future<Undo> renameAuthor(String from, String to) async {
+    final name = to.trim();
+    if (name.isEmpty || name == from) return () async {};
+    final changed = <(BookRow, BookRow)>[];
+    await db.transaction(() async {
+      for (final b in await db.select(db.books).get()) {
+        final writers = BookRepository.decodeList(b.authors), helpers = BookRepository.decodeList(b.translators);
+        if (!writers.contains(from) && !helpers.contains(from)) continue;
+        List<String> swap(List<String> l) => {for (final a in l) a == from ? name : a}.toList();
+        final edited = {...BookRepository.decodeList(b.userEditedFields), if (writers.contains(from)) 'authors', if (helpers.contains(from)) 'translators'};
+        final now = b.copyWith(
+            authors: jsonEncode(swap(writers)), translators: jsonEncode(swap(helpers)), userEditedFields: jsonEncode(edited.toList()..sort()), updatedAt: DateTime.now());
+        await (db.update(db.books)..where((x) => x.id.equals(b.id))).write(BooksCompanion(
+            authors: Value(now.authors), translators: Value(now.translators), userEditedFields: Value(now.userEditedFields), updatedAt: Value(now.updatedAt)));
+        changed.add((b, now));
+      }
+    });
+    return () => db.transaction(() async {
+          for (final (was, then) in changed) {
+            final b = await (db.select(db.books)..where((x) => x.id.equals(was.id))).getSingleOrNull();
+            if (b == null) continue;
+            await (db.update(db.books)..where((x) => x.id.equals(b.id))).write(BooksCompanion(
+              authors: b.authors == then.authors ? Value(was.authors) : const Value.absent(),
+              translators: b.translators == then.translators ? Value(was.translators) : const Value.absent(),
+              userEditedFields: b.userEditedFields == then.userEditedFields ? Value(was.userEditedFields) : const Value.absent(),
             ));
           }
         });

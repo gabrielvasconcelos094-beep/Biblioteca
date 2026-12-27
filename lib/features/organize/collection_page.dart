@@ -17,7 +17,11 @@ import '../../domain/snapshot.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_picker.dart';
 import '../library/library_view.dart';
-import '../settings/files.dart' show shareText;
+import '../../core/countries.dart';
+import '../../domain/origins.dart' show originalYearText;
+import '../../services/report_pdf.dart' show BookList, ListedBook, listPdf;
+import '../settings/files.dart' show bytesToShare, shareText;
+import '../settings/report_sheet.dart' show deliver;
 
 IconData collectionIcon(CollectionRow c) => c.kind == kFavoritesKind
     ? Icons.favorite
@@ -56,13 +60,66 @@ Future<void> collectionAction(BuildContext context, String v, CollectionRow c) a
     case 'add':
       await fillCollection(context, c.id);
     case 'share':
-      await shareText(collectionText(store.snap, c));
+      await shareCollection(context, c);
     case 'rename':
       final n = await askText(context, 'Mudar o nome', initial: c.name);
       if (n != null) await store.renameCollection(c.id, n);
     case 'delete':
       undoSnack(messenger, 'Coleção excluída. Os livros continuam na biblioteca.', await store.deleteCollection(c.id));
   }
+}
+
+/// Como mandar a lista a alguém: um PDF com as capas ou só o texto.
+Future<void> shareCollection(BuildContext context, CollectionRow c) async {
+  final store = context.read<LibraryStore>();
+  final how = await showSheet<String>(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+          child: Text('Compartilhar ${c.name}', maxLines: 2, overflow: TextOverflow.ellipsis, style: ctx.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: ctx.pal.text))),
+        ),
+        ListTile(
+          leading: const Icon(Icons.picture_as_pdf_outlined),
+          title: const Text('Enviar em PDF'),
+          subtitle: Text(c.ranked ? 'Com as capas, os lugares, os autores e as bandeiras' : 'Com as capas, os autores e as bandeiras'),
+          onTap: () => Navigator.pop(ctx, 'pdf'),
+        ),
+        ListTile(leading: const Icon(Icons.download), title: const Text('Guardar o PDF em Downloads'), onTap: () => Navigator.pop(ctx, 'save')),
+        ListTile(leading: const Icon(Icons.notes), title: const Text('Enviar como texto'), onTap: () => Navigator.pop(ctx, 'text')),
+        const SizedBox(height: 8),
+      ]),
+    ),
+  );
+  if (how == null || !context.mounted) return;
+  if (how == 'text') {
+    await shareText(collectionText(store.snap, c));
+    return;
+  }
+  final list = collectionList(store, c);
+  await deliver(context, () async => bytesToShare(list.file, await listPdf(list)), save: how == 'save', subject: c.name);
+}
+
+/// O que vai no PDF da coleção.
+BookList collectionList(LibraryStore store, CollectionRow c) {
+  final s = store.snap;
+  return BookList(
+    title: c.name,
+    reader: store.readerName,
+    ranked: c.ranked,
+    books: [
+      for (final b in s.booksInCollection(c.id))
+        ListedBook(
+          title: b.title,
+          author: s.authorsOf(b).join(', '),
+          country: b.originCountry,
+          details: [if (b.originCountry case final x?) countryName(x), if (b.originalYear case final y?) originalYearText(y)].join(', '),
+          rating: b.rating,
+          cover: b.coverFile == null ? null : store.covers?.resolve(b.coverFile!),
+        ),
+    ],
+  );
 }
 
 /// A coleção como texto; num ranking, numerada.
@@ -191,7 +248,7 @@ class _RankingState extends State<_Ranking> {
     final now = {for (final (i, id) in _ids.indexed) id: i};
     double grade(int id) => s.book(id)?.rating ?? -1;
     final l = [..._ids]..sort((a, b) => grade(a) != grade(b) ? grade(b).compareTo(grade(a)) : now[a]!.compareTo(now[b]!));
-    _save(l, said: 'Em ordem de estrelas.');
+    _save(l, said: 'Classificado por estrelas.');
   }
 
   Future<void> _place(int i, BookRow b) async {
@@ -280,7 +337,7 @@ class _RankingState extends State<_Ranking> {
               child: Text('Segure um livro e arraste, ou toque no número dele.', style: TextStyle(color: p.muted, height: 1.3, fontSize: 13.5)),
             ),
             if (rated && books.length > 1)
-              TextButton.icon(onPressed: () => _byStars(s), icon: const Icon(Icons.star_outline_rounded, size: 18), label: const Text('Por estrelas')),
+              TextButton.icon(onPressed: () => _byStars(s), icon: const Icon(Icons.star_outline_rounded, size: 18), label: const Text('Classificar por estrelas')),
           ]),
         ),
       ),

@@ -213,6 +213,8 @@ class LibraryImporter {
   Future<bool> _extras(int id, IncomingBook b, ImportReport rep, Map<String, int> tagIds, Map<String, int> collectionIds, String? loved) async {
     final row = await (db.select(db.books)..where((x) => x.id.equals(id))).getSingle();
     var gained = await _reads(row, b, rep);
+    // A nota do arquivo passa também às leituras dele.
+    await db.rateReads([id]);
 
     final bodies = {for (final n in await (db.select(db.notes)..where((n) => n.bookId.equals(id))).get()) fold(n.body.trim())};
     for (final n in b.notes) {
@@ -298,6 +300,7 @@ class LibraryImporter {
             finishedAt: Value(end),
             yearOnly: Value(!running && r.end != null && r.yearOnly),
             currentPage: Value(r.status == 'done' ? total : r.page),
+            rating: Value(r.rating),
           ));
       rep.reads++;
 

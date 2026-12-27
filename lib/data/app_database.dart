@@ -47,7 +47,8 @@ class Books extends Table {
   DateTimeColumn get updatedAt => dateTime()();
 
   // ---- v2 ----
-  /// Nota de 0 a 5 (passos de 0,5); NULL = sem avaliação.
+  /// A última nota dada, de 0 a 5 (passos de 0,5); NULL = sem avaliação. A de cada
+  /// leitura fica em [Reads.rating]; esta é sempre a da mais recente que tem nota.
   RealColumn get rating => real().nullable()();
   TextColumn get seriesName => text().nullable()();
   RealColumn get seriesIndex => real().nullable()();
@@ -96,6 +97,11 @@ class Books extends Table {
   BoolColumn get digitalBought => boolean().nullable()();
   RealColumn get digitalPrice => real().nullable()();
   DateTimeColumn get digitalAt => dateTime().nullable()();
+
+  // ---- v13 ----
+  /// A cor da lombada dita pela pessoa (ARGB); nulo = a que o app tirou da capa, em
+  /// [coverColor]. Trocar a capa não mexe nela.
+  IntColumn get spineColor => integer().nullable()();
 }
 
 /// Uma "leitura" de um livro (permite ler de novo). O status do livro é
@@ -119,6 +125,13 @@ class Reads extends Table {
   /// (repete o término ou é `kUnknownDate`). Antes isto se deduzia de as duas datas
   /// serem iguais, e o começo no próprio dia do término se perdia.
   BoolColumn get startKnown => boolean().withDefault(const Constant(true))();
+
+  /// v13: a nota dada a esta leitura. Reler e dar outra não muda a de antes.
+  RealColumn get rating => real().nullable()();
+
+  /// v13: em que exemplar foi lido, para quem tem os dois: print | digital | both.
+  /// Nulo = não se disse.
+  TextColumn get medium => text().nullable()();
 }
 
 @DataClassName('SessionRow')
@@ -139,6 +152,9 @@ class ReadingSessions extends Table {
 
   /// v9: o Gostômetro neste momento da leitura, de 1 (detestando) a 5 (adorando).
   IntColumn get mood => integer().nullable()();
+
+  /// v13: o trecho do livro que o comentário acompanha.
+  TextColumn get quote => text().nullable()();
 }
 
 /// Avanço de página registrado fora do cronômetro (ex.: "estou na página 142").
@@ -169,6 +185,9 @@ class PageMarks extends Table {
 
   /// v9: o Gostômetro, como em [ReadingSessions.mood].
   IntColumn get mood => integer().nullable()();
+
+  /// v13: como em [ReadingSessions.quote].
+  TextColumn get quote => text().nullable()();
 }
 
 /// Livro emprestado A ALGUÉM (v4): o Localizador avisa que ele não está na
@@ -325,6 +344,10 @@ class BookLocations extends Table {
   IntColumn get bookId => integer().references(Books, #id, onDelete: KeyAction.cascade)();
   IntColumn get shelfId => integer().references(Shelves, #id, onDelete: KeyAction.cascade)();
   IntColumn get position => integer()();
+
+  /// v13: como o livro está posto. Nulo = em pé, o comum; h = deitado, numa pilha ao
+  /// lado dos outros; hv = deitado em cima dos que estão em pé.
+  TextColumn get pose => text().nullable()();
   @override
   Set<Column> get primaryKey => {bookId};
 }
@@ -416,7 +439,7 @@ class AppDatabase extends _$AppDatabase {
         } on Object {/* sem a cópia, a migração continua sendo tudo ou nada */}
       };
 
-  static const currentVersion = 12;
+  static const currentVersion = 13;
 
   @override
   int get schemaVersion => currentVersion;
@@ -491,7 +514,7 @@ class AppDatabase extends _$AppDatabase {
               await _add(m, readingSessions, readingSessions.comment);
             }
             // A leitura de uma marca passa a poder faltar: só refazendo a tabela.
-            if (from >= 3) await m.alterTable(TableMigration(pageMarks, newColumns: [pageMarks.percent, pageMarks.comment, pageMarks.mood]));
+            if (from >= 3) await m.alterTable(TableMigration(pageMarks, newColumns: [pageMarks.percent, pageMarks.comment, pageMarks.mood, pageMarks.quote]));
           }
           if (from < 7) {
             await m.createTable(tagCategories);
@@ -527,6 +550,17 @@ class AppDatabase extends _$AppDatabase {
             await orderCollections();
           }
           if (from < 12) await m.createTable(skoobEntries);
+          if (from < 13) {
+            await _add(m, books, books.spineColor);
+            if (from >= 2) {
+              await _add(m, reads, reads.rating);
+              await _add(m, reads, reads.medium);
+              await _add(m, readingSessions, readingSessions.quote);
+              await _add(m, bookLocations, bookLocations.pose);
+            }
+            if (from >= 6) await _add(m, pageMarks, pageMarks.quote);
+            await rateReads();
+          }
           await customStatement('PRAGMA user_version = $to');
         }),
       );
@@ -536,6 +570,24 @@ class AppDatabase extends _$AppDatabase {
   Future<void> _add(Migrator m, TableInfo<Table, dynamic> t, GeneratedColumn<Object> c) async {
     final has = await customSelect('PRAGMA table_info("${t.actualTableName}")').get();
     if (!has.any((r) => r.read<String>('name') == c.name)) await m.addColumn(t, c);
+  }
+
+  /// Até a v12 a nota era só do livro, e valia para todas as leituras dele. Passa a
+  /// cada leitura terminada a nota que ela já mostrava, e assim nenhum ano muda de
+  /// número; sem nenhuma terminada, à mais recente. Leitura largada não ganha nota que
+  /// a pessoa não deu. Serve à migração, às cópias antigas e às importações.
+  Future<void> rateReads([Iterable<int>? only]) async {
+    final which = only == null ? '' : ' AND b.id IN (${only.join(',')})';
+    const none = 'NOT EXISTS (SELECT 1 FROM reads x WHERE x.book_id = b.id AND x.rating IS NOT NULL)';
+    final rated = await customSelect('SELECT b.id AS id, b.rating AS rating FROM books b WHERE b.rating IS NOT NULL AND $none$which').get();
+    for (final b in rated) {
+      final id = b.read<int>('id'), v = b.read<double>('rating');
+      final n = await customUpdate("UPDATE reads SET rating = ? WHERE book_id = ? AND status = 'done'",
+          variables: [Variable(v), Variable(id)], updates: {reads});
+      if (n > 0) continue;
+      await customUpdate('UPDATE reads SET rating = ? WHERE id = (SELECT id FROM reads WHERE book_id = ? ORDER BY started_at DESC, id DESC LIMIT 1)',
+          variables: [Variable(v), Variable(id)], updates: {reads});
+    }
   }
 
   /// Até a v10, as coleções não tinham ordem nem a dos favoritos: os livros ficam na

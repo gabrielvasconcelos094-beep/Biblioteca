@@ -31,7 +31,10 @@ class IncomingRead {
 
   /// Do término só se sabe o ano.
   final bool yearOnly;
-  const IncomingRead(this.status, {this.start, this.end, this.page = 0, this.pages = const [], this.timed = const [], this.yearOnly = false});
+
+  /// A nota desta leitura, se o arquivo guarda uma por leitura.
+  final double? rating;
+  const IncomingRead(this.status, {this.start, this.end, this.page = 0, this.pages = const [], this.timed = const [], this.yearOnly = false, this.rating});
 }
 
 class IncomingNote {

@@ -347,6 +347,11 @@ class _Header extends StatelessWidget {
                     ),
                   const SizedBox(height: 8),
                   if (rated) StarRating(value: b.rating, size: 30, onDark: true, onChanged: (v) => store.setRating(b.id, v)),
+                  if (_ratedIn(s, b) case final x?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(x, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                    ),
                   if (facts.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
@@ -360,6 +365,15 @@ class _Header extends StatelessWidget {
       )),
     );
   }
+}
+
+/// De que leitura é a nota que se vê, quando não é da última: "Nota de 2022".
+String? _ratedIn(Snapshot s, BookRow b) {
+  final reads = s.readsOf(b.id);
+  final from = reads.where((r) => r.rating != null).lastOrNull;
+  if (from == null || from == reads.last) return null;
+  final at = from.finishedAt;
+  return at == null ? 'Nota da ${nthRead(reads.indexOf(from) + 1)}' : 'Nota de ${at.year}';
 }
 
 String _num(double v) => v % 1 == 0 ? '${v.toInt()}' : v.toStringAsFixed(1).replaceAll('.', ',');

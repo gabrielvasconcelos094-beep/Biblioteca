@@ -12,6 +12,7 @@ import '../../domain/book_history.dart';
 import '../../domain/days.dart';
 import '../../domain/reread.dart';
 import '../../domain/snapshot.dart';
+import '../stats/charts.dart' show decimal;
 import 'book_sections.dart';
 import 'diary.dart';
 import 'finish_date.dart';
@@ -94,6 +95,17 @@ class _ReadLine extends StatelessWidget {
               if (state != null) TextSpan(text: '  $state', style: TextStyle(color: p.muted)),
             ])),
             const SizedBox(height: 2),
+            if (read.rating case final v?)
+              Semantics(
+                label: 'Nota ${decimal(v)}. Mudar',
+                button: true,
+                excludeSemantics: true,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: () => rateRead(context, book, read, number),
+                  child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: MiniStars(v, size: 17)),
+                ),
+              ),
             Text(readSpan(fmt, read), style: TextStyle(color: p.text, height: 1.35)),
             if (more.isNotEmpty) Text(more.join(', '), style: TextStyle(color: p.muted, fontSize: 13, height: 1.35)),
           ]),
@@ -103,6 +115,7 @@ class _ReadLine extends StatelessWidget {
           icon: Icon(Icons.more_horiz, size: 20, color: p.muted),
           onSelected: (go) => go(),
           itemBuilder: (_) => [
+            PopupMenuItem(value: () => rateRead(context, book, read, number), child: Text(read.rating == null ? 'Dar nota' : 'Mudar a nota')),
             PopupMenuItem(value: () => editReadDates(context, read), child: const Text('Mudar as datas')),
             if (sessions.isNotEmpty || marks.isNotEmpty)
               PopupMenuItem(value: () => openDiary(context, book.id, readId: read.id), child: const Text('Ver no diário')),
@@ -113,6 +126,32 @@ class _ReadLine extends StatelessWidget {
     );
   }
 }
+
+/// A nota de uma leitura, e só dela: as outras ficam com a sua.
+Future<void> rateRead(BuildContext context, BookRow book, ReadRow read, int number) => showSheet<void>(
+      context: context,
+      builder: (ctx) {
+        final store = ctx.watch<LibraryStore>();
+        final now = store.snap.readsOf(book.id).where((r) => r.id == read.id).firstOrNull;
+        final p = ctx.pal;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 22, 24, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('Nota da ${nthRead(number)}', style: ctx.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: p.text))),
+              const SizedBox(height: 4),
+              Text(readSpan(Fmt.of(store), read), textAlign: TextAlign.center, style: TextStyle(color: p.muted, height: 1.35)),
+              const SizedBox(height: 14),
+              StarRating(value: now?.rating, size: 42, onChanged: (v) => store.setReadRating(read.id, v)),
+              const SizedBox(height: 12),
+              Text('Cada leitura guarda a sua. No livro aparece a mais recente.', textAlign: TextAlign.center, style: TextStyle(color: p.muted, fontSize: 13, height: 1.35)),
+              const SizedBox(height: 10),
+              FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Pronto')),
+            ]),
+          ),
+        );
+      },
+    );
 
 /// Apaga uma leitura, e só ela. Com registros dentro, pergunta antes: o desfazer
 /// dura poucos segundos.

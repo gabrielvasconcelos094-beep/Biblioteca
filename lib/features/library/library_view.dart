@@ -19,6 +19,7 @@ import '../books/book_detail_page.dart';
 import '../classes/class_picker.dart' show classesNamed;
 import '../goals/goal_cards.dart';
 import '../shelves/spines.dart';
+import '../stats/charts.dart' show decimal;
 import 'bulk_actions.dart';
 import 'filter_sheet.dart';
 
@@ -145,7 +146,13 @@ class _LibraryViewState extends State<LibraryView> {
     final goal = _goal == null ? null : store.yearGoal(_goal!, now: now);
     final plan = goal == null ? null : buildPlan(s, goal, now, pagesPerHour: store.pagesPerHour);
     final ofGoal = plan == null ? const <LibrarySection>[] : goalSections(s, plan);
-    final base = _goal == null ? widget.filter.apply(s) : [for (final x in ofGoal) ...x.books];
+    // Num ano, cada livro tem a nota daquele ano, e não a que ganhou relido depois.
+    final year = _goal ?? (_picked[Facet.readYear]?.length == 1 ? int.tryParse(_picked[Facet.readYear]!.single) : null);
+    final base = _goal != null
+        ? [for (final x in ofGoal) ...x.books]
+        : year == null
+        ? widget.filter.apply(s)
+        : [for (final b in widget.filter.apply(s)) readInYear(s, b, year) == null ? b : ratedAs(b, ratingIn(s, b.id, year))];
     final (sort, desc) = _sort(store);
     final query = LibraryQuery(
         text: _q.text, picked: _picked, sort: sort, desc: desc, authorLastFirst: store.authorLastFirst, ownedFirst: widget.filter.isWhole && _goal == null);
@@ -211,9 +218,9 @@ class _LibraryViewState extends State<LibraryView> {
                   ] else if (x.title.isNotEmpty)
                     SliverToBoxAdapter(child: _SectionHead(x.title, x.books.length)),
                   switch (view) {
-                    'list' => _list(x.books),
+                    'list' => _list(x.books, year),
                     'spines' => _spines(x.books),
-                    _ => _covers(x.books),
+                    _ => _covers(x.books, year),
                   },
                 ]),
             SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 88)),
@@ -421,7 +428,7 @@ class _LibraryViewState extends State<LibraryView> {
     );
   }
 
-  Widget _covers(List<BookRow> books) {
+  Widget _covers(List<BookRow> books, int? year) {
     final w = MediaQuery.sizeOf(context).width - 32;
     const gap = 14.0;
     final cols = (w + gap) ~/ (104 + gap) < 3 ? 3 : (w + gap) ~/ (104 + gap);
@@ -435,6 +442,8 @@ class _LibraryViewState extends State<LibraryView> {
         itemCount: books.length,
         itemBuilder: (_, i) => BookCell(
           books[i],
+          year: year,
+          sealed: _goal != null,
           width: cell,
           flight: _flight(books[i]),
           selected: _sel.contains(books[i].id),
@@ -445,12 +454,14 @@ class _LibraryViewState extends State<LibraryView> {
     );
   }
 
-  Widget _list(List<BookRow> books) => SliverPadding(
+  Widget _list(List<BookRow> books, int? year) => SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
         sliver: SliverList.builder(
           itemCount: books.length,
           itemBuilder: (_, i) => BookLine(
             books[i],
+            year: year,
+            sealed: _goal != null,
             first: i == 0,
             last: i == books.length - 1,
             flight: _flight(books[i]),
@@ -589,8 +600,35 @@ class _Tick extends StatelessWidget {
       );
 }
 
-/// O que dizer do livro em poucas palavras, conforme a situação.
-String bookBrief(Snapshot s, BookRow b) {
+const _monthNames = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+/// O selo do livro já lido, entre os da meta, no canto da capa.
+class _Read extends StatelessWidget {
+  const _Read();
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(
+          color: context.pal.primary,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 1.5),
+          boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 4, offset: Offset(0, 1))],
+        ),
+        child: Icon(Icons.check_rounded, size: 15, color: context.pal.onPrimary, semanticLabel: 'Já lido'),
+      );
+}
+
+/// O mês em que o livro foi lido em [year], se a pessoa disse o dia.
+String? monthRead(Snapshot s, BookRow b, int? year) => switch (year == null ? null : readInYear(s, b, year)) {
+      ReadRow(yearOnly: false, :final finishedAt?) => _monthNames[finishedAt.month - 1],
+      _ => null,
+    };
+
+/// O que dizer do livro em poucas palavras, conforme a situação. [year]: entre os
+/// lidos daquele ano, que já está escrito em cima; aqui interessa o mês.
+String bookBrief(Snapshot s, BookRow b, {int? year}) {
+  if (year != null && readInYear(s, b, year) != null) return 'Lido em ${monthRead(s, b, year) ?? year}';
   final st = s.statusOf(b);
   switch (st) {
     case BookStatus.reading:
@@ -617,7 +655,11 @@ class BookCell extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
   final Object? flight;
-  const BookCell(this.book, {super.key, this.flight, required this.width, required this.onTap, this.onLongPress, this.selected = false});
+
+  /// O ano de que se veem os livros, e se os já lidos nele levam o selo.
+  final int? year;
+  final bool sealed;
+  const BookCell(this.book, {super.key, this.flight, this.year, this.sealed = false, required this.width, required this.onTap, this.onLongPress, this.selected = false});
 
   @override
   Widget build(BuildContext context) {
@@ -625,12 +667,15 @@ class BookCell extends StatelessWidget {
     final p = context.pal;
     final b = book;
     final st = s.statusOf(b);
-    final reading = (st == BookStatus.reading || st == BookStatus.paused) && b.pageCount != null;
+    final read = year == null ? null : readInYear(s, b, year!);
+    final open = read == null && (st == BookStatus.reading || st == BookStatus.paused);
+    final reading = open && b.pageCount != null;
+    final month = monthRead(s, b, year);
     final loan = s.openLoan(b.id);
     return Semantics(
       button: true,
       selected: selected,
-      label: '${[b.title, ...s.authorsOf(b)].join(', ')}. ${bookBrief(s, b)}${s.isFavorite(b.id) ? ', favorito' : ''}',
+      label: '${[b.title, ...s.authorsOf(b)].join(', ')}. ${bookBrief(s, b, year: year)}${b.rating == null ? '' : ', nota ${decimal(b.rating!)}'}${s.isFavorite(b.id) ? ', favorito' : ''}',
       excludeSemantics: true,
       onTap: onTap,
       onLongPress: onLongPress,
@@ -657,6 +702,14 @@ class BookCell extends StatelessWidget {
                 ),
               ),
             if (selected) const Positioned(right: 6, top: 6, child: _Tick()),
+            if (!selected && sealed && read != null) ...[
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: p.primary, width: 2)),
+                ),
+              ),
+              const Positioned(right: 6, bottom: 6, child: _Read()),
+            ],
             if (!selected && loan != null)
               const Positioned(right: 5, top: 5, child: _Mark(Icons.north_east, 'Emprestado'))
             else if (!selected && b.metadataStatus == 'pending')
@@ -680,9 +733,20 @@ class BookCell extends StatelessWidget {
               style: TextStyle(fontSize: 13, height: 1.2, fontWeight: FontWeight.w600, color: p.text)),
           Row(children: [
             Flexible(
-              child: st == BookStatus.done && b.rating != null
-                  ? MiniStars(b.rating!)
-                  : Text(bookBrief(s, b), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.3, color: p.muted)),
+              // A última nota dada não some porque o livro voltou a ser lido ou foi
+              // largado na releitura; o andamento já se vê na capa.
+              child: b.rating != null && (reading || !open)
+                  ? Row(mainAxisSize: MainAxisSize.min, children: [
+                      MiniStars(b.rating!, size: month == null ? 13 : 12),
+                      if (month != null)
+                        Flexible(
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 5),
+                            child: Text(month.substring(0, 3), maxLines: 1, overflow: TextOverflow.clip, softWrap: false, style: TextStyle(fontSize: 12, height: 1.3, color: p.muted)),
+                          ),
+                        ),
+                    ])
+                  : Text(bookBrief(s, b, year: year), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.3, color: p.muted)),
             ),
             if (s.isFavorite(b.id)) const Padding(padding: EdgeInsets.only(left: 5), child: MiniHeart(size: 13)),
           ]),
@@ -713,8 +777,12 @@ class BookLine extends StatelessWidget {
   final VoidCallback? onLongPress;
   final Widget? trailing;
   final Object? flight;
+
+  /// Como em [BookCell].
+  final int? year;
+  final bool sealed;
   const BookLine(this.book,
-      {super.key, this.flight, required this.onTap, this.onLongPress, this.first = true, this.last = true, this.selected = false, this.trailing});
+      {super.key, this.flight, this.year, this.sealed = false, required this.onTap, this.onLongPress, this.first = true, this.last = true, this.selected = false, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -726,8 +794,9 @@ class BookLine extends StatelessWidget {
     final code = s.locationCode(b.id);
     final loan = s.openLoan(b.id);
     final st = s.statusOf(b);
+    final read = sealed && year != null && readInYear(s, b, year!) != null;
     final brief = [
-      bookBrief(s, b),
+      bookBrief(s, b, year: year),
       if (b.languageCode != null) languageLabel(b.languageCode).toLowerCase(),
       if (loan != null) 'com ${loan.person}' else ?code,
       if (b.metadataStatus == 'pending') 'sem dados ainda',
@@ -746,7 +815,7 @@ class BookLine extends StatelessWidget {
             child: Row(children: [
               Stack(children: [
                 CoverFlight(tag: flight, child: CoverImage(b, width: 46, radius: 5)),
-                if (selected) const Positioned(right: 2, top: 2, child: _Tick()),
+                if (selected) const Positioned(right: 2, top: 2, child: _Tick()) else if (read) const Positioned(right: 2, bottom: 2, child: _Read()),
               ]),
               const SizedBox(width: 14),
               Expanded(

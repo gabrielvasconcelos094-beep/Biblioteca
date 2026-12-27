@@ -177,7 +177,7 @@ IncomingLibrary readBookmory(BookmoryArchive a) {
       for (final r in maps(b['reads']).toList()..sort((x, y) => number(x['nth']).compareTo(number(y['nth']))))
         _read(r, real, ms, number),
     ];
-    // Uma nota por livro: a da última leitura avaliada.
+    // Cada leitura traz a sua; a do livro é a da última avaliada.
     final stars = [number(b['last_read_done_star']), for (final r in maps(b['reads']).toList().reversed) number(r['star'])];
     final rating = stars.firstWhere((s) => s > 0, orElse: () => 0);
 
@@ -272,6 +272,7 @@ IncomingRead _read(Map<String, dynamic> r, int bookPages, DateTime? Function(Obj
     start: ms(r['start']),
     end: status == 'done' || status == 'gaveUp' ? ms(r['end']) : null,
     page: page(r['page']),
+    rating: number(r['star']) > 0 ? number(r['star']) : null,
     pages: [for (final e in logs.entries) (e.key, e.value)]..sort((x, y) => x.$1.compareTo(y.$1)),
     timed: timed..sort((x, y) => x.at.compareTo(y.at)),
   );

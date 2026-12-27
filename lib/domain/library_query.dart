@@ -451,6 +451,9 @@ DateTime? lastReadDate(Snapshot s, BookRow b, {Set<String> years = const {}}) {
   return best;
 }
 
+/// A última leitura terminada em [year].
+ReadRow? readInYear(Snapshot s, BookRow b, int year) => s.readsOf(b.id).where((r) => r.status == 'done' && r.finishedAt?.year == year).lastOrNull;
+
 /// O lugar do livro na ordem de leitura: 0 num ano, 1 em andamento, 2 lido sem
 /// data, 3 abandonado, 4 por ler; e a data que o ordena.
 (int, DateTime?) _readPlace(Snapshot s, BookRow b, Set<String> years) {

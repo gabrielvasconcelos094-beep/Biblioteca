@@ -60,13 +60,28 @@ class YearHeat {
 }
 
 /// Leitura concluída no período. [at] = [kUnknownDate] quando não se sabe o dia.
+///
+/// Num período, [book] traz a nota que ele teve naquela leitura, e não a de agora: o
+/// que foi 5 em 2020 continua 5 em 2020, ainda que relido e avaliado de outro jeito
+/// depois. Em todos os tempos vale a última nota.
 typedef Finished = ({BookRow book, DateTime at, ReadRow read});
 
-List<Finished> finishedIn(Snapshot s, DateRange r) => [
-      for (final x in s.reads)
-        if (r.finished(x))
-          if (s.book(x.bookId) case final b?) (book: b, at: x.finishedAt ?? kUnknownDate, read: x),
-    ]..sort((a, b) => a.at.compareTo(b.at));
+List<Finished> finishedIn(Snapshot s, DateRange r) {
+  final all = r.start == null && r.end == null;
+  final out = <Finished>[
+    for (final x in s.reads)
+      if (r.finished(x))
+        if (s.book(x.bookId) case final b?) (book: b, at: x.finishedAt ?? kUnknownDate, read: x),
+  ]..sort((a, b) => a.at.compareTo(b.at));
+  if (all) return out;
+  // Lido duas vezes no mesmo período, e só da primeira com nota: é a que vale nele.
+  final last = <int, double?>{};
+  return [
+    for (final f in out)
+      (book: ratedAs(f.book, last[f.book.id] = f.read.rating ?? last[f.book.id]), at: f.at, read: f.read),
+  ];
+}
+
 
 /// Segundos de leitura em cada hora do dia. A sessão que atravessa horas (ou a
 /// meia-noite) é repartida entre elas.

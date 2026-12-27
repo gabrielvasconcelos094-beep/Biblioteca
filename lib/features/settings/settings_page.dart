@@ -20,6 +20,7 @@ import '../../services/lock.dart';
 import '../../services/notifications.dart';
 import '../goals/goals_page.dart';
 import '../notes/review_settings.dart';
+import '../organize/names_page.dart';
 import '../organize/roles_page.dart';
 import 'data_sources_page.dart';
 import 'themes_page.dart';
@@ -53,6 +54,7 @@ class SettingsPage extends StatelessWidget {
           tile(Icons.palette_outlined, 'Aparência', 'Temas, fonte dos títulos, data e hora', const AppearanceSettings()),
           tile(Icons.home_outlined, 'Início', 'Quais cards, em que ordem, e tempo restante', const HomeSettings()),
           tile(Icons.menu_book_outlined, 'Livros e leitor', 'Idioma, autores, fontes de dados, leitor', const BooksSettings()),
+          tile(Icons.drive_file_rename_outline, 'Autores e tags', 'Mudar um nome em todos os livros de uma vez', const NamesPage()),
           tile(Icons.category_outlined, 'Classificações', 'Gêneros, movimentos, temas: criar, mudar, desativar', const ManageClassesPage()),
           tile(Icons.flag_outlined, 'Metas', 'Meta diária e anual', const GoalsSettings()),
           tile(Icons.timer_outlined, 'Cronômetro', 'Tela ligada, velocidade de leitura', const TimerSettings()),
