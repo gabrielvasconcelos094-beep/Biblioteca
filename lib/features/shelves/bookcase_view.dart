@@ -15,6 +15,9 @@ import 'spines.dart';
 
 const _post = 7.0;
 
+/// Pôr livros e arrumar são a mesma janela: ler com a câmera, escolher, ordenar e mover.
+void _openShelf(BuildContext context, int id) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ShelfPage(shelfId: id)));
+
 /// O vão, a tábua e a frente dela, que cresce com a letra do celular.
 double _cellHeight(BuildContext context, double strip) => strip + 11 + 18 + math.max(22, MediaQuery.textScalerOf(context).scale(15) * 1.5);
 
@@ -94,6 +97,11 @@ class BookcaseView extends StatelessWidget {
           ),
         BookcaseFrame(children: [for (final sh in g.others) SizedBox(height: _cellHeight(context, 122), child: _Cell(shelf: sh, height: 122, narrow: false))]),
       ],
+      if (s.shelvesOf(bookcaseId).any((x) => s.locationsOn(x.id).isNotEmpty))
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
+          child: Text('Segure um livro para levá-lo a outro lugar, também de outra prateleira.', style: TextStyle(color: p.muted, fontSize: 13, height: 1.35)),
+        ),
     ]);
   }
 }
@@ -110,7 +118,8 @@ class _Cell extends StatelessWidget {
           height: height,
           plate: false,
           onTap: (b) => showShelfBook(context, b.id),
-          onAdd: () => putBooksOn(context, shelf.id),
+          onAdd: () => _openShelf(context, shelf.id),
+          drag: BookDrag.hold,
         ),
         Expanded(child: _Edge(shelf: shelf, narrow: narrow)),
       ]);
@@ -127,7 +136,7 @@ class _Edge extends StatelessWidget {
     return Material(
       color: Color.lerp(woodOf(context.pal), Colors.black, .22),
       child: InkWell(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ShelfPage(shelfId: shelf.id))),
+        onTap: () => _openShelf(context, shelf.id),
         child: Semantics(
           button: true,
           label: 'Prateleira ${shelf.label}, ${plural(count, 'livro', 'livros')}',
@@ -141,7 +150,6 @@ class _Edge extends StatelessWidget {
                 child: Text(count == 0 ? 'Vazia' : plural(count, 'livro', 'livros'),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: narrow ? 13 : 14)),
               ),
-              if (!narrow) const Text('Arrumar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
               const Icon(Icons.chevron_right, color: Colors.white, size: 20),
             ]),
           ),

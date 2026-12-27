@@ -305,7 +305,7 @@ class BookcasePage extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     if (n > 0 &&
         !await confirmDialog(context, 'Excluir ${bc.name}?',
-            '${plural(n, 'livro ficará', 'livros ficarão')} sem lugar definido. Os livros continuam na biblioteca.',
+            'Só a estante sai. ${n == 1 ? 'O livro dela continua' : 'Os $n livros dela continuam'} na biblioteca, com leituras, notas e tudo o mais, sem lugar até você escolher outro.',
             ok: 'Excluir')) {
       return;
     }

@@ -12,6 +12,7 @@ import '../../domain/goals.dart';
 import '../../domain/snapshot.dart';
 import '../books/finish_date.dart';
 import '../shelves/location_fields.dart';
+import '../shelves/spine_color.dart';
 
 /// Situação de leitura com que o livro entra na biblioteca. Ter ou não o livro é
 /// outra pergunta (veja [EntryChoice.acquisition] e [EntryChoice.digital]).
@@ -40,6 +41,9 @@ class EntryChoice {
   /// Entra na lista de leitura deste ano; nulo = em nenhuma.
   int? goalYear;
   LocationChoice location = const LocationChoice(null);
+
+  /// Cor da lombada; nula = a da capa.
+  int? spine;
   EntryChoice(this.as) : acquisition = as == AddAs.wishlist ? 'none' : 'owned';
 
   /// A posse de um livro que já existe.
@@ -92,6 +96,7 @@ class EntryChoice {
       await store.assignLocation(id, location.shelfId!, position: location.position);
       await store.setLastShelfId(location.shelfId!);
     }
+    if (acquisition != 'none' && spine != null) await store.setSpineColor(id, spine);
     if (as != AddAs.done && goalYear != null) await store.addToYearGoalList(goalYear!, id);
   }
 
@@ -233,6 +238,8 @@ class _EntryFieldsState extends State<EntryFields> {
       if (c.acquisition != 'none') ...[
         const SizedBox(height: 12),
         LocationFields(initialShelf: c.location.shelfId, initialPosition: c.location.position, onChanged: (x) => c.location = x),
+        const SizedBox(height: 4),
+        SpineColorField(value: c.spine, onChanged: (x) => setState(() => c.spine = x)),
       ],
     ]);
   }

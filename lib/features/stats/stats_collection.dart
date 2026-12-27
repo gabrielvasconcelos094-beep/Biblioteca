@@ -407,22 +407,16 @@ class _ShelfCardState extends State<ShelfCard> {
   }
 }
 
-/// As estantes da casa, desenhadas como são. Sem nenhuma ainda, convida a montar a primeira.
-class _ShelvesCard extends StatefulWidget {
+/// As estantes da casa numa linha só: um toque as abre, desenhadas como são, para ver e
+/// arrumar. Sem nenhuma ainda, convida a montar a primeira.
+class _ShelvesCard extends StatelessWidget {
   final int unplaced;
   const _ShelvesCard({required this.unplaced});
-  @override
-  State<_ShelvesCard> createState() => _ShelvesCardState();
-}
-
-class _ShelvesCardState extends State<_ShelvesCard> {
-  bool _all = false;
-  static const _few = 2;
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
-    final cases = s.bookcases, free = widget.unplaced;
+    final cases = s.bookcases, free = unplaced;
     if (cases.isEmpty) {
       return StatCard(
         title: 'Suas estantes',
@@ -430,24 +424,27 @@ class _ShelvesCardState extends State<_ShelvesCard> {
         child: FilledButton(onPressed: () => newBookcase(context), child: const Text('Montar a primeira estante')),
       );
     }
+    final p = context.pal;
     final placed = cases.fold(0, (a, c) => a + s.shelvesOf(c.id).fold(0, (a, x) => a + s.locationsOn(x.id).length));
-    final shown = _all || cases.length <= _few + 1 ? cases : cases.take(_few).toList();
-    return StatCard(
-      title: 'Suas estantes',
-      says: '${plural(placed, 'livro', 'livros')} em ${plural(cases.length, 'estante', 'estantes')}${free > 0 ? ', e ${plural(free, 'ainda sem lugar', 'ainda sem lugar')}' : ''}',
-      trailing: SeeButton(() => _open(context, const ShelvesPage()), label: 'Arrumar'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final (i, c) in shown.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 18), child: BookcaseCard(bookcase: c)),
-        if (cases.length > shown.length || _all)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: TextButton(onPressed: () => setState(() => _all = !_all), child: Text(_all ? 'Mostrar menos' : 'Ver as ${cases.length} estantes')),
+    return Padding(
+      padding: const EdgeInsets.only(top: 18, bottom: 4),
+      child: SoftCard(
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+        onTap: () => _open(context, const ShelvesPage()),
+        child: Row(children: [
+          Icon(Icons.shelves, color: p.accent, size: 26),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Ver suas estantes', style: context.display(TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: p.text))),
+              Text(
+                  '${plural(placed, 'livro', 'livros')} em ${plural(cases.length, 'estante', 'estantes')}${free > 0 ? ', ${plural(free, 'sem lugar', 'sem lugar')}' : ''}',
+                  style: TextStyle(color: p.muted, height: 1.35)),
+            ]),
           ),
-        if (free > 0) ...[
-          const SizedBox(height: 8),
-          _Todo('${plural(free, 'livro', 'livros')} sem lugar na estante', () => _open(context, const BookListPage(filter: BookFilter(unplaced: true), title: 'Sem lugar'))),
-        ],
-      ]),
+          Icon(Icons.chevron_right, color: p.muted),
+        ]),
+      ),
     );
   }
 }

@@ -298,7 +298,7 @@ class _Result extends StatelessWidget {
                     if (open)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: Text('${s.bookcase(sh.bookcaseId)?.name}, ${spotText(sh.label) ?? 'prateleira ${sh.label}'}, posição ${loc!.position}', style: TextStyle(color: p.text, height: 1.35)),
+                        child: Text('${s.bookcase(sh.bookcaseId)?.name}, ${spotText(sh.label) ?? 'prateleira ${sh.label}'}, posição ${s.hasLying(sh.id) ? s.spotName(book.id) : loc!.position}', style: TextStyle(color: p.text, height: 1.35)),
                       ),
                   ] else
                     Text(wish ? 'Você quer ler, mas ainda não tem' : book.acquisition == 'none' ? possessionText(book) : 'Sem lugar definido', style: TextStyle(color: p.muted)),

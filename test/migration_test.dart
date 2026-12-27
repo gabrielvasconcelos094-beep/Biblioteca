@@ -265,6 +265,42 @@ PRAGMA user_version = 6;''')
     expect(dump(), before);
   });
 
+  test('migração v12→v13: cada leitura terminada fica com a nota que mostrava, e nada mais muda', () async {
+    final dir = Directory.systemTemp.createTempSync('bib_mig');
+    final file = File('${dir.path}/v12.sqlite');
+    final db0 = AppDatabase(NativeDatabase(file));
+    Future<int> put(String title, double? rating) =>
+        db0.into(db0.books).insert(BooksCompanion.insert(title: title, metadataStatus: 'manual', createdAt: DateTime(2026), updatedAt: DateTime(2026), rating: Value(rating)));
+    final twice = await put('Lido e depois largado', 5), dropped = await put('Só largado', 2), bare = await put('Sem leitura', 4), none = await put('Sem nota', null);
+    Future<void> read(int book, String status, int year) => db0.into(db0.reads).insert(ReadsCompanion.insert(
+        bookId: book, status: status, startedAt: DateTime(year, 3), finishedAt: Value(status == 'reading' ? null : DateTime(year, 4)), currentPage: const Value(10)));
+    await read(twice, 'done', 2020);
+    await read(twice, 'dropped', 2024);
+    await read(dropped, 'dropped', 2023);
+    await read(none, 'done', 2022);
+    final bc = await db0.into(db0.bookcases).insert(BookcasesCompanion.insert(name: 'Sala', code: 'LF'));
+    final sh = await db0.into(db0.shelves).insert(ShelvesCompanion.insert(bookcaseId: bc, label: 'B2'));
+    await db0.into(db0.bookLocations).insert(BookLocationsCompanion.insert(bookId: Value(twice), shelfId: sh, position: 1));
+    await db0.close();
+    raw.sqlite3.open(file.path)
+      ..execute('ALTER TABLE books DROP COLUMN spine_color; ALTER TABLE reads DROP COLUMN rating; ALTER TABLE reads DROP COLUMN medium;'
+          'ALTER TABLE reading_sessions DROP COLUMN quote; ALTER TABLE page_marks DROP COLUMN quote; ALTER TABLE book_locations DROP COLUMN pose;'
+          'PRAGMA user_version = 12;')
+      ..dispose();
+
+    final db = AppDatabase(NativeDatabase(file));
+    await expectCurrentSchema(db);
+    final reads = await db.select(db.reads).get();
+    expect([for (final r in reads) (r.bookId, r.status, r.rating, r.medium)],
+        [(twice, 'done', 5.0, null), (twice, 'dropped', null, null), (dropped, 'dropped', 2.0, null), (none, 'done', null, null)]);
+    final books = {for (final b in await db.select(db.books).get()) b.id: b.rating};
+    expect(books, {twice: 5.0, dropped: 2.0, bare: 4.0, none: null});
+    final loc = await db.select(db.bookLocations).getSingle();
+    expect((loc.bookId, loc.position, loc.pose), (twice, 1, null), reason: 'todos continuam em pé');
+    await db.close();
+    dir.deleteSync(recursive: true);
+  });
+
   test('migração v5→v6: marcas e sessões da 1.11 viram o diário, sem perder nada', () async {
     final dir = Directory.systemTemp.createTempSync('bib_mig6');
     addTearDown(() => dir.deleteSync(recursive: true));

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/book_tint.dart';
 import '../../core/cloth.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
@@ -10,20 +11,32 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/shelf_order.dart';
+import '../../domain/shelf_pose.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_picker.dart';
 import '../books/loan_sheet.dart';
 import '../scanner/shelf_scan.dart';
 import '../scanner/shelf_scan_page.dart';
 import 'labels_page.dart';
+import 'pose_sheet.dart';
 import 'shelf_picker.dart';
 import 'shelves_page.dart' show CodePlate, shelfNote;
+import 'spine_color.dart';
 import 'spines.dart';
 
 /// Uma prateleira: vê-la, arrumá-la, encher e esvaziar.
-class ShelfPage extends StatelessWidget {
+class ShelfPage extends StatefulWidget {
   final int shelfId;
   const ShelfPage({super.key, required this.shelfId});
+  @override
+  State<ShelfPage> createState() => _ShelfPageState();
+}
+
+class _ShelfPageState extends State<ShelfPage> {
+  int get shelfId => widget.shelfId;
+
+  /// Modo de mover: os livros saem do lugar logo ao toque.
+  bool _moving = false;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +46,7 @@ class ShelfPage extends StatelessWidget {
     if (sh == null) return const Scaffold(body: SizedBox());
     final books = s.booksOnShelf(shelfId);
     final p = context.pal;
+    final lying = s.hasLying(shelfId);
     return Scaffold(
       appBar: ClothBar(
         title: Text(shelfName(s, sh)),
@@ -41,6 +55,7 @@ class ShelfPage extends StatelessWidget {
             tooltip: 'Mais opções da prateleira',
             onSelected: (v) => _menu(context, v, sh, books),
             itemBuilder: (_) => [
+              if (books.isNotEmpty) const PopupMenuItem(value: 'poses', child: Text('Livros deitados (H e HV)')),
               const PopupMenuItem(value: 'rename', child: Text('Mudar o rótulo')),
               const PopupMenuItem(value: 'label', child: Text('Imprimir a etiqueta')),
               if (books.isNotEmpty) const PopupMenuItem(value: 'transfer', child: Text('Passar todos para outra')),
@@ -57,6 +72,7 @@ class ShelfPage extends StatelessWidget {
             child: ShelfStrip(
               shelfId: shelfId,
               height: 150,
+              drag: _moving ? BookDrag.ready : BookDrag.hold,
               onTap: (b) => showShelfBook(context, b.id),
               onAdd: () => putBooksOn(context, shelfId),
             ),
@@ -80,6 +96,12 @@ class ShelfPage extends StatelessWidget {
                     avatar: const Icon(Icons.auto_fix_high, size: 18),
                     label: const Text('Arrumar por…'),
                     onPressed: () => _arrange(context, books)),
+              if (books.length > 1)
+                FilterChip(
+                    avatar: _moving ? null : const Icon(Icons.open_with, size: 18),
+                    label: const Text('Mover'),
+                    selected: _moving,
+                    onSelected: (v) => setState(() => _moving = v)),
             ]),
           ),
         ),
@@ -87,7 +109,7 @@ class ShelfPage extends StatelessWidget {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 2, 20, 6),
-              child: Text('Arraste pela alça para deixar na ordem da estante.', style: TextStyle(color: p.muted, fontSize: 13)),
+              child: Text(_moving ? 'Toque num livro da fileira e leve-o até o lugar.' : 'Segure um livro da fileira para movê-lo, ou arraste pela alça da lista.', style: TextStyle(color: p.muted, fontSize: 13)),
             ),
           ),
         SliverPadding(
@@ -109,8 +131,8 @@ class ShelfPage extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(14, 7, 2, 7),
                     child: Row(children: [
                       SizedBox(
-                        width: 26,
-                        child: Text('${i + 1}', style: context.display(TextStyle(fontSize: 17, color: p.muted, fontWeight: FontWeight.w600))),
+                        width: lying ? 48 : 26,
+                        child: Text(lying ? s.spotName(b.id) ?? '' : '${i + 1}', style: context.display(TextStyle(fontSize: lying ? 15 : 17, color: p.muted, fontWeight: FontWeight.w600))),
                       ),
                       CoverImage(b, width: 34, radius: 4),
                       const SizedBox(width: 12),
@@ -150,14 +172,30 @@ class ShelfPage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 2),
             child: Text('Arrumar por', style: ctx.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: ctx.pal.text))),
           ),
-          for (final o in ShelfOrder.values) ListTile(title: Text(o.label), subtitle: Text(o.detail), onTap: () => Navigator.pop(ctx, o)),
+          for (final o in ShelfOrder.values)
+            if (!ShelfOrder.byColor.contains(o)) ListTile(title: Text(o.label), subtitle: Text(o.detail), onTap: () => Navigator.pop(ctx, o)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+            child: Text('Cor da lombada', style: Theme.of(ctx).textTheme.bodyLarge),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(spacing: 8, runSpacing: 2, children: [
+              for (final o in ShelfOrder.byColor) ActionChip(label: Text(o.label), tooltip: o.detail, onPressed: () => Navigator.pop(ctx, o)),
+            ]),
+          ),
           const SizedBox(height: 8),
         ]),
       ),
     );
     if (by == null) return;
     final before = [for (final b in books) b.id];
-    final after = [for (final b in arrangeShelf(store.snap, books, by)) b.id];
+    // Quem está deitado fica onde está; arrumam-se os que estão em pé.
+    final s = store.snap;
+    bool stands(BookRow b) => Pose.of(s.locationOf(b.id)?.pose) == Pose.v;
+    final all = books.every((b) => !stands(b));
+    final sorted = arrangeShelf(s, [for (final b in books) if (all || stands(b)) b], by, spine: (b) => spineOf(b).toARGB32()).iterator;
+    final after = [for (final b in books) if (all || stands(b)) (sorted..moveNext()).current.id else b.id];
     await store.applyShelfOrder(shelfId, after);
     undoSnack(messenger, 'Prateleira arrumada: ${by.label.toLowerCase()}.', () => store.applyShelfOrder(shelfId, before));
   }
@@ -168,6 +206,8 @@ class ShelfPage extends StatelessWidget {
     final ids = [for (final b in books) b.id];
     final n = plural(ids.length, 'livro', 'livros');
     switch (v) {
+      case 'poses':
+        await showPoses(context, sh.id);
       case 'rename':
         final r = await askText(context, 'Rótulo da prateleira', initial: sh.label, label: 'Rótulo', ok: 'Salvar');
         final label = r == null ? '' : LibraryStore.normalizeCode(r);
@@ -196,7 +236,7 @@ class ShelfPage extends StatelessWidget {
       case 'delete':
         if (ids.isNotEmpty &&
             !await confirmDialog(context, 'Excluir a prateleira ${sh.label}?',
-                '${plural(ids.length, 'livro ficará', 'livros ficarão')} sem lugar definido. Os livros continuam na biblioteca.',
+                'Só a prateleira sai. ${ids.length == 1 ? 'O livro dela continua' : 'Os ${ids.length} livros dela continuam'} na biblioteca, com leituras, notas e tudo o mais, sem lugar até você escolher outro.',
                 ok: 'Excluir')) {
           return;
         }
@@ -273,7 +313,9 @@ Future<void> showShelfBook(BuildContext context, int bookId) => showSheet<void>(
                   ]),
                 ),
               ]),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
+              BookSpineColor(bookId),
+              const SizedBox(height: 10),
               FilledButton(
                 onPressed: () {
                   Navigator.pop(ctx);

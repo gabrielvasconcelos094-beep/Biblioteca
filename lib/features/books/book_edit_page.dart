@@ -8,7 +8,7 @@ import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/cloth.dart';
-import '../../core/book_tint.dart' show inkOn;
+import '../../core/book_tint.dart' show bookColor, inkOn;
 import '../../core/country_field.dart';
 import '../../core/language_field.dart';
 import '../../core/prefs.dart';
@@ -25,6 +25,7 @@ import '../../domain/series.dart' show volumeText;
 import '../../services/catch_up.dart';
 import '../add_book/add_book_flow.dart';
 import '../add_book/entry_fields.dart';
+import '../shelves/spine_color.dart';
 import 'book_detail_page.dart';
 import 'cover_picker.dart';
 
@@ -68,6 +69,7 @@ class _BookEditPageState extends State<BookEditPage> {
   // Capa escolhida nesta tela; só é gravada ao salvar.
   CoverPick? _coverPick;
 
+  int? _spine;
   late final List<String> _people, _publishers, _seriesNames;
 
   @override
@@ -102,6 +104,7 @@ class _BookEditPageState extends State<BookEditPage> {
     _origin = OriginChoice(b?.originCountry, b?.originalYear);
     _format = b?.format;
     _entry = b == null ? EntryChoice(widget.startAsWishlist ? AddAs.wishlist : AddAs.none) : EntryChoice.of(b);
+    _spine = b?.spineColor;
     _digitalAt = b?.digitalAt;
     _digitalBought = b?.digitalBought ?? false;
     _acquiredAt = b?.acquiredAt;
@@ -126,7 +129,7 @@ class _BookEditPageState extends State<BookEditPage> {
 
   String get _now => jsonEncode([
         for (final c in _c.values) c.text.trim(),
-        _lang, _original, _origin.country, _origin.year, _format, _acq, '$_acquiredAt', '$_dueAt', _entry.digital, _digitalBought, '$_digitalAt', _coverPick != null, //
+        _lang, _original, _origin.country, _origin.year, _format, _acq, '$_acquiredAt', '$_dueAt', _entry.digital, _digitalBought, '$_digitalAt', _coverPick != null, _spine, //
       ]);
 
   void _touch() {
@@ -332,6 +335,7 @@ class _BookEditPageState extends State<BookEditPage> {
           originalYear: Value(_origin.year),
           translators: Value(jsonEncode(translators)),
           format: Value(_format),
+          spineColor: Value(_spine),
           seriesName: Value(_nz('series')),
           seriesIndex: Value(_nz('series') == null ? null : _volume),
           // Quem ganhou título à mão não está mais à espera de um.
@@ -536,6 +540,8 @@ class _BookEditPageState extends State<BookEditPage> {
               ..._arrival(),
               _head('Sinopse'),
               _field('description', 'Texto da contracapa', lines: 10),
+              // Num livro novo, a cor é perguntada junto com o lugar na estante.
+              if (_orig case final o?) SpineColorField(value: _spine, own: bookColor(o), onChanged: (c) => _set(() => _spine = c)),
               const SizedBox(height: 18),
               FilledButton(
                 onPressed: _saving ? null : _save,

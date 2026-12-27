@@ -12,10 +12,15 @@ enum ShelfOrder {
   language('Idioma', 'Cada idioma junto, por autor'),
   year('Ano', 'Do mais antigo ao mais novo'),
   thickness('Espessura', 'Do mais fino ao mais grosso, pelas páginas'),
-  color('Cor da capa', 'Do claro ao escuro, em arco-íris');
+  light('Do claro ao escuro', 'Da lombada mais clara à mais escura'),
+  rainbow('Arco-íris', 'Claros, arco-íris e, no fim, os escuros'),
+  mixed('Cores alternadas', 'Vizinhos de cores diferentes');
 
   final String label, detail;
   const ShelfOrder(this.label, this.detail);
+
+  /// Os jeitos que olham a cor da lombada.
+  static const byColor = [light, rainbow, mixed];
 }
 
 /// "Machado de Assis" ordena por "assis machado de".
@@ -29,8 +34,11 @@ String authorKey(String? name) {
   return [...parts.sublist(i), ...parts.sublist(0, i)].join(' ');
 }
 
-/// [books] na ordem pedida. Empates mantêm a ordem atual.
-List<BookRow> arrangeShelf(Snapshot s, List<BookRow> books, ShelfOrder by) {
+/// [books] na ordem pedida. Empates mantêm a ordem atual. [spine] diz a cor da lombada;
+/// sem ela, vale a que a pessoa informou ou a da capa.
+List<BookRow> arrangeShelf(Snapshot s, List<BookRow> books, ShelfOrder by, {int? Function(BookRow)? spine}) {
+  final color = spine ?? (b) => b.spineColor ?? b.coverColor;
+  if (by == ShelfOrder.mixed) return _mixed(books, color);
   String author(BookRow b) => authorKey(s.authorsOf(b).firstOrNull);
   String title(BookRow b) => sortTitle(b.title, b.languageCode);
   // Os volumes de uma série ficam juntos e na ordem, no lugar do nome dela entre
@@ -75,7 +83,9 @@ List<BookRow> arrangeShelf(Snapshot s, List<BookRow> books, ShelfOrder by) {
           }(),
         ShelfOrder.year => (a.publishedYear ?? 9999).compareTo(b.publishedYear ?? 9999),
         ShelfOrder.thickness => (a.pageCount ?? 1 << 30).compareTo(b.pageCount ?? 1 << 30),
-        ShelfOrder.color => _hueKey(a).compareTo(_hueKey(b)),
+        ShelfOrder.light => _shade(color(a)).compareTo(_shade(color(b))),
+        ShelfOrder.rainbow => _hueKey(color(a)).compareTo(_hueKey(color(b))),
+        ShelfOrder.mixed => 0,
       };
 
   final at = {for (final (i, b) in books.indexed) b.id: i};
@@ -86,12 +96,54 @@ List<BookRow> arrangeShelf(Snapshot s, List<BookRow> books, ShelfOrder by) {
 }
 
 /// Brancos primeiro, depois o arco-íris a partir do vermelho, pretos no fim.
-double _hueKey(BookRow b) {
-  final c = b.coverColor;
+double _hueKey(int? c) {
   if (c == null) return 2000;
   final r = (c >> 16 & 255) / 255, g = (c >> 8 & 255) / 255, bl = (c & 255) / 255;
   final hi = math.max(r, math.max(g, bl)), lo = math.min(r, math.min(g, bl)), d = hi - lo;
   if (d < .1) return hi > .5 ? 1 - hi : 1000 - hi;
   final h = hi == r ? (g - bl) / d % 6 : (hi == g ? (bl - r) / d + 2 : (r - g) / d + 4);
   return 10 + h * 60;
+}
+
+/// Do branco (0) ao preto (1), como o olho vê; sem cor, no fim.
+double _shade(int? c) {
+  if (c == null) return 2;
+  double lin(int v) => math.pow(v / 255, 2.2).toDouble();
+  return 1 - (.2126 * lin(c >> 16 & 255) + .7152 * lin(c >> 8 & 255) + .0722 * lin(c & 255));
+}
+
+/// A família de uma cor: claros, escuros ou uma de oito partes do arco-íris.
+int _family(int? c) {
+  final k = _hueKey(c);
+  if (k >= 2000) return -1;
+  if (k < 10) return 0;
+  if (k >= 900) return 1;
+  return 2 + ((k - 10 + 22.5) % 360) ~/ 45;
+}
+
+/// Nunca duas da mesma família lado a lado, enquanto houver outra: a cada passo sai um
+/// livro da família que mais tem para pôr e, no empate, o de cor mais distante da última.
+List<BookRow> _mixed(List<BookRow> books, int? Function(BookRow) color) {
+  final by = <int, List<BookRow>>{};
+  for (final b in books) {
+    (by[_family(color(b))] ??= []).add(b);
+  }
+  double far(int? a, int? b) {
+    if (a == null || b == null) return 0;
+    return [16, 8, 0].fold(0.0, (t, k) => t + ((a >> k & 255) - (b >> k & 255)).abs());
+  }
+
+  final out = <BookRow>[];
+  int? last;
+  while (out.length < books.length) {
+    final open = [for (final e in by.entries) if (e.value.isNotEmpty) e];
+    final other = [for (final e in open) if (e.key != last) e];
+    final from = other.isEmpty ? open : other;
+    final before = out.isEmpty ? null : color(out.last);
+    final most = from.map((e) => e.value.length).reduce(math.max);
+    final pick = from.where((e) => e.value.length == most).reduce((a, b) => far(before, color(b.value.first)) > far(before, color(a.value.first)) ? b : a);
+    out.add(pick.value.removeAt(0));
+    last = pick.key;
+  }
+  return out;
 }

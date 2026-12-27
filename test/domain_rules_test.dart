@@ -227,7 +227,7 @@ void main() {
         book(1, 'Sem capa'), book(2, 'Preto', color: 0xFF101010), book(3, 'Azul', color: 0xFF2040D0),
         book(4, 'Branco', color: 0xFFF8F8F8), book(5, 'Vermelho', color: 0xFFD02020), book(6, 'Verde', color: 0xFF20A040),
       ]);
-      expect(titles(arrangeShelf(s, s.books, ShelfOrder.color)), ['Branco', 'Vermelho', 'Verde', 'Azul', 'Preto', 'Sem capa']);
+      expect(titles(arrangeShelf(s, s.books, ShelfOrder.rainbow)), ['Branco', 'Vermelho', 'Verde', 'Azul', 'Preto', 'Sem capa']);
     });
 
     test('espessura e ano: quem não tem o dado vai para o fim, empate mantém a ordem', () {

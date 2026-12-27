@@ -7,6 +7,9 @@ import 'widgets.dart';
 /// Cor do livro: a predominante da capa ou a do tecido da encadernação gerada.
 Color bookColor(BookRow b) => b.coverColor != null ? Color(b.coverColor!) : BookCoverArt.clothFor(b.title);
 
+/// Cor da lombada: a que a pessoa disse ou, sem ela, a da capa.
+Color spineOf(BookRow b) => b.spineColor != null ? Color(b.spineColor!) : bookColor(b);
+
 /// Tom profundo da cor do livro, escuro o bastante para texto branco por cima,
 /// inclusive o de apoio (`white70`). Capa branca ou cinza não vira um cabeçalho
 /// cinza: puxa para a cor do tema.

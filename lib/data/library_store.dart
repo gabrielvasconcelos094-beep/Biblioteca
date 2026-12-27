@@ -276,7 +276,7 @@ class LibraryStore extends ChangeNotifier {
         }
         final loc = m.location;
         if (loc != null && await (db.select(db.shelves)..where((x) => x.id.equals(loc.shelfId))).getSingleOrNull() != null) {
-          await _putOnShelf(id, loc.shelfId, position: loc.position);
+          await _putOnShelf(id, loc.shelfId, position: loc.position, pose: loc.pose);
         }
         if (m.pending != null) await db.into(db.pendingLookups).insertOnConflictUpdate(m.pending!);
       });
@@ -1210,7 +1210,7 @@ class LibraryStore extends ChangeNotifier {
     for (final e in byShelf.entries) {
       e.value.sort((a, b) => a.position.compareTo(b.position));
       for (final l in e.value) {
-        await assignLocation(l.bookId, e.key, position: l.position);
+        await assignLocation(l.bookId, e.key, position: l.position, pose: l.pose);
       }
     }
   }
@@ -1342,20 +1342,21 @@ class LibraryStore extends ChangeNotifier {
   }
 
   /// Coloca o livro na prateleira. Sem [position] vai para o fim; com posição
-  /// ocupada, os seguintes deslocam-se uma casa (inserção). Atômico.
-  Future<void> assignLocation(int bookId, int shelfId, {int? position}) => db.transaction(() async {
-        await _putOnShelf(bookId, shelfId, position: position);
+  /// ocupada, os seguintes deslocam-se uma casa (inserção). Entra em pé, a não ser que
+  /// se diga outra coisa em [pose] (veja `Pose`). Atômico.
+  Future<void> assignLocation(int bookId, int shelfId, {int? position, String? pose}) => db.transaction(() async {
+        await _putOnShelf(bookId, shelfId, position: position, pose: pose);
         // Está na estante: há um exemplar impresso.
         await (db.update(db.books)..where((b) => b.id.equals(bookId) & b.acquisition.equals('none')))
             .write(const BooksCompanion(acquisition: Value('owned')));
       });
 
-  Future<void> _putOnShelf(int bookId, int shelfId, {int? position}) => db.transaction(() async {
+  Future<void> _putOnShelf(int bookId, int shelfId, {int? position, String? pose}) => db.transaction(() async {
         await (db.delete(db.bookLocations)..where((l) => l.bookId.equals(bookId))).go();
         final current = (await _onShelf(shelfId)).map((l) => l.bookId).toList();
         final at = position == null ? current.length : (position - 1).clamp(0, current.length);
         await db.into(db.bookLocations)
-            .insert(BookLocationsCompanion.insert(bookId: Value(bookId), shelfId: shelfId, position: 1 << 20));
+            .insert(BookLocationsCompanion.insert(bookId: Value(bookId), shelfId: shelfId, position: 1 << 20, pose: Value(pose)));
         current.insert(at, bookId);
         await _renumber(shelfId, current);
       });
@@ -1366,6 +1367,14 @@ class LibraryStore extends ChangeNotifier {
         await (db.delete(db.bookLocations)..where((l) => l.bookId.equals(bookId))).go();
         await _renumber(loc.shelfId, (await _onShelf(loc.shelfId)).map((l) => l.bookId).toList());
       });
+
+  /// Diz como cada livro está na prateleira: em pé (nulo), deitado ou em cima dos
+  /// outros. Ninguém muda de lugar.
+  Future<Undo> setPoses(Map<int, String?> poses) => undoableAll(poses.keys, () => db.transaction(() async {
+        for (final e in poses.entries) {
+          await (db.update(db.bookLocations)..where((l) => l.bookId.equals(e.key))).write(BookLocationsCompanion(pose: Value(e.value)));
+        }
+      }));
 
   /// Reordena dentro da mesma prateleira (nova posição 1-based).
   Future<void> moveWithinShelf(int bookId, int newPosition) => db.transaction(() async {

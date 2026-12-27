@@ -8,6 +8,7 @@ import 'days.dart';
 import 'goals.dart' show plannedIds;
 import 'possession.dart';
 import 'reading_events.dart';
+import 'shelf_pose.dart';
 import 'skoob_file.dart' show orderSkoob;
 import '../core/text.dart';
 
@@ -450,8 +451,30 @@ class Snapshot {
     final sh = shelf(l.shelfId);
     final bc = sh == null ? null : bookcase(sh.bookcaseId);
     if (sh == null || bc == null) return null;
-    return formatLocationCode(bc.code, sh.label, l.position);
+    return '${bc.code}-${sh.label}-${spotName(bookId)}';
   }
+
+  /// O lugar na prateleira, por extenso no código: "07" ou, com livros deitados nela,
+  /// "V07", "H02" e "HV01".
+  String? spotName(int bookId) => _spots[bookId];
+  late final Map<int, String> _spots = () {
+    final m = <int, String>{};
+    for (final l in _locByShelf.values) {
+      if (hasLying(l.first.shelfId)) {
+        for (final (i, name) in spotNames([for (final x in l) Pose.of(x.pose)]).indexed) {
+          m[l[i].bookId] = name;
+        }
+      } else {
+        for (final x in l) {
+          m[x.bookId] = x.position.toString().padLeft(2, '0');
+        }
+      }
+    }
+    return m;
+  }();
+
+  /// Há livro deitado nesta prateleira?
+  bool hasLying(int shelfId) => locationsOn(shelfId).any((l) => Pose.of(l.pose) != Pose.v);
 
   /// Séries: nome → livros ordenados pelo índice.
   late final Map<String, List<BookRow>> series = () {

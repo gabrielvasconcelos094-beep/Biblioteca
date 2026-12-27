@@ -69,6 +69,7 @@ import 'package:biblioteca/features/shelves/labels_page.dart';
 import 'package:biblioteca/features/shelves/locator_page.dart';
 import 'package:biblioteca/features/shelves/shelf_page.dart';
 import 'package:biblioteca/features/shelves/shelves_page.dart';
+import 'package:biblioteca/features/shelves/spines.dart';
 import 'package:biblioteca/domain/favorites.dart';
 import 'package:biblioteca/domain/origins.dart';
 import 'package:biblioteca/domain/classes.dart' show CrossAxis;
@@ -160,6 +161,24 @@ Future<void> _reach(WidgetTester t, Finder f) async {
   }
   await t.ensureVisible(f);
   await t.pump(const Duration(milliseconds: 400));
+}
+
+/// Uma prateleira com livros em pé, uma pilha ao lado e outra em cima.
+Future<void> _lying(Screens s) async {
+  final snap = s.store.snap;
+  final sh = (snap.shelves.toList()..sort((a, b) => snap.locationsOn(b.id).length.compareTo(snap.locationsOn(a.id).length))).first.id;
+  final here = [for (final b in snap.booksOnShelf(sh)) b.id];
+  for (final b in snap.books) {
+    if (here.length >= 13) break;
+    if (snap.locationOf(b.id) == null && b.acquisition != 'none') {
+      await s.store.assignLocation(b.id, sh);
+      here.add(b.id);
+    }
+  }
+  await s.store.setPoses({
+    for (final (i, id) in here.indexed) id: const {4: 'hv', 5: 'hv', 8: 'h', 9: 'h', 10: 'h'}[i],
+  });
+  await s.store.reload();
 }
 
 /// Uma prateleira lida pela metade: livros novos, um da biblioteca, um sem dados.
@@ -528,6 +547,42 @@ final tourScreens = <TourScreen>[
     await t.tap(find.text('Nova estante'));
     await s.settle(t);
     await s.shot(t, 'estante_nova_forma');
+  }),
+  TourScreen('estante_deitados', (s) => BookcasePage(bookcaseId: s.store.snap.bookcases.first.id), before: _lying, then: (t, s) async {
+    final sh = s.store.snap.shelves.firstWhere((x) => s.store.snap.hasLying(x.id));
+    await s.show(t, ShelfPage(shelfId: sh.id));
+    await s.settle(t);
+    await s.shot(t, 'prateleira_deitados');
+    final g = await t.startGesture(t.getCenter(find.byType(BookSpine).first));
+    await t.pump(const Duration(milliseconds: 500));
+    await g.moveBy(const Offset(60, -10));
+    await t.pump(const Duration(milliseconds: 60));
+    await g.moveBy(const Offset(40, 0));
+    await s.settle(t, 2);
+    await s.shot(t, 'prateleira_arrastando');
+    await g.up();
+    await s.settle(t, 6);
+    await s.shot(t, 'prateleira_arrastado');
+    await t.pump(const Duration(seconds: 8));
+    await s.settle(t, 2);
+    await t.tap(find.byTooltip('Mais opções da prateleira'));
+    await s.settle(t);
+    await t.tap(find.textContaining('Livros deitados'));
+    await s.settle(t);
+    await s.shot(t, 'prateleira_poses');
+    await t.tapAt(const Offset(200, 40));
+    await s.settle(t);
+    await t.tap(find.text('Arrumar por…'));
+    await s.settle(t);
+    await s.shot(t, 'prateleira_arrumar');
+    await t.tapAt(const Offset(200, 40));
+    await s.settle(t);
+    await t.tap(find.byType(BookSpine).first);
+    await s.settle(t);
+    await s.shot(t, 'prateleira_livro');
+    await t.tap(find.text('Cor da lombada'));
+    await s.settle(t);
+    await s.shot(t, 'cor_lombada');
   }),
   TourScreen('prateleira', (s) => ShelfPage(shelfId: s.store.snap.shelves.first.id), then: (t, s) async {
     await t.tap(find.text('Pôr livros'));
