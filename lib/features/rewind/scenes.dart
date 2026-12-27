@@ -22,7 +22,9 @@ import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
 import '../shelves/spines.dart';
 import '../stats/charts.dart' show decimal, kLanguageSlots, languageColor, number;
+import 'epoch_art.dart';
 import 'scenes_classes.dart';
+import 'scenes_more.dart';
 import 'stage.dart';
 
 /// Um quadro: as cores, quanto tempo fica e o que mostra.
@@ -59,15 +61,19 @@ List<Scene> scenesOf({
     if (y.books.isNotEmpty) Scene('pilha', const Color(0xFF0D4A4A), _Pile(y, running: running)),
     if (y.totals.pages > 0) Scene('paginas', const Color(0xFFFBF3E1), _Pages(y, now: now), ink: night, pop: const Color(0xFFA8301B), seconds: 9),
     if (y.heat.activeDays > 2) Scene('dias', const Color(0xFF15204A), _Windows(y, s, today: dayOf(now), running: running), seconds: 8),
+    if (y.mediums.isNotEmpty) Scene('exemplares', const Color(0xFF3F4A2E), MediumScene(y), pop: const Color(0xFFF5D67E), seconds: 8),
     if (c.shelves.isNotEmpty) Scene('estante', const Color(0xFF7A3F22), ShelvesScene(y), pop: const Color(0xFFFFD27A), seconds: 8),
     if (y.languages.length > 1) Scene('idiomas', const Color(0xFF23201C), _Languages(y), seconds: 8),
     if (o.countries.length > 1) Scene('mundo', const Color(0xFF0A3B52), _World(o), pop: const Color(0xFFFFB454), seconds: 8),
     if (span >= 30) Scene('epocas', const Color(0xFFEBCB8B), _Ages(o), ink: const Color(0xFF33200D), pop: const Color(0xFF8E2A14)),
+    if (y.epoch case final x?) Scene('epoca', epochInk(x.epoch).sky, EpochScene(y), pop: epochInk(x.epoch).star, seconds: 11),
     if (c.currents.isNotEmpty) Scene('correntes', const Color(0xFF0B3C49), CurrentsScene(y), pop: const Color(0xFFF6CE6B), seconds: 8),
     if (y.bestMonth != null && y.books.length > 2) Scene('mes', const Color(0xFF4C1A45), _Months(y), pop: const Color(0xFFFFB199)),
     if (y.books.isNotEmpty) Scene(y.favorites.isEmpty ? kAskFavorites : 'favoritos', const Color(0xFFF2B5AA), _Favorites(y, s, reader, onFavorites), ink: const Color(0xFF3A0F16), pop: const Color(0xFF9C1F31), seconds: 9),
     if (y.rated.length >= 5) Scene('notas', const Color(0xFFF4BE3A), _Ratings(y), ink: night, pop: const Color(0xFF9C1F31)),
     if (y.longest != null || y.fastest != null) Scene('folego', const Color(0xFF14532F), _Stamina(y)),
+    if (y.swing != null) Scene('virada', const Color(0xFF3D1B57), SwingScene(y, s), pop: const Color(0xFFFFC86B), seconds: 9),
+    if (y.reunion != null) Scene('reencontro', const Color(0xFF17475A), ReunionScene(y, s), pop: const Color(0xFFFFCF9C), seconds: 8),
     if (y.author != null) Scene('autor', const Color(0xFF213C94), _Author(y), pop: const Color(0xFFFFC2D1)),
     if (c.thread != null)
       Scene('fio', const Color(0xFFEADFCB), ThreadScene(y), ink: const Color(0xFF2B211A), pop: const Color(0xFFB2202F), seconds: 9)

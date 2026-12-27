@@ -275,8 +275,8 @@ PRAGMA user_version = 6;''')
     Future<void> read(int book, String status, int year) => db0.into(db0.reads).insert(ReadsCompanion.insert(
         bookId: book, status: status, startedAt: DateTime(year, 3), finishedAt: Value(status == 'reading' ? null : DateTime(year, 4)), currentPage: const Value(10)));
     await read(twice, 'done', 2020);
-    await read(twice, 'dropped', 2024);
-    await read(dropped, 'dropped', 2023);
+    await read(twice, 'gaveUp', 2024);
+    await read(dropped, 'gaveUp', 2023);
     await read(none, 'done', 2022);
     final bc = await db0.into(db0.bookcases).insert(BookcasesCompanion.insert(name: 'Sala', code: 'LF'));
     final sh = await db0.into(db0.shelves).insert(ShelvesCompanion.insert(bookcaseId: bc, label: 'B2'));
@@ -292,7 +292,7 @@ PRAGMA user_version = 6;''')
     await expectCurrentSchema(db);
     final reads = await db.select(db.reads).get();
     expect([for (final r in reads) (r.bookId, r.status, r.rating, r.medium)],
-        [(twice, 'done', 5.0, null), (twice, 'dropped', null, null), (dropped, 'dropped', 2.0, null), (none, 'done', null, null)]);
+        [(twice, 'done', 5.0, null), (twice, 'gaveUp', null, null), (dropped, 'gaveUp', 2.0, null), (none, 'done', null, null)]);
     final books = {for (final b in await db.select(db.books).get()) b.id: b.rating};
     expect(books, {twice: 5.0, dropped: 2.0, bare: 4.0, none: null});
     final loc = await db.select(db.bookLocations).getSingle();

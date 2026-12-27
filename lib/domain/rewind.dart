@@ -1,7 +1,10 @@
 import '../data/app_database.dart';
+import 'epochs.dart';
 import 'favorites.dart';
 import 'insights.dart';
+import 'liking.dart';
 import 'origins.dart';
+import 'possession.dart';
 import 'snapshot.dart';
 import 'rewind_classes.dart';
 import 'vocabulary.dart';
@@ -55,6 +58,20 @@ class YearStory {
   final AuthorStat? author;
   final NoteRow? quote;
   final int notes;
+
+  /// A época da humanidade que mais marcou as leituras, e a do ano anterior.
+  final EpochPick? epoch;
+  final Epoch? epochBefore;
+
+  /// Livros do ano por exemplar lido: `print`, `digital` e `both`. Vazio se tudo foi
+  /// no papel, ou se não se sabe.
+  final Map<String, List<BookRow>> mediums;
+
+  /// A leitura que mais mexeu com o Gostômetro.
+  final ({BookRow book, LikingCurve curve})? swing;
+
+  /// O livro relido no ano cuja nota mais mudou, com a leitura avaliada antes.
+  final ({BookRow book, ReadRow before, ReadRow now})? reunion;
   const YearStory({
     required this.year,
     required this.style,
@@ -78,6 +95,11 @@ class YearStory {
     required this.author,
     required this.quote,
     required this.notes,
+    this.epoch,
+    this.epochBefore,
+    this.mediums = const {},
+    this.swing,
+    this.reunion,
   });
 
   double? get rating => rated.isEmpty ? null : rated.fold(0.0, (a, b) => a + b.rating!) / rated.length;
@@ -177,7 +199,59 @@ YearStory yearStory(Snapshot s, int year, {DateTime? now}) {
     author: author,
     quote: quotes.firstOrNull,
     notes: s.notes.where((n) => r.contains(n.createdAt)).length,
+    epoch: epochOf(books),
+    epochBefore: epochOf({for (final f in finishedIn(s, DateRange.year(year - 1))) f.book.id: f.book}.values)?.epoch,
+    mediums: _mediums(done),
+    swing: _swing(s, done),
+    reunion: _reunion(s, done),
   );
+}
+
+/// Cada livro uma vez: relido no outro exemplar, conta como lido nos dois.
+Map<String, List<BookRow>> _mediums(List<Finished> done) {
+  final by = <int, ({BookRow book, Set<String> how})>{};
+  for (final f in done) {
+    if (mediumOf(f.book, f.read) case final m?) (by[f.book.id] ??= (book: f.book, how: {})).how.add(m);
+  }
+  final out = <String, List<BookRow>>{};
+  for (final x in by.values) {
+    (out[x.how.length > 1 ? 'both' : x.how.single] ??= []).add(x.book);
+  }
+  return out.keys.every((k) => k == 'print') ? const {} : out;
+}
+
+/// Só vale contar quando a opinião andou ao menos dois níveis dos cinco.
+({BookRow book, LikingCurve curve})? _swing(Snapshot s, List<Finished> done) {
+  ({BookRow book, LikingCurve curve})? best;
+  var top = 1, points = 0;
+  for (final f in done) {
+    final c = likingCurve(s, f.book, f.read);
+    if (!c.draws) continue;
+    final levels = [for (final p in c.points) p.liking.level]..sort();
+    final range = levels.last - levels.first;
+    if (range > top || (range == top && best != null && c.points.length > points)) {
+      best = (book: f.book, curve: c);
+      top = range;
+      points = c.points.length;
+    }
+  }
+  return best;
+}
+
+({BookRow book, ReadRow before, ReadRow now})? _reunion(Snapshot s, List<Finished> done) {
+  ({BookRow book, ReadRow before, ReadRow now})? best;
+  double change(({BookRow book, ReadRow before, ReadRow now}) x) => (x.now.rating! - x.before.rating!).abs();
+  for (final f in done) {
+    if (f.read.rating == null) continue;
+    final earlier = [
+      for (final r in s.readsOf(f.book.id))
+        if (r.id != f.read.id && r.status == 'done' && r.rating != null && (r.finishedAt ?? kUnknownDate).isBefore(f.at)) r,
+    ]..sort((a, b) => (a.finishedAt ?? kUnknownDate).compareTo(b.finishedAt ?? kUnknownDate));
+    if (earlier.isEmpty) continue;
+    final x = (book: f.book, before: earlier.last, now: f.read);
+    if (best == null || change(x) > change(best)) best = x;
+  }
+  return best;
 }
 
 /// "Livro" em cada idioma, para o quadro dos idiomas.

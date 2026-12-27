@@ -28,6 +28,8 @@ import 'package:biblioteca/features/books/liking.dart';
 import 'package:biblioteca/features/books/random_draw_page.dart';
 import 'package:biblioteca/features/recovery/recovery_page.dart';
 import 'package:biblioteca/services/recovery.dart';
+import 'package:biblioteca/domain/epochs.dart';
+import 'package:biblioteca/features/rewind/epoch_art.dart';
 import 'package:biblioteca/features/rewind/favorites_page.dart';
 import 'package:biblioteca/features/rewind/rewind_page.dart';
 import 'package:biblioteca/features/welcome/welcome_page.dart';
@@ -400,7 +402,62 @@ Future<void> _readBefore(Screens s) async {
   await s.store.reload();
 }
 
+/// Os dois exemplares, um Gostômetro que virou e uma releitura.
+Future<void> _yearExtras(Screens s) async {
+  final y = DateTime.now().year, store = s.store;
+  Future<void> digital(String t, String acquisition, String? medium) async {
+    final id = s.ids[t]!;
+    await store.updateBook(id, BooksCompanion(digital: const Value('kindle'), acquisition: Value(acquisition)));
+    if (medium != null) {
+      await (store.db.update(store.db.reads)..where((r) => r.bookId.equals(id))).write(ReadsCompanion(medium: Value(medium)));
+    }
+  }
+
+  for (final t in ['Candide', 'Dubliners', 'Frankenstein', 'The Sign of Four', 'Mensagem']) {
+    await digital(t, 'none', null);
+  }
+  await digital('Dom Casmurro', 'owned', 'both');
+  await digital('La Peste', 'owned', 'both');
+  final path = store.snap.sessionsOf(s.ids['O Cortiço']!).toList()..sort((a, b) => a.startedAt.compareTo(b.startedAt));
+  for (final (i, x) in path.indexed) {
+    await store.setSessionMood(x, i == path.length - 1 ? 5 : const [2, 1, 3, 2, 4, 3, 4][i % 7]);
+  }
+  await store.addPastRead(s.ids['Vidas Secas']!, finishedAt: DateTime(y - 6, 5, 3));
+  final old = store.snap.readsOf(s.ids['Vidas Secas']!);
+  await store.reload();
+  final first = store.snap.readsOf(s.ids['Vidas Secas']!).firstWhere((r) => !old.any((o) => o.id == r.id));
+  await (store.db.update(store.db.reads)..where((r) => r.id.equals(first.id))).write(const ReadsCompanion(rating: Value(3)));
+  await _readBefore(s);
+}
+
+/// Anda até o quadro que mostra [text] e o fotografa inteiro.
+Future<void> _scene(WidgetTester t, Screens s, String text, String name) async {
+  for (var i = 0; i < 34 && find.textContaining(text).evaluate().isEmpty; i++) {
+    await t.tapAt(const Offset(300, 420));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 900));
+    await t.pump();
+  }
+  expect(find.textContaining(text), findsWidgets);
+  for (var i = 0; i < 20; i++) {
+    await t.pump(const Duration(milliseconds: 250));
+  }
+  await s.shot(t, name);
+}
+
 final tourScreens = <TourScreen>[
+  TourScreen('epocas_arte', (_) => Scaffold(
+        body: GridView.count(crossAxisCount: 2, childAspectRatio: 1.32, children: [
+          for (final e in Epoch.values) ColoredBox(color: epochInk(e).sky, child: CustomPaint(painter: EpochPainter(e, 1))),
+        ]),
+      ), scroll: [560, 560]),
+  TourScreen('retro_novas', (_) => RewindPage(year: DateTime.now().year, now: DateTime(DateTime.now().year, 12, 20)), before: _yearExtras, then: (t, s) async {
+    await t.tap(find.byTooltip('Pausar'));
+    await _scene(t, s, 'Papel e tela', 'retro_exemplares');
+    await _scene(t, s, 'Pelo que leu, você é', 'retro_epoca');
+    await _scene(t, s, 'que conquistou você', 'retro_virada');
+    await _scene(t, s, 'Um reencontro', 'retro_reencontro');
+  }),
   TourScreen('leitura_em_serie', (s) => ShelfScanPage(shelfId: s.store.snap.shelves.first.id), before: _scanDraft, then: (t, s) async {
     await t.tap(find.text('Conferir'));
     await s.settle(t, 6);
