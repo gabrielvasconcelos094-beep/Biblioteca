@@ -51,18 +51,6 @@ class HomeTitle extends StatelessWidget {
       );
 }
 
-/// Livros a escolher em seguida: primeiro os da meta, na ordem da lista,
-/// depois os que se quer ler e os outros que esperam, no papel ou na tela.
-List<BookRow> nextBooks(LibraryStore store, DateTime now) {
-  final s = store.snap;
-  final waiting = {for (final b in s.waiting) b.id: b};
-  return [
-    for (final y in [now.year, now.year + 1])
-      for (final id in store.yearGoal(y, now: now)?.bookIds ?? const <int>[]) ?waiting.remove(id),
-    ...waiting.values,
-  ];
-}
-
 /// Leituras em curso, da mais recente para a mais antiga. O primeiro cartão já é
 /// o livro em que se está; sem nenhum, convida a escolher o próximo.
 class ReadingPager extends StatefulWidget {
@@ -92,7 +80,7 @@ class _ReadingPagerState extends State<ReadingPager> {
     final s = store.snap;
     final books = byLastRead(s, s.withStatus(BookStatus.reading));
     if (books.isEmpty) {
-      return Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 4), child: _PickNext(books: nextBooks(store, widget.now).take(4).toList()));
+      return Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 4), child: _PickNext(all: nextBooks(store, widget.now).books));
     }
     final scale = MediaQuery.textScalerOf(context).scale(100) / 100;
     final height = 176 + 56 * scale.clamp(1.0, 1.6);
@@ -260,10 +248,11 @@ String shortTime(int seconds) {
 
 /// Nada em leitura: escolher o próximo é a única coisa a fazer aqui.
 class _PickNext extends StatelessWidget {
-  final List<BookRow> books;
-  const _PickNext({required this.books});
+  final List<BookRow> all;
+  const _PickNext({required this.all});
   @override
   Widget build(BuildContext context) {
+    final books = all.take(4).toList();
     final store = context.read<LibraryStore>();
     final p = context.pal;
     return Material(
@@ -309,7 +298,7 @@ class _PickNext extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis),
               ),
-              TextButton(onPressed: () => _open(context, const RandomDrawPage()), child: const Text('Sortear')),
+              TextButton(onPressed: () => _open(context, const RandomDrawPage(goalFirst: true)), child: const Text('Sortear')),
             ]),
           ],
         ]),
@@ -318,22 +307,27 @@ class _PickNext extends StatelessWidget {
   }
 }
 
-/// "Próximos livros": capas de verdade, na ordem da lista.
+/// "Próximos livros": capas de verdade, na ordem da lista da meta.
 class NextBooks extends StatelessWidget {
   final DateTime now;
   const NextBooks({super.key, required this.now});
   @override
   Widget build(BuildContext context) {
     final store = context.watch<LibraryStore>();
-    final s = store.snap;
     final p = context.pal;
-    final books = nextBooks(store, now);
+    final (:books, :year) = nextBooks(store, now);
     if (books.isEmpty) return const SizedBox.shrink();
+    final ids = {for (final b in books) b.id};
     final text = MediaQuery.textScalerOf(context).scale(12.5);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       HomeTitle('Próximos livros',
           action: books.length > 5 ? 'Ver os ${books.length}' : null,
-          onAction: () => _open(context, const BookListPage(filter: BookFilter(waiting: true), title: 'Para ler'))),
+          onAction: () => _open(context, BookListPage(filter: BookFilter(only: ids), title: year == null ? 'Para ler' : 'Por ler na meta de $year'))),
+      if (year != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+          child: Text('Da sua meta de $year', style: TextStyle(color: p.muted, height: 1.2)),
+        ),
       SizedBox(
         height: 84 * 1.46 + 12 + text * 2.6,
         child: ListView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, children: [
@@ -364,9 +358,9 @@ class NextBooks extends StatelessWidget {
                 ),
               ),
             ),
-          if (s.waiting.length > 1)
+          if (books.length > 1)
             InkWell(
-              onTap: () => _open(context, const RandomDrawPage()),
+              onTap: () => _open(context, const RandomDrawPage(goalFirst: true)),
               borderRadius: BorderRadius.circular(8),
               child: Container(
                 width: 84,

@@ -139,7 +139,7 @@ void main() {
     await s.settle(t, 4);
     await t.enterText(find.widgetWithText(TextField, 'Escrito em'), '1572');
     // Sai antes do tempo de guardar: não pode perder o que foi digitado.
-    await t.tap(find.text('Acervo'));
+    await t.tap(find.text('Temas'));
     await t.pump(const Duration(milliseconds: 400));
     await s.settle(t, 10);
     await t.tap(find.text('Origens'));
@@ -212,7 +212,7 @@ void main() {
     expect(of('Dom Casmurro'), ('BR', 1899));
     // Continuam na lista até a próxima visita: nada sai de baixo do dedo.
     expect(find.text('3 de 5 completos', skipOffstage: false), findsOneWidget);
-    await t.tap(find.text('Acervo'));
+    await t.tap(find.text('Temas'));
     await s.settle(t, 3);
     await t.tap(find.text('Origens'));
     await s.settle(t, 3);

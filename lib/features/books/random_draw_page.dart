@@ -14,13 +14,30 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/days.dart';
 import '../../domain/reading_pace.dart';
+import '../../domain/reading_plan.dart' show goalWaiting;
 import '../../domain/snapshot.dart';
 import '../shelves/shelf_picker.dart' show shelfName;
 import '../shelves/spines.dart';
 import 'book_detail_page.dart';
 
+/// Livros a escolher em seguida: os da meta deste ano, na ordem da lista. Lidos todos,
+/// os da meta do ano que vem. Só sem nenhum numa meta é que vale qualquer um das estantes
+/// ainda não lido. [year] é o da meta de onde vieram.
+({List<BookRow> books, int? year}) nextBooks(LibraryStore store, DateTime now) {
+  final s = store.snap;
+  for (final y in [now.year, now.year + 1]) {
+    if (store.yearGoal(y, now: now) case final g?) {
+      final l = goalWaiting(s, g);
+      if (l.isNotEmpty) return (books: l, year: y);
+    }
+  }
+  return (books: [for (final b in s.waiting) if (!s.wasRead(b)) b], year: null);
+}
+
 /// Um recorte da fila para o sorteio.
 typedef DrawPool = ({String label, List<BookRow> books});
+
+const _goalCut = 'Da meta';
 
 /// Os recortes que fazem sentido para a fila de agora: só os que deixam mais de
 /// um livro e menos que todos.
@@ -32,9 +49,8 @@ List<DrawPool> drawPools(LibraryStore store, DateTime now) {
   for (final b in all) {
     if (b.languageCode != null) (langs[b.languageCode!] ??= []).add(b);
   }
-  final goal = {...?store.yearGoal(now.year, now: now)?.bookIds, ...?store.yearGoal(now.year + 1, now: now)?.bookIds};
+  final next = nextBooks(store, now), ids = {for (final b in all) b.id};
   final cuts = <DrawPool>[
-    (label: 'Da meta', books: [for (final b in all) if (goal.contains(b.id)) b]),
     (label: 'Até 200 páginas', books: [for (final b in all) if (b.pageCount != null && b.pageCount! <= 200) b]),
     (label: 'Esperando há mais tempo', books: byAge.take(math.max(2, all.length ~/ 4)).toList()),
     for (final e in langs.entries) (label: languageLabel(e.key), books: e.value),
@@ -42,6 +58,8 @@ List<DrawPool> drawPools(LibraryStore store, DateTime now) {
   ];
   return [
     (label: 'Todos', books: all),
+    // Tudo o que espera ser da meta já é o "Todos".
+    if (next.year != null && next.books.length > 1 && (next.books.length < all.length || next.books.any((b) => !ids.contains(b.id)))) (label: _goalCut, books: next.books),
     for (final c in cuts)
       if (c.books.length > 1 && c.books.length < all.length) c,
   ];
@@ -51,7 +69,10 @@ List<DrawPool> drawPools(LibraryStore store, DateTime now) {
 /// velocidade e puxa um para fora.
 class RandomDrawPage extends StatefulWidget {
   final math.Random? random;
-  const RandomDrawPage({super.key, this.random});
+
+  /// Já começa nos da meta, se houver; os outros recortes continuam à mão.
+  final bool goalFirst;
+  const RandomDrawPage({super.key, this.random, this.goalFirst = false});
   @override
   State<RandomDrawPage> createState() => _RandomDrawPageState();
 }
@@ -65,7 +86,7 @@ class _RandomDrawPageState extends State<RandomDrawPage> with SingleTickerProvid
       if (x == AnimationStatus.completed) setState(() => _picked = _target);
     });
   final _scroll = ScrollController();
-  int _cut = 0;
+  int? _cut;
 
   /// Os que estão na prateleira do sorteio (no máximo [_most], para caber).
   List<int> _row = [];
@@ -139,8 +160,10 @@ class _RandomDrawPageState extends State<RandomDrawPage> with SingleTickerProvid
     final p = context.pal;
     final now = DateTime.now();
     final pools = drawPools(store, now);
-    if (_cut >= pools.length) _cut = 0;
-    final pool = pools[_cut].books;
+    // Sem o recorte da meta, o -1 vira o primeiro.
+    var at = _cut ??= widget.goalFirst ? math.max(0, pools.indexWhere((c) => c.label == _goalCut)) : 0;
+    if (at >= pools.length) at = _cut = 0;
+    final pool = pools[at].books;
     if (pool.isEmpty) {
       return Scaffold(
         appBar: ClothBar(title: const Text('Sortear')),
@@ -165,7 +188,7 @@ class _RandomDrawPageState extends State<RandomDrawPage> with SingleTickerProvid
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
                     label: Text(c.label),
-                    selected: i == _cut,
+                    selected: i == at,
                     showCheckmark: false,
                     onSelected: _run.isAnimating
                         ? null

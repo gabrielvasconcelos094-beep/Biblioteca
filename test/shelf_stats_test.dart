@@ -7,8 +7,8 @@ import 'package:biblioteca/domain/possession.dart';
 import 'package:biblioteca/domain/shelf_stats.dart';
 import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/domain/vocabulary.dart';
+import 'package:biblioteca/features/stats/holdings_page.dart';
 import 'package:biblioteca/features/stats/charts.dart';
-import 'package:biblioteca/features/stats/stats_page.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -110,8 +110,7 @@ void main() {
 
   testWidgets('na aba: escolher por onde olhar, e marcar o que não está com a pessoa', (t) async {
     final s = await Screens.open(t);
-    await s.show(t, const StatsPage());
-    await t.tap(find.text('Acervo'));
+    await s.show(t, const Scaffold(body: HoldingsPage()));
     await s.settle(t, 4);
     expect(find.textContaining('Você já leu 19 deles', findRichText: true), findsOneWidget);
     expect(find.text('32'), findsWidgets, reason: 'o total do acervo');

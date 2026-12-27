@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:biblioteca/features/stats/holdings_page.dart';
 import 'package:biblioteca/features/settings/developer_page.dart';
 import 'package:biblioteca/features/settings/skoob_import_page.dart';
 import 'package:biblioteca/features/books/skoob_section.dart';
@@ -39,7 +40,7 @@ import 'package:biblioteca/features/goals/goals_page.dart';
 import 'package:biblioteca/features/goals/plan_page.dart';
 import 'package:biblioteca/features/library/library_page.dart';
 import 'package:biblioteca/features/goals/plan_widgets.dart' show PlanEditPage;
-import 'package:biblioteca/features/feed/feed_page.dart';
+import 'package:biblioteca/features/feed/feed_card.dart';
 import 'package:biblioteca/features/notes/memorize_page.dart';
 import 'package:biblioteca/domain/page_text.dart';
 import 'package:biblioteca/features/notes/note_edit_page.dart';
@@ -816,22 +817,27 @@ final tourScreens = <TourScreen>[
     }
   }),
   TourScreen('idioma_frances', (_) => const LanguagePage(code: 'fr'), scroll: [700]),
-  TourScreen('acervo', (_) => const StatsPage(), then: (t, s) async {
-    await t.tap(find.text('Acervo'));
+  TourScreen('acervo', (_) => const Scaffold(body: HoldingsPage()), before: (s) async {
+    // Datas de chegada inventadas, para o crescimento do acervo.
+    final all = [...s.store.snap.books];
+    for (final (i, b) in all.indexed) {
+      await (s.db.update(s.db.books)..where((x) => x.id.equals(b.id))).write(BooksCompanion(acquiredAt: Value(DateTime(2020 + i * 7 % 13 % 7, 1 + i % 12, 4))));
+    }
+    await s.store.reload();
+  }, then: (t, s) async {
     await s.settle(t);
     await s.shot(t, 'acervo');
-    for (final i in [2, 3, 4, 5, 6]) {
+    for (final i in [2, 3, 4, 5, 6, 7, 8, 9]) {
       await t.drag(find.byType(Scrollable).first, const Offset(0, -620));
       await s.settle(t, 3);
       await s.shot(t, 'acervo_$i');
     }
   }),
-  TourScreen('acervo_digital', (_) => const StatsPage(), before: (s) async {
+  TourScreen('acervo_digital', (_) => const Scaffold(body: HoldingsPage()), before: (s) async {
     await s.store.setPossession([for (final n in ['Crime e Castigo', 'Dom Casmurro', 'Der Steppenwolf', 'Siddhartha', 'Dubliners', 'Candide', 'Vidas Secas']) s.ids[n]!], digital: const Value('kindle'));
     await s.store.setPossession([s.ids['Dubliners']!], digital: const Value('other'));
     await s.store.reload();
   }, then: (t, s) async {
-    await t.tap(find.text('Acervo'));
     await s.settle(t);
     await t.tap(find.text('Digital'));
     await s.settle(t, 4);
@@ -842,8 +848,7 @@ final tourScreens = <TourScreen>[
       await s.shot(t, 'acervo_digital_$i');
     }
   }),
-  TourScreen('acervo_digital_vazio', (_) => const StatsPage(), theme: 'night', then: (t, s) async {
-    await t.tap(find.text('Acervo'));
+  TourScreen('acervo_digital_vazio', (_) => const Scaffold(body: HoldingsPage()), theme: 'night', then: (t, s) async {
     await s.settle(t);
     await t.tap(find.text('Digital'));
     await s.settle(t, 4);
@@ -961,11 +966,10 @@ final tourScreens = <TourScreen>[
       await s.settle(t, 5);
       await s.shot(t, '${name}_2');
     }),
-  TourScreen('acervo_idiomas', (_) => const StatsPage(), before: (s) async {
+  TourScreen('acervo_idiomas', (_) => const Scaffold(body: HoldingsPage()), before: (s) async {
     await s.store.setPossession([s.ids['Vidas Secas']!, s.ids['Dubliners']!], print: false);
     await s.store.reload();
   }, then: (t, s) async {
-    await t.tap(find.text('Acervo'));
     await s.settle(t);
     final chip = find.widgetWithText(ChoiceChip, 'Idioma');
     await t.scrollUntilVisible(chip, 300, scrollable: find.byType(Scrollable).first, maxScrolls: 60);
@@ -1060,13 +1064,15 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 4);
     await s.shot(t, 'medalha');
   }),
-  TourScreen('feed', (_) => const Scaffold(body: FeedPage()), scroll: [560, 700], before: (s) async {
+  TourScreen('feed', (_) => Scaffold(body: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 40, 16, 90), child: FeedCard(now: DateTime.now()))), before: (s) async {
     final id = s.ids['Der Steppenwolf']!, now = DateTime.now();
     await s.store.setCurrentPage(id, 120, now: now, mood: 5, quote: 'Só para loucos.', comment: 'Volto a esta frase desde o começo do livro.');
     await s.store.reload();
   }, then: (t, s) async {
-    await t.drag(find.byType(Scrollable).first, const Offset(0, 3000));
-    await s.settle(t, 2);
+    await s.shot(t, 'feed_recolhido');
+    await t.tap(find.text('Feed'));
+    await s.settle(t, 5);
+    await s.shot(t, 'feed');
     await t.tap(find.text('Anotações'));
     await s.settle(t, 3);
     await s.shot(t, 'feed_anotacoes');

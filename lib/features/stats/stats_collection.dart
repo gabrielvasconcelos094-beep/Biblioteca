@@ -14,15 +14,19 @@ import '../../data/library_store.dart';
 import '../../domain/found_data.dart';
 import '../../domain/insights.dart';
 import '../../domain/library_query.dart';
-import '../../domain/origins.dart' show originsOfBooks;
+import '../../domain/origins.dart' show originalYearText, originsOfBooks;
 import '../../domain/possession.dart';
+import '../../domain/shelf_order.dart';
 import '../../domain/shelf_stats.dart';
+import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_list_page.dart';
 import '../books/book_picker.dart' show pickBooks;
+import '../books/calendar_page.dart' show monthName;
 import '../classes/explore_page.dart' show ToClassifyPage;
 import '../shelves/shelves_page.dart';
+import '../shelves/spines.dart' show SpineStrip;
 import 'charts.dart';
 import 'stats_origins.dart' show CountriesCard, TimelineCard, WorldCard, readOf;
 import 'stats_page.dart';
@@ -102,6 +106,11 @@ List<Widget> collectionSection(BuildContext context, DateTime now, Holdings kind
   final matches = shelfMatches(s, owned);
   final ends = shelfEnds(s, owned);
 
+  final sizes = shelfSizes(s, owned), sized = sizes.fold(0, (a, x) => a + x.books.length);
+  final arrivals = shelfArrivals(s, owned, kind), dated = arrivals.fold(0, (a, x) => a + x.came);
+  final lately = arrivals.length > 12 ? arrivals.sublist(arrivals.length - 12) : arrivals;
+  final records = shelfRecords(s, owned, kind);
+
   final origins = originsOfBooks(owned);
   final authors = {for (final b in owned) ...s.authorsOf(b)}.length;
   final languages = {for (final b in owned) ?b.languageCode}.length;
@@ -153,7 +162,18 @@ List<Widget> collectionSection(BuildContext context, DateTime now, Holdings kind
         ]),
       ]),
     ),
+    _SpineWall(owned, key: ValueKey('lombadas ${kind.name}')),
     if (!screen) _ShelvesCard(unplaced: const BookFilter(unplaced: true).apply(s).length),
+    if (records.length > 1)
+      StatCard(
+        title: 'Destaques do acervo',
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final (i, (k, b)) in records.indexed) Padding(padding: EdgeInsets.only(left: i == 0 ? 0 : 16), child: _Record(k, b, kind)),
+          ]),
+        ),
+      ),
     if (origins.countries.isNotEmpty) ...[
       WorldCard(origins, key: ValueKey('mapa ${kind.name}'), title: 'O mundo no seu acervo', about: among),
       CountriesCard(origins, title: 'Países do seu acervo', continents: 'Continentes do seu acervo', read: s.wasRead),
@@ -174,6 +194,23 @@ List<Widget> collectionSection(BuildContext context, DateTime now, Holdings kind
       ),
     ShelfCard(owned, title: 'Do que é feito o seu acervo'),
     if (origins.dated.isNotEmpty) TimelineCard(origins, key: ValueKey('linha ${kind.name}')),
+    if (lately.length > 1)
+      StatCard(
+        title: 'Como o acervo cresceu',
+        says: [
+          switch (lately.last) {
+            (:final year, :final came, :final read) =>
+              '${year == now.year ? 'Este ano' : 'Em $year'} ${came == 1 ? 'chegou um livro' : 'chegaram $came livros'}, ${read == 0 ? 'nenhum lido ainda' : read == came ? (came == 1 ? 'já lido' : 'todos já lidos') : read == 1 ? 'um já lido' : '$read já lidos'}.',
+          },
+          if (dated < owned.length) ' A conta é dos ${plural(dated, 'livro', 'livros')} com data de chegada.',
+        ].join(),
+        child: Bars(
+          values: [for (final x in lately) x.came.toDouble()],
+          labels: [for (final x in lately) lately.length > 7 ? '${x.year % 100}'.padLeft(2, '0') : '${x.year}'],
+          names: [for (final x in lately) '${x.year}'],
+          height: 80,
+        ),
+      ),
     if (next.isNotEmpty)
       StatCard(
         title: 'Pilha para ler',
@@ -214,6 +251,21 @@ List<Widget> collectionSection(BuildContext context, DateTime now, Holdings kind
                   ),
               ]),
             ],
+        ]),
+      ),
+    if (sizes.length > 1)
+      StatCard(
+        title: 'Finos e grossos',
+        says: 'Em média, ${plural((pages / sized).round(), 'página', 'páginas')} por livro. A parte cheia da barra já foi lida.',
+        child: Column(children: [
+          for (final x in sizes)
+            BarRow(
+              label: x.name,
+              value: x.done ? (x.books.length == 1 ? '1, lido' : '${x.books.length}, todos lidos') : '${x.read} de ${x.books.length}',
+              fraction: x.read / sizes.map((x) => x.books.length).reduce(math.max),
+              whole: x.books.length / sizes.map((x) => x.books.length).reduce(math.max),
+              onTap: () => _open(context, BookListPage(filter: BookFilter(only: {for (final b in x.books) b.id}), title: x.name)),
+            ),
         ]),
       ),
     // Só há o que comparar quando nem todos estão no mesmo lugar.
@@ -286,6 +338,127 @@ List<Widget> collectionSection(BuildContext context, DateTime now, Holdings kind
       ]),
     ),
   ];
+}
+
+/// O acervo inteiro numa prateleira, pelas cores das lombadas, e em que pé está cada
+/// livro. Tocar numa situação deixa na prateleira só os dela.
+class _SpineWall extends StatefulWidget {
+  final List<BookRow> owned;
+  const _SpineWall(this.owned, {super.key});
+  @override
+  State<_SpineWall> createState() => _SpineWallState();
+}
+
+class _SpineWallState extends State<_SpineWall> {
+  ShelfState? _only;
+
+  // Refeita só quando a biblioteca muda.
+  Snapshot? _of;
+  List<BookRow> _row = const [];
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<LibraryStore>().snap;
+    final p = context.pal;
+    if (!identical(s, _of)) {
+      _of = s;
+      _row = arrangeShelf(s, widget.owned, ShelfOrder.rainbow);
+    }
+    final by = <ShelfState, List<BookRow>>{};
+    for (final b in _row) {
+      (by[ShelfState.of(s, b)] ??= []).add(b);
+    }
+    final only = by.containsKey(_only) ? _only : null;
+    final shown = only == null ? _row : by[only]!;
+    Color tint(ShelfState x) => switch (x) {
+          ShelfState.read => dataColor(p),
+          ShelfState.reading => BibliotecaColors.secondary,
+          ShelfState.paused => Color.lerp(BibliotecaColors.secondary, p.card, .5)!,
+          ShelfState.gaveUp => p.muted,
+          // O mesmo tom claro das barras: ainda não lido.
+          ShelfState.waiting => Color.alphaBlend(dataColor(p).withValues(alpha: .3), p.card),
+        };
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: SoftCard(
+        padding: const EdgeInsets.fromLTRB(0, 16, 0, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SpineStrip(shown, key: ValueKey(only), onTap: (b) => _open(context, BookDetailPage(bookId: b.id))),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ExcludeSemantics(child: ShareBar(parts: [for (final x in ShelfState.values) if (by[x] case final l?) (tint(x), l.length.toDouble())])),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: -4, children: [
+                for (final x in ShelfState.values)
+                  if (by[x] case final l?)
+                    ChoiceChip(
+                      avatar: Container(width: 12, height: 12, decoration: BoxDecoration(color: tint(x), shape: BoxShape.circle)),
+                      label: CountLabel(x.label, l.length),
+                      showCheckmark: false,
+                      selected: x == only,
+                      onSelected: (v) => setState(() => _only = v ? x : null),
+                    ),
+              ]),
+              if (only != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => _open(context, BookListPage(filter: BookFilter(only: {for (final b in shown) b.id}), title: only.label)),
+                    child: Text(shown.length == 1 ? 'Ver em lista' : 'Ver os ${shown.length} em lista'),
+                  ),
+                ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Um livro que se destaca no acervo, e por quê.
+class _Record extends StatelessWidget {
+  final ShelfRecordKind kind;
+  final BookRow book;
+  final Holdings holdings;
+  const _Record(this.kind, this.book, this.holdings);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<LibraryStore>().snap;
+    final p = context.pal;
+    final (label, detail) = switch (kind) {
+      ShelfRecordKind.longest => ('O mais longo', plural(book.pageCount!, 'página', 'páginas')),
+      ShelfRecordKind.shortest => ('O mais curto', plural(book.pageCount!, 'página', 'páginas')),
+      ShelfRecordKind.oldest => ('A obra mais antiga', originalYearText(book.originalYear!)),
+      ShelfRecordKind.waiting => ('Espera há mais tempo', switch (holdings.since(book)!) { final d => 'desde ${monthName(d).toLowerCase()} de ${d.year}' }),
+      ShelfRecordKind.reread => ('O mais relido', '${s.readsOf(book.id).where((r) => r.status == 'done').length} leituras'),
+    };
+    void go() => _open(context, BookDetailPage(bookId: book.id));
+    return Semantics(
+      button: true,
+      label: '$label: ${book.title}, $detail',
+      excludeSemantics: true,
+      onTap: go,
+      child: InkWell(
+        onTap: go,
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          width: 112,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            DecoratedBox(
+              decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 3))]),
+              child: CoverImage(book, width: 88, radius: 5),
+            ),
+            const SizedBox(height: 10),
+            Text(label, style: TextStyle(color: p.text, fontWeight: FontWeight.w600, height: 1.25)),
+            Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontSize: 13.5, height: 1.3)),
+            Text(detail, style: TextStyle(color: p.muted, fontSize: 13, height: 1.35)),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 /// Lidos de uma biblioteca, vendidos, dados: as leituras ficam, o livro sai da conta.

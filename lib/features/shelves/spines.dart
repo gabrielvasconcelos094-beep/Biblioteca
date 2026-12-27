@@ -611,12 +611,18 @@ class SpineStrip extends StatelessWidget {
                     ),
                   );
                 }
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                return Semantics(
+                  button: onTap != null,
+                  label: books[i].title,
+                  excludeSemantics: true,
                   onTap: onTap == null ? null : () => onTap!(books[i]),
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 1.5),
-                    child: Align(alignment: Alignment.bottomCenter, child: BookSpine(books[i], height: height)),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onTap == null ? null : () => onTap!(books[i]),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 1.5),
+                      child: Align(alignment: Alignment.bottomCenter, child: BookSpine(books[i], height: height)),
+                    ),
                   ),
                 );
               },

@@ -1,0 +1,118 @@
+// Os próximos livros são os da meta; sem nenhum nela, os das estantes ainda não lidos.
+// E a guia Acervo, com as contas que ela mostra.
+import 'package:biblioteca/data/app_database.dart';
+import 'package:biblioteca/core/prefs.dart';
+import 'package:biblioteca/domain/goals.dart';
+import 'package:biblioteca/domain/shelf_stats.dart';
+import 'package:biblioteca/domain/snapshot.dart';
+import 'package:biblioteca/features/books/random_draw_page.dart';
+import 'package:biblioteca/features/home/home_books.dart';
+import 'package:biblioteca/features/shell/main_shell.dart';
+import 'package:biblioteca/features/stats/fill_origins.dart';
+import 'package:biblioteca/features/stats/holdings_page.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'domain_rules_test.dart' show book, read;
+import 'support/screens.dart';
+
+void main() {
+  final now = DateTime(2026, 12, 27, 20);
+
+  testWidgets('próximos livros: a meta do ano, depois a do ano que vem, depois as estantes', (t) async {
+    final s = await Screens.open(t);
+    final free = [for (final b in s.store.snap.waiting) b.id];
+    expect(free.length, greaterThan(4));
+    Future<void> goal(int year, List<int> ids) async {
+      await t.runAsync(() async {
+        await s.store.saveYearGoal(YearGoal(year: year, books: 54, bookIds: ids));
+        await s.store.reload();
+      });
+    }
+
+    List<int> next() => [for (final b in nextBooks(s.store, now).books) b.id];
+    await goal(2026, []);
+    await goal(2027, []);
+    expect(nextBooks(s.store, now).year, isNull);
+    expect(next().toSet(), free.toSet(), reason: 'sem meta, vale o que está por ler');
+
+    await goal(2027, [free[3]]);
+    await goal(2026, [free[2], free[0]]);
+    expect(nextBooks(s.store, now).year, 2026);
+    expect(next(), [free[2], free[0]], reason: 'só os da meta, na ordem dela');
+    expect([for (final c in drawPools(s.store, now)) if (c.label == 'Da meta') c.books.length], [2]);
+
+    // Um deles não está com a pessoa: continua sendo da meta, no fim da fila.
+    await t.runAsync(() => s.store.setPossession([free[2]], print: false, digital: const Value(null)));
+    await s.settle(t, 6);
+    expect(next(), [free[0], free[2]]);
+
+    await s.show(t, Scaffold(body: ListView(children: [NextBooks(now: now)])));
+    expect(find.text('Da sua meta de 2026'), findsOneWidget);
+
+    await t.runAsync(() async {
+      for (final id in [free[2], free[0]]) {
+        await s.store.setStatus(id, BookStatus.reading, now: DateTime(2026, 12, 20));
+      }
+    });
+    await s.settle(t, 6);
+    expect(next(), [free[3]]);
+    expect(nextBooks(s.store, now).year, 2027);
+    await s.close(t);
+  });
+
+  test('o acervo: situações, tamanhos, chegadas e destaques', () {
+    BookRow b(int id, int pages, {DateTime? got, int? written, String? digital, DateTime? digitalAt}) => book(id, 'L$id', pages: pages)
+        .copyWith(acquisition: 'owned', acquiredAt: Value(got), originalYear: Value(written), digital: Value(digital), digitalAt: Value(digitalAt));
+    final books = [
+      b(1, 100, got: DateTime(2023, 3), written: -400),
+      b(2, 280, got: DateTime(2025, 5), written: 1900),
+      b(3, 900, got: DateTime(2025, 7), digital: 'kindle', digitalAt: DateTime(2023, 1)),
+      b(4, 160),
+    ];
+    final s = Snapshot(books: books, reads: [
+      read(1, 2, 'done', DateTime(2025, 6), to: DateTime(2025, 6, 9), page: 280),
+      read(2, 2, 'done', DateTime(2026, 6), to: DateTime(2026, 6, 9), page: 280),
+      read(3, 3, 'reading', DateTime(2026, 6)),
+    ]);
+    expect([for (final x in books) ShelfState.of(s, x)], [ShelfState.waiting, ShelfState.read, ShelfState.reading, ShelfState.waiting]);
+    expect([for (final x in shelfSizes(s, books)) (x.name, x.books.length, x.read)],
+        [('Até 150 páginas', 1, 0), ('De 151 a 300', 2, 1), ('Mais de 800', 1, 0)]);
+    expect([for (final x in shelfArrivals(s, books, Holdings.all)) (x.year, x.came, x.read)], [(2023, 2, 0), (2024, 0, 0), (2025, 1, 1)]);
+    expect([for (final x in shelfArrivals(s, books, Holdings.print)) (x.year, x.came)], [(2023, 1), (2024, 0), (2025, 2)]);
+    expect({for (final (k, x) in shelfRecords(s, books, Holdings.all)) k: x.id},
+        {ShelfRecordKind.longest: 3, ShelfRecordKind.shortest: 1, ShelfRecordKind.oldest: 1, ShelfRecordKind.waiting: 1, ShelfRecordKind.reread: 2});
+    expect(shelfRecords(s, const [], Holdings.all), isEmpty);
+  });
+
+  testWidgets('a guia Acervo: escolher uma situação, e completar as origens dos livros', (t) async {
+    final s = await Screens.open(t);
+    await s.show(t, const MainShell());
+    await t.tap(find.text('Acervo'));
+    await s.settle(t, 5);
+    expect(find.byType(HoldingsPage), findsOneWidget);
+    expect(find.byTooltip('Adicionar um livro'), findsOneWidget);
+    final page = find.descendant(of: find.byType(HoldingsPage), matching: find.byType(Scrollable)).first;
+    final unread = find.widgetWithText(ChoiceChip, 'Por ler');
+    final chip = unread.evaluate().isNotEmpty ? unread : find.byWidgetPredicate((w) => w is ChoiceChip && w.avatar != null).last;
+    await t.scrollUntilVisible(chip, 200, scrollable: page);
+    await Scrollable.ensureVisible(t.element(chip), alignment: .5);
+    await s.settle(t, 2);
+    await t.tap(chip);
+    await s.settle(t, 3);
+    expect(find.textContaining('em lista'), findsOneWidget);
+    final fill = find.textContaining('sem país ou ano');
+    await t.scrollUntilVisible(fill, 300, scrollable: page);
+    await Scrollable.ensureVisible(t.element(fill), alignment: .5);
+    await s.settle(t, 2);
+    await t.tap(fill);
+    await s.settle(t, 8);
+    expect(find.byType(FillOrigins), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.tap(find.byType(BackButton));
+    await s.settle(t, 5);
+    expect(find.byType(HoldingsPage), findsOneWidget, reason: 'volta ao Acervo, onde estava');
+    await s.close(t);
+  });
+}

@@ -29,105 +29,212 @@ import '../notes/note_page.dart' show openNote;
 import '../notes/note_tile.dart';
 import '../notes/quote_card_page.dart' show openCommentCard;
 
-/// Aba "Feed": o ritmo das últimas semanas e, dia a dia, tudo o que aconteceu entre a
-/// pessoa e os livros dela.
-class FeedPage extends StatefulWidget {
-  final DateTime? now;
-  const FeedPage({super.key, this.now});
+/// O Feed no Início. Vem recolhido, com a semana e os últimos livros; aberto, traz o ritmo
+/// das últimas semanas e, dia a dia, tudo o que aconteceu entre a pessoa e os livros dela.
+class FeedCard extends StatefulWidget {
+  final DateTime now;
+  const FeedCard({super.key, required this.now});
   @override
-  State<FeedPage> createState() => _FeedPageState();
+  State<FeedCard> createState() => _FeedCardState();
 }
 
-class _FeedPageState extends State<FeedPage> {
+class _FeedCardState extends State<FeedCard> {
+  /// Quantos acontecimentos aparecem de cada vez.
+  static const _step = 12;
+  final _top = GlobalKey();
+  bool _open = false;
+  int _shown = _step;
   FeedFilter _only = FeedFilter.all;
 
   // Refeito só quando a biblioteca, o dia ou o filtro mudam.
   (Snapshot, DateTime, FeedFilter)? _of;
   List<FeedItem> _items = const [];
 
+  void _toggle() => setState(() {
+        _open = !_open;
+        _shown = _step;
+      });
+
+  /// Recolhe lá embaixo sem largar a pessoa no meio de outro card.
+  void _close() {
+    _toggle();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Pelo cabeçalho, que o resto ainda está encolhendo.
+      final at = _top.currentContext;
+      if (at != null) Scrollable.ensureVisible(at, alignment: .3);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
-    final now = widget.now ?? DateTime.now();
+    return AnimatedSize(
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        KeyedSubtree(key: _top, child: _head(context, s)),
+        if (_open) ..._body(context, s),
+      ]),
+    );
+  }
+
+  Widget _head(BuildContext context, Snapshot s) {
+    final p = context.pal;
+    final last = _open ? const <BookRow>[] : recentBooks(s, widget.now, max: 3);
+    return SoftCard(
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(
+          button: true,
+          expanded: _open,
+          onTapHint: _open ? 'recolher' : 'abrir',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: _toggle,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 12, 14),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Feed', style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
+                    Text(_open ? 'O seu dia a dia com os livros' : _week(s), style: TextStyle(color: p.muted, height: 1.3)),
+                  ]),
+                ),
+                if (last.isNotEmpty)
+                  ExcludeSemantics(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 12),
+                      child: _Fan(last),
+                    ),
+                  ),
+                const SizedBox(width: 6),
+                AnimatedRotation(turns: _open ? .5 : 0, duration: const Duration(milliseconds: 220), child: Icon(Icons.expand_more, color: p.muted)),
+              ]),
+            ),
+          ),
+        ),
+        if (_open)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            child: Wrap(children: [
+              for (final (icon, label, go) in [
+                (Icons.calendar_month_outlined, 'Calendário', () => _go(context, const CalendarPage())),
+                (Icons.sticky_note_2_outlined, 'Notas', () => openNotes(context)),
+                (Icons.edit_outlined, 'Escrever', () => writeNote(context)),
+              ])
+                TextButton.icon(
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10)),
+                  onPressed: go,
+                  icon: Icon(icon, size: 19),
+                  label: Text(label),
+                ),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  String _week(Snapshot s) {
+    final r = rhythm(s, widget.now, span: 14);
+    if (r.week == 0) return 'O seu dia a dia com os livros';
+    final said = r.inPages ? plural(r.week, 'página', 'páginas') : plural(r.week, 'minuto', 'minutos');
+    return '$said em sete dias';
+  }
+
+  List<Widget> _body(BuildContext context, Snapshot s) {
+    final now = widget.now, p = context.pal;
     final key = (s, dayOf(now), _only);
     if (key != _of) {
       _of = key;
       _items = feed(s, now, only: _only);
     }
-    final p = context.pal;
-    return CustomScrollView(slivers: [
-      SliverToBoxAdapter(
-        child: CurvedHeader(title: 'Feed', subtitle: 'O seu dia a dia com os livros', actions: [
-          IconButton(tooltip: 'Calendário', icon: const Icon(Icons.calendar_month_outlined), onPressed: () => _go(context, const CalendarPage())),
-          IconButton(tooltip: 'Notas', icon: const Icon(Icons.sticky_note_2_outlined), onPressed: () => openNotes(context)),
+    // Um dia não fica cortado ao meio.
+    var n = math.min(_shown, _items.length);
+    while (n < _items.length && _items[n] is! FeedMonth && _items[n].day == _items[n - 1].day) {
+      n++;
+    }
+    return [
+      const SizedBox(height: 10),
+      RhythmCard(rhythm(s, now)),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.only(top: 12),
+        child: Row(children: [
+          for (final f in FeedFilter.values)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(f.label),
+                showCheckmark: false,
+                selected: f == _only,
+                onSelected: (_) => setState(() => (_only = f, _shown = _step)),
+              ),
+            ),
         ]),
       ),
-      if (s.books.isEmpty)
-        const SliverFillRemaining(
-          hasScrollBody: false,
-          child: EmptyState(icon: Icons.dynamic_feed_outlined, text: 'Aqui vai aparecer o que você ler, terminar e anotar, dia a dia.'),
-        )
-      else ...[
-        SliverPadding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), sliver: SliverToBoxAdapter(child: RhythmCard(rhythm(s, now)))),
-        SliverToBoxAdapter(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Row(children: [
-              for (final f in FeedFilter.values)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(label: Text(f.label), showCheckmark: false, selected: f == _only, onSelected: (_) => setState(() => _only = f)),
-                ),
-            ]),
-          ),
+      if (_items.isEmpty)
+        EmptyState(
+          icon: Icons.dynamic_feed_outlined,
+          text: switch (_only) {
+            FeedFilter.finished => 'Nenhum livro terminado com o dia certo.',
+            FeedFilter.written => 'O que você escrever no diário e nas notas aparece aqui.',
+            FeedFilter.medals => 'A primeira medalha vem com o primeiro livro.',
+            FeedFilter.all => 'Nada registrado ainda.',
+          },
         ),
-        if (_items.isEmpty)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: EmptyState(
-              icon: Icons.dynamic_feed_outlined,
-              text: switch (_only) {
-                FeedFilter.finished => 'Nenhum livro terminado com o dia certo.',
-                FeedFilter.written => 'O que você escrever no diário e nas notas aparece aqui.',
-                FeedFilter.medals => 'A primeira medalha vem com o primeiro livro.',
-                FeedFilter.all => 'Nada registrado ainda.',
-              },
-            ),
-          )
-        else
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(16, 6, 16, bottomGap(context, 110)),
-            sliver: SliverList.builder(
-              itemCount: _items.length,
-              itemBuilder: (context, i) {
-                final item = _items[i];
-                final before = i == 0 ? null : _items[i - 1];
-                final newDay = item is! FeedMonth && (before == null || before is FeedMonth || before.day != item.day);
-                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (newDay)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-                      child: Text(toSentence(item.day.year == now.year || daysBetween(item.day, now) < 2 ? dayName(item.day, now: now) : fullDate(item.day)),
-                          style: context.display(TextStyle(fontSize: 17.5, fontWeight: FontWeight.w600, color: p.text))),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: switch (item) {
-                      FeedBook(finished: true) => _Finished(item),
-                      FeedBook() => _Book(item),
-                      FeedMedals(:final medals) => _Medals(medals),
-                      FeedAdded(:final books) => _Added(item.day, books.length, covers: books.take(6).toList()),
-                      FeedMonth() => _Month(item),
-                    },
-                  ),
-                ]);
-              },
-            ),
+      for (var i = 0; i < n; i++) ...[
+        if (_items[i] is! FeedMonth && (i == 0 || _items[i - 1] is FeedMonth || _items[i - 1].day != _items[i].day))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+            child: Text(
+                toSentence(_items[i].day.year == now.year || daysBetween(_items[i].day, now) < 2 ? dayName(_items[i].day, now: now) : fullDate(_items[i].day)),
+                style: context.display(TextStyle(fontSize: 17.5, fontWeight: FontWeight.w600, color: p.text))),
           ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: switch (_items[i]) {
+            final FeedBook x when x.finished => _Finished(x),
+            final FeedBook x => _Book(x),
+            FeedMedals(:final medals) => _Medals(medals),
+            FeedAdded(:final day, :final books) => _Added(day, books.length, covers: books.take(6).toList()),
+            final FeedMonth m => _Month(m),
+          },
+        ),
       ],
-    ]);
+      Row(children: [
+        if (n < _items.length)
+          Expanded(child: FilledButton.tonal(onPressed: () => setState(() => _shown = n + _step), child: const Text('Ver mais dias')))
+        else
+          const Spacer(),
+        const SizedBox(width: 8),
+        TextButton.icon(onPressed: _close, icon: const Icon(Icons.expand_less, size: 20), label: const Text('Recolher')),
+      ]),
+    ];
   }
+}
+
+/// As últimas capas, uma por cima da outra.
+class _Fan extends StatelessWidget {
+  final List<BookRow> books;
+  const _Fan(this.books);
+  static const _w = 30.0, _step = 21.0;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: _w + _step * (books.length - 1),
+        height: _w * 1.46,
+        child: Stack(children: [
+          // A mais recente à frente.
+          for (final (i, b) in books.indexed.toList().reversed)
+            Positioned(
+              left: _step * i,
+              child: DecoratedBox(
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), border: Border.all(color: context.pal.card, width: 1.5)),
+                child: CoverImage(b, width: _w, radius: 4),
+              ),
+            ),
+        ]),
+      );
 }
 
 void _go(BuildContext c, Widget page) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => page));

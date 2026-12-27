@@ -16,6 +16,7 @@ import '../../domain/review.dart';
 import '../books/book_list_page.dart';
 import '../classes/explore_page.dart';
 import '../diagnostics/diagnostics_page.dart';
+import '../feed/feed_card.dart';
 import '../notes/day_note_card.dart';
 import '../organize/index_page.dart';
 import '../settings/settings_page.dart';
@@ -76,6 +77,7 @@ class _HomePageState extends State<HomePage> {
               'quote' => noteOfTheDay(s, now) == null ? null : DayNoteCard(now: now),
               'shelves' => const WhereIsCard(),
               'calendar' => MonthCard(now: now),
+              'feed' => FeedCard(now: now),
               'lists' => const ShortLists(),
               'collections' => const CollectionsStrip(),
               'tags' => _Pills(title: 'Explorar por', items: [
@@ -140,7 +142,9 @@ class _HomePageState extends State<HomePage> {
           padding: EdgeInsets.fromLTRB(16, 10, 16, MediaQuery.paddingOf(context).bottom + 88),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const PendingBanner(),
-            for (final w in cards) Padding(padding: const EdgeInsets.only(bottom: 14), child: w),
+            for (final w in cards)
+              // Sem mudar de estado quando outro card aparece, some ou troca de lugar.
+              Padding(key: ValueKey(w.runtimeType), padding: const EdgeInsets.only(bottom: 14), child: w),
           ]),
         ),
       ],

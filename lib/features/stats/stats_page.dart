@@ -4,20 +4,17 @@ import 'package:provider/provider.dart';
 
 import '../../core/cloth.dart';
 import '../../core/prefs.dart';
-import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/rewind.dart' show openRewinds;
 import '../../domain/snapshot.dart';
-import '../../domain/shelf_stats.dart';
 import '../../domain/stats.dart';
 import '../classes/ai_classes_page.dart';
 import '../rewind/rewind_page.dart';
 import '../settings/ai_review.dart';
 import 'ai_origins_page.dart';
 import 'fill_origins.dart';
-import 'stats_collection.dart';
 import 'stats_languages.dart';
 import 'stats_origins.dart';
 import 'stats_reading.dart';
@@ -57,22 +54,29 @@ class Period {
       };
 }
 
-enum StatsSection { reading, languages, origins, themes, collection }
+enum StatsSection { reading, languages, origins, themes }
 
-/// Aba Números: o que se leu, em que idiomas, de onde vieram os livros e o que há na biblioteca.
+/// Aba Números: o que se leu, em que idiomas, de onde vieram os livros e de que temas.
 class StatsPage extends StatefulWidget {
   /// Aberta como aba do app (sem botão de voltar).
   final bool inShell;
   final DateTime? now;
   final StatsSection start;
-  const StatsPage({super.key, this.inShell = false, this.now, this.start = StatsSection.reading});
+
+  /// Abre as origens já na relação dos livros sem país ou ano.
+  final bool fill;
+  const StatsPage({super.key, this.inShell = false, this.now, this.start = StatsSection.reading}) : fill = false;
+  const StatsPage.fill({super.key})
+      : inShell = false,
+        now = null,
+        start = StatsSection.origins,
+        fill = true;
   @override
   State<StatsPage> createState() => _StatsPageState();
 }
 
 class _StatsPageState extends State<StatsPage> {
   late StatsSection _section = widget.start;
-  Holdings _holdings = Holdings.all;
   late DateTime _now = widget.now ?? DateTime.now();
   late Period _period = Period.year(_now.year);
 
@@ -91,24 +95,22 @@ class _StatsPageState extends State<StatsPage> {
   final _header = GlobalKey();
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.fill) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _toFill() : null);
+  }
+
+  @override
   void dispose() {
     _scroll.dispose();
     super.dispose();
   }
 
-  /// Outra guia, ou outro acervo, começa do começo, e não do meio de onde se estava.
+  /// Outra guia começa do começo, e não do meio de onde se estava.
   void _go(VoidCallback change) {
     setState(change);
     final head = _header.currentContext?.size?.height ?? 0;
     if (_scroll.hasClients && _scroll.offset > head) _scroll.jumpTo(head);
-  }
-
-  /// Do Acervo à relação dos livros sem país ou ano, que mora nas Origens.
-  void _fillOrigins() {
-    _go(() => _section = StatsSection.origins);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _toFill();
-    });
   }
 
   @override
@@ -135,15 +137,11 @@ class _StatsPageState extends State<StatsPage> {
             ButtonSegment(value: StatsSection.languages, label: _Fit('Idiomas')),
             ButtonSegment(value: StatsSection.origins, label: _Fit('Origens')),
             ButtonSegment(value: StatsSection.themes, label: _Fit('Temas')),
-            ButtonSegment(value: StatsSection.collection, label: _Fit('Acervo')),
           ],
           selected: {_section},
           onSelectionChanged: (v) => _go(() => _section = v.first),
         ),
-        if (_section != StatsSection.collection)
-          _PeriodBar(period: _period, years: years, now: _now, onChanged: (v) => setState(() => _period = v))
-        else
-          _HoldingsTabs(chosen: _holdings, count: (h) => s.books.where(h.has).length, onChanged: (h) => _go(() => _holdings = h)),
+        _PeriodBar(period: _period, years: years, now: _now, onChanged: (v) => setState(() => _period = v)),
       ]),
     );
 
@@ -154,7 +152,7 @@ class _StatsPageState extends State<StatsPage> {
     final body = CustomScrollView(controller: _scroll, slivers: [
       if (widget.inShell)
         SliverToBoxAdapter(
-          child: KeyedSubtree(key: _header, child: CurvedHeader(above: MediaQuery.paddingOf(context).top, title: 'Números', subtitle: 'O ano, os idiomas e o acervo', actions: [
+          child: KeyedSubtree(key: _header, child: CurvedHeader(above: MediaQuery.paddingOf(context).top, title: 'Números', subtitle: 'O ano, os idiomas, as origens e os temas', actions: [
             // a retrospectiva só existe a partir de 1º de dezembro; os números, sempre
             if (rewind != null) IconButton(
               tooltip: 'Retrospectiva de $rewind',
@@ -202,7 +200,6 @@ class _StatsPageState extends State<StatsPage> {
                   ),
                 ThemesSection(period: _period),
               ],
-            StatsSection.collection => collectionSection(context, _now, _holdings, onFill: _fillOrigins),
           },
         ]),
       ),
@@ -213,55 +210,6 @@ class _StatsPageState extends State<StatsPage> {
       Cloth(child: SizedBox(height: MediaQuery.paddingOf(context).top, width: double.infinity)),
       Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: body)),
     ]);
-  }
-}
-
-/// O acervo inteiro, o físico e o digital, com quantos livros há em cada um.
-class _HoldingsTabs extends StatelessWidget {
-  final Holdings chosen;
-  final int Function(Holdings) count;
-  final ValueChanged<Holdings> onChanged;
-  const _HoldingsTabs({required this.chosen, required this.count, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Row(children: [
-        for (final h in Holdings.values)
-          Expanded(
-            child: Semantics(
-              button: true,
-              inMutuallyExclusiveGroup: true,
-              selected: h == chosen,
-              label: '${h.label}, ${plural(count(h), 'livro', 'livros')}',
-              excludeSemantics: true,
-              onTap: () => onChanged(h),
-              child: InkWell(
-                onTap: () => onChanged(h),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 11),
-                  decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: h == chosen ? p.mark : p.hairline, width: h == chosen ? 3 : 1)),
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(switch (h) { Holdings.all => Icons.auto_stories_outlined, Holdings.print => Icons.shelves, Holdings.digital => Icons.tablet_android_outlined }, size: 19, color: h == chosen ? p.accent : p.muted),
-                      const SizedBox(width: 7),
-                      Text(h.short, style: context.display(TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: h == chosen ? p.text : p.muted))),
-                      const SizedBox(width: 7),
-                      Text('${count(h)}', style: TextStyle(fontSize: 14, color: p.muted)),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ]),
-    );
   }
 }
 

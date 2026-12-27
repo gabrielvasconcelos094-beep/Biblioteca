@@ -36,11 +36,11 @@ Há também uma [versão para iPhone](iphone/README.md), gerada a partir deste m
 - **Busca os dados em sete fontes**, na ordem do país do ISBN: dois catálogos do Google, Open Library, BrasilAPI, DNB, BnF e K10plus. Se nenhuma responder, o livro entra só com o ISBN e se completa depois.
 - **Acha livros pelo nome** no idioma de quem lê, com filtro por idioma e a edição certa na frente.
 - **Diz onde o livro está**: estantes, prateleiras, códigos como `LF-B2-07`, etiquetas com QR para imprimir e um Localizador por título, autor ou ISBN. A letra é a coluna e o número é a fileira.
-- **Separa ter de ler**: o livro pode estar na estante, no Kindle, nos dois ou em nenhum, e você pode querer lê-lo, estar lendo ou já ter lido. O acervo tem os seus números, inteiro, físico ou digital: total, estantes, mapa, países e temas.
+- **Separa ter de ler**: o livro pode estar na estante, no Kindle, nos dois ou em nenhum, e você pode querer lê-lo, estar lendo ou já ter lido. O acervo tem uma guia só dele, inteiro, físico ou digital: as lombadas numa prateleira, o que falta ler, destaques, estantes, mapa, países e temas.
 - **Guarda um diário de cada livro**: o progresso em páginas ou em %, como preferir, com um comentário quando quiser. No Gostômetro, cinco carinhas opcionais desenham como o livro foi agradando.
 - **Separa cada leitura do mesmo livro**: a primeira, a segunda e as que vierem, cada uma com as próprias datas (ou só a que você lembra), o próprio progresso, a própria nota e os próprios comentários.
 - **Comemora o fim de cada livro**, com nota, resenha e uma imagem bonita da leitura para compartilhar.
-- **Conta os seus dias num feed**: ritmo, livros, comentários, citações e medalhas.
+- **Conta os seus dias num feed**, no Início: ritmo, livros, comentários, citações e medalhas.
 - **Trata a meta do ano como um projeto**: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, sugestões e recuperação.
 - **Mostra a leitura por idioma, país e época**: ritmo em cada língua, mapa-múndi de toque, linha do tempo das obras e, na mesma guia, a relação dos livros sem país ou ano para completar em sequência.
 - **Olha as notas de perto**: o melhor e o pior do ano, médias por país, continente, época, idioma e autor, e o que dá vontade de reler.

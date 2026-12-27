@@ -718,3 +718,16 @@ A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam mar
 | O ano de "nascimento" é o do livro do meio daquela época, e não uma média | É um ano que a pessoa leu de verdade, com nome e capa |
 | Acontecimentos de datas discutidas levam "c." | Nem a Grande Muralha nem Gilgamesh têm um dia certo |
 | Paisagens desenhadas em código | Nenhuma imagem de terceiros, nítidas em qualquer tamanho, e sem peso no app |
+
+## v1.24.0: Acervo na barra, Feed no Início e próximos livros da meta (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| "Próximos livros" traz só os que faltam da meta do ano, na ordem dela, também os que ainda não estão com a pessoa, no fim | Foi o que se pediu; e o livro escolhido para a meta continua sendo dela, mesmo por comprar |
+| Lidos todos os da meta do ano, vêm os da meta do ano seguinte, se houver; só depois as estantes | Em dezembro, a meta que interessa já é a próxima |
+| "Ver os N" abre exatamente aqueles livros, e "Sortear" começa neles | A lista maior por trás do botão contradizia o que se via |
+| O Feed sempre abre recolhido, e aberto mostra doze acontecimentos por vez | O Início não pode ficar comprido por causa dele |
+| Quem já tinha mudado a ordem do Início recebe o Feed logo abaixo do mês | É o lugar pedido, sem desfazer a arrumação de ninguém |
+| Escrever uma nota, o calendário e as notas ficam no card do Feed; na guia Acervo, o botão é o de adicionar livro | Nada do que havia na guia antiga se perde |
+| Na estante do Acervo, tocar numa situação filtra as lombadas; o livro lido que está sendo relido conta como lido | É a mesma conta da frase de cima ("Você já leu…") |
+| O crescimento do acervo usa só a data de chegada que a pessoa registrou, e diz quantos livros entraram na conta | O dia do cadastro no app não é o dia em que o livro chegou |

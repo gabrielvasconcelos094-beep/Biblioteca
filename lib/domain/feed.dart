@@ -127,7 +127,24 @@ List<FeedItem> feed(Snapshot s, DateTime now, {FeedFilter only = FeedFilter.all}
   return out;
 }
 
-/// O ritmo recente, para o alto do Feed.
+/// Os últimos livros em que se leu, do mais recente ao mais antigo.
+List<BookRow> recentBooks(Snapshot s, DateTime now, {required int max}) {
+  final last = <int, DateTime>{};
+  void see(int id, DateTime at) {
+    if (!at.isAfter(now) && (last[id]?.isBefore(at) ?? true)) last[id] = at;
+  }
+
+  for (final e in s.allEvents) {
+    if (e.dated && !e.yearOnly) see(e.bookId, e.at);
+  }
+  for (final x in s.sessions) {
+    see(x.bookId, x.startedAt);
+  }
+  final ids = last.keys.toList()..sort((a, b) => last[b]!.compareTo(last[a]!));
+  return [for (final id in ids.take(max)) ?s.book(id)];
+}
+
+/// O ritmo recente, para o Feed.
 class Rhythm {
   /// Um valor por dia, do mais antigo a hoje: páginas ou, sem elas, minutos.
   final List<int> days;

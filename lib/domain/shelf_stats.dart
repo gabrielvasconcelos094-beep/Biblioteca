@@ -29,6 +29,91 @@ enum Holdings {
     if (this != digital && hasPrint(b) && (b.price ?? 0) > 0) yield (b.price!, b.acquiredAt);
     if (this != print && hasDigital(b) && (b.digitalPrice ?? 0) > 0) yield (b.digitalPrice!, b.digitalAt);
   }
+
+  /// Quando o livro entrou neste acervo, se a pessoa disse: nos dois, o primeiro dia.
+  DateTime? since(BookRow b) {
+    final paper = this != digital && hasPrint(b) ? b.acquiredAt : null, screen = this != print && hasDigital(b) ? b.digitalAt : null;
+    return paper == null || (screen != null && screen.isBefore(paper)) ? screen : paper;
+  }
+}
+
+/// Em que pé está cada livro do acervo. O já lido é lido, também se está sendo relido.
+enum ShelfState {
+  read('Lidos'),
+  reading('Lendo'),
+  paused('Pausados'),
+  gaveUp('Abandonados'),
+  waiting('Por ler');
+
+  final String label;
+  const ShelfState(this.label);
+
+  static ShelfState of(Snapshot s, BookRow b) => s.wasRead(b)
+      ? read
+      : switch (s.statusOf(b)) {
+          BookStatus.reading => reading,
+          BookStatus.paused => paused,
+          BookStatus.gaveUp => gaveUp,
+          _ => waiting,
+        };
+}
+
+/// Os livros por tamanho, dos finos aos grossos; só os que têm número de páginas.
+List<ShelfSlice> shelfSizes(Snapshot s, List<BookRow> books) {
+  const steps = [(150, 'Até 150 páginas'), (300, 'De 151 a 300'), (500, 'De 301 a 500'), (800, 'De 501 a 800'), (1 << 30, 'Mais de 800')];
+  final by = {for (final (top, _) in steps) top: <BookRow>[]};
+  for (final b in books) {
+    if (b.pageCount case final n? when n > 0) by[steps.firstWhere((x) => n <= x.$1).$1]!.add(b);
+  }
+  return [for (final (top, name) in steps) if (by[top]!.isNotEmpty) ShelfSlice('$top', name, by[top]!, by[top]!.where(s.wasRead).length)];
+}
+
+/// Quantos livros entraram em cada ano, sem pular os vazios do meio, e quantos deles já
+/// foram lidos. Só conta o que tem data de chegada.
+List<({int year, int came, int read})> shelfArrivals(Snapshot s, List<BookRow> books, Holdings kind) {
+  final by = <int, List<BookRow>>{};
+  for (final b in books) {
+    if (kind.since(b) case final d? when d.year > 1900) (by[d.year] ??= []).add(b);
+  }
+  if (by.isEmpty) return const [];
+  final years = by.keys.toList()..sort();
+  return [
+    for (var y = years.first; y <= years.last; y++) (year: y, came: by[y]?.length ?? 0, read: by[y]?.where(s.wasRead).length ?? 0),
+  ];
+}
+
+enum ShelfRecordKind { longest, shortest, oldest, waiting, reread }
+
+/// Os livros que se destacam no acervo; um empate não destaca ninguém no tamanho.
+List<(ShelfRecordKind, BookRow)> shelfRecords(Snapshot s, List<BookRow> books, Holdings kind) {
+  BookRow? most(num? Function(BookRow) of, {bool alone = false}) {
+    BookRow? best;
+    num? top;
+    var ties = 0;
+    for (final b in books) {
+      final v = of(b);
+      if (v == null || (top != null && v < top)) continue;
+      ties = v == top ? ties + 1 : 0;
+      if (top == null || v > top) (best, top) = (b, v);
+    }
+    return alone && ties > 0 ? null : best;
+  }
+
+  int times(BookRow b) => s.readsOf(b.id).where((r) => r.status == 'done').length;
+  final sized = books.where((b) => (b.pageCount ?? 0) > 0).length > 1;
+  return [
+    if (sized)
+      for (final (k, of) in <(ShelfRecordKind, num? Function(BookRow))>[
+        (ShelfRecordKind.longest, (b) => (b.pageCount ?? 0) > 0 ? b.pageCount : null),
+        (ShelfRecordKind.shortest, (b) => (b.pageCount ?? 0) > 0 ? -b.pageCount! : null),
+      ])
+        if (most(of, alone: true) case final b?) (k, b),
+    if (books.where((b) => b.originalYear != null).length > 1)
+      if (most((b) => b.originalYear == null ? null : -b.originalYear!) case final b?) (ShelfRecordKind.oldest, b),
+    if (most((b) => s.isWaiting(b) && !s.wasRead(b) && kind.since(b) != null ? -kind.since(b)!.millisecondsSinceEpoch : null) case final b?)
+      (ShelfRecordKind.waiting, b),
+    if (most((b) => times(b) > 1 ? times(b) : null) case final b?) (ShelfRecordKind.reread, b),
+  ];
 }
 
 /// Uma parte do acervo e quanto dela já foi lido.

@@ -84,7 +84,7 @@ void main() {
     await t.pumpWidget(app(const MainShell()));
     await t.pump(const Duration(milliseconds: 400));
     expect(find.byTooltip('Adicionar um livro'), findsOneWidget);
-    for (final tab in ['Biblioteca', 'Números', 'Feed', 'Perfil', 'Início']) {
+    for (final tab in ['Biblioteca', 'Números', 'Acervo', 'Perfil', 'Início']) {
       await t.tap(find.bySemanticsLabel(tab).last);
       await t.pump(const Duration(milliseconds: 400));
       expect(t.takeException(), isNull, reason: 'aba $tab');

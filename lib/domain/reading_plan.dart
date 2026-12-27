@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../data/app_database.dart';
 import 'goals.dart';
+import 'possession.dart';
 import 'reading_events.dart';
 import 'reread.dart';
 import 'snapshot.dart';
@@ -400,13 +401,28 @@ class YearPlan {
   return (null, EntryState.upcoming);
 }
 
+/// Os livros da lista da meta que ainda esperam, na ordem dela: nem lidos no ano, nem
+/// em curso, nem abandonados. Os que não estão à mão vêm por último.
+List<BookRow> goalWaiting(Snapshot s, YearGoal goal) {
+  final (start, end) = _spanOf(goal);
+  final left = [
+    for (final id in goal.bookIds)
+      if (_readFor(s.readsOf(id), start, end).$2 == EntryState.upcoming) ?s.book(id),
+  ];
+  return [...left.where(atHand), ...left.where((b) => !atHand(b))];
+}
+
+/// De quando a quando vale a meta: do dia em que foi feita, se foi no próprio ano.
+(DateTime, DateTime) _spanOf(YearGoal goal) {
+  final set = goal.setAt == null ? null : dayOf(goal.setAt!);
+  final first = DateTime(goal.year);
+  return (set != null && set.year == goal.year && set.isAfter(first) ? set : first, DateTime(goal.year + 1));
+}
+
 /// Monta o plano do [year]. [now] é "hoje".
 YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 40}) {
   final year = goal.year;
-  final yearStart = DateTime(year);
-  final setDay = goal.setAt == null ? null : dayOf(goal.setAt!);
-  final start = setDay != null && setDay.year == year && setDay.isAfter(yearStart) ? setDay : yearStart;
-  final end = DateTime(year + 1);
+  final (start, end) = _spanOf(goal);
   final avg = averagePages(s);
   final today = dayOf(now);
   final tomorrow = addDays(today, 1);
@@ -469,7 +485,7 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
   for (final b in s.books) {
     if (listIds.contains(b.id)) continue;
     for (final r in s.readsOf(b.id)) {
-      if (r.status == 'done' && r.finishedAt != null && !r.finishedAt!.isBefore(yearStart) && r.finishedAt!.isBefore(end)) {
+      if (r.status == 'done' && r.finishedAt != null && !r.finishedAt!.isBefore(DateTime(year)) && r.finishedAt!.isBefore(end)) {
         offDone.add((b, r));
       }
     }
