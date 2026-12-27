@@ -355,7 +355,7 @@ void main() {
     await s.settle(t, 5);
     expect(find.text('E o final?'), findsOneWidget);
     expect(s.store.snap.statusOf(s.store.snap.book(id)!), isNot(BookStatus.done));
-    await t.tap(find.text('Estou adorando'));
+    await t.tap(find.text('Estou\nadorando'));
     await s.settle(t, 2);
     await t.tap(find.text('Continuar'));
     await s.settle(t, 8);

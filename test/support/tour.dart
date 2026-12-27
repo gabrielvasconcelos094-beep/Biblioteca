@@ -861,10 +861,13 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 2);
     await t.tap(find.text('Atualizar progresso'));
     await s.settle(t, 5);
-    await _reachIn(t, find.byTooltip('Estou adorando').last);
-    await t.tap(find.byTooltip('Estou adorando').last);
     await _reachIn(t, find.text('Terminei o livro'));
     await t.tap(find.text('Terminei o livro'));
+    await s.settle(t, 6);
+    await s.shot(t, 'fim_carinha');
+    await t.tap(find.text('Estou\nadorando'));
+    await s.settle(t, 2);
+    await t.tap(find.text('Continuar'));
     await s.settle(t, 10);
     await s.shot(t, 'fim_festa');
     await t.tapAt(const Offset(180, 90));
