@@ -171,7 +171,7 @@ void main() {
           a,
           BooksCompanion(
             subtitle: const Value('sub; com "aspas"\ne linha'), publisher: const Value('Editora'), publishedYear: const Value(1999), languageCode: const Value('fr'),
-            description: const Value('🙂 descrição'), coverFile: Value('book_${a}_1.jpg'), coverColor: const Value(0xFF112233), originalLanguage: const Value('de'),
+            description: const Value('🙂 descrição'), coverFile: Value('book_${a}_1.jpg'), coverColor: const Value(0xFF112233), spineColor: const Value(0xFF445566), originalLanguage: const Value('de'),
             translators: const Value('["Trad"]'), format: const Value('hardcover'), seriesName: const Value('Série'), seriesIndex: const Value(1.5),
             originCountry: const Value('AT'), originalYear: const Value(-300), rating: const Value(4.5), acquisition: const Value('purchased'), price: const Value(39.9),
             acquiredAt: Value(DateTime(2020, 2, 3)), dueAt: Value(DateTime(2020, 3, 3)), digital: const Value('kindle'), digitalBought: const Value(true),
@@ -182,8 +182,10 @@ void main() {
       await store.addPastRead(a, finishedAt: DateTime(2021, 12, 31, 12), yearOnly: true);
       await store.addPastRead(a);
       await store.startReread(a, startedAt: DateTime(2026, 1, 2));
-      await store.setCurrentPage(a, 40, now: DateTime(2026, 1, 3), comment: 'comentário', mood: 4);
-      await store.addSession(a, startedAt: DateTime(2026, 1, 4, 20), seconds: 1200, startPage: 40, endPage: 60, comment: 'na sessão', mood: 5);
+      await store.setCurrentPage(a, 40, now: DateTime(2026, 1, 3), comment: 'comentário', mood: 4, quote: 'citação');
+      await store.addSession(a, startedAt: DateTime(2026, 1, 4, 20), seconds: 1200, startPage: 40, endPage: 60, comment: 'na sessão', mood: 5, quote: 'outra');
+      final again = store.snap.readsOf(a).isEmpty ? (await db.select(db.reads).get()).last : store.snap.readsOf(a).first;
+      await (db.update(db.reads)..where((r) => r.id.equals(again.id))).write(const ReadsCompanion(rating: Value(3.5), medium: Value('both')));
       await store.lend(a, 'Ana', at: DateTime(2026, 1, 5));
       await store.addNote(a, 'frase', kind: 'quote', page: 3);
       await store.setBookTags(a, ['minha tag']);
@@ -191,7 +193,7 @@ void main() {
       await db.into(db.collectionBooks).insert(CollectionBooksCompanion.insert(collectionId: c, bookId: a));
       final k = await store.createBookcase('Sala', 'SA');
       final sh = await db.into(db.shelves).insert(ShelvesCompanion.insert(bookcaseId: k, label: 'A1'));
-      await store.assignLocation(a, sh);
+      await store.assignLocation(a, sh, pose: 'hv');
       await BookRepository(db).addPending((parseManual('9788535914849') as IsbnAccepted).isbn, now: DateTime(2026));
       await store.importSkoob({
         a: [
@@ -220,6 +222,9 @@ void main() {
       for (final col in before['books']!.single.entries) {
         if (const {'reading_goal', 'wishlist'}.contains(col.key)) continue;
         expect(col.value, isNotNull, reason: 'books.${col.key} precisa ter valor para o teste valer');
+      }
+      for (final (table, col) in [('reads', 'rating'), ('reads', 'medium'), ('reading_sessions', 'quote'), ('page_marks', 'quote'), ('book_locations', 'pose')]) {
+        expect(before[table]!.any((r) => r[col] != null), isTrue, reason: '$table.$col precisa ter valor para o teste valer');
       }
       final f = await BackupService(db, covers).exportToFile(dir);
       final bytes = f.readAsBytesSync();

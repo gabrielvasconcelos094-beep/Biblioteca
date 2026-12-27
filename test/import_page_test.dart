@@ -41,6 +41,13 @@ const _otherEdition = IncomingLibrary(IncomingSource.goodreads, [
   IncomingBook(title: 'Dracula', authors: ['Bram Stoker'], isbn13: '9780141439846'),
 ]);
 
+/// Espera acontecer, e não um tempo fixo: com a máquina cheia, gravar demora mais.
+Future<void> _until(WidgetTester t, Screens s, bool Function() done) async {
+  for (var i = 0; i < 60 && !done(); i++) {
+    await s.settle(t, 10);
+  }
+}
+
 void main() {
   testWidgets('confere, traz, mostra o resultado e desfaz', (t) async {
     final s = await Screens.open(t);
@@ -51,7 +58,7 @@ void main() {
     expect(find.text('Completar os 7 que já estão aqui', skipOffstage: false), findsOneWidget);
 
     await t.tap(find.text('Trazer 9 livros'));
-    await s.settle(t, 40);
+    await _until(t, s, () => find.text('9 livros chegaram').evaluate().isNotEmpty);
     expect(find.text('9 livros chegaram'), findsOneWidget);
     expect(s.store.snap.books, hasLength(before + 9));
     final wished = s.store.snap.books.firstWhere((b) => b.title == 'Memorial do Convento');
@@ -60,7 +67,8 @@ void main() {
     await t.tap(find.text('Desfazer'));
     await s.settle(t, 3);
     await t.tap(find.text('Desfazer').last); // confirmação
-    await s.settle(t, 40);
+    await _until(t, s, () => s.store.snap.books.length == before);
+    await s.settle(t, 10);
     expect(s.store.snap.books, hasLength(before));
     await s.close(t);
   });

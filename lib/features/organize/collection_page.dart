@@ -332,12 +332,10 @@ class _RankingState extends State<_Ranking> {
       SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 12, 6),
-          child: Row(children: [
-            Expanded(
-              child: Text('Segure um livro e arraste, ou toque no número dele.', style: TextStyle(color: p.muted, height: 1.3, fontSize: 13.5)),
-            ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Segure um livro e arraste, ou toque no número dele.', style: TextStyle(color: p.muted, height: 1.3, fontSize: 13.5)),
             if (rated && books.length > 1)
-              TextButton.icon(onPressed: () => _byStars(s), icon: const Icon(Icons.star_outline_rounded, size: 18), label: const Text('Classificar por estrelas')),
+              TextButton.icon(style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 12)), onPressed: () => _byStars(s), icon: const Icon(Icons.star_outline_rounded, size: 18), label: const Text('Classificar por estrelas')),
           ]),
         ),
       ),

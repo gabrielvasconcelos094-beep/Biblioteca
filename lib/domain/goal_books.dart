@@ -11,15 +11,17 @@ import 'stats.dart';
 ///
 /// "Lido" é tudo o que se terminou no ano, da lista ou não: é assim que a meta conta.
 List<LibrarySection> goalSections(Snapshot s, YearPlan plan) {
+  // A nota é a que o livro teve naquele ano, e não a de uma releitura depois dele.
+  final books = finishedBooks(s, DateRange.year(plan.year));
   final at = <int, (BookRow, DateTime?)>{
     for (final e in plan.entries)
-      if (e.state == EntryState.done) e.book.id: (e.book, e.finishedAt),
+      if (e.state == EntryState.done) e.book.id: (books[e.book.id] ?? e.book, e.finishedAt),
   };
   // De quem só se sabe o ano, o dia guardado não vale como dia.
   for (final f in finishedIn(s, DateRange.year(plan.year))) {
     final day = f.read.yearOnly ? null : f.at;
     final was = at[f.book.id];
-    if (was == null || (was.$2 != null && day != null && day.isAfter(was.$2!))) at[f.book.id] = (f.book, day);
+    if (was == null || (was.$2 != null && day != null && day.isAfter(was.$2!))) at[f.book.id] = (books[f.book.id]!, day);
   }
   final done = at.values.toList()
     ..sort((a, b) => a.$2 == null || b.$2 == null ? (a.$2 == null ? (b.$2 == null ? 0 : 1) : -1) : b.$2!.compareTo(a.$2!));

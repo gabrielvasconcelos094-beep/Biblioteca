@@ -114,10 +114,10 @@ String _nota(BookRow b) => b.rating == null ? '' : 'Nota ${_dec(b.rating!)}';
 
 /// Os livros de uma meta: os escolhidos e os outros que se leram no ano.
 List<BookRow> goalBooks(Snapshot s, YearPlan plan) {
-  final seen = <int>{};
+  final done = finishedBooks(s, DateRange.year(plan.year));
   return [
-    for (final b in [for (final e in plan.entries) e.book, for (final f in finishedIn(s, DateRange.year(plan.year))) f.book])
-      if (seen.add(b.id)) b,
+    for (final e in plan.entries) done.remove(e.book.id) ?? e.book,
+    ...done.values,
   ];
 }
 
@@ -126,6 +126,9 @@ Report goalReport(Snapshot s, YearGoal goal, DateTime now, {String reader = '', 
   final plan = buildPlan(s, goal, now, pagesPerHour: pagesPerHour);
   final year = goal.year;
   String when(DateTime? d) => d == null ? 'Lido' : 'Lido em ${_months[d.month - 1]}';
+  // Com a nota que cada um teve naquele ano.
+  final inYear = finishedBooks(s, DateRange.year(year));
+  BookRow then(BookRow b) => inYear[b.id] ?? b;
   final yearOnly = {for (final f in finishedIn(s, DateRange.year(year))) if (f.read.yearOnly) f.book.id};
   final list = [
     for (final (i, e) in plan.entries.indexed)
@@ -139,7 +142,7 @@ Report goalReport(Snapshot s, YearGoal goal, DateTime now, {String reader = '', 
           EntryState.gaveUp => 'Abandonado',
           EntryState.upcoming => plan.over ? 'Não lido' : 'A ler',
         },
-        more: [if (e.state == EntryState.done && e.book.rating != null) 'nota ${_dec(e.book.rating!)}'],
+        more: [if (e.state == EntryState.done) if (then(e.book).rating case final v?) 'nota ${_dec(v)}'],
       ),
   ];
   final inList = {for (final e in plan.entries) e.book.id};
@@ -148,8 +151,8 @@ Report goalReport(Snapshot s, YearGoal goal, DateTime now, {String reader = '', 
     for (final f in finishedIn(s, DateRange.year(year)))
       if (!inList.contains(f.book.id) && seen.add(f.book.id)) f,
   ];
-  final all = [for (final e in plan.entries) e.book, for (final f in others) f.book];
-  final mean = meanRating([for (final e in plan.entries) if (e.state == EntryState.done) e.book, for (final f in others) f.book]);
+  final all = [for (final e in plan.entries) then(e.book), for (final f in others) then(f.book)];
+  final mean = meanRating([for (final e in plan.entries) if (e.state == EntryState.done) then(e.book), for (final f in others) then(f.book)]);
   final left = goal.books - plan.entries.where((e) => e.state != EntryState.gaveUp).length - others.length;
   final done = plan.booksDone;
   return Report(
@@ -172,7 +175,7 @@ Report goalReport(Snapshot s, YearGoal goal, DateTime now, {String reader = '', 
       if (list.isNotEmpty) ReportSection(goal.free ? 'Livros escolhidos' : 'Livros escolhidos, em ordem', list),
       if (others.isNotEmpty)
         ReportSection(list.isEmpty ? 'Livros lidos' : 'Também lidos em $year', [
-          for (final f in others) _row(s, f.book, mark: when(f.read.yearOnly ? null : f.at), more: [if (f.book.rating != null) 'nota ${_dec(f.book.rating!)}']),
+          for (final f in others) _row(s, f.book, mark: when(f.read.yearOnly ? null : f.at), more: [if (then(f.book).rating case final v?) 'nota ${_dec(v)}']),
         ]),
       if (left > 0 && !plan.over) ReportSection(left == 1 ? 'Falta escolher 1 livro' : 'Faltam escolher $left livros', const []),
     ],

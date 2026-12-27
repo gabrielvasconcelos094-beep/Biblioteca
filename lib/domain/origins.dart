@@ -118,13 +118,7 @@ class Origins {
 }
 
 /// Origens dos livros lidos no período (releitura não conta duas vezes).
-Origins originsOf(Snapshot s, DateRange r) {
-  final seen = <int>{};
-  return originsOfBooks([
-    for (final f in finishedIn(s, r))
-      if (seen.add(f.book.id)) f.book,
-  ]);
-}
+Origins originsOf(Snapshot s, DateRange r) => originsOfBooks([...finishedBooks(s, r).values]);
 
 Origins originsOfBooks(List<BookRow> books) {
   final by = <String, List<BookRow>>{};

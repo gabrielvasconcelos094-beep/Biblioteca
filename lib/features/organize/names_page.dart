@@ -8,6 +8,7 @@ import '../../core/theme.dart';
 import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
+import '../../services/auto_backup.dart';
 import '../../domain/snapshot.dart';
 import '../../data/app_database.dart';
 
@@ -39,6 +40,20 @@ String nameKey(String name) =>
 class _NamesPageState extends State<NamesPage> {
   late bool _tags = widget.tags;
   final _q = TextEditingController();
+  bool _kept = false;
+
+  /// Juntar dois nomes, ou mexer em cinco livros ou mais, não tem volta depois que o
+  /// desfazer some: antes fica uma cópia, uma por visita. Falso = não deu, e nada muda.
+  Future<bool> _keep({required bool joins, required int count}) async {
+    if (_kept || (!joins && count < 5)) return true;
+    try {
+      await context.read<AutoBackup?>()?.protect(BackupReason.names);
+      return _kept = true;
+    } on Object {
+      if (mounted) toast(context, 'Não deu para guardar a cópia de segurança. Nada foi alterado.');
+      return false;
+    }
+  }
 
   @override
   void dispose() {
@@ -52,7 +67,7 @@ class _NamesPageState extends State<NamesPage> {
     final key = nameKey(name);
     final to = await _askName(context, name,
         count: all[name]!, others: all.keys.where((a) => a != name).toSet(), alike: [for (final a in all.keys) if (a != name && nameKey(a) == key) a]);
-    if (to == null) return;
+    if (to == null || !await _keep(joins: all.containsKey(to), count: all[name]!)) return;
     final undo = await store.renameAuthor(name, to);
     undoSnack(messenger, all.containsKey(to) ? 'Os livros dos dois agora são de $to.' : 'Nome mudado em ${plural(all[name]!, 'livro', 'livros')}.', undo);
   }
@@ -63,6 +78,7 @@ class _NamesPageState extends State<NamesPage> {
     final to = await _askName(context, t.name, count: count, others: {for (final x in store.snap.tags) if (x.id != t.id) x.name}, alike: const []);
     if (to == null) return;
     final joins = store.snap.tags.any((x) => x.id != t.id && (x.name == to || (x.categoryId != null && fold(x.name) == fold(to))));
+    if (!await _keep(joins: joins, count: count)) return;
     final undo = await store.renameTag(t.id, to);
     undoSnack(messenger, joins ? 'As duas agora são $to.' : 'Nome mudado em ${plural(count, 'livro', 'livros')}.', undo);
   }

@@ -205,6 +205,9 @@ Future<void> _reachIn(WidgetTester t, Finder f) async {
   await t.pump(const Duration(milliseconds: 400));
 }
 
+/// Fecha a folha aberta, seja qual for a altura dela.
+Future<void> _closeSheet(WidgetTester t) async => t.state<NavigatorState>(find.byType(Navigator).last).pop();
+
 /// Onde está um país no mapa que aparece na tela.
 Offset onMap(WidgetTester t, String code) {
   final box = t.getRect(find.byType(WorldMapView).first), m = WorldMap.ready!;
@@ -627,16 +630,17 @@ final tourScreens = <TourScreen>[
     await t.tap(find.textContaining('Livros deitados'));
     await s.settle(t);
     await s.shot(t, 'prateleira_poses');
-    await t.tapAt(const Offset(200, 40));
+    await _closeSheet(t);
     await s.settle(t);
     await t.tap(find.text('Arrumar por…'));
     await s.settle(t);
     await s.shot(t, 'prateleira_arrumar');
-    await t.tapAt(const Offset(200, 40));
+    await _closeSheet(t);
     await s.settle(t);
     await t.tap(find.byType(BookSpine).first);
     await s.settle(t);
     await s.shot(t, 'prateleira_livro');
+    await _reachIn(t, find.text('Cor da lombada'));
     await t.tap(find.text('Cor da lombada'));
     await s.settle(t);
     await s.shot(t, 'cor_lombada');
@@ -1063,11 +1067,15 @@ final tourScreens = <TourScreen>[
     await t.tap(find.text('Anotações'));
     await s.settle(t, 3);
     await s.shot(t, 'feed_anotacoes');
+    await _reachIn(t, find.byTooltip('Compartilhar em imagem').first);
     await t.tap(find.byTooltip('Compartilhar em imagem').first);
     await s.settle(t, 6);
     await s.shot(t, 'comentario_imagem');
+    await _reach(t, find.text('Só a cor'));
+    await _reachIn(t, find.text('Só a cor'));
     await t.tap(find.text('Só a cor'));
-    await t.tap(find.bySemanticsLabel('Lilás'));
+    await _reach(t, find.bySemanticsLabel('Noite'));
+    await t.tap(find.bySemanticsLabel('Noite'));
     await s.settle(t, 3);
     await s.shot(t, 'comentario_imagem_cor');
   }),

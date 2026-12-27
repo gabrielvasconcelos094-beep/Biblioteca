@@ -1,4 +1,4 @@
-# Estado do projeto (v1.22.0)
+# Estado do projeto (v1.23.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -38,6 +38,11 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Estantes, prateleiras e posição exata, com códigos como `LF-B2-07`; criar, editar, remover, reordenar, transferir | T, E |
 | A letra é a coluna e o número é a fileira (B3: segunda coluna, terceira fileira), com as colunas desenhadas lado a lado; a estante nova sai pronta ao dizer quantas colunas e fileiras tem, e a fileira 1 pode ficar em cima ou embaixo | T, E |
 | Localizador por título, autor ou ISBN, com a prateleira desenhada e o livro destacado | T, E |
+| "Pôr livros aqui" abre a janela da prateleira, com a leitura em sequência, a escolha, a arrumação e o mover | T |
+| Mover um livro segurando-o na fileira, também de uma prateleira para outra; o botão Mover dispensa a espera. Desfazer devolve | T |
+| Livros deitados, se quiser: V em pé, H deitado na tábua, HV deitado em cima dos que estão em pé, com códigos como `LF-B2-HV01`. Sem nenhum deitado, os códigos são os de sempre | T |
+| Cor da lombada tirada da capa, que se pode corrigir ao cadastrar ou depois; arrumar do claro ao escuro, em arco-íris ou com cores alternadas | T |
+| Apagar uma estante ou prateleira não apaga livro, leitura, nota nem posse; desfazer devolve tudo ao lugar | T |
 | Etiquetas com QR em PDF para imprimir; ler a etiqueta abre a prateleira | T, E |
 
 ### Leitura e metas
@@ -45,14 +50,21 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Recurso | Conferência |
 |---|---|
 | Situações, releituras, páginas, notas de 0,5 a 5, histórico editável | T, E |
+| Uma nota por leitura: no livro vale a última que se deu, com o histórico das notas; na estante e nos números de um ano, a que ele teve naquele ano. Largar uma releitura sem nota não mexe em nada | T |
+| Em que exemplar se lê, para quem tem o livro no papel e na tela: no impresso, no Kindle ou nos dois | T |
+| Terminar um livro: a última carinha do Gostômetro (se ele já vinha sendo usado), a festa, a nota e a resenha, que podem ficar para depois, e a imagem da leitura para compartilhar | T |
+| Imagem da leitura: capa, autor, bandeira, datas, estrelas e a curva do Gostômetro, em três desenhos e na cor que se escolher | T |
+| Feed: o ritmo dos últimos dias, os livros terminados e começados, comentários, citações, medalhas e o fecho de cada mês, com filtro | T |
+| Comentário do diário com citação junto; vira imagem para compartilhar, na cor escolhida | T |
 | Nota em estrelas: tocar ou arrastar as anima, com faíscas; com as animações do Android desligadas, só o desenho muda | T, E |
 | Biblioteca: os anos em que se leu numa faixa sob a situação, com quantos livros cada um tem; escolher um solta o outro, e as situações continuam à vista | T, E |
 | Guias da Biblioteca em ordem: Lido, Lendo, Quero ler, Metas, Pausado, Abandonado e, por último, Na estante (o que não tem marca nenhuma) | T, E |
 | "Quero ler" inclui os livros escolhidos para uma meta e ainda não começados; de "Na estante" dá para passar todos a "Quero ler" de uma vez, com desfazer | T |
-| Metas na Biblioteca, só para olhar: escolhe-se o ano e vêm o ritmo ideal por dia, o gráfico das páginas e os livros; num ano que passou, o resultado, o gráfico e o que ficou sem ler. O resto está no plano completo | T, E |
+| Metas na Biblioteca, só para olhar: escolhe-se o ano e vêm o ritmo ideal por dia, o gráfico das páginas e todos os livros, com os que faltam em cima e os lidos embaixo, marcados; num ano que passou, o resultado, o gráfico e o que ficou sem ler. O resto está no plano completo | T, E |
 | Previsão que abre nas páginas por dia que a meta pede hoje: sobem quando se lê devagar e descem quando se lê depressa | T, E |
 | Favoritos: o coração na página do livro, ou em vários de uma vez, enche a coleção Favoritos, que pode mudar de nome | T, E |
 | Coleções: um livro pode estar em várias; qualquer uma vira ranking, com a ordem dada arrastando, escolhendo o lugar ou pelas estrelas | T, E (no emulador, arrastando) |
+| Qualquer lista em PDF, com capas, posições, bandeiras, autores e notas | T |
 | Cronômetro que continua com a tela apagada, com controles na notificação e no widget | T, E |
 | Meta do ano como projeto: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, previsão, dias de descanso, sugestões | T, E |
 | Cerimônia da meta do ano seguinte, com ficha selada para compartilhar; o ano seguinte fica aberto para preparar em qualquer mês | T, E |
@@ -61,9 +73,11 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Lista da meta sem ordem: os livros do ano, na ordem que der | T |
 | Meta em PDF: livros com a bandeira do país, andamento e resumo por país, continente, idioma, autor e época | T, E |
 | Calendário, 43 medalhas | T, E |
-| Retrospectiva: até 23 quadros que passam sozinhos, em imagens de 1080 por 1920 para enviar ou guardar; a palavra "livro" em cerca de 100 idiomas | T |
+| Retrospectiva: até 27 quadros que passam sozinhos, em imagens de 1080 por 1920 para enviar ou guardar; a palavra "livro" em cerca de 100 idiomas | T |
 | Quadros da retrospectiva feitos com as classificações: a estante do ano, as correntes literárias, o fio de um tema, a conversa entre dois livros distantes, os jeitos de narrar, as portas novas e a ficha do ano. Cada um só aparece quando há livros classificados que o sustentem | T, E (no emulador, as correntes e a ficha) |
-| A retrospectiva de cada ano abre em 1º de dezembro dele e fica aberta; as estatísticas nunca fecham | T |
+| A época da humanidade de quem lê: dezesseis épocas, pelo ano em que as obras do ano foram escritas, cada uma com a sua paisagem e três acontecimentos próximos do ano de um dos livros | T |
+| Papel e tela, a maior virada do Gostômetro e o reencontro com um livro relido, quando há dados | T |
+| A retrospectiva de cada ano abre em 1º de dezembro dele e fica aberta; no Início, o destaque vai até 10 de janeiro; as estatísticas nunca fecham | T |
 | Jeito do ano: 21 emblemas possíveis, um só por ano, o da façanha mais difícil | T |
 | Cinco favoritos do ano, escolhidos e ordenados à mão; valem na retrospectiva, na ficha do ano e na cerimônia da meta (sem escolha, valem as notas) | T, E |
 | Nome de quem lê, pedido na primeira abertura; aparece no Início, no perfil, na ficha da meta e na retrospectiva | T, E |
@@ -111,6 +125,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Se o banco não abre: tela que explica, tenta de novo, envia o arquivo ou volta à última cópia, sem apagar nada | T |
 | Importar do Bookmory, Goodreads, StoryGraph, planilha ou outra cópia do Biblio, com conferência e desfazer | T, E |
 | Catálogo e relatório de leitura do ano em PDF | T |
+| Mudar o nome de um autor ou de uma tag em todos os livros de uma vez, com cópia de segurança antes e desfazer; um nome que já existe junta os dois | T |
 | Exportar os livros em planilha (em português), com as datas de todas as leituras, os favoritos e o lugar em cada ranking, e as notas em texto, para enviar ou guardar em Downloads | T, E |
 | Lembrete diário na hora marcada, aviso de devolução na véspera, aviso de revisão | T, E |
 | Início: escolher os quadros que aparecem e arrastá-los para a ordem que quiser | T, E |
@@ -121,7 +136,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | 21 temas, claros e escuros, cada um com o desenho do seu tecido, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |
 | Leitor de tela: tudo o que se toca tem nome e pode ser acionado por ele, e as estrelas se ajustam sem arrastar | T |
 | Nada que se toca fica embaixo dos botões de navegação do celular, conferido em todas as telas | T |
-| Banco v12, com migração a partir das versões 1 a 11; a passagem para a 12 só cria a tabela do Skoob | T, E (no emulador, da 11 para a 12) |
+| Banco v13, com migração a partir das versões 1 a 12; a passagem para a 13 dá a cada leitura terminada a nota que o livro já mostrava | T |
 
 ## Fontes de dados, vistas ao vivo
 
@@ -156,9 +171,11 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Histórico do Skoob:** depende do que a IA consegue ler nas capturas. O app percebe arquivo cortado, registros a menos e datas impossíveis, não uma palavra trocada. Convém comparar alguns registros com as telas.
 - **Emojis no emulador:** no Android 9 emulado, os emojis dos comentários saem em branco no app, embora o texto esteja guardado certo. Fora dele, a mesma tela com a mesma fonte os desenha. Num aparelho, ainda não foi conferido.
 - **Classificações:** as contas valem para os livros classificados, e o app diz quantos são. A ficha de origem não muda com a tradição literária, nem o contrário.
-- **Cópia de segurança:** a desta versão (formato 9) não abre em versões anteriores do app.
+- **Cópia de segurança:** a desta versão (formato 10) não abre em versões anteriores do app.
 - **PDF:** títulos em escritas que a fonte do app não tem (japonês, cirílico, grego) entram como imagem e não podem ser pesquisados no arquivo.
-- **Nota e releitura:** a nota é do livro, não de cada leitura: reler e mudar a nota muda também a média dos anos anteriores.
+- **Nota e releitura:** até a 1.22 a nota era uma só por livro. Na atualização, todas as leituras já terminadas ficam com ela; se uma delas teve outra nota, dá para corrigir na página do livro, em cada leitura.
+- **Época da humanidade:** é uma brincadeira com dado de verdade. As quatro idades são as dos livros de escola; as repartições de dentro delas e o peso maior dos livros antigos são escolhas do app. Só contam os livros com o ano da obra preenchido.
+- **Livros deitados:** a leitura em sequência continua registrando todos em pé; deitar é um ajuste feito depois, à mão.
 - **Um lugar por livro:** dois exemplares da mesma edição em lugares diferentes são dois cadastros.
 - **Ritmo:** só conta o que foi registrado. Um livro marcado como lido sem páginas registradas entra inteiro no dia em que terminou.
 - **Texto pela câmera:** palavras muito coladas na página podem sair juntas. O corretor marca, a pessoa separa.

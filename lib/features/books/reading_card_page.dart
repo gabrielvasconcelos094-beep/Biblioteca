@@ -403,7 +403,9 @@ class _Ticket extends StatelessWidget {
                 if (d.from != null || d.to != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 18, bottom: 4),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [stamp('Começou', d.from, -.05), stamp('Terminou', d.to, .035)]),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                      for (final x in [stamp('Começou', d.from, -.05), stamp('Terminou', d.to, .035)]) Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: x)),
+                    ]),
                   ),
                 const SizedBox(height: 10),
                 Row(children: [

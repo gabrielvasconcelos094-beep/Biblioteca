@@ -23,8 +23,10 @@ Há também uma [versão para iPhone](iphone/README.md), gerada a partir deste m
 | ![O acervo](docs/capturas/acervo.png) | ![A estante do ano](docs/capturas/retro-estante.png) | ![Portas novas](docs/capturas/retro-portas.png) |
 | **Gostômetro** | **Acervo digital** | **Registrar o progresso** |
 | ![Gostômetro](docs/capturas/gostometro.png) | ![Acervo digital](docs/capturas/acervo-digital.png) | ![Registrar o progresso](docs/capturas/progresso.png) |
-| **Cada leitura do mesmo livro** | | |
-| ![Cada leitura do mesmo livro](docs/capturas/releituras.png) | | |
+| **Cada leitura do mesmo livro** | **Feed** | **A imagem da leitura** |
+| ![Cada leitura do mesmo livro](docs/capturas/releituras.png) | ![Feed](docs/capturas/feed.png) | ![A imagem da leitura](docs/capturas/imagem-da-leitura.png) |
+| **A época da humanidade** | | |
+| ![A época da humanidade](docs/capturas/retro-epoca.png) | | |
 
 *As capturas usam uma biblioteca de exemplo, com leituras inventadas e capas desenhadas pelo próprio app.*
 
@@ -36,13 +38,15 @@ Há também uma [versão para iPhone](iphone/README.md), gerada a partir deste m
 - **Diz onde o livro está**: estantes, prateleiras, códigos como `LF-B2-07`, etiquetas com QR para imprimir e um Localizador por título, autor ou ISBN. A letra é a coluna e o número é a fileira.
 - **Separa ter de ler**: o livro pode estar na estante, no Kindle, nos dois ou em nenhum, e você pode querer lê-lo, estar lendo ou já ter lido. O acervo tem os seus números, inteiro, físico ou digital: total, estantes, mapa, países e temas.
 - **Guarda um diário de cada livro**: o progresso em páginas ou em %, como preferir, com um comentário quando quiser. No Gostômetro, cinco carinhas opcionais desenham como o livro foi agradando.
-- **Separa cada leitura do mesmo livro**: a primeira, a segunda e as que vierem, cada uma com as próprias datas (ou só a que você lembra), o próprio progresso e os próprios comentários.
+- **Separa cada leitura do mesmo livro**: a primeira, a segunda e as que vierem, cada uma com as próprias datas (ou só a que você lembra), o próprio progresso, a própria nota e os próprios comentários.
+- **Comemora o fim de cada livro**, com nota, resenha e uma imagem bonita da leitura para compartilhar.
+- **Conta os seus dias num feed**: ritmo, livros, comentários, citações e medalhas.
 - **Trata a meta do ano como um projeto**: escolha dos livros, páginas por dia, quanto falta ou sobra, prazos, sugestões e recuperação.
 - **Mostra a leitura por idioma, país e época**: ritmo em cada língua, mapa-múndi de toque, linha do tempo das obras e, na mesma guia, a relação dos livros sem país ou ano para completar em sequência.
 - **Olha as notas de perto**: o melhor e o pior do ano, médias por país, continente, época, idioma e autor, e o que dá vontade de reler.
 - **Classifica por gênero, movimento, tradição, tema e estilo**, com um vocabulário que é seu: combina classificações para explorar a biblioteca e mostra o que anda junto, de onde vem e o que você avalia melhor.
-- **Conta o ano numa retrospectiva** de até 23 quadros, que abre em 1º de dezembro, com um emblema para o jeito do ano.
-- **Imprime**: cada meta, o catálogo e as leituras do ano em PDF, com a bandeira de cada livro.
+- **Conta o ano numa retrospectiva** de até 27 quadros, que abre em 1º de dezembro, com um emblema para o jeito do ano e a época da humanidade de onde você parece ter saído.
+- **Imprime**: cada meta, cada lista, o catálogo e as leituras do ano em PDF, com a bandeira de cada livro.
 - **Muda de encadernação**: 21 temas claros e escuros, cada um com o seu tecido.
 - **Guarda trechos, ideias e lembranças**: texto pela câmera, revisão espaçada e imagens para compartilhar.
 - **Protege o que você registrou**: cópia automática diária, conferida depois de feita, cópia antes de cada atualização e de cada operação grande, desfazer em quase tudo e importação do Bookmory, do Goodreads, do StoryGraph e de planilhas.

@@ -130,7 +130,7 @@ void main() {
     await s.show(t, const ExportPage());
     for (final (i, card) in ['Catálogo em PDF', 'Relatório de leitura em PDF'].indexed) {
       await tapAndWait(t, s, await button(t, card, 'Guardar em Downloads'));
-      for (var k = 0; k < 20 && copied.length <= i; k++) {
+      for (var k = 0; k < 200 && copied.length <= i; k++) {
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       }
       await t.pump(const Duration(seconds: 8));

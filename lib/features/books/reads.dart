@@ -120,7 +120,9 @@ class _ReadLine extends StatelessWidget {
               Semantics(
                 label: 'Nota ${decimal(v)}. Mudar',
                 button: true,
+                container: true,
                 excludeSemantics: true,
+                onTap: () => rateRead(context, book, read, number),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(6),
                   onTap: () => rateRead(context, book, read, number),

@@ -2,7 +2,11 @@
 import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/data/library_store.dart';
 import 'package:biblioteca/domain/favorites.dart';
+import 'package:biblioteca/domain/goal_books.dart';
 import 'package:biblioteca/domain/goals.dart';
+import 'package:biblioteca/domain/origins.dart';
+import 'package:biblioteca/domain/reading_plan.dart';
+import 'package:biblioteca/domain/report.dart';
 import 'package:biblioteca/domain/insights.dart';
 import 'package:biblioteca/domain/ratings.dart';
 import 'package:biblioteca/domain/rewind.dart';
@@ -38,6 +42,33 @@ void main() {
       await store.reload();
     });
     tearDown(() => db.close());
+
+    test('a nota de um ano é a dele em toda parte: autores, origens, meta e PDF', () async {
+      await store.updateBook(id, const BooksCompanion(authors: Value('["Autora"]'), originCountry: Value('BR')));
+      await store.addPastRead(id, finishedAt: DateTime(2016, 3, 1));
+      await store.setRating(id, 2);
+      await store.reload();
+      await store.addPastRead(id, finishedAt: DateTime(2019, 2, 1));
+      await store.addPastRead(id, finishedAt: DateTime(2019, 8, 1));
+      await store.reload();
+      final last = (store.snap.readsOf(id).toList()..sort((a, b) => a.finishedAt!.compareTo(b.finishedAt!))).last;
+      await store.setReadRating(last.id, 4);
+      await store.reload();
+      final s = store.snap;
+      expect(s.book(id)!.rating, 4);
+      for (final (year, rating) in [(2016, 2.0), (2019, 4.0)]) {
+        final r = DateRange.year(year);
+        expect(authorStats(s, r).single.rating, rating, reason: '$year');
+        expect(originsOf(s, r).all.single.rating, rating);
+        for (final list in [[id], <int>[]]) {
+          final goal = YearGoal(year: year, books: 1, bookIds: list), now = DateTime(2026, 5, 5);
+          final plan = buildPlan(s, goal, now);
+          expect([for (final x in goalSections(s, plan)) for (final b in x.books) b.rating], [rating], reason: '$year, lista $list');
+          expect(goalBooks(s, plan).single.rating, rating);
+          expect(goalReport(s, goal, now).facts.firstWhere((f) => f.$1.contains('ota')).$2, startsWith(rating.toInt().toString()));
+        }
+      }
+    });
 
     Future<BookRow> book() async {
       await store.reload();

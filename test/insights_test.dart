@@ -57,8 +57,8 @@ void main() {
       book(3, pages: 900, authors: '["Caio"]'),
     ], reads: [
       done(1, 1, DateTime(2026, 1, 1), DateTime(2026, 1, 5), 100),
-      done(2, 1, DateTime(2026, 2, 1), DateTime(2026, 2, 5), 100),
-      done(3, 2, DateTime(2026, 3, 1), DateTime(2026, 3, 5), 400),
+      done(2, 1, DateTime(2026, 2, 1), DateTime(2026, 2, 5), 100).copyWith(rating: const Value(4)),
+      done(3, 2, DateTime(2026, 3, 1), DateTime(2026, 3, 5), 400).copyWith(rating: const Value(5)),
       done(4, 3, DateTime(2025, 3, 1), DateTime(2025, 3, 5), 900),
     ]);
     final a = authorStats(s, DateRange.year(2026));

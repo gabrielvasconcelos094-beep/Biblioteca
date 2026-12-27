@@ -694,3 +694,25 @@ A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam mar
 | O deslocamento do toque é medido com a pessoa, tocando num círculo, e descontado | Nenhum número da página o denuncia, e trocar o site não muda o que o iPhone guardou no ícone |
 | Dois dedos parados refazem o ajuste, em vez de um item nos ajustes | Com o toque fora do lugar, chegar a um item de menu é justamente o que não funciona |
 | A 1.20.0-2 também é trocada na hora | Nela o toque ainda caía fora do lugar |
+
+## v1.23.0: nota por leitura, Feed, estantes à mão e épocas (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| A nota passa a ser de cada leitura, e a do livro é a última que alguém deu | Largar uma releitura apagava a nota de anos antes; e o que foi 5 num ano tem de continuar 5 nele |
+| Na atualização, cada leitura terminada herda a nota que o livro mostrava | Nenhum número de ano muda sozinho; quem lembrar de outra a corrige |
+| Mudar o nome de um autor é uma troca em todos os livros, com aviso quando o nome já existe | Juntar dois nomes é o que se quer quase sempre, mas não dá para separar depois sem desfazer |
+| Só se pergunta em que exemplar se lê a quem tem os dois | Nos outros casos o app já sabe |
+| A última carinha do Gostômetro só é pedida se a leitura já tinha alguma | Quem não usa não deve ganhar um passo a mais |
+| Nota, resenha e imagem do fim do livro se podem pular | Terminar um livro continua sendo um toque |
+| O Feed toma o lugar de Memorizar; as notas e a revisão ficam em Perfil, Notas | A guia era pouco usada, mas nada do que se guardou pode sumir |
+| "Arrumar" sai, e "Pôr livros aqui" abre a mesma janela | Era o botão grande que as pessoas tocavam, e a leitura em sequência ficava escondida no outro |
+| Mover exige segurar; um botão à parte dispensa a espera | Rolar a prateleira não pode tirar livro do lugar |
+| V, H e HV são ajuste manual, depois da leitura em sequência, e os códigos só mudam na prateleira que tem livro deitado | A leitura em sequência não podia mudar, e quase todo livro está em pé |
+| Ao arrumar por cor ou por nome, os deitados ficam onde estão | São apoio ou pilha: a posição deles é de propósito |
+| A cor da lombada é guardada à parte da cor da capa | Corrigir a lombada não deve repintar a página do livro |
+| Dezesseis épocas dentro das quatro idades da escola | Com quatro, quase todo mundo seria contemporâneo |
+| Livro antigo pesa mais na conta da época (até três vezes), e a época precisa de dois livros | Todo mundo lê mais livros recentes; e um livro só não diz de onde alguém é |
+| O ano de "nascimento" é o do livro do meio daquela época, e não uma média | É um ano que a pessoa leu de verdade, com nome e capa |
+| Acontecimentos de datas discutidas levam "c." | Nem a Grande Muralha nem Gilgamesh têm um dia certo |
+| Paisagens desenhadas em código | Nenhuma imagem de terceiros, nítidas em qualquer tamanho, e sem peso no app |

@@ -82,6 +82,9 @@ List<Finished> finishedIn(Snapshot s, DateRange r) {
   ];
 }
 
+/// Cada livro terminado no período uma vez, na ordem em que se terminou, com a última
+/// nota que teve nele.
+Map<int, BookRow> finishedBooks(Snapshot s, DateRange r) => {for (final f in finishedIn(s, r)) f.book.id: f.book};
 
 /// Segundos de leitura em cada hora do dia. A sessão que atravessa horas (ou a
 /// meia-noite) é repartida entre elas.
@@ -126,12 +129,13 @@ class AuthorStat {
 List<AuthorStat> authorStats(Snapshot s, DateRange r) {
   final by = <String, AuthorStat>{};
   final seen = <(int, String)>{};
+  final books = finishedBooks(s, r);
   for (final f in finishedIn(s, r)) {
     for (final a in s.authorsOf(f.book)) {
       final x = by[a] ??= AuthorStat(a);
       x.pages += f.book.pageCount ?? 0;
       // releitura soma páginas, mas não repete o livro na lista
-      if (seen.add((f.book.id, a))) x.books.add(f.book);
+      if (seen.add((f.book.id, a))) x.books.add(books[f.book.id]!);
     }
   }
   return by.values.toList()

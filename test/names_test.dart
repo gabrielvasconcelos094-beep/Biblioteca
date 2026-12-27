@@ -1,5 +1,6 @@
 // Mudar o nome de um autor ou de uma tag em todos os livros.
 import 'package:biblioteca/features/organize/names_page.dart';
+import 'package:biblioteca/services/auto_backup.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -48,6 +49,24 @@ void main() {
       await store.reload();
       final b = store.snap.books.firstWhere((b) => store.snap.authorsOf(b).contains('Arthur Conan Doyle'));
       expect(b.userEditedFields, contains('authors'));
+      expect(await s.autoBackup.list(), isEmpty, reason: 'mudar poucos livros se desfaz sem cópia');
+    });
+
+    // Juntar dois nomes não se separa depois: antes fica uma cópia.
+    await s.settle(t, 2);
+    await t.tap(find.text('Arthur Conan Doyle'));
+    await s.settle(t, 3);
+    await t.enterText(find.byType(TextField).last, 'Franz Kafka');
+    await s.settle(t, 1);
+    await t.tap(find.text('Mudar'));
+    for (var i = 0; i < 40 && of('Arthur Conan Doyle') > 0; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+      await s.settle(t, 1);
+    }
+    await t.runAsync(() async {
+      await store.reload();
+      expect(of('Arthur Conan Doyle'), 0);
+      expect((await s.autoBackup.list()).map((b) => b.before), [BackupReason.names]);
     });
     await s.close(t);
   });
