@@ -52,9 +52,9 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Situações, releituras, páginas, notas de 0,5 a 5, histórico editável | T, E |
 | Uma nota por leitura: no livro vale a última que se deu, com o histórico das notas; na estante e nos números de um ano, a que ele teve naquele ano. Largar uma releitura sem nota não mexe em nada | T |
 | Em que exemplar se lê, para quem tem o livro no papel e na tela: no impresso, no Kindle ou nos dois | T |
-| Terminar um livro: a última carinha do Gostômetro (se ele já vinha sendo usado), a festa, a nota e a resenha, que podem ficar para depois, e a imagem da leitura para compartilhar | T |
-| Imagem da leitura: capa, autor, bandeira, datas, estrelas e a curva do Gostômetro, em três desenhos e na cor que se escolher | T |
-| Feed: o ritmo dos últimos dias, os livros terminados e começados, comentários, citações, medalhas e o fecho de cada mês, com filtro | T |
+| Terminar um livro: a última carinha do Gostômetro (se ele já vinha sendo usado), a festa, a nota e a resenha, que podem ficar para depois, e a imagem da leitura para compartilhar | T, E |
+| Imagem da leitura: capa, autor, bandeira, datas, estrelas e a curva do Gostômetro, em três desenhos e na cor que se escolher | T, E |
+| Feed: o ritmo dos últimos dias, os livros terminados e começados, comentários, citações, medalhas e o fecho de cada mês, com filtro | T, E (no emulador, o ritmo e a lista) |
 | Comentário do diário com citação junto; vira imagem para compartilhar, na cor escolhida | T |
 | Nota em estrelas: tocar ou arrastar as anima, com faíscas; com as animações do Android desligadas, só o desenho muda | T, E |
 | Biblioteca: os anos em que se leu numa faixa sob a situação, com quantos livros cada um tem; escolher um solta o outro, e as situações continuam à vista | T, E |
@@ -136,7 +136,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | 21 temas, claros e escuros, cada um com o desenho do seu tecido, com contraste mínimo de 4,5:1 nos textos; letra grande do Android | T, E |
 | Leitor de tela: tudo o que se toca tem nome e pode ser acionado por ele, e as estrelas se ajustam sem arrastar | T |
 | Nada que se toca fica embaixo dos botões de navegação do celular, conferido em todas as telas | T |
-| Banco v13, com migração a partir das versões 1 a 12; a passagem para a 13 dá a cada leitura terminada a nota que o livro já mostrava | T |
+| Banco v13, com migração a partir das versões 1 a 12; a passagem para a 13 dá a cada leitura terminada a nota que o livro já mostrava | T, E (no emulador, da 12 para a 13: todas as tabelas iguais, linha por linha) |
 
 ## Fontes de dados, vistas ao vivo
 
@@ -170,6 +170,7 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Ajuda de uma IA:** a qualidade das respostas é da IA usada. O app confere formato, título, datas impossíveis e contradições com a biblioteca, não se o ano está certo.
 - **Histórico do Skoob:** depende do que a IA consegue ler nas capturas. O app percebe arquivo cortado, registros a menos e datas impossíveis, não uma palavra trocada. Convém comparar alguns registros com as telas.
 - **Emojis no emulador:** no Android 9 emulado, os emojis dos comentários saem em branco no app, embora o texto esteja guardado certo. Fora dele, a mesma tela com a mesma fonte os desenha. Num aparelho, ainda não foi conferido.
+- **Emulador desta versão:** o Android 9 emulado travou duas vezes no código de janelas do próprio sistema ao abrir ou fechar o teclado, com o app parado à espera. O fluxo do fim de leitura foi visto com o teclado emulado desligado; a digitação, só nos testes.
 - **Classificações:** as contas valem para os livros classificados, e o app diz quantos são. A ficha de origem não muda com a tradição literária, nem o contrário.
 - **Cópia de segurança:** a desta versão (formato 10) não abre em versões anteriores do app.
 - **PDF:** títulos em escritas que a fonte do app não tem (japonês, cirílico, grego) entram como imagem e não podem ser pesquisados no arquivo.

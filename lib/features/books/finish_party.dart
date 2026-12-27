@@ -218,9 +218,13 @@ Future<int?> askLastLiking(BuildContext context, int bookId) => showSheet<int>(
                               child: AnimatedOpacity(duration: const Duration(milliseconds: 160), opacity: v == null || v == l.level ? 1 : .4, child: LikingFace(l, size: 44)),
                             ),
                             const SizedBox(height: 9),
-                            Text(l.label,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 12, height: 1.2, color: v == l.level ? p.text : p.muted, fontWeight: v == l.level ? FontWeight.w700 : FontWeight.w400)),
+                            // Uma palavra por linha no fim, menor se faltar largura: nenhuma se parte.
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(l.label.replaceFirst(RegExp(r' (?=\S+$)'), '\n'),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 12, height: 1.2, color: v == l.level ? p.text : p.muted, fontWeight: v == l.level ? FontWeight.w700 : FontWeight.w400)),
+                            ),
                           ]),
                         ),
                       ),
