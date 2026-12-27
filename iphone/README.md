@@ -68,6 +68,7 @@ Em 27/12/2026, na 1.23.0, com o site servido numa pasta, como no GitHub Pages:
 
 - **Chromium**: primeira abertura, busca real por título, código lido pela câmera (vídeo simulado) e por foto, com dados e capa; restaurar uma cópia de versão anterior, concluir um livro, enviar a imagem da leitura, a cópia e a lista em PDF com as capas; abrir com o servidor desligado; atualização por cima, com a biblioteca intacta.
 - **WebKitGTK**: abrir, restaurar a cópia, concluir um livro e enviar a imagem.
+- **No endereço publicado**: os 256 arquivos iguais aos do pacote; abrir, restaurar a cópia e reabrir sem internet, no Chromium.
 
 **Não foi conferido:** nada num iPhone de verdade. O que mais depende disso é a câmera ao vivo, a folha de compartilhar, o teclado sobre os campos, o ajuste do toque e o desempenho.
 
