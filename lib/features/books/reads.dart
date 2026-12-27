@@ -66,23 +66,6 @@ class _ReadLine extends StatelessWidget {
   final int number;
   const _ReadLine({required this.book, required this.read, required this.number});
 
-  Future<void> _medium(BuildContext context) => showSheet<void>(
-        context: context,
-        builder: (ctx) {
-          final r = ctx.watch<LibraryStore>().snap.readsOf(book.id).where((r) => r.id == read.id).firstOrNull ?? read;
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Em qual foi a ${nthRead(number)}?', style: ctx.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: ctx.pal.text))),
-              const SizedBox(height: 12),
-              MediumChoice(book, r),
-              const SizedBox(height: 12),
-              FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Pronto')),
-            ]),
-          );
-        },
-      );
-
   @override
   Widget build(BuildContext context) {
     final store = context.read<LibraryStore>();
@@ -102,7 +85,7 @@ class _ReadLine extends StatelessWidget {
     };
     final more = [
       if (days == 1) 'Um dia' else if (days > 1) '$days dias',
-      if (read.medium != null) mediumLabel(book, read.medium!).toLowerCase().replaceFirst('kindle', 'Kindle'),
+      if (read.medium != null) mediumInline(book, read.medium!),
       if (secs >= 60) '${Fmt.duration(secs)} no cronômetro',
       if (comments > 0) plural(comments, 'comentário', 'comentários'),
     ];
@@ -140,7 +123,7 @@ class _ReadLine extends StatelessWidget {
           itemBuilder: (_) => [
             PopupMenuItem(value: () => rateRead(context, book, read, number), child: Text(read.rating == null ? 'Dar nota' : 'Mudar a nota')),
             PopupMenuItem(value: () => editReadDates(context, read), child: const Text('Mudar as datas')),
-            if (asksMedium(book, read)) PopupMenuItem(value: () => _medium(context), child: const Text('Dizer em qual leu')),
+            PopupMenuItem(value: () => askMedium(context, book, read), child: Text(isOpen(read) ? 'Onde está lendo' : 'Onde você leu')),
             if (read.status == 'done') PopupMenuItem(value: () => openReadingCard(context, book.id, readId: read.id), child: const Text('Imagem desta leitura')),
             if (sessions.isNotEmpty || marks.isNotEmpty)
               PopupMenuItem(value: () => openDiary(context, book.id, readId: read.id), child: const Text('Ver no diário')),

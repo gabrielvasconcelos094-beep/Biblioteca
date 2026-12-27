@@ -12,7 +12,9 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/insights.dart';
+import '../../domain/possession.dart';
 import '../../domain/reread.dart';
+import '../../domain/rewind.dart' show mediumsOf;
 import '../../domain/stats.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_list_page.dart';
@@ -52,7 +54,9 @@ List<Widget> readingSection(BuildContext context, Period period, DateTime now) {
   final times = finishTimes(s, r);
   final rated = [for (final b in {for (final f in done) f.book.id: f.book}.values) if (b.rating != null) b];
 
-  final reread = rereadPicture(s, {for (final f in done) f.book.id: f.book}.values);
+  final books = {for (final f in done) f.book.id: f.book}.values.toList();
+  final reread = rereadPicture(s, books);
+  final mediums = mediumsOf(done);
 
   return [
     _Summary(period: period, now: now, t: t, days: days),
@@ -116,9 +120,42 @@ List<Widget> readingSection(BuildContext context, Period period, DateTime now) {
         ]),
       ),
     if (rated.isNotEmpty) _RatingsCard(books: rated, all: {for (final f in done) f.book.id}, period: period.label),
+    if (mediums.keys.any((k) => k != 'print')) _WhereCard(mediums, unsaid: [for (final b in books) if (!mediums.values.any((l) => l.any((x) => x.id == b.id))) b]),
     if (!reread.isEmpty) RereadCard(reread),
     if (times.isNotEmpty || done.any((f) => f.book.pageCount != null)) _SizesCard(done: done, times: times),
   ];
+}
+
+/// Quantos livros foram lidos no papel, na tela e nos dois.
+class _WhereCard extends StatelessWidget {
+  final Map<String, List<BookRow>> by;
+  final List<BookRow> unsaid;
+  const _WhereCard(this.by, {required this.unsaid});
+
+  @override
+  Widget build(BuildContext context) {
+    final print = by['print'] ?? const <BookRow>[], screen = by['digital'] ?? const <BookRow>[], both = by['both'] ?? const <BookRow>[];
+    // O que se leu longe do exemplar que se tem.
+    final away = screen.where((b) => hasPrint(b) && !hasDigital(b)).length;
+    final kindle = screen.every((b) => b.digital == 'kindle');
+    final rows = [('No impresso', print), (kindle ? 'No Kindle' : 'No digital', screen), ('Nos dois', both), ('Sem dizer', unsaid)];
+    final top = rows.map((x) => x.$2.length).reduce(math.max);
+    return StatCard(
+      title: 'Onde você leu',
+      says: away == 0 ? null : '${away == 1 ? 'Um livro que você tem só no papel foi lido' : '$away livros que você tem só no papel foram lidos'} na tela.',
+      child: Column(children: [
+        for (final (label, l) in rows)
+          if (l.isNotEmpty)
+            BarRow(
+              label: label,
+              value: plural(l.length, 'livro', 'livros'),
+              fraction: l.length / top,
+              color: l == unsaid ? context.pal.muted : null,
+              onTap: () => _open(context, BookListPage(filter: BookFilter(only: {for (final b in l) b.id}), title: 'Lidos: ${label.toLowerCase().replaceFirst('kindle', 'Kindle')}')),
+            ),
+      ]),
+    );
+  }
 }
 
 class _Summary extends StatelessWidget {

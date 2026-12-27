@@ -16,17 +16,15 @@ import '../../domain/insights.dart';
 import '../../domain/library_query.dart';
 import '../../domain/origins.dart' show originalYearText, originsOfBooks;
 import '../../domain/possession.dart';
-import '../../domain/shelf_order.dart';
 import '../../domain/shelf_stats.dart';
-import '../../domain/snapshot.dart';
 import '../../domain/stats.dart';
 import '../books/book_detail_page.dart';
 import '../books/book_list_page.dart';
 import '../books/book_picker.dart' show pickBooks;
 import '../books/calendar_page.dart' show monthName;
 import '../classes/explore_page.dart' show ToClassifyPage;
+import '../shelves/locator_page.dart';
 import '../shelves/shelves_page.dart';
-import '../shelves/spines.dart' show SpineStrip;
 import 'charts.dart';
 import 'stats_origins.dart' show CountriesCard, TimelineCard, WorldCard, readOf;
 import 'stats_page.dart';
@@ -62,6 +60,10 @@ List<Widget> collectionSection(BuildContext context, DateTime now, Holdings kind
     ];
   }
   final done = owned.where((b) => s.wasRead(b)).length;
+  final by = <ShelfState, List<BookRow>>{};
+  for (final b in owned) {
+    (by[ShelfState.of(s, b)] ??= []).add(b);
+  }
   final thisYear = {for (final f in finishedIn(s, DateRange.year(now.year))) f.book.id: f.book}.values.toList();
   final fromHere = thisYear.where(kind.has).length;
   final pages = owned.fold(0, (a, b) => a + (b.pageCount ?? 0));
@@ -150,20 +152,21 @@ List<Widget> collectionSection(BuildContext context, DateTime now, Holdings kind
           style: TextStyle(fontSize: 15, height: 1.4, color: p.text),
         ),
         const SizedBox(height: 14),
+        // Em que pé está cada livro, por escrito. Tocar abre a lista deles.
+        Wrap(spacing: 26, runSpacing: 6, children: [
+          for (final x in ShelfState.values)
+            if (by[x] case final l?)
+              _Count(l.length, x.counted(l.length), onTap: () => _open(context, BookListPage(filter: BookFilter(only: {for (final b in l) b.id}), title: x.label))),
+        ]),
+        const SizedBox(height: 8),
         Wrap(spacing: 26, runSpacing: 10, children: [
           for (final (n, one, many) in [(authors, 'autor', 'autores'), (origins.countries.length, 'país', 'países'), (languages, 'idioma', 'idiomas'), (pages, 'página', 'páginas')])
-            if (n > 0)
-              MergeSemantics(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(number(n), style: context.display(TextStyle(fontSize: 23, height: 1.15, fontWeight: FontWeight.w600, color: p.text))),
-                  Text(n == 1 ? one : many, style: TextStyle(color: p.muted, fontSize: 13)),
-                ]),
-              ),
+            if (n > 0) _Count(n, n == 1 ? one : many),
         ]),
       ]),
     ),
-    _SpineWall(owned, key: ValueKey('lombadas ${kind.name}')),
-    if (!screen) _ShelvesCard(unplaced: const BookFilter(unplaced: true).apply(s).length),
+    // Só o livro de papel tem um lugar na estante.
+    if (!screen) WhereIsCard(unplaced: const BookFilter(unplaced: true).apply(s).length),
     if (records.length > 1)
       StatCard(
         title: 'Destaques do acervo',
@@ -340,82 +343,6 @@ List<Widget> collectionSection(BuildContext context, DateTime now, Holdings kind
   ];
 }
 
-/// O acervo inteiro numa prateleira, pelas cores das lombadas, e em que pé está cada
-/// livro. Tocar numa situação deixa na prateleira só os dela.
-class _SpineWall extends StatefulWidget {
-  final List<BookRow> owned;
-  const _SpineWall(this.owned, {super.key});
-  @override
-  State<_SpineWall> createState() => _SpineWallState();
-}
-
-class _SpineWallState extends State<_SpineWall> {
-  ShelfState? _only;
-
-  // Refeita só quando a biblioteca muda.
-  Snapshot? _of;
-  List<BookRow> _row = const [];
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<LibraryStore>().snap;
-    final p = context.pal;
-    if (!identical(s, _of)) {
-      _of = s;
-      _row = arrangeShelf(s, widget.owned, ShelfOrder.rainbow);
-    }
-    final by = <ShelfState, List<BookRow>>{};
-    for (final b in _row) {
-      (by[ShelfState.of(s, b)] ??= []).add(b);
-    }
-    final only = by.containsKey(_only) ? _only : null;
-    final shown = only == null ? _row : by[only]!;
-    Color tint(ShelfState x) => switch (x) {
-          ShelfState.read => dataColor(p),
-          ShelfState.reading => BibliotecaColors.secondary,
-          ShelfState.paused => Color.lerp(BibliotecaColors.secondary, p.card, .5)!,
-          ShelfState.gaveUp => p.muted,
-          // O mesmo tom claro das barras: ainda não lido.
-          ShelfState.waiting => Color.alphaBlend(dataColor(p).withValues(alpha: .3), p.card),
-        };
-    return Padding(
-      padding: const EdgeInsets.only(top: 18),
-      child: SoftCard(
-        padding: const EdgeInsets.fromLTRB(0, 16, 0, 10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SpineStrip(shown, key: ValueKey(only), onTap: (b) => _open(context, BookDetailPage(bookId: b.id))),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              ExcludeSemantics(child: ShareBar(parts: [for (final x in ShelfState.values) if (by[x] case final l?) (tint(x), l.length.toDouble())])),
-              const SizedBox(height: 8),
-              Wrap(spacing: 8, runSpacing: -4, children: [
-                for (final x in ShelfState.values)
-                  if (by[x] case final l?)
-                    ChoiceChip(
-                      avatar: Container(width: 12, height: 12, decoration: BoxDecoration(color: tint(x), shape: BoxShape.circle)),
-                      label: CountLabel(x.label, l.length),
-                      showCheckmark: false,
-                      selected: x == only,
-                      onSelected: (v) => setState(() => _only = v ? x : null),
-                    ),
-              ]),
-              if (only != null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () => _open(context, BookListPage(filter: BookFilter(only: {for (final b in shown) b.id}), title: only.label)),
-                    child: Text(shown.length == 1 ? 'Ver em lista' : 'Ver os ${shown.length} em lista'),
-                  ),
-                ),
-            ]),
-          ),
-        ]),
-      ),
-    );
-  }
-}
-
 /// Um livro que se destaca no acervo, e por quê.
 class _Record extends StatelessWidget {
   final ShelfRecordKind kind;
@@ -580,43 +507,89 @@ class _ShelfCardState extends State<ShelfCard> {
   }
 }
 
-/// As estantes da casa numa linha só: um toque as abre, desenhadas como são, para ver e
-/// arrumar. Sem nenhuma ainda, convida a montar a primeira.
-class _ShelvesCard extends StatelessWidget {
+/// Onde está um livro de papel: a busca do Localizador e o caminho para as estantes, num
+/// card só. Sem estante nenhuma, convida a montar a primeira.
+class WhereIsCard extends StatelessWidget {
   final int unplaced;
-  const _ShelvesCard({required this.unplaced});
+  const WhereIsCard({super.key, required this.unplaced});
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
-    final cases = s.bookcases, free = unplaced;
+    final p = context.pal;
+    final cases = s.bookcases;
     if (cases.isEmpty) {
       return StatCard(
-        title: 'Suas estantes',
-        says: 'Diga quantas colunas e fileiras a sua estante tem, e cada livro ganha um endereço, como B3: segunda coluna, terceira fileira.',
+        title: 'Onde está…?',
+        says: 'Monte a sua estante e dê um lugar a cada livro. Depois é só procurar o título aqui, e o app diz onde ele está.',
         child: FilledButton(onPressed: () => newBookcase(context), child: const Text('Montar a primeira estante')),
       );
     }
-    final p = context.pal;
-    final placed = cases.fold(0, (a, c) => a + s.shelvesOf(c.id).fold(0, (a, x) => a + s.locationsOn(x.id).length));
+    final placed = s.locations.length;
     return Padding(
-      padding: const EdgeInsets.only(top: 18, bottom: 4),
+      padding: const EdgeInsets.only(top: 18),
       child: SoftCard(
-        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-        onTap: () => _open(context, const ShelvesPage()),
-        child: Row(children: [
-          Icon(Icons.shelves, color: p.accent, size: 26),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Ver suas estantes', style: context.display(TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: p.text))),
-              Text(
-                  '${plural(placed, 'livro', 'livros')} em ${plural(cases.length, 'estante', 'estantes')}${free > 0 ? ', ${plural(free, 'sem lugar', 'sem lugar')}' : ''}',
-                  style: TextStyle(color: p.muted, height: 1.35)),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Onde está…?', style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
+          const SizedBox(height: 10),
+          Material(
+            color: p.sunken,
+            borderRadius: BorderRadius.circular(14),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _open(context, const LocatorPage(autofocus: true)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                child: Row(children: [
+                  Icon(Icons.search, color: p.muted, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('Título, autor ou código', style: TextStyle(color: p.muted))),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(children: [
+            Expanded(
+              child: Text(
+                  placed == 0
+                      ? 'Nenhum livro tem lugar ainda'
+                      : '${plural(placed, 'livro', 'livros')} com lugar na estante${unplaced > 0 ? ', $unplaced sem' : ''}',
+                  style: TextStyle(color: p.muted, fontSize: 13)),
+            ),
+            TextButton(onPressed: () => _open(context, const ShelvesPage()), child: const Text('Ver estantes')),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Um número escrito e o que ele conta; com [onTap], abre os livros.
+class _Count extends StatelessWidget {
+  final int n;
+  final String label;
+  final VoidCallback? onTap;
+  const _Count(this.n, this.label, {this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return MergeSemantics(
+      child: Semantics(
+        button: onTap != null,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: onTap == null ? 0 : 48),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(number(n), style: context.display(TextStyle(fontSize: 23, height: 1.15, fontWeight: FontWeight.w600, color: p.text))),
+              Text(label, style: TextStyle(color: p.muted, fontSize: 13)),
             ]),
           ),
-          Icon(Icons.chevron_right, color: p.muted),
-        ]),
+        ),
       ),
     );
   }

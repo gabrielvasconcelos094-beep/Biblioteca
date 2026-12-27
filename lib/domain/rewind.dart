@@ -201,14 +201,14 @@ YearStory yearStory(Snapshot s, int year, {DateTime? now}) {
     notes: s.notes.where((n) => r.contains(n.createdAt)).length,
     epoch: epochOf(books),
     epochBefore: epochOf({for (final f in finishedIn(s, DateRange.year(year - 1))) f.book.id: f.book}.values)?.epoch,
-    mediums: _mediums(done),
+    mediums: switch (mediumsOf(done)) { final m when m.keys.every((k) => k == 'print') => const {}, final m => m },
     swing: _swing(s, done),
     reunion: _reunion(s, done),
   );
 }
 
 /// Cada livro uma vez: relido no outro exemplar, conta como lido nos dois.
-Map<String, List<BookRow>> _mediums(List<Finished> done) {
+Map<String, List<BookRow>> mediumsOf(List<Finished> done) {
   final by = <int, ({BookRow book, Set<String> how})>{};
   for (final f in done) {
     if (mediumOf(f.book, f.read) case final m?) (by[f.book.id] ??= (book: f.book, how: {})).how.add(m);
@@ -217,7 +217,7 @@ Map<String, List<BookRow>> _mediums(List<Finished> done) {
   for (final x in by.values) {
     (out[x.how.length > 1 ? 'both' : x.how.single] ??= []).add(x.book);
   }
-  return out.keys.every((k) => k == 'print') ? const {} : out;
+  return out;
 }
 
 /// Só vale contar quando a opinião andou ao menos dois níveis dos cinco.

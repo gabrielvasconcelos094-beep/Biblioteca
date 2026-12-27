@@ -10,7 +10,6 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/goals.dart';
 import '../../domain/medals.dart';
-import '../../domain/possession.dart';
 import '../../domain/stats.dart';
 import '../../domain/snapshot.dart';
 import '../achievements/medals_page.dart' show NewMedals;
@@ -213,12 +212,8 @@ class _FinishSheetState extends State<FinishSheet> {
           ),
           const SizedBox(height: 10),
           RereadChoice(b.id, alignment: WrapAlignment.center),
-          if (asksMedium(b, r)) ...[
-            const SizedBox(height: 8),
-            Text('Você leu em qual?', textAlign: TextAlign.center, style: TextStyle(color: p.muted)),
-            const SizedBox(height: 4),
-            MediumChoice(b, r, alignment: WrapAlignment.center),
-          ],
+          const SizedBox(height: 4),
+          MediumLine(b, r, centered: true),
           if (widget.medals.isNotEmpty) ...[const SizedBox(height: 14), NewMedals(widget.medals)],
           const SizedBox(height: 6),
           Row(children: [

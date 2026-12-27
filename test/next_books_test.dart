@@ -3,12 +3,15 @@
 import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/core/prefs.dart';
 import 'package:biblioteca/domain/goals.dart';
+import 'package:biblioteca/domain/possession.dart';
 import 'package:biblioteca/domain/shelf_stats.dart';
 import 'package:biblioteca/domain/snapshot.dart';
+import 'package:biblioteca/features/books/book_list_page.dart';
 import 'package:biblioteca/features/books/random_draw_page.dart';
 import 'package:biblioteca/features/home/home_books.dart';
 import 'package:biblioteca/features/shell/main_shell.dart';
 import 'package:biblioteca/features/stats/fill_origins.dart';
+import 'package:biblioteca/features/shelves/spines.dart' show SpineStrip;
 import 'package:biblioteca/features/stats/holdings_page.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
@@ -94,14 +97,22 @@ void main() {
     expect(find.byType(HoldingsPage), findsOneWidget);
     expect(find.byTooltip('Adicionar um livro'), findsOneWidget);
     final page = find.descendant(of: find.byType(HoldingsPage), matching: find.byType(Scrollable)).first;
-    final unread = find.widgetWithText(ChoiceChip, 'Por ler');
-    final chip = unread.evaluate().isNotEmpty ? unread : find.byWidgetPredicate((w) => w is ChoiceChip && w.avatar != null).last;
-    await t.scrollUntilVisible(chip, 200, scrollable: page);
-    await Scrollable.ensureVisible(t.element(chip), alignment: .5);
-    await s.settle(t, 2);
-    await t.tap(chip);
-    await s.settle(t, 3);
-    expect(find.textContaining('em lista'), findsOneWidget);
+    // Por escrito, sem estante desenhada; tocar abre a lista.
+    expect(find.descendant(of: find.byType(HoldingsPage), matching: find.byType(SpineStrip)), findsNothing);
+    final waiting = s.store.snap.books.where((b) => isOwned(b) && ShelfState.of(s.store.snap, b) == ShelfState.waiting).length;
+    expect(waiting, greaterThan(0));
+    await t.tap(find.text('por ler'));
+    await s.settle(t, 6);
+    expect(find.byType(BookListPage), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await s.settle(t, 5);
+    expect(find.text('Onde está…?'), findsOneWidget);
+    // Livro digital não tem lugar na estante.
+    await t.tap(find.text('Digital'));
+    await s.settle(t, 4);
+    expect(find.text('Onde está…?'), findsNothing);
+    await t.tap(find.text('Todos'));
+    await s.settle(t, 4);
     final fill = find.textContaining('sem país ou ano');
     await t.scrollUntilVisible(fill, 300, scrollable: page);
     await Scrollable.ensureVisible(t.element(fill), alignment: .5);

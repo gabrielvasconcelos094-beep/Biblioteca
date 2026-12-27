@@ -20,8 +20,6 @@ import '../notes/note_edit_page.dart';
 import '../organize/collection_page.dart';
 import '../organize/index_page.dart' show FannedCovers;
 import '../organize/organize_pages.dart';
-import '../shelves/locator_page.dart';
-import '../shelves/shelves_page.dart';
 import '../timer/reading_timer_page.dart';
 import '../timer/timer_state.dart';
 
@@ -377,50 +375,6 @@ class NextBooks extends StatelessWidget {
         ]),
       ),
     ]);
-  }
-}
-
-/// Atalho para o Localizador, com a cara de uma busca.
-class WhereIsCard extends StatelessWidget {
-  const WhereIsCard({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<LibraryStore>().snap;
-    final p = context.pal;
-    final placed = s.locations.length;
-    return SoftCard(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Onde está…?', style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
-        const SizedBox(height: 10),
-        Material(
-          color: p.sunken,
-          borderRadius: BorderRadius.circular(14),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => _open(context, const LocatorPage(autofocus: true)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(children: [
-                Icon(Icons.search, color: p.muted, size: 22),
-                const SizedBox(width: 10),
-                Expanded(child: Text('Título, autor ou código', style: TextStyle(color: p.muted))),
-              ]),
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Row(children: [
-          Expanded(
-            child: Text(
-              placed == 0 ? 'Monte suas estantes para achar qualquer livro.' : '${plural(placed, 'livro', 'livros')} com lugar na estante',
-              style: TextStyle(color: p.muted, fontSize: 13),
-            ),
-          ),
-          TextButton(onPressed: () => _open(context, const ShelvesPage()), child: Text(placed == 0 ? 'Montar' : 'Estantes')),
-        ]),
-      ]),
-    );
   }
 }
 

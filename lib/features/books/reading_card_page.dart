@@ -174,7 +174,7 @@ class ReadingFacts {
       [
         if (days == 1) 'em um dia' else if (days > 1) 'em $days dias',
         if (b.pageCount case final n?) plural(n, 'página', 'páginas'),
-        if (medium != null && hasDigital(b)) mediumLabel(b, medium).toLowerCase().replaceFirst('kindle', 'Kindle'),
+        if (medium != null && (r.medium != null || hasDigital(b))) mediumInline(b, medium),
       ].join(', '),
       from == null ? null : DateFormat('dd MMM y', 'pt_BR').format(from).replaceAll('.', ''),
       to == null ? null : (r.yearOnly ? '${to.year}' : DateFormat('dd MMM y', 'pt_BR').format(to).replaceAll('.', '')),

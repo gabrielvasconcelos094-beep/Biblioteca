@@ -74,10 +74,13 @@ class _LocatorPageState extends State<LocatorPage> {
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
     final q = _q.text.trim();
-    final found = q.isEmpty ? const <BookRow>[] : [for (final b in s.books) if (LibraryQuery.matchesText(s, b, q)) b];
+    final all = q.isEmpty ? const <BookRow>[] : [for (final b in s.books) if (LibraryQuery.matchesText(s, b, q)) b];
+    // Só o livro de papel está em algum lugar da casa: o da pessoa ou o que está com ela.
+    bool here(BookRow b) => b.acquisition != 'none' || s.locationOf(b.id) != null || s.openLoan(b.id) != null;
+    final found = [for (final b in all) if (here(b)) b];
     // Quem tem lugar vem antes; o livro aberto de propósito, antes de todos.
-    int rank(BookRow b) => b.id == _openId ? 0 : (s.locationOf(b.id) != null ? 1 : (s.onlyWished(b) ? 3 : 2));
-    final results = [for (var r = 0; r < 4; r++) for (final b in found) if (rank(b) == r) b];
+    int rank(BookRow b) => b.id == _openId ? 0 : (s.locationOf(b.id) != null ? 1 : 2);
+    final results = [for (var r = 0; r < 3; r++) for (final b in found) if (rank(b) == r) b];
     final shelves = q.length < 2 ? const <ShelfRow>[] : _shelvesFor(s, q);
     final opened = _openId ?? results.firstOrNull?.id;
 
@@ -110,6 +113,8 @@ class _LocatorPageState extends State<LocatorPage> {
         Expanded(
           child: q.isEmpty
               ? _Overview(onScan: _scan)
+              : results.isEmpty && shelves.isEmpty && all.isNotEmpty
+                  ? _NotOnPaper(all)
               : results.isEmpty && shelves.isEmpty
                   ? EmptyState(icon: Icons.search_off, text: 'Nenhum livro com “$q” na biblioteca.')
                   : ListView(
@@ -167,6 +172,35 @@ class _LocatorPageState extends State<LocatorPage> {
   }
 }
 
+/// O livro procurado existe na biblioteca, mas a pessoa não o tem impresso.
+class _NotOnPaper extends StatelessWidget {
+  final List<BookRow> books;
+  const _NotOnPaper(this.books);
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final l = books.take(20).toList();
+    return ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(16, 12, 16, bottomGap(context, 32)),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+          child: Text(
+              '${books.length == 1 ? 'Este livro não está' : 'Estes livros não estão'} no seu acervo físico, por isso não ${books.length == 1 ? 'tem' : 'têm'} lugar na estante.',
+              style: TextStyle(color: p.text, height: 1.4)),
+        ),
+        for (final (i, b) in l.indexed)
+          BookLine(b,
+              first: i == 0,
+              last: i == l.length - 1,
+              onTap: () => _open(context, BookDetailPage(bookId: b.id)),
+              trailing: Padding(padding: const EdgeInsets.only(left: 8), child: Text(possessionText(b), style: TextStyle(color: p.muted, fontSize: 13)))),
+      ],
+    );
+  }
+}
+
 /// Antes de procurar: o que está fora do lugar e o que falta pôr nele.
 class _Overview extends StatelessWidget {
   final VoidCallback onScan;
@@ -178,7 +212,7 @@ class _Overview extends StatelessWidget {
     final now = DateTime.now();
     final lent = [for (final b in s.books) if (s.openLoan(b.id) != null) b]
       ..sort((a, b) => s.openLoan(a.id)!.lentAt.compareTo(s.openLoan(b.id)!.lentAt));
-    final out = byLastRead(s, [for (final b in s.withStatus(BookStatus.reading)) if (s.locationOf(b.id) != null) b]);
+    final out = byLastRead(s, [for (final b in s.withStatus(BookStatus.reading)) if (s.locationOf(b.id) != null && !_onScreenNow(s, b)) b]);
     final loose = const BookFilter(unplaced: true).apply(s).length;
     Widget title(String t) => Padding(
           padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
@@ -252,6 +286,9 @@ class _Overview extends StatelessWidget {
     ]);
   }
 }
+
+/// Lido na tela, o exemplar de papel continua no lugar dele.
+bool _onScreenNow(Snapshot s, BookRow b) => switch (s.latestRead(b.id)) { final r? => mediumOf(b, r) == 'digital', _ => false };
 
 class _Result extends StatelessWidget {
   final BookRow book;

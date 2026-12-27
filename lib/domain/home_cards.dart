@@ -5,7 +5,6 @@ const kHomeCards = <String, String>{
   'yearly': 'Livros e meta do ano',
   'later': 'Próximos livros',
   'quote': 'Um trecho por dia',
-  'shelves': 'Onde está…?',
   'calendar': 'Páginas por dia do mês',
   'feed': 'Feed: o seu dia a dia com os livros',
   'lists': 'Quero ler, emprestados, pausados…',

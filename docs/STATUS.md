@@ -1,4 +1,4 @@
-# Estado do projeto (v1.24.0)
+# Estado do projeto (v1.25.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -54,7 +54,8 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Em que exemplar se lê, para quem tem o livro no papel e na tela: no impresso, no Kindle ou nos dois | T |
 | Terminar um livro: a última carinha do Gostômetro (se ele já vinha sendo usado), a festa, a nota e a resenha, que podem ficar para depois, e a imagem da leitura para compartilhar | T, E |
 | Imagem da leitura: capa, autor, bandeira, datas, estrelas e a curva do Gostômetro, em três desenhos e na cor que se escolher | T, E |
-| Feed, num card do Início que vem recolhido e abre no lugar: o ritmo dos últimos dias, os livros terminados e começados, comentários, citações, medalhas e o fecho de cada mês, com filtro | T, E (no emulador, o ritmo e a lista) |
+| Onde cada leitura acontece (no impresso, no digital ou nos dois), seja qual for o exemplar que se tem: na ficha durante e depois da leitura, ao terminar e no menu do diário; a conta fica em Números, Leitura | T, E |
+| Feed, numa página própria aberta por um botão do Início: o ritmo dos últimos dias, os livros terminados e começados, comentários, citações, medalhas e o fecho de cada mês, com filtro | T, E (no emulador, o ritmo e a lista) |
 | Comentário do diário com citação junto; vira imagem para compartilhar, na cor escolhida | T |
 | Nota em estrelas: tocar ou arrastar as anima, com faíscas; com as animações do Android desligadas, só o desenho muda | T, E |
 | Biblioteca: os anos em que se leu numa faixa sob a situação, com quantos livros cada um tem; escolher um solta o outro, e as situações continuam à vista | T, E |
@@ -102,7 +103,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Filtro por classificação na Biblioteca; ao digitar o nome de uma, a busca oferece os livros dela | T, E |
 | Classificar com a ajuda de uma IA à escolha: o app faz o pedido com o vocabulário e lê a resposta, conferida livro por livro | T, E (o envio a uma IA de verdade, não) |
 | Números, Temas: o que mais aparece, cruzamentos com país, século, idioma, autor e ano, pares, notas e vontade de reler | T, E |
-| Guia Acervo: a estante inteira em lombadas, separada por situação; os destaques (o mais longo, o mais curto, a obra mais antiga, o que espera há mais tempo, o mais relido); quando os livros chegaram e os tamanhos | T, E |
+| Guia Acervo: quantos livros estão lidos, em leitura, pausados, abandonados e por ler, cada número abrindo a lista; a busca "Onde está…?", só dos livros de papel; os destaques (o mais longo, o mais curto, a obra mais antiga, o que espera há mais tempo, o mais relido); quando os livros chegaram e os tamanhos | T, E |
 | Guia Acervo: três abas, tudo, físico e digital, com o total de livros, as estantes, o mapa e o ranking dos países, a linha do tempo e os temas, só com os livros que a pessoa tem; por tema, gênero, movimento, tradição, estilo, país, idioma ou autor, quantos há e quantos já foram lidos; o que já foi lido por inteiro e o que nem foi aberto; sugestões do que ler, com o motivo | T, E |
 | O retrato da meta do ano e o resumo dela em PDF, com as mesmas classificações | T |
 

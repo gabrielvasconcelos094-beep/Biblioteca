@@ -22,8 +22,13 @@ bool isBorrowed(BookRow b) => b.acquisition == 'borrowed' || b.acquisition == 'r
 /// Dá para começar a ler agora: é da pessoa ou está emprestado a ela.
 bool atHand(BookRow b) => b.acquisition != 'none' || hasDigital(b);
 
-/// Lido numa tela: o progresso começa em porcentagem.
-bool onScreen(BookRow b) => b.format == 'ebook' || (b.acquisition == 'none' && hasDigital(b));
+/// Lido numa tela: o progresso começa em porcentagem. Vale o que se disse da leitura
+/// [r]; sem isso, o exemplar que há.
+bool onScreen(BookRow b, [ReadRow? r]) => switch (r?.medium) {
+      'digital' => true,
+      'print' => false,
+      _ => b.format == 'ebook' || (b.acquisition == 'none' && hasDigital(b)),
+    };
 
 const kDigitalLabels = {'kindle': 'Kindle', 'other': 'Outro digital'};
 String digitalLabel(String key) => kDigitalLabels[key] ?? 'Digital';
@@ -47,8 +52,12 @@ String? mediumOf(BookRow b, ReadRow r) {
   return print == screen ? null : (print ? 'print' : 'digital');
 }
 
-/// Vale perguntar: o livro está no papel e na tela, ou a resposta já foi dada.
-bool asksMedium(BookRow b, ReadRow r) => r.medium != null || (b.acquisition != 'none' && hasDigital(b));
+/// Vale perguntar: o livro está no papel e na tela, e não se disse em qual se lê. Nos
+/// outros casos o app supõe pelo exemplar que há, e a pessoa corrige se foi diferente.
+bool asksMedium(BookRow b, ReadRow r) => r.medium == null && b.acquisition != 'none' && hasDigital(b);
 
-/// "No Kindle", "Em outro digital", "No impresso", "Nos dois".
-String mediumLabel(BookRow b, String m) => m == 'digital' && b.digital != 'kindle' && b.digital != null ? 'No digital' : kMediums[m]!;
+/// "No impresso", "No Kindle", "Nos dois". Sem o digital no acervo, não se sabe qual foi a tela.
+String mediumLabel(BookRow b, String m) => m == 'digital' && b.digital != 'kindle' ? 'No digital' : kMediums[m]!;
+
+/// O mesmo, no meio de uma frase.
+String mediumInline(BookRow b, String m) => mediumLabel(b, m).toLowerCase().replaceFirst('kindle', 'Kindle');

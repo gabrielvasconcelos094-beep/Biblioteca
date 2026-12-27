@@ -731,3 +731,18 @@ A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam mar
 | Escrever uma nota, o calendário e as notas ficam no card do Feed; na guia Acervo, o botão é o de adicionar livro | Nada do que havia na guia antiga se perde |
 | Na estante do Acervo, tocar numa situação filtra as lombadas; o livro lido que está sendo relido conta como lido | É a mesma conta da frase de cima ("Você já leu…") |
 | O crescimento do acervo usa só a data de chegada que a pessoa registrou, e diz quantos livros entraram na conta | O dia do cadastro no app não é o dia em que o livro chegou |
+
+## v1.25.0: Acervo por escrito, Feed numa página e onde cada leitura acontece (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| A estante de lombadas sai da abertura do Acervo; lidos, lendo, pausados, abandonados e por ler viram números escritos, e tocar num deles abre a lista | Foi o que se pediu, e a lista que a estante filtrava continua a um toque |
+| "Onde está…?" sai do Início e toma o lugar da estante, já com o caminho para as estantes; não aparece na aba Digital | Um card só em vez de dois com a mesma função |
+| O Localizador procura só o que está em papel com a pessoa (seu, emprestado a ela ou por ela); achando só digitais, diz isso e abre a ficha | Livro no Kindle não tem lugar na estante, mas uma busca vazia pareceria erro |
+| O Feed volta a ser uma página, aberta por um botão do tamanho de uma linha no Início | Aberto no lugar, alongava o Início |
+| O app supõe onde se lê pelo exemplar que a pessoa tem, mostra "Lendo no impresso" na ficha, abaixo dos botões, e um toque corrige; nada se grava enquanto ela não disser | A maioria lê o que tem: perguntar a cada leitura daria trabalho por nada |
+| Só há pergunta, com três botões, quando o livro está no papel e no digital | É o único caso em que não dá para supor |
+| No diário, a mesma escolha fica no menu do começo e do fim da leitura | Foi a ideia de quem pediu, e serve para leituras antigas |
+| A resposta é da leitura, e o acervo não muda | Ler o exemplar de alguém não é ter o livro; e uma releitura pode ser noutro lugar |
+| O que se diz da leitura vale no resto: na tela o progresso começa em porcentagem, e o livro lido no digital não consta como fora da estante | Sem isso a informação ficaria isolada |
+| "No Kindle" só quando o Kindle está no acervo; nos outros casos, "No digital" | O app não sabe em que aparelho foi |

@@ -41,6 +41,7 @@ import 'package:biblioteca/features/goals/plan_page.dart';
 import 'package:biblioteca/features/library/library_page.dart';
 import 'package:biblioteca/features/goals/plan_widgets.dart' show PlanEditPage;
 import 'package:biblioteca/features/feed/feed_card.dart';
+import 'package:biblioteca/features/feed/feed_page.dart';
 import 'package:biblioteca/features/notes/memorize_page.dart';
 import 'package:biblioteca/domain/page_text.dart';
 import 'package:biblioteca/features/notes/note_edit_page.dart';
@@ -1064,14 +1065,23 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 4);
     await s.shot(t, 'medalha');
   }),
+  TourScreen('onde_leu', (_) => const StatsPage(), before: _yearExtras, then: (t, s) async {
+    await t.scrollUntilVisible(find.text('Onde você leu'), 300, scrollable: find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(t.element(find.text('Onde você leu')), alignment: .3);
+    await s.settle(t, 4);
+    await s.shot(t, 'onde_leu');
+    await s.show(t, BookDetailPage(bookId: s.ids['Crime e Castigo']!));
+    await t.tap(find.text('Lendo no impresso'));
+    await s.settle(t, 5);
+    await s.shot(t, 'onde_le');
+  }),
   TourScreen('feed', (_) => Scaffold(body: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 40, 16, 90), child: FeedCard(now: DateTime.now()))), before: (s) async {
     final id = s.ids['Der Steppenwolf']!, now = DateTime.now();
     await s.store.setCurrentPage(id, 120, now: now, mood: 5, quote: 'Só para loucos.', comment: 'Volto a esta frase desde o começo do livro.');
     await s.store.reload();
   }, then: (t, s) async {
     await s.shot(t, 'feed_recolhido');
-    await t.tap(find.text('Feed'));
-    await s.settle(t, 5);
+    await s.show(t, const FeedPage());
     await s.shot(t, 'feed');
     await t.tap(find.text('Anotações'));
     await s.settle(t, 3);

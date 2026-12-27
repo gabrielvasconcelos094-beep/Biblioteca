@@ -562,10 +562,6 @@ class _NowPanel extends StatelessWidget {
             line('Lendo como nos últimos dias, termina por volta de ${_day(end, now)}.')
           else if (since != null)
             line(since == 1 ? 'Você começou hoje.' : 'Dia $since de leitura.'),
-          if (r != null && asksMedium(book, r)) ...[
-            line('Lendo em qual?'),
-            Padding(padding: const EdgeInsets.only(top: 4), child: MediumChoice(book, r)),
-          ],
           actions(
             [
               if (paused)
@@ -632,10 +628,6 @@ class _NowPanel extends StatelessWidget {
               child: Text(summary.body, style: context.display(TextStyle(fontSize: 16, height: 1.45, color: p.text))),
             ),
           Padding(padding: const EdgeInsets.only(top: 10), child: RereadChoice(id)),
-          if (r != null && asksMedium(book, r)) ...[
-            line('Você leu em qual?'),
-            Padding(padding: const EdgeInsets.only(top: 4), child: MediumChoice(book, r)),
-          ],
           actions(
             [main(Icons.replay, 'Ler de novo', () => readAgain(context, id)), second('Imagem da leitura', () => openReadingCard(context, id))],
             [
@@ -664,7 +656,11 @@ class _NowPanel extends StatelessWidget {
     return SoftCard(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
       radius: 22,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ...body,
+        // Depois dos botões, que ficam onde sempre estiveram.
+        if (r != null && status != BookStatus.notStarted && status != BookStatus.wishlist) MediumLine(book, r),
+      ]),
     );
   }
 

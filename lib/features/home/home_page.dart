@@ -75,7 +75,6 @@ class _HomePageState extends State<HomePage> {
               'yearly' => YearCard(now: now),
               'later' => NextBooks(now: now),
               'quote' => noteOfTheDay(s, now) == null ? null : DayNoteCard(now: now),
-              'shelves' => const WhereIsCard(),
               'calendar' => MonthCard(now: now),
               'feed' => FeedCard(now: now),
               'lists' => const ShortLists(),

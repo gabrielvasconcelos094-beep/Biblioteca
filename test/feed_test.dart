@@ -5,10 +5,13 @@ import 'package:biblioteca/domain/feed.dart';
 import 'package:biblioteca/domain/possession.dart';
 import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/features/books/book_detail_page.dart';
+import 'package:biblioteca/features/books/diary.dart';
 import 'package:biblioteca/features/feed/feed_card.dart';
+import 'package:biblioteca/features/feed/feed_page.dart';
 import 'package:biblioteca/features/home/home_books.dart' show ShortLists;
 import 'package:biblioteca/features/home/home_numbers.dart' show MonthCard;
 import 'package:biblioteca/features/shell/main_shell.dart';
+import 'package:biblioteca/features/shelves/locator_page.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -101,7 +104,78 @@ void main() {
     await s.close(t);
   });
 
-  testWidgets('o Feed vem recolhido no Início, logo abaixo do mês, e abre com tudo', (t) async {
+  testWidgets('comprado no papel e lido no Kindle: diz-se durante a leitura e muda-se depois, pelo diário', (t) async {
+    final s = await Screens.open(t);
+    final id = s.ids['Der Steppenwolf']!;
+    await t.runAsync(() => (s.store.db.update(s.store.db.books)..where((b) => b.id.equals(id)))
+        .write(const BooksCompanion(acquisition: Value('owned'), digital: Value(null))));
+    await t.runAsync(s.store.reload);
+    await s.show(t, BookDetailPage(bookId: id));
+    Future<void> tap(Finder f) async {
+      await t.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).first);
+      await Scrollable.ensureVisible(t.element(f), alignment: .5);
+      await s.settle(t, 2);
+      await t.tap(f);
+      await s.settle(t, 8);
+    }
+
+    expect(s.store.snap.latestRead(id)!.medium, isNull, reason: 'supõe, mas nada se grava sozinho');
+    await tap(find.text('Lendo no impresso'));
+    expect(find.text('Onde você está lendo?'), findsOneWidget);
+    await t.tap(find.text('No Kindle ou em outra tela'));
+    await s.settle(t, 12);
+    var r = s.store.snap.latestRead(id)!;
+    expect(r.medium, 'digital');
+    expect(onScreen(s.store.snap.book(id)!, r), isTrue, reason: 'na tela, o progresso começa em porcentagem');
+    expect(possessionText(s.store.snap.book(id)!), 'Na estante', reason: 'o acervo não muda');
+    expect(find.text('Lendo no digital'), findsOneWidget);
+
+    // A confirmação sai da frente.
+    await t.pump(const Duration(seconds: 8));
+    await s.settle(t, 4);
+    // Terminado, a mesma linha segue na ficha e o menu do diário também muda.
+    await t.runAsync(() => s.store.setStatus(id, BookStatus.done));
+    await t.runAsync(s.store.reload);
+    await s.show(t, DiaryPage(bookId: id));
+    expect(find.textContaining('Lido no digital'), findsOneWidget);
+    final ended = find.ancestor(of: find.textContaining('Terminou o livro'), matching: find.byType(DiaryEntry));
+    await tap(find.descendant(of: ended, matching: find.byTooltip('Opções do registro')));
+    await t.tap(find.text('Onde você leu'));
+    await s.settle(t, 8);
+    await t.tap(find.text('Nos dois'));
+    await s.settle(t, 12);
+    r = s.store.snap.latestRead(id)!;
+    expect(r.medium, 'both');
+    expect(find.textContaining('Lido nos dois'), findsWidgets);
+    expect(t.takeException(), isNull);
+    await s.close(t);
+  });
+
+  testWidgets('o Localizador só procura entre os livros de papel, e diz quando não há', (t) async {
+    final s = await Screens.open(t);
+    final id = s.ids['Der Steppenwolf']!;
+    Future<void> own(String print, String? digital) async {
+      await t.runAsync(() async {
+        await s.store.removeLocation(id);
+        await (s.store.db.update(s.store.db.books)..where((b) => b.id.equals(id))).write(BooksCompanion(acquisition: Value(print), digital: Value(digital)));
+        await s.store.reload();
+      });
+    }
+
+    await own('none', 'kindle');
+    await s.show(t, const LocatorPage());
+    await t.enterText(find.byType(TextField), 'steppenwolf');
+    await s.settle(t, 3);
+    expect(find.textContaining('não está no seu acervo físico'), findsOneWidget);
+    expect(find.text('No Kindle'), findsOneWidget);
+    expect(find.text('Escolher o lugar'), findsNothing);
+    await own('owned', 'kindle');
+    await s.settle(t, 3);
+    expect(find.text('Escolher o lugar'), findsOneWidget);
+    await s.close(t);
+  });
+
+  testWidgets('o Feed é um botão no Início, logo abaixo do mês, e abre numa página dele', (t) async {
     final s = await Screens.open(t);
     await s.show(t, const MainShell());
     final card = find.byType(FeedCard, skipOffstage: false);
@@ -109,39 +183,26 @@ void main() {
     await s.settle(t, 2);
     expect(t.getTopLeft(card).dy, greaterThan(t.getTopLeft(find.byType(MonthCard, skipOffstage: false)).dy));
     expect(t.getTopLeft(card).dy, lessThan(t.getTopLeft(find.byType(ShortLists, skipOffstage: false)).dy));
-    expect(find.byType(RhythmCard, skipOffstage: false), findsNothing, reason: 'recolhido');
-    final shut = t.getSize(card).height;
-    expect(shut, lessThan(100));
+    expect(t.getSize(card).height, lessThan(100));
     await Scrollable.ensureVisible(t.element(find.text('Feed')), alignment: .5);
     await s.settle(t, 2);
+    final at = t.getRect(card);
     await t.tap(find.text('Feed'));
-    await s.settle(t, 4);
-    expect(find.byType(RhythmCard, skipOffstage: false), findsOneWidget);
-    final before = t.getSize(card).height;
-    await Scrollable.ensureVisible(t.element(find.text('Ver mais dias')), alignment: .5);
-    await s.settle(t, 2);
-    await t.tap(find.text('Ver mais dias'));
-    await s.settle(t, 4);
-    expect(t.getSize(card).height, greaterThan(before));
-    await Scrollable.ensureVisible(t.element(find.text('Terminados')), alignment: .5);
-    await s.settle(t, 2);
+    await s.settle(t, 6);
+    expect(find.byType(FeedPage), findsOneWidget);
+    expect(find.byType(RhythmCard), findsOneWidget);
     await t.tap(find.text('Terminados'));
     await s.settle(t, 3);
     expect(find.textContaining('Você terminou'), findsWidgets);
-    await Scrollable.ensureVisible(t.element(find.text('Notas')), alignment: .5);
-    await s.settle(t, 2);
-    await t.tap(find.text('Notas'));
+    await t.tap(find.byTooltip('Notas'));
     await s.settle(t, 6);
-    expect(find.byType(BackButton), findsOneWidget);
-    expect(find.byTooltip('Escrever uma nota'), findsWidgets);
+    expect(find.byType(FeedPage), findsNothing);
     await t.tap(find.byType(BackButton));
     await s.settle(t, 6);
-    await Scrollable.ensureVisible(t.element(find.text('Recolher')), alignment: .5);
-    await s.settle(t, 2);
-    await t.tap(find.text('Recolher'));
+    await t.tap(find.byType(BackButton));
     await s.settle(t, 6);
-    expect(t.getSize(card).height, shut);
-    expect(t.getRect(card).top, inInclusiveRange(0, 800), reason: 'fica à vista ao recolher');
+    expect(find.byType(FeedPage), findsNothing);
+    expect(t.getRect(card), at, reason: 'o Início fica do tamanho e no lugar em que estava');
     expect(t.takeException(), isNull);
     await s.close(t);
   });

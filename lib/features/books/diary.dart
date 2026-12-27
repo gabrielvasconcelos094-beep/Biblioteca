@@ -12,12 +12,15 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/book_history.dart';
 import '../../domain/liking.dart';
+import '../../domain/possession.dart';
+import '../../domain/snapshot.dart' show isOpen;
 import '../notes/note_tile.dart' show quoted;
 import '../notes/quote_card_page.dart' show openCommentCard;
 import 'book_sections.dart';
 import 'comment_box.dart';
 import 'history_text.dart';
 import 'liking.dart';
+import 'possession_chips.dart' show askMedium;
 import 'reads.dart' show removeRead;
 import 'session_sheet.dart';
 
@@ -213,6 +216,7 @@ class DiaryEntry extends StatelessWidget {
     Future<Undo> Function(int?)? rate;
     const said = 'Registro apagado.';
     final ReadRow? whole = switch (e) { ReadStarted(:final read) || ReadEnded(:final read) => read, _ => null };
+    final about = whole == null ? null : store.snap.book(whole.bookId);
     // De qual leitura, se o livro teve mais de uma.
     final bookId = switch (e) { SessionDone(:final session) => session.bookId, PageMarked(:final mark) => mark.bookId, _ => null };
     final number = bookId == null ? null : readNumber(store.snap, bookId, e.readId);
@@ -239,6 +243,9 @@ class DiaryEntry extends StatelessWidget {
         if (onlyYear) 'Em ${e.at!.year}' else if (e is SessionDone) 'Às ${fmt.time(e.at!)}',
       ?detail,
       if (number != null) nthRead(number),
+      // Onde foi, se a pessoa disse; uma vez só por leitura.
+      if (whole?.medium case final m? when whole != null && about != null && kMediums.containsKey(m) && (e is ReadEnded || isOpen(whole)))
+        '${isOpen(whole) ? 'Lendo' : 'Lido'} ${mediumInline(about, m)}',
     ].join('. ');
     return IntrinsicHeight(
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -287,6 +294,7 @@ class DiaryEntry extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 onSelected: (v) async {
                   if (v == 'edit') return edit!();
+                  if (v == 'where') return askMedium(context, about!, whole!);
                   if (whole != null) return removeRead(context, whole);
                   if (v == 'write') {
                     final w = await askComment(context, comment: e.comment, quote: e.quote);
@@ -305,6 +313,7 @@ class DiaryEntry extends StatelessWidget {
                   if (write != null) PopupMenuItem(value: 'write', child: Text(e.written ? 'Editar comentário' : 'Adicionar comentário')),
                   if (e.written) const PopupMenuItem(value: 'image', child: Text('Compartilhar em imagem')),
                   if (rate != null) PopupMenuItem(value: 'rate', child: Text(e.liking == null ? 'Marcar no Gostômetro' : 'Mudar o Gostômetro')),
+                  if (whole != null && about != null) PopupMenuItem(value: 'where', child: Text(isOpen(whole) ? 'Onde está lendo' : 'Onde você leu')),
                   if (edit != null) const PopupMenuItem(value: 'edit', child: Text('Mudar as datas')),
                   if (remove != null || whole != null)
                     PopupMenuItem(

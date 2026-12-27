@@ -48,6 +48,12 @@ enum ShelfState {
   final String label;
   const ShelfState(this.label);
 
+  /// "lidos", "abandonado": o rótulo ao lado de um número.
+  String counted(int n) => switch (this) {
+        read || paused || gaveUp when n == 1 => label.substring(0, label.length - 1).toLowerCase(),
+        _ => label.toLowerCase(),
+      };
+
   static ShelfState of(Snapshot s, BookRow b) => s.wasRead(b)
       ? read
       : switch (s.statusOf(b)) {

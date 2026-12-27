@@ -91,7 +91,7 @@ class _PageSheetState extends State<PageSheet> {
     _fromPercent = s.percentOf(_book);
     // Começa como no último registro; num livro digital sem nenhum, em %.
     final marks = s.marksOf(widget.bookId);
-    _inPercent = _fromPercent != null || (_from == 0 && (marks.isEmpty ? onScreen(_book) : marks.last.percent != null));
+    _inPercent = _fromPercent != null || (_from == 0 && (marks.isEmpty ? onScreen(_book, s.latestRead(widget.bookId)) : marks.last.percent != null));
     _place = Place(_from, percent: _inPercent ? _fromPercent ?? 0 : null);
     _total = _book.pageCount;
     final read = s.latestRead(widget.bookId);

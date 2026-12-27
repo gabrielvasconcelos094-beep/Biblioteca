@@ -99,7 +99,7 @@ class _EndSheet extends StatefulWidget {
 class _EndSheetState extends State<_EndSheet> {
   late int _seconds = widget.timer.accumulated;
   late final bool _inPercent = _fromPercent != null ||
-      (widget.timer.startPage == 0 && switch (context.read<LibraryStore>().snap.book(widget.timer.bookId)) { final b? => onScreen(b), _ => false });
+      (widget.timer.startPage == 0 && switch (context.read<LibraryStore>().snap) { final s => switch (s.book(widget.timer.bookId)) { final b? => onScreen(b, s.latestRead(b.id)), _ => false } });
   late Place _place = Place(widget.timer.startPage, percent: _inPercent ? _fromPercent ?? 0 : null);
 
   /// A porcentagem a guardar; zero é não ter informado.
