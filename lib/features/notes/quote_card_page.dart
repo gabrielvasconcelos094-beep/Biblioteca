@@ -18,20 +18,33 @@ import 'note_tile.dart';
 
 enum _Look { page, shelf, cover, cloth }
 
-/// Um trecho em imagem, para mandar a alguém ou guardar na galeria.
+/// O que se escreveu no diário, em imagem.
+Future<void> openCommentCard(BuildContext context, int bookId, {String? comment, String? quote, int? page}) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => QuoteCardPage.comment(bookId: bookId, comment: comment, quote: quote, page: page)));
+
+/// Um trecho em imagem, para mandar a alguém ou guardar na galeria: o de uma nota ou o
+/// de um comentário do diário, com o que se disse dele.
 class QuoteCardPage extends StatefulWidget {
-  final int noteId;
-  const QuoteCardPage({super.key, required this.noteId});
+  final int? noteId, bookId, page;
+  final String? comment, quote;
+  const QuoteCardPage({super.key, required int this.noteId})
+      : bookId = null,
+        page = null,
+        comment = null,
+        quote = null;
+  const QuoteCardPage.comment({super.key, required int this.bookId, this.comment, this.quote, this.page}) : noteId = null;
   @override
   State<QuoteCardPage> createState() => _QuoteCardPageState();
 }
 
 class _QuoteCardPageState extends State<QuoteCardPage> {
   final _key = GlobalKey();
-  _Look _look = _Look.page;
+  // Palavras da pessoa não estão impressas no livro: começam sobre a cor.
+  late _Look _look = widget.noteId == null && widget.quote == null ? _Look.cloth : _Look.page;
+  Color? _color;
   double _height = 450;
   String? _text; // versão encurtada só para a imagem
-  bool _cut = false, _busy = false;
+  bool _cut = false, _busy = false, _aside = true;
 
   Future<void> _shorten(String current) async {
     final c = TextEditingController(text: current);
@@ -42,7 +55,7 @@ class _QuoteCardPageState extends State<QuoteCardPage> {
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Flexible(child: TextField(controller: c, minLines: 4, maxLines: 10, autofocus: true)),
           const SizedBox(height: 8),
-          Text('A nota guardada não muda.', style: TextStyle(color: ctx.pal.muted, fontSize: 13)),
+          Text('O que está guardado não muda.', style: TextStyle(color: ctx.pal.muted, fontSize: 13)),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
@@ -63,30 +76,33 @@ class _QuoteCardPageState extends State<QuoteCardPage> {
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
     final p = context.pal;
-    final note = s.notes.where((n) => n.id == widget.noteId).firstOrNull;
-    final b = note == null ? null : s.book(note.bookId);
-    if (note == null || b == null) {
+    final note = widget.noteId == null ? null : s.notes.where((n) => n.id == widget.noteId).firstOrNull;
+    final b = s.book(widget.bookId ?? note?.bookId ?? -1);
+    if (b == null) {
       return Scaffold(appBar: ClothBar(title: const Text('Imagem')), body: const EmptyState(icon: Icons.image_outlined, text: 'Esta nota foi apagada.'));
     }
-    final text = _text ?? (note.kind == 'question' ? splitQuestion(note.body).question : note.body.trim());
+    final text = _text ?? (note == null ? widget.quote ?? widget.comment ?? '' : note.kind == 'question' ? splitQuestion(note.body).question : note.body.trim());
+    final said = widget.quote == null ? null : widget.comment;
     final data = _Card(
       text: text,
-      quote: note.kind == 'quote',
+      quote: note == null ? widget.quote != null : note.kind == 'quote',
+      aside: _aside ? said : null,
+      tint: _color ?? bookColor(b),
       book: b,
       author: s.authorsOf(b).take(2).join(', '),
-      page: note.page,
+      page: note == null ? widget.page : note.page,
       onCut: (v) {
         if (v != _cut && mounted) setState(() => _cut = v);
       },
     );
     final (color, child) = switch (_look) {
-      _Look.page => (_deep(b), _PageLook(data)),
-      _Look.shelf => (_wall(b), _ShelfLook(data)),
-      _Look.cover => (const Color(0xFF17130F), _CoverLook(data)),
-      _Look.cloth => (bookColor(b), _ClothLook(data)),
+      _Look.page => (_color ?? _deep(b), _PageLook(data, back: _color ?? _deep(b))),
+      _Look.shelf => (_color ?? _wall(b), _ShelfLook(data, wall: _color ?? _wall(b))),
+      _Look.cover => (const Color(0xFF17130F), _CoverLook(data, veil: _color)),
+      _Look.cloth => (data.tint, _ClothLook(data)),
     };
     return Scaffold(
-      appBar: ClothBar(title: const Text('Trecho em imagem')),
+      appBar: ClothBar(title: Text(data.quote ? 'Trecho em imagem' : 'Texto em imagem')),
       body: SafeArea(
         child: Column(children: [
           Expanded(
@@ -114,13 +130,19 @@ class _QuoteCardPageState extends State<QuoteCardPage> {
                 (_Look.page, 'Página'),
                 (_Look.shelf, 'Estante'),
                 (_Look.cover, 'Capa'),
-                (_Look.cloth, 'Cor do livro'),
+                (_Look.cloth, 'Só a cor'),
               ])
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(label: Text(name), selected: _look == l, onSelected: (_) => setState(() => _look = l)),
                 ),
+              if (said != null)
+                FilterChip(label: const Text('Com o comentário'), selected: _aside, onSelected: (v) => setState(() => _aside = v)),
             ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: PosterSwatches(own: bookColor(b), value: _color, onChanged: (c) => setState(() => _color = c)),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -176,15 +198,23 @@ class _Card {
   final BookRow book;
   final int? page;
   final ValueChanged<bool> onCut;
-  const _Card({required this.text, required this.quote, required this.book, required this.author, required this.page, required this.onCut});
+
+  /// O que a pessoa disse do trecho.
+  final String? aside;
+  final Color tint;
+  const _Card(
+      {required this.text, required this.quote, required this.book, required this.author, required this.page, required this.onCut, required this.aside, required this.tint});
   String get shown => quote ? quoted(text) : text;
 }
 
 /// Maior letra (entre [min] e [max]) com que o texto cabe em [box]; abaixo de
 /// [min] ele não cabe e volta `cut`.
-({double size, bool cut}) fitText(String text, TextStyle style, Size box, {double min = 12.5, double max = 34}) {
+({double size, bool cut}) fitText(String text, TextStyle style, Size box, {double min = 12.5, double max = 34}) =>
+    fitSpan((size) => TextSpan(text: text, style: style.copyWith(fontSize: size)), box, min: min, max: max);
+
+({double size, bool cut}) fitSpan(TextSpan Function(double size) at, Size box, {double min = 12.5, double max = 34}) {
   bool fits(double size) {
-    final t = TextPainter(text: TextSpan(text: text, style: style.copyWith(fontSize: size)), textDirection: TextDirection.ltr)
+    final t = TextPainter(text: at(size), textDirection: TextDirection.ltr)
       ..layout(maxWidth: box.width);
     // Uma palavra maior que a linha seria partida ao meio.
     final ok = t.height <= box.height && t.minIntrinsicWidth <= box.width;
@@ -213,11 +243,19 @@ class _Fitted extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
         // Com tudo o que o Text herdaria: medir com outro estilo cortaria a última linha.
         final style = DefaultTextStyle.of(context).style.merge(context.display(TextStyle(height: 1.36, letterSpacing: 0, color: color, fontWeight: FontWeight.w500)));
-        final f = fitText(card.shown, style, c.biggest, max: max);
+        // O comentário vem depois do trecho, na letra comum e menor.
+        TextSpan at(double size) => TextSpan(style: style.copyWith(fontSize: size), children: [
+              TextSpan(text: card.shown),
+              if (card.aside case final a?) ...[
+                TextSpan(text: '\n\n', style: TextStyle(fontSize: size * .45)),
+                TextSpan(text: a, style: TextStyle(fontFamily: 'Roboto', fontSize: math.max(11, size * .7), height: 1.42, fontWeight: FontWeight.w400, color: color.withValues(alpha: .88))),
+              ],
+            ]);
+        final f = fitSpan(at, c.biggest, max: max);
         WidgetsBinding.instance.addPostFrameCallback((_) => card.onCut(f.cut));
         return Align(
           alignment: align,
-          child: ClipRect(child: Text(card.shown, overflow: f.cut ? TextOverflow.fade : null, style: style.copyWith(fontSize: f.size))),
+          child: ClipRect(child: Text.rich(at(f.size), overflow: f.cut ? TextOverflow.fade : null)),
         );
       });
 }
@@ -225,7 +263,8 @@ class _Fitted extends StatelessWidget {
 /// O trecho marcado com caneta amarela numa página de livro.
 class _PageLook extends StatelessWidget {
   final _Card card;
-  const _PageLook(this.card);
+  final Color back;
+  const _PageLook(this.card, {required this.back});
   @override
   Widget build(BuildContext context) {
     const ink = Color(0xFF26211C), soft = Color(0xFF8D857A);
@@ -258,8 +297,12 @@ class _PageLook extends StatelessWidget {
             ),
           ),
         ),
+        if (card.aside case final a?) ...[
+          const SizedBox(height: 16),
+          Text(a, maxLines: 6, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: a.length > 140 ? 12.5 : 14, height: 1.42, color: inkOn(back))),
+        ],
         const SizedBox(height: 18),
-        _Credit(card, color: const Color(0xFFFFFBF3)),
+        _Credit(card, color: inkOn(back)),
       ]),
     );
   }
@@ -349,10 +392,11 @@ class _MarkerPainter extends CustomPainter {
 /// A capa de pé numa prateleira, com o trecho na parede.
 class _ShelfLook extends StatelessWidget {
   final _Card card;
-  const _ShelfLook(this.card);
+  final Color wall;
+  const _ShelfLook(this.card, {required this.wall});
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFF241F1A);
+    final ink = inkOn(wall);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(28, 28, 28, 18), child: _Fitted(card, color: ink, align: Alignment.centerLeft))),
       Padding(
@@ -375,7 +419,10 @@ class _ShelfLook extends StatelessWidget {
 /// A própria capa, desfocada, como cenário.
 class _CoverLook extends StatelessWidget {
   final _Card card;
-  const _CoverLook(this.card);
+
+  /// A cor escolhida, por cima da capa; nula, só a sombra.
+  final Color? veil;
+  const _CoverLook(this.card, {this.veil});
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, c) => Stack(fit: StackFit.expand, children: [
@@ -389,17 +436,20 @@ class _CoverLook extends StatelessWidget {
               ),
             ),
           ),
-          const DecoratedBox(
+          DecoratedBox(
             decoration: BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x8F000000), Color(0xC7000000)]),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: switch (veil) {
+                null => const [Color(0x8F000000), Color(0xC7000000)],
+                final v => [v.withValues(alpha: .74), v.withValues(alpha: .9)],
+              }),
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(28, 28, 28, 22),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(child: _Fitted(card, color: Colors.white)),
+              Expanded(child: _Fitted(card, color: veil == null ? Colors.white : inkOn(veil!))),
               const SizedBox(height: 18),
-              _Credit(card, color: Colors.white),
+              _Credit(card, color: veil == null ? Colors.white : inkOn(veil!)),
             ]),
           ),
         ]),
@@ -412,7 +462,7 @@ class _ClothLook extends StatelessWidget {
   const _ClothLook(this.card);
   @override
   Widget build(BuildContext context) {
-    final ink = inkOn(bookColor(card.book));
+    final ink = inkOn(card.tint);
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -273,8 +273,8 @@ void main() {
       final s = Snapshot(books: [
         book(1, 'Um', pages: 900, rating: 4), book(2, 'Dois', pages: 200, rating: 5), book(3, 'Três', pages: 150), book(4, 'Quatro', pages: 90),
       ], reads: [
-        read(1, 1, 'done', DateTime(2026, 1, 1), to: DateTime(2026, 2, 1), page: 900),
-        read(2, 2, 'done', DateTime(2026, 5, 1), to: DateTime(2026, 5, 4), page: 200),
+        read(1, 1, 'done', DateTime(2026, 1, 1), to: DateTime(2026, 2, 1), page: 900).copyWith(rating: const Value(4)),
+        read(2, 2, 'done', DateTime(2026, 5, 1), to: DateTime(2026, 5, 4), page: 200).copyWith(rating: const Value(5)),
         read(3, 3, 'done', DateTime(2026, 5, 5), to: DateTime(2026, 5, 20), page: 150),
         read(4, 4, 'done', DateTime(2026, 7, 1), to: DateTime(2026, 7, 1, 12), page: 90),
         read(5, 2, 'done', DateTime(2025, 5, 1), to: DateTime(2025, 5, 4), page: 200),
@@ -300,9 +300,9 @@ void main() {
       expect(y.style, isNull, reason: 'com quatro livros não se diz o jeito do ano');
     });
 
-    test('o convite da retrospectiva vai de dezembro ao fim de janeiro', () {
+    test('o convite da retrospectiva vai de 1º de dezembro a 10 de janeiro', () {
       final s = Snapshot(books: [book(1, 'A', pages: 90)], reads: [read(1, 1, 'done', DateTime(2026, 5), to: DateTime(2026, 5, 9), page: 90)]);
-      expect([for (final d in [DateTime(2026, 11, 30), DateTime(2026, 12), DateTime(2027, 1, 31), DateTime(2027, 2), DateTime(2027, 12)]) rewindInviteYear(s, d)],
+      expect([for (final d in [DateTime(2026, 11, 30), DateTime(2026, 12), DateTime(2027, 1, 10, 23, 59), DateTime(2027, 1, 11), DateTime(2027, 12)]) rewindInviteYear(s, d)],
           [null, 2026, 2026, null, null]);
       expect((favoritesYear(s, DateTime(2027, 1, 3)), favoritesYear(s, DateTime(2027, 2)), favoritesYear(s, DateTime(2028, 1))), (2026, 2027, 2028));
     });

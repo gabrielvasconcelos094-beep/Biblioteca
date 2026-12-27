@@ -12,6 +12,8 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/book_history.dart';
 import '../../domain/liking.dart';
+import '../notes/note_tile.dart' show quoted;
+import '../notes/quote_card_page.dart' show openCommentCard;
 import 'book_sections.dart';
 import 'comment_box.dart';
 import 'history_text.dart';
@@ -32,7 +34,7 @@ class DiarySection extends StatelessWidget {
     final secs = s.sessionsOf(book.id).fold<int>(0, (a, x) => a + x.seconds);
     // Não esconde só um ou dois registros atrás de um botão.
     final shown = entries.length > 6 ? entries.take(4).toList() : entries;
-    final written = entries.where((e) => e.comment != null).length;
+    final written = entries.where((e) => e.written).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BookHeading('Diário de leitura', action: 'Registrar sessão', onAction: () => addManualSession(context, book.id)),
       SoftCard(
@@ -87,7 +89,7 @@ class _DiaryPageState extends State<DiaryPage> {
     final reads = b == null ? const <ReadRow>[] : s.readsOf(b.id);
     final one = reads.length > 1 && reads.any((r) => r.id == _read) ? _read : null;
     final all = b == null ? const <HistoryEntry>[] : [for (final d in bookDiary(s, b.id, readId: one)) ...d.entries];
-    final written = all.where((e) => e.comment != null).length;
+    final written = all.where((e) => e.written).length;
     final only = _written && written > 0;
     final days = b == null ? const <({DateTime? day, List<HistoryEntry> entries})>[] : bookDiary(s, b.id, onlyComments: only, readId: one);
     return Scaffold(
@@ -156,11 +158,12 @@ class _DiaryPageState extends State<DiaryPage> {
   }
 }
 
-/// O comentário, com um fio ao lado: a voz de quem leu, separada do registro.
+/// O que se escreveu, com um fio ao lado: a voz de quem leu, separada do registro. O
+/// trecho do livro vem antes, entre aspas.
 class DiaryComment extends StatelessWidget {
-  final String text;
+  final String? text, quote;
   final int? maxLines;
-  const DiaryComment(this.text, {super.key, this.maxLines});
+  const DiaryComment(this.text, {super.key, this.quote, this.maxLines});
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
@@ -168,10 +171,19 @@ class DiaryComment extends StatelessWidget {
       margin: const EdgeInsets.only(top: 7),
       padding: const EdgeInsets.only(left: 11),
       decoration: BoxDecoration(border: Border(left: BorderSide(color: p.mark, width: 2))),
-      child: Text(text,
-          maxLines: maxLines,
-          overflow: maxLines == null ? null : TextOverflow.ellipsis,
-          style: context.display(TextStyle(fontSize: 16, height: 1.42, color: p.text))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (quote case final q?)
+          Text(quoted(q),
+              maxLines: maxLines,
+              overflow: maxLines == null ? null : TextOverflow.ellipsis,
+              style: context.display(TextStyle(fontSize: 16, height: 1.42, fontStyle: FontStyle.italic, color: p.text))),
+        if (quote != null && text != null) const SizedBox(height: 5),
+        if (text case final t?)
+          Text(t,
+              maxLines: maxLines,
+              overflow: maxLines == null ? null : TextOverflow.ellipsis,
+              style: quote == null ? context.display(TextStyle(fontSize: 16, height: 1.42, color: p.text)) : TextStyle(fontSize: 15, height: 1.42, color: p.text)),
+      ]),
     );
   }
 }
@@ -197,7 +209,7 @@ class DiaryEntry extends StatelessWidget {
     final e = entry;
     final (:icon, :text, :detail) = historyText(e);
     Future<Undo> Function()? remove;
-    Future<Undo> Function(String)? write;
+    Future<Undo> Function(({String? comment, String? quote}))? write;
     Future<Undo> Function(int?)? rate;
     const said = 'Registro apagado.';
     final ReadRow? whole = switch (e) { ReadStarted(:final read) || ReadEnded(:final read) => read, _ => null };
@@ -210,11 +222,11 @@ class DiaryEntry extends StatelessWidget {
         edit = () => editReadDates(context, read);
       case SessionDone(:final session):
         remove = () => store.deleteSession(session);
-        write = (c) => store.setSessionComment(session, c);
+        write = (w) => store.setSessionComment(session, w.comment, quote: w.quote);
         rate = (m) => store.setSessionMood(session, m);
       case PageMarked(:final mark):
         remove = () => store.deleteMark(mark);
-        write = (c) => store.setMarkComment(mark, c);
+        write = (w) => store.setMarkComment(mark, w.comment, quote: w.quote);
         rate = (m) => store.setMarkMood(mark, m);
       case LentOut() || LoanBack():
     }
@@ -260,7 +272,7 @@ class DiaryEntry extends StatelessWidget {
               else
                 Text(text, style: TextStyle(color: p.text, fontWeight: strong ? FontWeight.w700 : FontWeight.w500)),
               if (when.isNotEmpty) Text(when, style: TextStyle(color: p.muted, fontSize: 13)),
-              if (e.comment case final c?) DiaryComment(c, maxLines: maxLines),
+              if (e.written) DiaryComment(e.comment, quote: e.quote, maxLines: maxLines),
             ]),
           ),
         ),
@@ -277,10 +289,11 @@ class DiaryEntry extends StatelessWidget {
                   if (v == 'edit') return edit!();
                   if (whole != null) return removeRead(context, whole);
                   if (v == 'write') {
-                    final c = await askComment(context, initial: e.comment);
-                    if (c == null || c == (e.comment ?? '')) return;
-                    return undoSnack(messenger, c.isEmpty ? 'Comentário tirado.' : 'Comentário guardado.', await write!(c));
+                    final w = await askComment(context, comment: e.comment, quote: e.quote);
+                    if (w == null || w == (comment: e.comment, quote: e.quote)) return;
+                    return undoSnack(messenger, w == (comment: null, quote: null) ? 'Comentário tirado.' : 'Comentário guardado.', await write!(w));
                   }
+                  if (v == 'image') return openCommentCard(context, bookId!, comment: e.comment, quote: e.quote, page: pageOf(e));
                   if (v == 'rate') {
                     final m = await askLiking(context, e.liking?.level);
                     if (m == null || m.$1 == e.liking?.level) return;
@@ -289,7 +302,8 @@ class DiaryEntry extends StatelessWidget {
                   undoSnack(messenger, said, await remove!());
                 },
                 itemBuilder: (_) => [
-                  if (write != null) PopupMenuItem(value: 'write', child: Text(e.comment == null ? 'Adicionar comentário' : 'Editar comentário')),
+                  if (write != null) PopupMenuItem(value: 'write', child: Text(e.written ? 'Editar comentário' : 'Adicionar comentário')),
+                  if (e.written) const PopupMenuItem(value: 'image', child: Text('Compartilhar em imagem')),
                   if (rate != null) PopupMenuItem(value: 'rate', child: Text(e.liking == null ? 'Marcar no Gostômetro' : 'Mudar o Gostômetro')),
                   if (edit != null) const PopupMenuItem(value: 'edit', child: Text('Mudar as datas')),
                   if (remove != null || whole != null)
@@ -297,7 +311,7 @@ class DiaryEntry extends StatelessWidget {
                         value: 'delete',
                         child: Text(whole != null
                             ? 'Apagar esta leitura'
-                            : e.comment == null
+                            : !e.written
                             ? 'Apagar'
                             : 'Apagar registro e comentário')),
                 ],
@@ -308,3 +322,10 @@ class DiaryEntry extends StatelessWidget {
     );
   }
 }
+
+/// A página em que o registro foi feito, se foi em páginas.
+int? pageOf(HistoryEntry e) => switch (e) {
+      SessionDone(:final session) when session.percent == null && session.endPage > 0 => session.endPage,
+      PageMarked(:final mark) when mark.percent == null && mark.toPage > 0 => mark.toPage,
+      _ => null,
+    };

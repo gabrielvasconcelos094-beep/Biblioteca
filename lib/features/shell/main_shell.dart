@@ -9,10 +9,11 @@ import '../../domain/snapshot.dart';
 import '../../services/launch_actions.dart';
 import '../add_book/add_book_launcher.dart';
 import '../books/book_detail_page.dart';
+import '../feed/feed_page.dart';
 import '../home/home_page.dart';
 import '../library/library_page.dart';
 import '../library/library_view.dart' show GoalsOpen;
-import '../notes/memorize_page.dart';
+import '../notes/memorize_page.dart' show writeNote;
 import '../notes/review_page.dart';
 import '../profile/profile_page.dart';
 import '../shelves/locator_page.dart';
@@ -58,11 +59,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   static const _items = [
     (Icons.local_library_outlined, Icons.local_library, 'Início'),
     (Icons.menu_book_outlined, Icons.menu_book, 'Biblioteca'),
-    (Icons.lightbulb_outline, Icons.lightbulb, 'Memorizar'),
     (Icons.insights_outlined, Icons.insights, 'Números'),
+    (Icons.dynamic_feed_outlined, Icons.dynamic_feed, 'Feed'),
     (Icons.person_outline, Icons.person, 'Perfil'),
   ];
-  static const _pages = [HomePage(), LibraryPage(), MemorizePage(), StatsPage(inShell: true), ProfilePage()];
+  static const _pages = [HomePage(), LibraryPage(), StatsPage(inShell: true), FeedPage(), ProfilePage()];
 
   @override
   void didChangeDependencies() {
@@ -140,7 +141,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       case 'library':
         _go(1);
       case 'review':
-        _go(2);
+        _go(3);
         openReview(context);
       case 'locate':
         open(const LocatorPage(autofocus: true));
@@ -193,7 +194,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               onPressed: () => showAddBookMenu(context),
               child: const Icon(Icons.add, size: 30),
             ),
-          2 when context.select<LibraryStore, bool>((s) => s.snap.notes.isNotEmpty) => FloatingActionButton(
+          3 when context.select<LibraryStore, bool>((s) => s.snap.books.isNotEmpty) => FloatingActionButton(
               tooltip: 'Escrever uma nota',
               onPressed: () => writeNote(context),
               child: const Icon(Icons.edit_outlined, size: 26),

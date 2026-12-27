@@ -13,9 +13,12 @@ import 'package:biblioteca/features/books/book_detail_page.dart';
 import 'package:biblioteca/features/books/diary.dart';
 import 'package:biblioteca/features/books/history_text.dart';
 import 'package:biblioteca/features/books/page_sheet.dart';
+import 'package:biblioteca/features/books/finish_party.dart';
 import 'package:biblioteca/features/books/finish_sheet.dart';
-import 'package:biblioteca/features/timer/mini_timer.dart';
+import 'package:biblioteca/features/books/reading_card_page.dart';
 import 'package:biblioteca/features/settings/export_page.dart' show notesText;
+import 'package:biblioteca/domain/liking.dart';
+import 'package:biblioteca/features/timer/mini_timer.dart';
 import 'package:biblioteca/features/timer/session_end_sheet.dart';
 import 'package:biblioteca/features/timer/timer_state.dart';
 import 'package:biblioteca/services/backup.dart';
@@ -312,6 +315,9 @@ void main() {
     await t.tap(find.text('Terminei o livro'));
     await s.settle(t, 8);
     expect(s.store.snap.statusOf(s.store.snap.book(id)!), BookStatus.done);
+    expect(find.byType(FinishParty), findsOneWidget);
+    await s.settle(t, 24);
+    expect(find.byType(FinishParty), findsNothing);
     expect(find.byType(FinishSheet), findsOneWidget);
     await s.close(t);
   });
@@ -330,7 +336,71 @@ void main() {
     await t.tap(find.text('Terminei o livro'));
     await s.settle(t, 8);
     expect(s.store.snap.statusOf(s.store.snap.book(id)!), BookStatus.done);
+    // Um toque adianta a festa.
+    await t.tap(find.byType(FinishParty));
+    await s.settle(t, 6);
     expect(find.byType(FinishSheet), findsOneWidget);
     await s.close(t);
+  });
+
+  testWidgets('com o Gostômetro começado, terminar pergunta o último ponto; a nota e a resenha ficam; a imagem vem depois', (t) async {
+    final s = await Screens.open(t);
+    final id = s.ids['Der Steppenwolf']!;
+    await t.runAsync(() async {
+      await s.store.setCurrentPage(id, 40, mood: 3, quote: 'Só para loucos.', comment: 'Que começo.');
+      await s.store.reload();
+    });
+    await s.show(t, button((c) => finishBook(c, id)));
+    await t.tap(find.text('abrir'));
+    await s.settle(t, 5);
+    expect(find.text('E o final?'), findsOneWidget);
+    expect(s.store.snap.statusOf(s.store.snap.book(id)!), isNot(BookStatus.done));
+    await t.tap(find.text('Estou adorando'));
+    await s.settle(t, 2);
+    await t.tap(find.text('Continuar'));
+    await s.settle(t, 8);
+    final b = s.store.snap.book(id)!, r = s.store.snap.latestRead(id)!;
+    expect(s.store.snap.statusOf(b), BookStatus.done);
+    expect((likingCurve(s.store.snap, b, r).points.last.x, likingCurve(s.store.snap, b, r).points.last.liking), (1.0, Liking.loving));
+    await t.tap(find.byType(FinishParty));
+    await s.settle(t, 6);
+    await t.enterText(find.byType(TextField), 'Voltaria a ele.');
+    await t.runAsync(() => s.store.setReadRating(r.id, 4.5));
+    await s.settle(t, 2);
+    await t.ensureVisible(find.text('Guardar'));
+    await t.tap(find.text('Guardar'));
+    await s.settle(t, 8);
+    expect(find.byType(ReadingCardPage), findsOneWidget);
+    expect(s.store.snap.notesOf(id).last.kind, 'review');
+    expect(s.store.snap.book(id)!.rating, 4.5);
+    expect(t.takeException(), isNull);
+    await s.close(t);
+  });
+
+  test('quem já respondeu no fim, ou nunca usou o Gostômetro, não é perguntado', () async {
+    final id = await add('Livro', pages: 300);
+    await store.setCurrentPage(id, 85, now: DateTime(2027, 3, 24));
+    await store.reload();
+    expect(needsLastLiking(store, id), isFalse);
+    await store.setCurrentPage(id, 90, now: DateTime(2027, 3, 25), mood: 4);
+    await store.reload();
+    expect(needsLastLiking(store, id), isTrue);
+    await store.addSession(id, startedAt: DateTime(2027, 3, 26), seconds: 900, startPage: 90, endPage: 300, mood: 5);
+    await store.reload();
+    expect(needsLastLiking(store, id), isFalse);
+  });
+
+  test('o trecho citado vai para o diário e volta na cópia em texto', () async {
+    final id = await add('Livro', pages: 300);
+    await store.setCurrentPage(id, 85, now: DateTime(2027, 3, 24, 21), quote: ' Era uma vez. ');
+    await store.setCurrentPage(id, 85, now: DateTime(2027, 3, 24, 22), quote: 'Outra frase.', comment: 'Bonita.');
+    await store.reload();
+    final d = bookDiary(store.snap, id, onlyComments: true).expand((d) => d.entries).toList();
+    expect([for (final e in d) (e.quote, e.comment)], [('Era uma vez.', null), ('Outra frase.', 'Bonita.')]);
+    expect(notesText(store.snap), allOf(contains('“Era uma vez.”'), contains('“Outra frase.”\nBonita.')));
+    // Tirar só o comentário deixa o trecho.
+    await store.setMarkComment(store.snap.marksOf(id).last, null, quote: 'Outra frase.');
+    await store.reload();
+    expect((store.snap.marksOf(id).last.comment, store.snap.marksOf(id).last.quote), (null, 'Outra frase.'));
   });
 }

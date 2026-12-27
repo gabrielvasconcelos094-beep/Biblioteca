@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../services/device.dart';
 import '../services/lock.dart';
+import 'theme.dart';
 import 'widgets.dart';
 
 /// Quadro de tamanho fixo que vira imagem: aparece na tela encolhido para caber
@@ -112,4 +113,68 @@ Future<void> saveImages(BuildContext context, Future<Map<String, List<int>>> Fun
           : allowed
               ? 'Não deu para guardar a imagem. Veja se há espaço livre no aparelho.'
               : 'Sem acesso aos arquivos a imagem não vai para a galeria. Use Enviar.');
+}
+
+/// As cores de fundo oferecidas para uma imagem, com o nome de cada uma.
+const kPosterColors = <(Color, String)>[
+  (Color(0xFF431A3A), 'Ameixa'),
+  (Color(0xFF17243F), 'Noite'),
+  (Color(0xFF1D4A3A), 'Mata'),
+  (Color(0xFF6B2230), 'Vinho'),
+  (Color(0xFFB4573C), 'Terracota'),
+  (Color(0xFFD9A336), 'Mostarda'),
+  (Color(0xFFEFC4C4), 'Rosa'),
+  (Color(0xFFCFC4EC), 'Lilás'),
+  (Color(0xFFC3DCCB), 'Menta'),
+  (Color(0xFFBDD6EA), 'Céu'),
+  (Color(0xFFF5ECDA), 'Creme'),
+  (Color(0xFF181512), 'Preto'),
+];
+
+/// A fileira de cores para o fundo da imagem. Nula = [own], a do próprio livro.
+class PosterSwatches extends StatelessWidget {
+  final Color own;
+  final Color? value;
+  final ValueChanged<Color?> onChanged;
+  const PosterSwatches({super.key, required this.own, required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return SizedBox(
+      height: 48,
+      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 14), children: [
+        for (final (c, name) in <(Color?, String)>[(null, 'Cor do livro'), ...kPosterColors])
+          Semantics(
+            button: true,
+            selected: value == c,
+            label: name,
+            excludeSemantics: true,
+            onTap: () => onChanged(c),
+            child: Tooltip(
+              message: name,
+              child: InkResponse(
+                radius: 24,
+                onTap: () => onChanged(c),
+                child: SizedBox(
+                  width: 44,
+                  child: Center(
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: value == c ? p.accent : Colors.transparent, width: 2)),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(color: c ?? own, shape: BoxShape.circle, border: Border.all(color: p.muted.withValues(alpha: .35))),
+                        child: c == null ? Icon(Icons.auto_stories, size: 13, color: ThemeData.estimateBrightnessForColor(own) == Brightness.dark ? Colors.white : Colors.black87) : null,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
 }

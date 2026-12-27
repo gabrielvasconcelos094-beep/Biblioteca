@@ -16,10 +16,10 @@ import 'home_books.dart';
 /// O ano dos favoritos da vez: em janeiro, ainda é o que acabou de passar.
 int favoritesYear(Snapshot s, DateTime now) => now.month == 1 && booksDoneInYear(s, now.year - 1) > 0 ? now.year - 1 : now.year;
 
-/// O ano que o Início convida a rever: de dezembro ao fim de janeiro, se houve
-/// ao menos um livro terminado.
+/// O ano que o Início convida a rever: de 1º de dezembro a 10 de janeiro, se houve ao
+/// menos um livro terminado. Depois, a retrospectiva fica com as outras.
 int? rewindInviteYear(Snapshot s, DateTime now) {
-  if (now.month != 12 && now.month != 1) return null;
+  if (now.month != 12 && !(now.month == 1 && now.day <= 10)) return null;
   final y = now.month == 12 ? now.year : now.year - 1;
   return booksDoneInYear(s, y) > 0 ? y : null;
 }

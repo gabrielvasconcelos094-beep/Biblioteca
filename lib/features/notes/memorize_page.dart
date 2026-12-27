@@ -27,10 +27,27 @@ Future<void> writeNote(BuildContext context) {
       .push(MaterialPageRoute<void>(builder: (_) => NoteEditPage(bookId: b?.id, page: b == null ? null : s.currentPage(b))));
 }
 
-/// Aba "Memorizar": a revisão do dia e todas as notas.
+/// As notas numa página própria, com a revisão no alto.
+Future<void> openNotes(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotesPage()));
+
+class NotesPage extends StatelessWidget {
+  const NotesPage({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: const MemorizePage(back: true),
+        floatingActionButton: context.select<LibraryStore, bool>((s) => s.snap.notes.isNotEmpty)
+            ? FloatingActionButton(tooltip: 'Escrever uma nota', onPressed: () => writeNote(context), child: const Icon(Icons.edit_outlined, size: 26))
+            : null,
+      );
+}
+
+/// Todas as notas e a revisão do dia.
 class MemorizePage extends StatefulWidget {
   final DateTime? now;
-  const MemorizePage({super.key, this.now});
+
+  /// Com o botão de voltar.
+  final bool back;
+  const MemorizePage({super.key, this.now, this.back = false});
   @override
   State<MemorizePage> createState() => _MemorizePageState();
 }
@@ -107,11 +124,12 @@ class _MemorizePageState extends State<MemorizePage> {
               left: 0, right: 0, top: 0, bottom: any ? 78 : 0, child: ClipPath(clipper: const HeaderShape(), child: const Cloth())),
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 14, 8, any ? 14 : 48),
+              padding: EdgeInsets.fromLTRB(widget.back ? 6 : 22, MediaQuery.paddingOf(context).top + 14, 8, any ? 14 : 48),
               child: Row(children: [
+                if (widget.back) const Padding(padding: EdgeInsets.only(right: 4), child: BackButton(color: Colors.white)),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Memorizar',
+                    Text('Notas',
                         style: context.display(const TextStyle(color: Colors.white, fontSize: 29, fontWeight: FontWeight.w600, height: 1.15))),
                     Text(any ? noteCount(s.notes.length) : 'O que vale a pena lembrar', style: TextStyle(color: p.soft, fontSize: 14)),
                   ]),
@@ -270,7 +288,7 @@ class ReviewInvite extends StatelessWidget {
     String peek(NoteRow x) => switch (x.kind) {
           'quote' => x.body.trim(),
           'question' => splitQuestion(x.body).question,
-          _ => 'Uma ${switch (x.kind) { 'summary' => 'leitura resumida', 'memory' => 'lembrança', _ => 'ideia' }} sua',
+          _ => 'Uma ${switch (x.kind) { 'summary' => 'leitura resumida', 'review' => 'resenha', 'memory' => 'lembrança', _ => 'ideia' }} sua',
         };
 
     return Padding(

@@ -279,7 +279,7 @@ extension NotificationPrefs on LibraryStore {
   }
 }
 
-/// Revisão das notas (aba Memorizar).
+/// Revisão das notas.
 extension ReviewPrefs on LibraryStore {
   /// Notas nunca vistas que entram na revisão a cada dia.
   int get reviewNewPerDay => int.tryParse(setting('review_new') ?? '') ?? 5;

@@ -16,14 +16,14 @@ import 'liking.dart';
 Future<void> addManualSession(BuildContext context, int bookId, {DateTime? day}) async {
   final store = context.read<LibraryStore>();
   final messenger = ScaffoldMessenger.of(context);
-  final r = await showSheet<(DateTime, int, int, int, String, int?)>(
+  final r = await showSheet<(DateTime, int, int, int, ({String? comment, String? quote}), int?)>(
     context: context,
     builder: (_) => _SessionSheet(bookId: bookId, day: day),
   );
   if (r == null) return;
-  final (at, minutes, from, to, comment, mood) = r;
+  final (at, minutes, from, to, said, mood) = r;
   final undo = await store.undoable(
-      bookId, () => store.addSession(bookId, startedAt: at, seconds: minutes * 60, startPage: from, endPage: to, comment: comment, mood: mood));
+      bookId, () => store.addSession(bookId, startedAt: at, seconds: minutes * 60, startPage: from, endPage: to, comment: said.comment, quote: said.quote, mood: mood));
   forgetComment(bookId);
   undoSnack(messenger, 'Sessão registrada.', undo);
 }
@@ -44,7 +44,7 @@ class _SessionSheetState extends State<_SessionSheet> {
     final d? when daysBetween(d, DateTime.now()) > 0 => DateTime(d.year, d.month, d.day, 20),
     _ => DateTime.now().subtract(const Duration(minutes: 30)),
   };
-  final _comment = TextEditingController();
+  final _comment = WritingController();
   int? _mood;
   String? _error;
 
@@ -85,7 +85,7 @@ class _SessionSheetState extends State<_SessionSheet> {
       setState(() => _error = e);
       return;
     }
-    Navigator.pop(context, (_when, m, from, to!, _comment.text, _mood));
+    Navigator.pop(context, (_when, m, from, to!, _comment.said, _mood));
   }
 
   @override

@@ -329,6 +329,42 @@ class _LikingChartState extends State<LikingChart> {
   }
 }
 
+/// O caminho do Gostômetro numa imagem: as carinhas, a curva e nada mais. Com um ponto
+/// só, a carinha e o nome dela.
+class LikingArt extends StatelessWidget {
+  final LikingCurve curve;
+  final Color ink;
+  final Color? line;
+  final double height;
+  const LikingArt(this.curve, {super.key, required this.ink, this.line, required this.height});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!curve.draws) {
+      final l = curve.points.first.liking;
+      return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        LikingFace(l, size: 30),
+        const SizedBox(width: 10),
+        Flexible(child: Text(l.label, style: TextStyle(fontFamily: 'Roboto', fontSize: 15, letterSpacing: 0, color: ink))),
+      ]);
+    }
+    return Semantics(
+      label: 'Gostômetro. ${curve.story}',
+      child: SizedBox(
+        height: height,
+        child: CustomPaint(
+          painter: _CurvePainter(curve,
+              gutter: 28, end: 7, line: line ?? ink, low: ink, grid: ink.withValues(alpha: .16), paper: Colors.transparent),
+          child: Stack(children: [
+            for (final l in Liking.values)
+              Positioned(left: 0, width: 18, top: _CurvePainter.y(l.level.toDouble(), height) - 9, height: 18, child: LikingFace(l, size: 16)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 class _CurvePainter extends CustomPainter {
   final LikingCurve curve;
   final double gutter, end;

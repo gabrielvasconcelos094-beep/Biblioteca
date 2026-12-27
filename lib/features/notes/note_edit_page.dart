@@ -28,7 +28,10 @@ class NoteEditPage extends StatefulWidget {
 
   /// Página sugerida numa nota nova (onde a leitura está).
   final int? page;
-  const NoteEditPage({super.key, this.bookId, this.note, this.page});
+
+  /// O tipo com que uma nota nova começa.
+  final String kind;
+  const NoteEditPage({super.key, this.bookId, this.note, this.page, this.kind = 'quote'});
   @override
   State<NoteEditPage> createState() => _NoteEditPageState();
 }
@@ -53,7 +56,7 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final n = widget.note;
-    _kind = n?.kind ?? 'quote';
+    _kind = n?.kind ?? widget.kind;
     _bookId = n?.bookId ?? widget.bookId;
     if (n != null) {
       final q = _kind == 'question' ? splitQuestion(n.body) : null;
@@ -294,6 +297,7 @@ class _NoteEditPageState extends State<NoteEditPage> with WidgetsBindingObserver
                     'question' => 'O que você quer se perguntar mais tarde?',
                     'memory' => 'O que este livro traz de volta: um lugar, alguém, um dia',
                     'summary' => 'O livro em poucas palavras, do seu jeito',
+                    'review' => 'O que você achou do livro, e por quê',
                     _ => 'O que isso fez você pensar?',
                   },
                   lines: question ? 2 : 5,

@@ -29,14 +29,14 @@ Future<void> showPageSheet(BuildContext context, int bookId) async {
   if (r == null) return;
   if (r.finished) {
     forgetComment(bookId);
-    if (page.mounted) await finishBook(page, bookId, when: r.at, percent: r.percent, comment: r.comment, mood: r.mood, total: r.total);
+    if (page.mounted) await finishBook(page, bookId, when: r.at, percent: r.percent, comment: r.comment, quote: r.quote, mood: r.mood, total: r.total);
     return;
   }
   final book = store.snap.book(bookId);
   if (book == null) return;
   final undo = await store.undoable(bookId, () async {
     if (r.total != null) await store.updateBook(bookId, BooksCompanion(pageCount: Value(r.total)), edited: {'pageCount'});
-    await store.setCurrentPage(bookId, r.page, now: r.at, undated: r.undated, percent: r.percent, comment: r.comment, mood: r.mood);
+    await store.setCurrentPage(bookId, r.page, now: r.at, undated: r.undated, percent: r.percent, comment: r.comment, quote: r.quote, mood: r.mood);
   });
   forgetComment(bookId);
   await store.reload();
@@ -46,7 +46,7 @@ Future<void> showPageSheet(BuildContext context, int bookId) async {
       : total == null
           ? 'Página ${r.page} registrada'
           : 'Página ${r.page} de $total (${(r.page * 100 / total).round()}%)';
-  undoSnack(messenger, '$where${r.comment == null ? '' : ', com o comentário no diário'}.', undo);
+  undoSnack(messenger, '$where${(r.comment ?? r.quote) == null ? '' : ', com o comentário no diário'}.', undo);
 }
 
 class _PageResult {
@@ -55,8 +55,8 @@ class _PageResult {
   final bool undated;
   final bool finished;
   final int? total, percent, mood;
-  final String? comment;
-  const _PageResult(this.page, this.at, {this.undated = false, this.finished = false, this.total, this.percent, this.comment, this.mood});
+  final String? comment, quote;
+  const _PageResult(this.page, this.at, {this.undated = false, this.finished = false, this.total, this.percent, this.comment, this.quote, this.mood});
 }
 
 enum _When { today, yesterday, other, before }
@@ -76,7 +76,7 @@ class _PageSheetState extends State<PageSheet> {
   late Place _place;
   late int? _total;
   final _totalC = TextEditingController();
-  final _comment = TextEditingController();
+  final _comment = WritingController();
   int? _mood;
   _When _when = _When.today;
   DateTime? _day;
@@ -146,10 +146,9 @@ class _PageSheetState extends State<PageSheet> {
 
   void _save({bool finished = false}) {
     final typedTotal = _book.pageCount == null ? _total : null;
-    final words = _comment.text.trim();
     if (_over) return;
     final done = finished || _place.atEnd(_total);
-    if (!done && !_place.moved && typedTotal == null && words.isEmpty && _mood == null) {
+    if (!done && !_place.moved && typedTotal == null && _comment.isEmpty && _mood == null) {
       Navigator.pop(context);
       return;
     }
@@ -160,7 +159,8 @@ class _PageSheetState extends State<PageSheet> {
             finished: done,
             total: typedTotal,
             percent: _place.percent == null ? null : (done ? 100 : _place.percent),
-            comment: words.isEmpty ? null : words,
+            comment: _comment.said.comment,
+            quote: _comment.said.quote,
             mood: _mood));
   }
 

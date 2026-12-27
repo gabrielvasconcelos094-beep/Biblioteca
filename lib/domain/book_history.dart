@@ -21,6 +21,12 @@ sealed class HistoryEntry {
   /// O que a pessoa escreveu no diário neste momento.
   String? get comment => null;
 
+  /// O trecho do livro que ela copiou, com ou sem comentário.
+  String? get quote => null;
+
+  /// Há palavras da pessoa aqui, dela ou copiadas do livro?
+  bool get written => comment != null || quote != null;
+
   /// A leitura a que isto pertence, se é de alguma.
   int? get readId => switch (this) {
         ReadStarted(:final read) || ReadEnded(:final read) => read.id,
@@ -59,6 +65,8 @@ final class SessionDone extends HistoryEntry {
   @override
   String? get comment => session.comment;
   @override
+  String? get quote => session.quote;
+  @override
   Liking? get liking => Liking.of(session.mood);
 }
 
@@ -70,6 +78,8 @@ final class PageMarked extends HistoryEntry {
   const PageMarked(super.at, this.mark, {this.yearOnly = false});
   @override
   String? get comment => mark.comment;
+  @override
+  String? get quote => mark.quote;
   @override
   Liking? get liking => Liking.of(mark.mood);
 }
@@ -120,7 +130,7 @@ List<HistoryEntry> bookHistory(Snapshot s, int bookId) {
 /// Há comentários da pessoa nesta leitura?
 bool hasComments(Snapshot s, ReadRow? r) =>
     r != null &&
-    (s.marksOf(r.bookId).any((m) => m.readId == r.id && m.comment != null) || s.sessionsOf(r.bookId).any((x) => x.readId == r.id && x.comment != null));
+    (s.marksOf(r.bookId).any((m) => m.readId == r.id && (m.comment ?? m.quote) != null) || s.sessionsOf(r.bookId).any((x) => x.readId == r.id && (x.comment ?? x.quote) != null));
 
 /// O diário de leitura: os dias em ordem, do primeiro ao último, com o que foi
 /// registrado em cada um. O que não tem data vem antes de tudo; empréstimos ficam
@@ -128,7 +138,7 @@ bool hasComments(Snapshot s, ReadRow? r) =>
 List<({DateTime? day, List<HistoryEntry> entries})> bookDiary(Snapshot s, int bookId, {bool onlyComments = false, int? readId}) {
   final out = <({DateTime? day, List<HistoryEntry> entries})>[];
   for (final e in bookHistory(s, bookId).reversed) {
-    if (e is LentOut || e is LoanBack || (onlyComments && e.comment == null) || (readId != null && e.readId != readId)) continue;
+    if (e is LentOut || e is LoanBack || (onlyComments && !e.written) || (readId != null && e.readId != readId)) continue;
     final day = e.at == null || !isKnownDate(e.at!) || e is ReadEnded && e.read.yearOnly || e is PageMarked && e.yearOnly ? null : dayOf(e.at!);
     if (out.isEmpty || out.last.day != day) out.add((day: day, entries: []));
     out.last.entries.add(e);

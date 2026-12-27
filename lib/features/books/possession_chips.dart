@@ -41,3 +41,29 @@ class PossessionChips extends StatelessWidget {
     ]);
   }
 }
+
+/// Em qual dos exemplares esta leitura acontece (ou aconteceu). Só aparece para quem
+/// tem o livro no papel e na tela; responder não é obrigação, e tocar de novo desfaz.
+class MediumChoice extends StatelessWidget {
+  final BookRow book;
+  final ReadRow read;
+  final WrapAlignment alignment;
+  const MediumChoice(this.book, this.read, {super.key, this.alignment = WrapAlignment.start});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!asksMedium(book, read)) return const SizedBox.shrink();
+    final store = context.read<LibraryStore>();
+    const icons = {'print': Icons.menu_book_outlined, 'digital': Icons.tablet_android, 'both': Icons.sync_alt};
+    return Wrap(alignment: alignment, spacing: 8, runSpacing: 2, children: [
+      for (final m in kMediums.keys)
+        ChoiceChip(
+          avatar: Icon(icons[m], size: 18),
+          showCheckmark: false,
+          label: Text(mediumLabel(book, m)),
+          selected: read.medium == m,
+          onSelected: (_) => store.setReadMedium(read.id, read.medium == m ? null : m),
+        ),
+    ]);
+  }
+}

@@ -163,7 +163,7 @@ class _NotesSectionState extends State<NotesSection> {
                 onTap: _write,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Text('Guarde aqui os trechos e as ideias que quiser lembrar. Eles voltam para revisão na aba Memorizar.',
+                  child: Text('Guarde aqui os trechos e as ideias que quiser lembrar. Todas as notas ficam juntas no Feed e no Perfil.',
                       style: TextStyle(color: p.muted, height: 1.35)),
                 ),
               )

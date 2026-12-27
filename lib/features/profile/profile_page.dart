@@ -23,6 +23,7 @@ import '../rewind/rewind_page.dart';
 import '../classes/explore_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../goals/goals_page.dart';
+import '../notes/memorize_page.dart' show NotesPage;
 import '../organize/index_page.dart';
 import '../organize/organize_pages.dart';
 import '../organize/series_page.dart';
@@ -97,6 +98,7 @@ class ProfilePage extends StatelessWidget {
                   0 => 'Escolha os cinco melhores de ${favoritesYear(s, now)}',
                   final n => '${plural(n, 'livro escolhido', 'livros escolhidos')} em ${favoritesYear(s, now)}',
                 }),
+            _Line(Icons.sticky_note_2_outlined, 'Notas', const NotesPage(), sub: count(s.notes.length, 'nota guardada, para reler e rever', 'notas guardadas, para reler e rever') ?? 'Trechos, ideias e resenhas dos seus livros'),
             _Line(Icons.military_tech_outlined, 'Medalhas', const MedalsPage(),
                 sub: won.isEmpty ? 'A primeira vem com o primeiro livro' : '${won.length} de ${medals.length}',
                 trailing: won.isEmpty ? null : _Seals(won.take(3).toList())),

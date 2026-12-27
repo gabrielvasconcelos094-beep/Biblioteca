@@ -37,6 +37,7 @@ import 'package:biblioteca/features/goals/goals_page.dart';
 import 'package:biblioteca/features/goals/plan_page.dart';
 import 'package:biblioteca/features/library/library_page.dart';
 import 'package:biblioteca/features/goals/plan_widgets.dart' show PlanEditPage;
+import 'package:biblioteca/features/feed/feed_page.dart';
 import 'package:biblioteca/features/notes/memorize_page.dart';
 import 'package:biblioteca/domain/page_text.dart';
 import 'package:biblioteca/features/notes/note_edit_page.dart';
@@ -748,12 +749,30 @@ final tourScreens = <TourScreen>[
     await t.tap(find.byTooltip('Estou adorando').last);
     await _reachIn(t, find.text('Terminei o livro'));
     await t.tap(find.text('Terminei o livro'));
-    await s.settle(t, 14);
-    await s.shot(t, 'gostometro_fim');
+    await s.settle(t, 10);
+    await s.shot(t, 'fim_festa');
+    await t.tapAt(const Offset(180, 90));
+    await s.settle(t, 6);
+    await s.shot(t, 'fim_nota');
+    await t.runAsync(() => s.store.setReadRating(s.store.snap.latestRead(s.ids['Der Steppenwolf']!)!.id, 4.5));
     await t.ensureVisible(find.text('Guardar').last);
     await s.settle(t, 3);
     await t.tap(find.text('Guardar').last);
     await s.settle(t, 10);
+    await s.shot(t, 'fim_imagem');
+    await t.tap(find.text('Capa'));
+    await s.settle(t, 3);
+    await s.shot(t, 'fim_imagem_capa');
+    await t.tap(find.text('Ficha'));
+    await t.tap(find.bySemanticsLabel('Mostarda'));
+    await s.settle(t, 3);
+    await s.shot(t, 'fim_imagem_ficha');
+    await t.tap(find.text('Cor'));
+    await t.tap(find.byTooltip('Retrato'));
+    await s.settle(t, 3);
+    await s.shot(t, 'fim_imagem_retrato');
+    await t.tap(find.text('Agora não'));
+    await s.settle(t, 6);
     final chart = find.byType(LikingChart);
     await _reach(t, chart);
     await Scrollable.ensureVisible(t.element(chart), alignment: .3);
@@ -922,6 +941,24 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 4);
     await s.shot(t, 'medalha');
   }),
+  TourScreen('feed', (_) => const Scaffold(body: FeedPage()), scroll: [560, 700], before: (s) async {
+    final id = s.ids['Der Steppenwolf']!, now = DateTime.now();
+    await s.store.setCurrentPage(id, 120, now: now, mood: 5, quote: 'Só para loucos.', comment: 'Volto a esta frase desde o começo do livro.');
+    await s.store.reload();
+  }, then: (t, s) async {
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await s.settle(t, 2);
+    await t.tap(find.text('Anotações'));
+    await s.settle(t, 3);
+    await s.shot(t, 'feed_anotacoes');
+    await t.tap(find.byTooltip('Compartilhar em imagem').first);
+    await s.settle(t, 6);
+    await s.shot(t, 'comentario_imagem');
+    await t.tap(find.text('Só a cor'));
+    await t.tap(find.bySemanticsLabel('Lilás'));
+    await s.settle(t, 3);
+    await s.shot(t, 'comentario_imagem_cor');
+  }),
   TourScreen('memorizar', (_) => const Scaffold(body: MemorizePage()), scroll: [500], then: (t, s) async {
     await t.runAsync(() => s.store.setNotesByBook(true));
     await s.settle(t, 4);
@@ -946,7 +983,7 @@ final tourScreens = <TourScreen>[
     await s.shot(t, 'revisao_5');
   }),
   TourScreen('imagem', (s) => QuoteCardPage(noteId: s.store.snap.notes[_noteAt(s, 'Casmurro não está')].id), then: (t, s) async {
-    for (final (i, look) in ['Estante', 'Capa', 'Cor do livro'].indexed) {
+    for (final (i, look) in ['Estante', 'Capa', 'Só a cor'].indexed) {
       await t.tap(find.text(look));
       await s.settle(t, 6);
       await s.shot(t, 'imagem_${i + 2}');

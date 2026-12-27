@@ -28,7 +28,7 @@ import '../../domain/skoob_file.dart';
 String notesText(Snapshot s) {
   final b = StringBuffer();
   final fmt = Fmt('dd/MM/yyyy', true);
-  final books = {for (final n in s.notes) n.bookId, for (final r in s.skoob) r.bookId, for (final m in s.marks) if (m.comment != null) m.bookId, for (final x in s.sessions) if (x.comment != null) x.bookId}.map(s.book).nonNulls.toList()
+  final books = {for (final n in s.notes) n.bookId, for (final r in s.skoob) r.bookId, for (final m in s.marks) if ((m.comment ?? m.quote) != null) m.bookId, for (final x in s.sessions) if ((x.comment ?? x.quote) != null) x.bookId}.map(s.book).nonNulls.toList()
     ..sort((x, y) => sortTitle(x.title, x.languageCode).compareTo(sortTitle(y.title, y.languageCode)));
   for (final k in books) {
     final authors = s.authorsOf(k).join(', ');
@@ -49,7 +49,7 @@ String notesText(Snapshot s) {
     if (diary.isNotEmpty) b.writeln('\nDiário de leitura');
     for (final d in diary) {
       for (final e in d.entries) {
-        b.writeln('\n${[if (d.day != null) fullDate(d.day!), historyText(e).text.toLowerCase()].join(', ')}\n${e.comment}');
+        b.writeln('\n${[if (d.day != null) fullDate(d.day!), historyText(e).text.toLowerCase()].join(', ')}\n${[if (e.quote case final q?) '“$q”', ?e.comment].join('\n')}');
       }
     }
     final skoob = s.skoobOf(k.id);
@@ -80,7 +80,7 @@ class _ExportPageState extends State<ExportPage> {
     final s = store.snap;
     final years = [for (final y in activityYears(s)) if (booksDoneInYear(s, y) > 0) y]..sort((a, b) => b.compareTo(a));
     final year = years.contains(_year) ? _year! : years.firstOrNull;
-    final written = s.notes.length + s.marks.where((m) => m.comment != null).length + s.sessions.where((x) => x.comment != null).length + s.skoob.length;
+    final written = s.notes.length + s.marks.where((m) => (m.comment ?? m.quote) != null).length + s.sessions.where((x) => (x.comment ?? x.quote) != null).length + s.skoob.length;
     final day = DateTime.now().toIso8601String().substring(0, 10);
     return Scaffold(
       appBar: ClothBar(title: const Text('Exportar')),

@@ -39,6 +39,9 @@ import 'finish_sheet.dart';
 import 'loan_sheet.dart';
 import 'page_sheet.dart';
 import 'reads.dart';
+import 'possession_chips.dart';
+import 'reading_card_page.dart';
+import '../notes/note_edit_page.dart';
 import 'skoob_section.dart';
 
 /// Ficha do livro. O topo tem a cor da capa; logo abaixo, o que se faz com ele
@@ -197,7 +200,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                         IconButton(
                           tooltip: 'Compartilhar',
                           icon: const Icon(Icons.share_outlined, color: Colors.white),
-                          onPressed: () => shareText(_shareText(s, b)),
+                          onPressed: () => _share(context, s, b),
                         ),
                         PopupMenuButton<String>(
                           iconColor: Colors.white,
@@ -222,6 +225,31 @@ class _BookDetailPageState extends State<BookDetailPage> {
         ),
       ),
     );
+  }
+
+  /// Com uma leitura terminada há o que mostrar: a imagem dela ou só as palavras.
+  static Future<void> _share(BuildContext context, Snapshot s, BookRow b) async {
+    if (!s.readsOf(b.id).any((r) => r.status == 'done')) {
+      await shareText(_shareText(s, b));
+      return;
+    }
+    final how = await showSheet<String>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.image_outlined),
+            title: const Text('Imagem da leitura'),
+            subtitle: const Text('Com a capa, as datas, as estrelas e o Gostômetro'),
+            onTap: () => Navigator.pop(ctx, 'image'),
+          ),
+          ListTile(leading: const Icon(Icons.notes), title: const Text('Só o texto'), onTap: () => Navigator.pop(ctx, 'text')),
+        ]),
+      ),
+    );
+    if (how == 'text') await shareText(_shareText(s, b));
+    if (how == 'image' && context.mounted) await openReadingCard(context, b.id);
   }
 
   static String _shareText(Snapshot s, BookRow b) {
@@ -534,6 +562,10 @@ class _NowPanel extends StatelessWidget {
             line('Lendo como nos últimos dias, termina por volta de ${_day(end, now)}.')
           else if (since != null)
             line(since == 1 ? 'Você começou hoje.' : 'Dia $since de leitura.'),
+          if (r != null && asksMedium(book, r)) ...[
+            line('Lendo em qual?'),
+            Padding(padding: const EdgeInsets.only(top: 4), child: MediumChoice(book, r)),
+          ],
           actions(
             [
               if (paused)
@@ -579,7 +611,9 @@ class _NowPanel extends StatelessWidget {
         final days = r == null || r.finishedAt == null || r.yearOnly || !startKnown(r) ? 0 : daysBetween(r.startedAt, r.finishedAt!) + 1;
         final secs = s.sessionsOf(id).where((x) => x.readId == r?.id).fold<int>(0, (a, x) => a + x.seconds);
         final n = s.readsOf(id).where((x) => x.status == 'done').length;
-        final summary = s.notesOf(id).where((x) => x.kind == 'summary').firstOrNull;
+        final notes = s.notesOf(id);
+        final reviews = notes.where((x) => x.kind == 'review').toList()..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+        final summary = reviews.lastOrNull ?? notes.where((x) => x.kind == 'summary').firstOrNull;
         body = [
           title(r?.finishedAt == null ? 'Você já leu este livro' : 'Terminado em ${fmt.finished(r!.finishedAt!, yearOnly: r.yearOnly)}'),
           line(
@@ -598,9 +632,15 @@ class _NowPanel extends StatelessWidget {
               child: Text(summary.body, style: context.display(TextStyle(fontSize: 16, height: 1.45, color: p.text))),
             ),
           Padding(padding: const EdgeInsets.only(top: 10), child: RereadChoice(id)),
+          if (r != null && asksMedium(book, r)) ...[
+            line('Você leu em qual?'),
+            Padding(padding: const EdgeInsets.only(top: 4), child: MediumChoice(book, r)),
+          ],
           actions(
-            [main(Icons.replay, 'Ler de novo', () => readAgain(context, id))],
+            [main(Icons.replay, 'Ler de novo', () => readAgain(context, id)), second('Imagem da leitura', () => openReadingCard(context, id))],
             [
+              if (reviews.isEmpty)
+                small('Escrever resenha', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NoteEditPage(bookId: id, kind: 'review')))),
               small(r?.finishedAt == null ? 'Informar as datas' : 'Mudar as datas', () => editReadDates(context, r!)),
               // Com mais de uma, cada leitura se apaga na lista delas.
               if (s.readsOf(id).length == 1) small('Não li', () => removeRead(context, r!)),

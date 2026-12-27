@@ -35,3 +35,20 @@ String possessionText(BookRow b) {
   if (print == null) return screen == null ? 'Não tenho' : screen[0].toUpperCase() + screen.substring(1);
   return screen == null ? print : '$print e $screen';
 }
+
+/// Em que exemplar se lê: o de papel, o da tela ou os dois.
+const kMediums = {'print': 'No impresso', 'digital': 'No Kindle', 'both': 'Nos dois'};
+
+/// O exemplar de uma leitura: o que a pessoa disse ou, se só há um, ele. Tendo os dois
+/// e nada dito, não se sabe.
+String? mediumOf(BookRow b, ReadRow r) {
+  if (r.medium case final m? when kMediums.containsKey(m)) return m;
+  final print = b.acquisition != 'none', screen = hasDigital(b);
+  return print == screen ? null : (print ? 'print' : 'digital');
+}
+
+/// Vale perguntar: o livro está no papel e na tela, ou a resposta já foi dada.
+bool asksMedium(BookRow b, ReadRow r) => r.medium != null || (b.acquisition != 'none' && hasDigital(b));
+
+/// "No Kindle", "Em outro digital", "No impresso", "Nos dois".
+String mediumLabel(BookRow b, String m) => m == 'digital' && b.digital != 'kindle' && b.digital != null ? 'No digital' : kMediums[m]!;

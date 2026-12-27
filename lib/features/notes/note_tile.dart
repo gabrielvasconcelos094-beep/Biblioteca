@@ -16,6 +16,7 @@ const kNoteKinds = <String, (IconData, String, String)>{
   'question': (Icons.help_outline, 'Pergunta', 'Perguntas'),
   'memory': (Icons.local_florist_outlined, 'Lembrança', 'Lembranças'),
   'summary': (Icons.subject, 'Resumo', 'Resumos'),
+  'review': (Icons.rate_review_outlined, 'Resenha', 'Resenhas'),
 };
 
 (IconData, String, String) noteKind(String kind) => kNoteKinds[kind] ?? kNoteKinds['thought']!;

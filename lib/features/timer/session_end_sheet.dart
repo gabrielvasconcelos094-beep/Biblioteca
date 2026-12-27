@@ -46,17 +46,17 @@ Future<bool> endReadingSession(BuildContext context) async {
       await store.discardTimer();
       undoSnack(messenger, 'Sessão descartada.', () => store.putSetting('timer', _encoded(t)));
       return true;
-    case _Save(:final page, :final seconds, :final finished, :final percent, :final comment, :final mood):
+    case _Save(:final page, :final seconds, :final finished, :final percent, :final comment, :final quote, :final mood):
       final had = medalStates(store.snap);
       final undo = await store.undoable(
           t.bookId,
           () => store.addSession(t.bookId,
-              startedAt: t.startedAt, seconds: seconds, startPage: t.startPage, endPage: page, percent: percent, comment: comment, mood: mood));
+              startedAt: t.startedAt, seconds: seconds, startPage: t.startPage, endPage: page, percent: percent, comment: comment, quote: quote, mood: mood));
       forgetComment(t.bookId);
       await store.discardTimer();
       await store.reload();
       if (finished && host.mounted) {
-        await finishBook(host, t.bookId);
+        await finishBook(host, t.bookId, liked: mood != null);
       } else {
         final n = page - t.startPage;
         final medals = newMedals(had, medalStates(store.snap));
@@ -82,8 +82,8 @@ class _Save extends _End {
   final int page, seconds;
   final bool finished;
   final int? percent, mood;
-  final String? comment;
-  _Save(this.page, this.seconds, {this.finished = false, this.percent, this.comment, this.mood});
+  final String? comment, quote;
+  _Save(this.page, this.seconds, {this.finished = false, this.percent, this.comment, this.quote, this.mood});
 }
 
 class _EndSheet extends StatefulWidget {
@@ -107,7 +107,7 @@ class _EndSheetState extends State<_EndSheet> {
   late final int? _fromPercent = switch (context.read<LibraryStore>().snap) {
     final s => switch (s.book(widget.timer.bookId)) { final b? => s.percentOf(b), _ => null },
   };
-  final _comment = TextEditingController();
+  final _comment = WritingController();
   int? _mood;
   late final bool _forgotten = widget.unbroken && widget.timer.accumulated >= kForgottenAfter.inSeconds;
   bool _editTime = false;
@@ -138,7 +138,6 @@ class _EndSheetState extends State<_EndSheet> {
     final n = _place.page - from;
     // Em %, voltar um pouco é arredondamento, não engano.
     final back = _place.percent == null && n < 0;
-    String? words() => _comment.text.trim().isEmpty ? null : _comment.text.trim();
     final speed = speedFor(s, b, fallback: store.pagesPerHour);
     final guess = from + (speed.pagesPerHour * _seconds / 3600).round();
     final guessOk = speed.basis != SpeedBasis.setting && guess > from + 1 && (total == null || guess < total);
@@ -232,7 +231,7 @@ class _EndSheetState extends State<_EndSheet> {
               : () => Navigator.pop(
                   context,
                   _Save(n < 0 ? from : _place.page, _seconds,
-                      finished: _place.atEnd(total), percent: _percent, comment: words(), mood: _mood)),
+                      finished: _place.atEnd(total), percent: _percent, comment: _comment.said.comment, quote: _comment.said.quote, mood: _mood)),
           child: const Text('Guardar sessão'),
         ),
         if (keyboard == 0) Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
@@ -240,7 +239,7 @@ class _EndSheetState extends State<_EndSheet> {
             onPressed: () => Navigator.pop(
                 context,
                 _Save(total ?? (n > 0 ? _place.page : from), _seconds,
-                    finished: true, percent: _place.percent == null ? null : 100, comment: words(), mood: _mood)),
+                    finished: true, percent: _place.percent == null ? null : 100, comment: _comment.said.comment, quote: _comment.said.quote, mood: _mood)),
             child: const Text('Terminei o livro'),
           ),
           TextButton(onPressed: () => Navigator.pop(context, _Discard()), child: const Text('Descartar')),

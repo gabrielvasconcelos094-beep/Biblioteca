@@ -211,7 +211,7 @@ class _CardOf extends StatelessWidget {
     final bits = n.kind == 'quote' ? cloze(n.body.trim(), level: practice ? 2 : n.reviewLevel, seed: n.id) : const <ClozeBit>[];
     final gaps = bits.any((x) => x.hidden);
     // Ideias e resumos: a pergunta é o próprio livro. Lembrança não é prova: vem inteira.
-    final recall = (n.kind == 'thought' || n.kind == 'summary') && !first;
+    final recall = (n.kind == 'thought' || n.kind == 'summary' || n.kind == 'review') && !first;
     final open = shown || (q != null ? q.answer.isEmpty : (!gaps && !recall));
     final size = n.body.length < 90 ? 25.0 : (n.body.length < 220 ? 21.0 : (n.body.length < 500 ? 18.5 : 16.5));
 
@@ -224,7 +224,7 @@ class _CardOf extends StatelessWidget {
         ],
       ] else if (recall && !open)
         Text(
-          n.kind == 'summary' ? 'Como você resumiu este livro?' : 'O que você anotou aqui${n.page == null ? '' : ', na página ${n.page}'}?',
+          n.kind == 'summary' ? 'Como você resumiu este livro?' : n.kind == 'review' ? 'O que você achou deste livro?' : 'O que você anotou aqui${n.page == null ? '' : ', na página ${n.page}'}?',
           style: context.display(TextStyle(fontSize: 22, height: 1.35, fontWeight: FontWeight.w600, color: p.text)),
         )
       else if (gaps)

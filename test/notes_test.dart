@@ -198,7 +198,7 @@ void main() {
       await s.store.reload();
     });
     await s.show(t, QuoteCardPage(noteId: note(s, 'Casmurro não está').id));
-    for (final look in ['Estante', 'Capa', 'Cor do livro', 'Página']) {
+    for (final look in ['Estante', 'Capa', 'Só a cor', 'Página']) {
       await tap(t, s, find.text(look));
       expect(find.textContaining('não coube'), findsNothing, reason: look);
     }

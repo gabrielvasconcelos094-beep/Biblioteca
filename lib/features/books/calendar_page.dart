@@ -325,7 +325,7 @@ class _DaySheet extends StatelessWidget {
                                   '$text${detail == null ? '' : '. $detail'}${e is SessionDone ? ', às ${fmt.time(e.at!)}' : ''}',
                                   style: TextStyle(color: p.text, height: 1.35),
                                 ),
-                                if (e.comment case final c?) DiaryComment(c, maxLines: 4),
+                                if (e.written) DiaryComment(e.comment, quote: e.quote, maxLines: 4),
                               ]),
                             ),
                           ]),

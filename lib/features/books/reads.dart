@@ -10,6 +10,7 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/book_history.dart';
 import '../../domain/days.dart';
+import '../../domain/possession.dart';
 import '../../domain/reread.dart';
 import '../../domain/snapshot.dart';
 import '../stats/charts.dart' show decimal;
@@ -17,6 +18,8 @@ import 'book_sections.dart';
 import 'diary.dart';
 import 'finish_date.dart';
 import 'finish_sheet.dart';
+import 'possession_chips.dart';
+import 'reading_card_page.dart';
 
 /// As datas de uma leitura, sem inventar a que falta.
 String readSpan(Fmt fmt, ReadRow r) {
@@ -63,6 +66,23 @@ class _ReadLine extends StatelessWidget {
   final int number;
   const _ReadLine({required this.book, required this.read, required this.number});
 
+  Future<void> _medium(BuildContext context) => showSheet<void>(
+        context: context,
+        builder: (ctx) {
+          final r = ctx.watch<LibraryStore>().snap.readsOf(book.id).where((r) => r.id == read.id).firstOrNull ?? read;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Em qual foi a ${nthRead(number)}?', style: ctx.display(TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: ctx.pal.text))),
+              const SizedBox(height: 12),
+              MediumChoice(book, r),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Pronto')),
+            ]),
+          );
+        },
+      );
+
   @override
   Widget build(BuildContext context) {
     final store = context.read<LibraryStore>();
@@ -72,7 +92,7 @@ class _ReadLine extends StatelessWidget {
     final sessions = s.sessionsOf(book.id).where((x) => x.readId == read.id);
     final marks = s.marksOf(book.id).where((x) => x.readId == read.id);
     final secs = sessions.fold<int>(0, (a, x) => a + x.seconds);
-    final comments = sessions.where((x) => x.comment != null).length + marks.where((x) => x.comment != null).length;
+    final comments = sessions.where((x) => (x.comment ?? x.quote) != null).length + marks.where((x) => (x.comment ?? x.quote) != null).length;
     final days = read.finishedAt == null || read.yearOnly || !startKnown(read) ? 0 : daysBetween(read.startedAt, read.finishedAt!) + 1;
     final state = switch (read.status) {
       'reading' => 'em andamento, ${s.placeOf(book).toLowerCase()}',
@@ -82,6 +102,7 @@ class _ReadLine extends StatelessWidget {
     };
     final more = [
       if (days == 1) 'Um dia' else if (days > 1) '$days dias',
+      if (read.medium != null) mediumLabel(book, read.medium!).toLowerCase().replaceFirst('kindle', 'Kindle'),
       if (secs >= 60) '${Fmt.duration(secs)} no cronômetro',
       if (comments > 0) plural(comments, 'comentário', 'comentários'),
     ];
@@ -117,6 +138,8 @@ class _ReadLine extends StatelessWidget {
           itemBuilder: (_) => [
             PopupMenuItem(value: () => rateRead(context, book, read, number), child: Text(read.rating == null ? 'Dar nota' : 'Mudar a nota')),
             PopupMenuItem(value: () => editReadDates(context, read), child: const Text('Mudar as datas')),
+            if (asksMedium(book, read)) PopupMenuItem(value: () => _medium(context), child: const Text('Dizer em qual leu')),
+            if (read.status == 'done') PopupMenuItem(value: () => openReadingCard(context, book.id, readId: read.id), child: const Text('Imagem desta leitura')),
             if (sessions.isNotEmpty || marks.isNotEmpty)
               PopupMenuItem(value: () => openDiary(context, book.id, readId: read.id), child: const Text('Ver no diário')),
             PopupMenuItem(value: () => removeRead(context, read), child: const Text('Apagar esta leitura')),
