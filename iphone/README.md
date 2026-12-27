@@ -70,6 +70,11 @@ Em 27/12/2026, na 1.23.0, com o site servido numa pasta, como no GitHub Pages:
 - **WebKitGTK**: abrir, restaurar a cópia, concluir um livro e enviar a imagem.
 - **No endereço publicado**: os 256 arquivos iguais aos do pacote; abrir, restaurar a cópia e reabrir sem internet, no Chromium.
 
+Em 27/12/2026, na 1.25.1, no Chromium, com o site servido numa pasta:
+
+- **Atualização** por cima da 1.23.0, com uma cópia do Android restaurada antes: a versão nova entra ao fechar e abrir de novo, com livros, leituras, horas e notas iguais.
+- **Telas novas**: Acervo na barra, "Ver suas estantes" abrindo as estantes e o botão Feed no Início. Reabrir sem internet.
+
 **Não foi conferido:** nada num iPhone de verdade. O que mais depende disso é a câmera ao vivo, a folha de compartilhar, o teclado sobre os campos, o ajuste do toque e o desempenho.
 
 ## Se o toque falhar ou cair fora do lugar
