@@ -583,7 +583,7 @@ class _NowPanel extends StatelessWidget {
         final wanted = status == BookStatus.wishlist;
         final lists = plannedYears(s.settings, id);
         body = [
-          title(wanted ? 'Quero ler' : atHand(book) ? 'Na estante' : 'Ainda não começou'),
+          title(wanted ? 'Quero ler' : atHand(book) ? 'Por começar' : 'Ainda não começou'),
           if (!atHand(book)) line(wanted ? 'Você ainda não tem este livro.' : 'Você não tem este livro.'),
           if (lists.isNotEmpty) line('Está na lista de leitura de ${lists.join(' e de ')}.'),
           if (total != null)

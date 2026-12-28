@@ -166,6 +166,8 @@ class CollectionPage extends StatelessWidget {
       appBar: ClothBar(
         title: Text(c.name),
         actions: [
+          if (books.isNotEmpty)
+            IconButton(tooltip: 'Compartilhar em PDF', icon: const Icon(Icons.share_outlined), onPressed: () => shareCollection(context, c)),
           IconButton(tooltip: 'Pôr livros', icon: const Icon(Icons.add), onPressed: () => fillCollection(context, id)),
           PopupMenuButton<String>(
             tooltip: 'Opções da coleção',
@@ -174,7 +176,7 @@ class CollectionPage extends StatelessWidget {
               await collectionAction(context, v, c);
               if (v == 'delete' && nav.canPop()) nav.pop();
             },
-            itemBuilder: (_) => collectionMenu(share: books.isNotEmpty),
+            itemBuilder: (_) => collectionMenu(),
           ),
         ],
       ),

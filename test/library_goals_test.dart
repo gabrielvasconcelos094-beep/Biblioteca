@@ -4,6 +4,7 @@ import 'package:biblioteca/core/widgets.dart';
 import 'package:biblioteca/domain/goal_books.dart';
 import 'package:biblioteca/domain/goals.dart';
 import 'package:biblioteca/domain/library_query.dart';
+import 'package:biblioteca/domain/possession.dart';
 import 'package:biblioteca/domain/reading_plan.dart';
 import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/features/goals/goal_cards.dart';
@@ -153,10 +154,27 @@ void main() {
     expect(x(status('Lendo')), lessThan(x(status('Quero ler'))));
         expect(x(status('Quero ler')), lessThan(x(metas)));
 
-    // "Na estante" passa tudo para "Quero ler" de uma vez, e dá para voltar atrás.
+    // "Na estante" traz tudo o que se tem em papel, lido ou não.
     await t.ensureVisible(status('Na estante'));
     await s.settle(t, 2);
+    final snap = s.store.snap;
+    final own = [for (final b in snap.books) if (hasPrint(b)) b];
+    expect(own.where(snap.wasRead), isNotEmpty);
+    expect(own.where((b) => !snap.wasRead(b)), isNotEmpty);
+    expect(find.descendant(of: status('Na estante'), matching: find.textContaining('${own.length}', findRichText: true)), findsWidgets);
     await t.tap(status('Na estante'));
+    await s.settle(t, 4);
+    expect(find.text('${own.length} livros'), findsOneWidget);
+    expect(find.textContaining('para “Quero ler”'), findsNothing);
+    final picked = {Facet.status: {kShelfKey}};
+    expect({for (final b in LibraryQuery(picked: picked, ownedFirst: true).run(snap, snap.books)) b.id}, {for (final b in own) b.id});
+    LibraryQuery.togglePicked(picked, Facet.readYear, '2026');
+    expect(picked[Facet.status] ?? const <String>{}, isEmpty, reason: 'o ano solta a guia');
+
+    // "Por começar" passa tudo para "Quero ler" de uma vez, e dá para voltar atrás.
+    await t.ensureVisible(status('Por começar'));
+    await s.settle(t, 2);
+    await t.tap(status('Por começar'));
     await s.settle(t, 4);
     List<int> loose() => [for (final b in s.store.snap.books) if (s.store.snap.statusOf(b) == BookStatus.notStarted) b.id];
     final before = loose();
@@ -164,7 +182,7 @@ void main() {
     await t.tap(find.textContaining('para “Quero ler”'));
     await s.settle(t, 8);
     expect(loose(), isEmpty);
-    expect(status('Na estante'), findsOneWidget, reason: 'vazia, a guia aberta mantém o nome');
+    expect(status('Por começar'), findsOneWidget, reason: 'vazia, a guia aberta mantém o nome');
     await t.tap(find.text('Desfazer'));
     await s.settle(t, 8);
     expect(loose(), before);

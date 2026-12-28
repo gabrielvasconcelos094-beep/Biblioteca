@@ -333,8 +333,8 @@ class _LibraryViewState extends State<LibraryView> {
                   },
                 ),
               ),
-            // Lido, Lendo, Quero ler, a meta; depois o que foi interrompido e, por
-            // fim, o que só está na estante.
+            // Lido, Lendo, Quero ler, a meta; depois o que foi interrompido, o que está por
+            // começar e, por fim, tudo o que se tem na estante.
             for (final o in chips.take(first)) status(o),
             if (hasGoals)
               Padding(
@@ -397,7 +397,7 @@ class _LibraryViewState extends State<LibraryView> {
     );
   }
 
-  /// Com "Na estante" aberta: passar de uma vez para "Quero ler" o que está ali.
+  /// Com "Por começar" aberta: passar de uma vez para "Quero ler" o que está ali.
   Widget _markAll(LibraryStore store, List<int> ids) {
     final one = ids.length == 1;
     return Align(

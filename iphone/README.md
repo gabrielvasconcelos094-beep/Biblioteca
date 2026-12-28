@@ -80,6 +80,8 @@ Em 28/12/2026, na 1.26.0, com o site servido numa pasta e as fontes de verdade:
 - **Chromium**: atualização por cima da 1.25.1, com o banco comparado antes e depois. Só mudaram os campos vazios que as fontes completaram e os dois autores corrigidos; leituras, notas, metas, estantes e tags ficaram iguais. O aviso do autor errado, a correção, a busca pelo título, o cadastro e abrir sem internet.
 - **WebKitGTK**: busca com a editora ("fausto 34"), a ficha completa e a moldura isolada, que não alcança a página.
 
+Em 28/12/2026, na 1.27.0, no Chromium: atualização por cima da 1.26.0 com o banco comparado antes e depois (leituras, notas, estantes e tags iguais), a guia "Na estante" com lidos e não lidos e o PDF da coleção pelo botão da barra.
+
 **Não foi conferido:** nada num iPhone de verdade. O que mais depende disso é a câmera ao vivo, a folha de compartilhar, o teclado sobre os campos, o ajuste do toque e o desempenho.
 
 ## Se o toque falhar ou cair fora do lugar

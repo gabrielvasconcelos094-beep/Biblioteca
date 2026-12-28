@@ -53,7 +53,8 @@ Future<void> showFilterSheet(
                     ),
                 ]),
                 for (final f in Facet.values)
-                  if (q.options(f, s, base) case final o when o.length > 1 || (o.isNotEmpty && (picked[f]?.isNotEmpty ?? false))) ...[
+                  // "Na estante" já está em Posse, onde se soma à situação.
+                  if ([for (final o in q.options(f, s, base)) if (f != Facet.status || o.key != kShelfKey || (picked[f]?.contains(kShelfKey) ?? false)) o] case final o when o.length > 1 || (o.isNotEmpty && (picked[f]?.isNotEmpty ?? false))) ...[
                     const SizedBox(height: 14),
                     Text(f.label, style: TextStyle(color: p.muted, fontSize: 13)),
                     const SizedBox(height: 4),

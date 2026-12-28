@@ -1,4 +1,4 @@
-# Estado do projeto (v1.26.0)
+# Estado do projeto (v1.27.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -61,8 +61,8 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Comentário do diário com citação junto; vira imagem para compartilhar, na cor escolhida | T |
 | Nota em estrelas: tocar ou arrastar as anima, com faíscas; com as animações do Android desligadas, só o desenho muda | T, E |
 | Biblioteca: os anos em que se leu numa faixa sob a situação, com quantos livros cada um tem; escolher um solta o outro, e as situações continuam à vista | T, E |
-| Guias da Biblioteca em ordem: Lido, Lendo, Quero ler, Metas, Pausado, Abandonado e, por último, Na estante (o que não tem marca nenhuma) | T, E |
-| "Quero ler" inclui os livros escolhidos para uma meta e ainda não começados; de "Na estante" dá para passar todos a "Quero ler" de uma vez, com desfazer | T |
+| Guias da Biblioteca em ordem: Lido, Lendo, Quero ler, Metas, Pausado, Abandonado, Por começar (o que se tem e não tem marca nenhuma) e, por último, Na estante (tudo o que se tem em papel, lido ou não) | T |
+| "Quero ler" inclui os livros escolhidos para uma meta e ainda não começados; de "Por começar" dá para passar todos a "Quero ler" de uma vez, com desfazer | T |
 | Metas na Biblioteca, só para olhar: escolhe-se o ano e vêm o ritmo ideal por dia, o gráfico das páginas e todos os livros, com os que faltam em cima e os lidos embaixo, marcados; num ano que passou, o resultado, o gráfico e o que ficou sem ler. O resto está no plano completo | T, E |
 | Previsão que abre nas páginas por dia que a meta pede hoje: sobem quando se lê devagar e descem quando se lê depressa | T, E |
 | Favoritos: o coração na página do livro, ou em vários de uma vez, enche a coleção Favoritos, que pode mudar de nome | T, E |
@@ -178,6 +178,7 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Ajuda de uma IA:** a qualidade das respostas é da IA usada. O app confere formato, título, datas impossíveis e contradições com a biblioteca, não se o ano está certo.
 - **Histórico do Skoob:** depende do que a IA consegue ler nas capturas. O app percebe arquivo cortado, registros a menos e datas impossíveis, não uma palavra trocada. Convém comparar alguns registros com as telas.
 - **Emojis no emulador:** no Android 9 emulado, os emojis dos comentários saem em branco no app, embora o texto esteja guardado certo. Fora dele, a mesma tela com a mesma fonte os desenha. Num aparelho, ainda não foi conferido.
+- **1.27.0 no Android:** testes automáticos e assinatura do APK; o emulador não foi usado (a mudança é só de tela e o banco é o mesmo). As duas telas foram vistas na versão de iPhone, que usa o mesmo código.
 - **Emulador na 1.26.0:** atualização por cima da 1.25.1, com as fontes de verdade: aviso no Início, correção de dois autores trocados, páginas e capas completadas, busca e cadastro. Todo o resto do banco ficou idêntico.
 - **Emulador na 1.23.0:** o Android 9 emulado travou duas vezes no código de janelas do próprio sistema ao abrir ou fechar o teclado, com o app parado à espera. O fluxo do fim de leitura foi visto com o teclado emulado desligado; a digitação, só nos testes.
 - **Classificações:** as contas valem para os livros classificados, e o app diz quantos são. A ficha de origem não muda com a tradição literária, nem o contrário.

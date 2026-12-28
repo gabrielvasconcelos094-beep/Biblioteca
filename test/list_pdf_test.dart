@@ -6,7 +6,6 @@ import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/features/organize/collection_page.dart';
 import 'package:biblioteca/services/report_pdf.dart';
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/screens.dart';
@@ -50,7 +49,7 @@ void main() {
     await s.close(t);
   });
 
-  testWidgets('compartilhar oferece o PDF e o texto', (t) async {
+  testWidgets('na barra da coleção, um toque oferece o PDF e o texto', (t) async {
     final s = await Screens.open(t);
     late CollectionRow c;
     await t.runAsync(() async {
@@ -59,8 +58,8 @@ void main() {
       await s.store.reload();
       c = s.store.snap.collection(id)!;
     });
-    await s.show(t, Builder(builder: (x) => TextButton(onPressed: () => shareCollection(x, c), child: const Text('abrir'))));
-    await t.tap(find.text('abrir'));
+    await s.show(t, CollectionPage(c.id));
+    await t.tap(find.byTooltip('Compartilhar em PDF'));
     await s.settle(t, 4);
     for (final x in ['Enviar em PDF', 'Guardar o PDF em Downloads', 'Enviar como texto']) {
       expect(find.text(x), findsOneWidget);

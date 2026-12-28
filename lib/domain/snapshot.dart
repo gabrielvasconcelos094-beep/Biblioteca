@@ -17,7 +17,7 @@ enum BookStatus { wishlist, notStarted, reading, paused, done, gaveUp }
 
 String statusLabel(BookStatus s) => switch (s) {
       BookStatus.wishlist => 'Quero ler',
-      BookStatus.notStarted => 'Na estante',
+      BookStatus.notStarted => 'Por começar',
       BookStatus.reading => 'Lendo',
       BookStatus.paused => 'Pausado',
       BookStatus.done => 'Lido',
@@ -253,7 +253,7 @@ class Snapshot {
   /// Os livros escolhidos para as metas, de qualquer ano.
   late final Set<int> planned = plannedIds(settings);
 
-  /// A situação por extenso. "Na estante" só vale para o que se tem.
+  /// A situação por extenso. "Por começar" só vale para o que se tem.
   String situationOf(BookRow b) {
     final st = statusOf(b);
     return st == BookStatus.notStarted && !atHand(b) ? 'Sem marca' : statusLabel(st);

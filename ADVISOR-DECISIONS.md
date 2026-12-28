@@ -784,3 +784,14 @@ O que se viu ao vivo, em 27 e 28/12/2026:
 | Conferir a biblioteca inteira é um botão, e nada vem marcado | Pseudônimo e organizador também dão diferença |
 
 O que continua sem solução: algumas edições não aparecem pelo nome porque nenhuma fonte aberta as lista (o "Mrs. Dalloway" de papel da Penguin, por exemplo, só pelo ISBN; pelo nome vem a edição digital da mesma casa).
+
+## v1.27.0: "Na estante" é o que se tem, e o PDF à vista (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| A guia "Na estante" mostra todos os livros marcados como tidos em papel, lidos ou não | Pedido de quem usa: o nome fala de posse, mas a guia só trazia os sem leitura. Muda o que se decidiu na 1.20.0 |
+| Emprestado de alguém, alugado e só no Kindle ficam fora dela | Não são livros que a pessoa possui em papel |
+| Os que se tem e não têm marca nenhuma passam a "Por começar", com o botão que os leva a "Quero ler" | Essa lista e esse botão continuam a servir |
+| Na folha de filtros, "Na estante" fica só em Posse, onde se soma à situação ("Lido" e "Na estante") | A mesma opção duas vezes confundiria |
+| O botão de compartilhar a coleção sai dos três pontos para a barra | Pedido de quem usa |
+| Planilhas antigas, com "Na estante" na coluna da situação, continuam a ser lidas | Nada do que já foi exportado se perde |

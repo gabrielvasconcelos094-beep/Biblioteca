@@ -114,13 +114,18 @@ class FacetOption {
   const FacetOption(this.key, this.label, this.count);
 }
 
+/// Entre as situações, a guia de tudo o que se tem em papel, lido ou não. É a única
+/// que não exclui as outras: um livro lido e guardado conta nas duas.
+const kShelfKey = 'shelf';
+
 /// Opções em que o livro se encaixa num critério: chave e rótulo.
 Iterable<(String, String)> facetValues(Facet f, Snapshot s, BookRow b) sync* {
   switch (f) {
     case Facet.status:
       final st = s.statusOf(b);
-      // Nem na estante, nem lido, nem marcado: não há situação a oferecer.
+      // Não se tem, nem se leu, nem se marcou: não há situação a oferecer.
       if (st != BookStatus.notStarted || atHand(b)) yield (st.name, statusLabel(st));
+      if (hasPrint(b)) yield (kShelfKey, 'Na estante');
     case Facet.language:
       yield (b.languageCode ?? '', b.languageCode == null ? 'Sem idioma' : languageLabel(b.languageCode));
     case Facet.readYear:
@@ -311,12 +316,12 @@ class LibraryQuery {
         }
       }
       // Nenhum livro mais nela: o nome da situação continua o de sempre.
-      label[k] ??= f == Facet.status ? statusLabel(BookStatus.values.byName(k)) : k;
+      label[k] ??= f != Facet.status ? k : k == kShelfKey ? 'Na estante' : statusLabel(BookStatus.values.byName(k));
     }
     final keys = n.keys.toList();
     switch (f) {
       case Facet.status:
-        const order = ['done', 'reading', 'wishlist', 'paused', 'gaveUp', 'notStarted'];
+        const order = ['done', 'reading', 'wishlist', 'paused', 'gaveUp', 'notStarted', kShelfKey];
         keys.sort((a, b) => order.indexOf(a).compareTo(order.indexOf(b)));
       case Facet.readYear || Facet.rating:
         keys.sort((a, b) => a.isEmpty ? 1 : (b.isEmpty ? -1 : b.compareTo(a)));
