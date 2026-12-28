@@ -348,6 +348,7 @@ class _AboutSectionState extends State<AboutSection> {
       if (translators.isNotEmpty) (helpersLabel(translators.length), joinWords(translators)),
       if (b.publisher != null || b.publishedYear != null)
         ('Editora', [?b.publisher, if (b.publishedYear != null) '${b.publishedYear}'].join(', ')),
+      if (b.edition case final e?) ('Edição', e),
       if (b.pageCount != null) ('Páginas', '${b.pageCount}'),
       if (b.format != null) ('Formato', formatLabel(b.format!)),
       ('Aquisição', _acq(b, fmt)),

@@ -33,6 +33,9 @@ final class BookMetadata {
   final String? seriesName;
   final double? seriesIndex;
 
+  /// Que edição é esta, por extenso: "Bilíngue", "2ª edição".
+  final String? edition;
+
   /// Provedor de origem de cada campo (`title` → `google_books`…), para auditoria
   /// e para o "preenchimento tardio" não sobrescrever campos editados.
   final Map<String, String> sources;
@@ -59,6 +62,7 @@ final class BookMetadata {
     this.format,
     this.seriesName,
     this.seriesIndex,
+    this.edition,
     this.sources = const {},
     this.weak = const {},
   });
@@ -82,6 +86,7 @@ final class BookMetadata {
     String? format,
     String? seriesName,
     double? seriesIndex,
+    String? edition,
     Set<String> weak = const {},
   }) {
     final values = <String, Object?>{
@@ -98,6 +103,7 @@ final class BookMetadata {
       'translators': translators,
       'format': format,
       'seriesName': seriesName,
+      'edition': edition,
     };
     return BookMetadata(
       isbn13: isbn,
@@ -116,6 +122,7 @@ final class BookMetadata {
       format: format,
       seriesName: seriesName,
       seriesIndex: seriesName == null ? null : seriesIndex,
+      edition: edition,
       sources: {
         for (final e in values.entries)
           if (e.value != null && !(e.value is List && (e.value as List).isEmpty)) e.key: providerId,
@@ -164,6 +171,7 @@ final class BookMetadata {
       if (description == null) 'description',
       if (translators.isEmpty) 'translators',
       if (seriesName == null) 'seriesName',
+      if (edition == null) 'edition',
     };
     return _with(o, weak: {...weak.difference(missing), ...o.weak.intersection(missing)});
   }
@@ -187,6 +195,7 @@ final class BookMetadata {
       format: format ?? o.format,
       seriesName: seriesName ?? o.seriesName,
       seriesIndex: seriesName == null ? o.seriesIndex : seriesIndex,
+      edition: edition ?? o.edition,
       sources: {...o.sources, ...sources},
       weak: weak ?? this.weak,
     );

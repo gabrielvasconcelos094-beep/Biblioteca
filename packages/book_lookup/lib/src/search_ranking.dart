@@ -191,6 +191,7 @@ final class SearchRanking {
     final out = <BookSearchResult>[];
     final at = <String, int>{};
     for (final (_, _, r) in sorted) {
+      if (r.club != null) continue;
       final i = r.isbn == null ? null : at[r.isbn!.value];
       if (i != null) {
         out[i] = out[i].mergedWith(r);
@@ -230,7 +231,11 @@ final class SearchRanking {
     // A edição de um clube é uma só, com ou sem ISBN: junta-se à ficha dela, se outra
     // fonte a tem.
     for (final (_, _, r) in sorted) {
-      if (r.isbn != null || !r.sources.contains(clubs)) continue;
+      if (r.club == null) continue;
+      if (at[r.isbn?.value] case final i?) {
+        out[i] = r.mergedWith(out[i]);
+        continue;
+      }
       final house = foldText(r.publisher!), n = _work(r);
       final i = out.indexWhere((o) => o.publisher != null && _work(o) == n && (foldText(o.publisher!) == house || _isTag(o) && _isTag(r)));
       i < 0 ? out.add(r) : out[i] = out[i].mergedWith(r);

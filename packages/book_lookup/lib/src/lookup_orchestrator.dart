@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:isbn_core/isbn_core.dart';
 
 import 'author_roles.dart';
+import 'club_covers.dart' show withClub;
 import 'metadata.dart';
 import 'provider.dart';
 import 'tidy_text.dart';
@@ -54,7 +55,7 @@ BookMetadata? mergeMetadata(
   List<ProviderFound> found, {
   List<String> priority = const [],
 }) {
-  if (found.isEmpty) return null;
+  if (found.isEmpty) return withClub(isbn, null);
   int rank(String id) {
     final i = priority.indexOf(id);
     return i < 0 ? priority.length : i;
@@ -119,7 +120,7 @@ BookMetadata? mergeMetadata(
 
   final series = ordered.where((f) => f.metadata.seriesName != null).firstOrNull;
   if (series != null) sources['seriesName'] = series.providerId;
-  return BookMetadata(
+  return withClub(isbn, BookMetadata(
     isbn13: isbn,
     title: title,
     subtitle: subtitle,
@@ -138,9 +139,10 @@ BookMetadata? mergeMetadata(
     format: pick('format', (m) => m.format),
     seriesName: series?.metadata.seriesName,
     seriesIndex: series?.metadata.seriesIndex,
+    edition: pick('edition', (m) => m.edition),
     sources: sources,
     weak: weak,
-  );
+  ));
 }
 
 /// O nome como a pessoa assina. O registro brasileiro perde os acentos ("Joao

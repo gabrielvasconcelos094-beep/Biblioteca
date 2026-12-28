@@ -539,7 +539,7 @@ class _DraftFormState extends State<_DraftForm> {
   bool _saving = false;
   late bool _editing = widget.manual;
   late final _entry = EntryChoice(widget.addAs);
-  final _origin = OriginChoice();
+  late final _origin = switch (clubEditionByIsbn(widget.isbn)) { final e? => OriginChoice(e.country, e.written), _ => OriginChoice() };
   bool _failed = false;
 
   // Capa escolhida pelo usuário nesta folha (vence a automática); ou tirada.
@@ -669,6 +669,7 @@ class _DraftFormState extends State<_DraftForm> {
       format: m?.format,
       seriesName: m?.seriesName,
       seriesIndex: m?.seriesIndex,
+      edition: m?.edition,
       originCountry: _origin.country,
       originalYear: _origin.year,
     );

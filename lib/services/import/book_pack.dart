@@ -14,7 +14,17 @@ class PackBook {
   final String title;
   final List<String> authors, translators;
   final String? publisher, language, isbn13;
+
+  /// Outros códigos do mesmo exemplar: os dos volumes de uma caixa, por exemplo.
+  final List<String> otherIsbns;
+
+  /// "Box #64, agosto de 2025", "TAG Inéditos, maio de 2024".
+  final String? edition;
   final int? year, pages;
+
+  /// Sobre a obra: idioma, país (duas letras) e ano em que foi escrita, e a sinopse.
+  final String? originalLanguage, country, synopsis;
+  final int? written;
   final Uint8List? cover;
 
   /// De onde baixar a capa que o arquivo não traz.
@@ -27,25 +37,38 @@ class PackBook {
     this.publisher,
     this.language,
     this.isbn13,
+    this.otherIsbns = const [],
+    this.edition,
     this.year,
     this.pages,
+    this.originalLanguage,
+    this.country,
+    this.written,
+    this.synopsis,
     this.cover,
     this.coverUrl,
   });
 
-  /// [here]: o livro da biblioteca que é este.
-  IncomingBook incoming({int? here}) => IncomingBook(
+  /// [here]: o livro da biblioteca que é este; [sameEdition]: e é este exemplar, e não
+  /// outra edição da mesma obra.
+  IncomingBook incoming({int? here, bool? sameEdition}) => IncomingBook(
         title: title,
         authors: authors,
         translators: translators,
         publisher: publisher,
         language: language,
         isbn13: isbn13,
+        edition: edition,
         year: year,
         pages: pages,
+        originalLanguage: originalLanguage,
+        originCountry: country,
+        originalYear: written,
+        description: synopsis,
         cover: cover,
         coverUrl: coverUrl,
         here: here,
+        sameEdition: sameEdition,
       );
 }
 
@@ -71,6 +94,7 @@ class BookPack {
       }
       String? text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
       List<String> list(Object? v) => [for (final x in v is List ? v : const []) ?text(x)];
+      String? isbn(Object? v) => switch (parseManual(text(v) ?? '')) { IsbnAccepted(:final isbn) => isbn.value, _ => null };
       final books = [
         for (final b in (j['livros'] as List).cast<Map<String, dynamic>>())
           if (text(b['titulo']) case final title?)
@@ -81,9 +105,15 @@ class BookPack {
               translators: list(b['traducao']),
               publisher: text(b['editora']),
               language: text(b['idioma']),
-              isbn13: switch (parseManual(text(b['isbn']) ?? '')) { IsbnAccepted(:final isbn) => isbn.value, _ => null },
+              isbn13: isbn(b['isbn']),
+              otherIsbns: [for (final i in list(b['outros_isbn'])) ?isbn(i)],
+              edition: text(b['edicao']),
               year: b['ano'] as int?,
               pages: b['paginas'] as int?,
+              originalLanguage: text(b['idioma_original']),
+              country: text(b['pais']),
+              written: b['ano_obra'] as int?,
+              synopsis: text(b['sinopse']),
               // Uma cópia: `content` é um trecho do zip, e o navegador decodifica a
               // memória inteira a que a lista aponta.
               cover: switch (files[text(b['capa'])]) { final f? => Uint8List.fromList(f.content), _ => null },

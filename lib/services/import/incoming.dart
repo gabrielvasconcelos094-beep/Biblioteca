@@ -60,6 +60,9 @@ class IncomingBook {
   final bool languageGuessed;
   final int? pages;
   final String? publisher;
+
+  /// "Bilíngue", "2ª edição".
+  final String? edition;
   final int? year;
 
   /// Sobre a obra: país (duas letras) e ano em que foi escrita.
@@ -98,6 +101,9 @@ class IncomingBook {
   /// O livro da biblioteca que é este, quando a pessoa já disse qual.
   final int? here;
 
+  /// O exemplar [here] é esta mesma edição? Nulo = decidir pelo ISBN.
+  final bool? sameEdition;
+
   const IncomingBook({
     required this.title,
     this.subtitle,
@@ -109,6 +115,7 @@ class IncomingBook {
     this.languageGuessed = false,
     this.pages,
     this.publisher,
+    this.edition,
     this.year,
     this.originCountry,
     this.originalYear,
@@ -131,6 +138,7 @@ class IncomingBook {
     this.coverUrl,
     this.shelf,
     this.here,
+    this.sameEdition,
   });
 
   /// Quer ler, e o arquivo não diz se já tem.
@@ -153,6 +161,7 @@ class IncomingBook {
         authors: jsonEncode(authors),
         translators: jsonEncode(translators),
         publisher: publisher,
+        edition: edition,
         publishedYear: year,
         pageCount: pages,
         languageCode: language,

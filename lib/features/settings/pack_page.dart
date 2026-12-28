@@ -15,7 +15,7 @@ import '../../services/import/incoming.dart';
 import 'import_page.dart';
 
 /// Os livros de um pacote, para marcar os que se tem. Vêm marcados só os que já
-/// estão na biblioteca sem capa: esses ganham a deles.
+/// estão na biblioteca com alguma coisa em branco que o pacote sabe.
 class PackPage extends StatefulWidget {
   final BookPack pack;
   const PackPage(this.pack, {super.key});
@@ -29,14 +29,14 @@ class _PackPageState extends State<PackPage> {
 
   /// Livro do pacote → o que já está aqui.
   late final Map<PackBook, BookRow> _here = _find();
-  late final Set<PackBook> _bare = {
+  late final Set<PackBook> _gaps = {
     for (final e in _here.entries)
-      if (e.value.coverFile == null && !BookRepository.coverEditedByUser(e.value) && _same(e.key, e.value)) e.key,
+      if (_same(e.key, e.value) && _lacks(e.key, e.value)) e.key,
   };
-  late final Set<PackBook> _picked = {..._bare};
+  late final Set<PackBook> _picked = {..._gaps};
 
-  /// Os que faltam capa primeiro; depois, na ordem do pacote.
-  late final List<PackBook> _all = [..._bare, for (final b in widget.pack.books) if (!_bare.contains(b)) b];
+  /// Os incompletos primeiro; depois, na ordem do pacote.
+  late final List<PackBook> _all = [..._gaps, for (final b in widget.pack.books) if (!_gaps.contains(b)) b];
 
   Map<PackBook, BookRow> _find() {
     final byIsbn = <String, BookRow>{}, byTitle = <String, List<BookRow>>{};
@@ -61,12 +61,37 @@ class _PackPageState extends State<PackPage> {
 
   /// O exemplar daqui é esta edição, e não outra da mesma obra?
   static bool _same(PackBook b, BookRow r) {
-    if (b.isbn13 != null && r.isbn13 != null) return b.isbn13 == r.isbn13;
-    if (r.publisher == null || r.publisher == b.publisher) return true;
+    if (r.publisher != null && r.publisher == b.publisher) return true;
+    if (r.isbn13 case final i? when i == b.isbn13 || b.otherIsbns.contains(i)) return true;
+    if (r.isbn13 == null && r.publisher == null) return true;
     final isbn = switch (parseManual(r.isbn13 ?? '')) { IsbnAccepted(:final isbn) => isbn, _ => null };
     final c = clubCovers(isbn: isbn, title: r.title, authors: BookRepository.decodeList(r.authors), publisher: r.publisher, year: r.publishedYear);
-    return c.sure.isNotEmpty || c.likely.isNotEmpty;
+    // Dois códigos diferentes: só a editora do clube na ficha desfaz a dúvida.
+    return c.sure.isNotEmpty || (r.isbn13 == null || b.isbn13 == null) && c.likely.isNotEmpty;
   }
+
+  /// Falta neste livro alguma coisa que o pacote tem? O que a pessoa deixou em branco de
+  /// propósito não falta.
+  bool _lacks(PackBook b, BookRow r) {
+    final edited = BookRepository.decodeList(r.userEditedFields).toSet();
+    bool gap(String field, Object? here, Object? there) => here == null && there != null && !edited.contains(field);
+    String? one(List<String> l) => l.firstOrNull;
+    return (r.coverFile == null && !BookRepository.coverEditedByUser(r) && (b.cover != null || b.coverUrl != null)) ||
+        gap('authors', one(BookRepository.decodeList(r.authors)), one(b.authors)) ||
+        gap('translators', one(BookRepository.decodeList(r.translators)), one(b.translators)) ||
+        gap('publisher', r.publisher, b.publisher) ||
+        gap('edition', r.edition, b.edition) ||
+        gap('publishedYear', r.publishedYear, b.year) ||
+        gap('pageCount', r.pageCount, b.pages) ||
+        gap('languageCode', r.languageCode, b.language) ||
+        gap('originalLanguage', r.originalLanguage, b.originalLanguage) ||
+        gap('originCountry', r.originCountry, b.country) ||
+        gap('originalYear', r.originalYear, b.written) ||
+        gap('description', r.description, b.synopsis) ||
+        gap('isbn13', r.isbn13, _isbns.contains(b.isbn13) ? null : b.isbn13);
+  }
+
+  late final Set<String?> _isbns = {for (final b in context.read<LibraryStore>().snap.books) b.isbn13};
 
   @override
   void dispose() {
@@ -79,7 +104,7 @@ class _PackPageState extends State<PackPage> {
   Future<void> _go() => Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ImportReviewPage(IncomingLibrary(IncomingSource.pack, [
             for (final b in _all)
-              if (_picked.contains(b)) b.incoming(here: _here[b]?.id),
+              if (_picked.contains(b)) b.incoming(here: _here[b]?.id, sameEdition: switch (_here[b]) { final r? => _same(b, r), _ => null }),
           ]))));
 
   @override
@@ -90,8 +115,8 @@ class _PackPageState extends State<PackPage> {
       for (final b in _all)
         if ((_group == null || b.group == _group) && (asked.isEmpty || fold([b.title, ...b.authors].join(' ')).contains(asked))) b,
     ];
-    // Marcar todos não mexe nos que já estão aqui com capa.
-    final offered = [for (final b in shown) if (!_here.containsKey(b) || _bare.contains(b)) b];
+    // Marcar todos não mexe nos que já estão aqui completos.
+    final offered = [for (final b in shown) if (!_here.containsKey(b) || _gaps.contains(b)) b];
     final all = offered.isNotEmpty && offered.every(_picked.contains);
     final width = MediaQuery.sizeOf(context).width - 32;
     const gap = 14.0;
@@ -112,10 +137,10 @@ class _PackPageState extends State<PackPage> {
               Text(
                 [
                   'Toque nas capas para marcar.',
-                  if (_bare.isNotEmpty)
-                    _bare.length == 1
-                        ? 'Um livro da sua biblioteca está sem capa e já vem marcado, para receber a dele.'
-                        : '${_bare.length} livros da sua biblioteca estão sem capa e já vêm marcados, para receber a deles.',
+                  if (_gaps.isNotEmpty)
+                    _gaps.length == 1
+                        ? 'Um livro da sua biblioteca está incompleto e já vem marcado, para receber o que falta. O que você preencheu não muda.'
+                        : '${_gaps.length} livros da sua biblioteca estão incompletos e já vêm marcados, para receber o que falta. O que você preencheu não muda.',
                 ].join(' '),
                 style: TextStyle(color: p.text, fontSize: 15.5, height: 1.45),
               ),
@@ -165,7 +190,7 @@ class _PackPageState extends State<PackPage> {
                   key: ValueKey(b),
                   width: cell,
                   picked: _picked.contains(b),
-                  note: _bare.contains(b) ? 'Aqui, sem capa' : (_here.containsKey(b) ? 'Já está aqui' : null),
+                  note: _gaps.contains(b) ? 'Aqui, incompleto' : (_here.containsKey(b) ? 'Já está aqui' : null),
                   onTap: () => _toggle(b),
                 );
               },

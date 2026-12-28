@@ -85,6 +85,7 @@ class _BookEditPageState extends State<BookEditPage> {
       'authors': b == null ? '' : s.authorsOf(b).join(', '),
       'translators': b == null ? '' : s.translatorsOf(b).join(', '),
       'publisher': b?.publisher ?? '',
+      'edition': b?.edition ?? '',
       'year': b?.publishedYear?.toString() ?? '',
       'pages': b?.pageCount?.toString() ?? '',
       'isbn': b?.isbn13 ?? '',
@@ -289,6 +290,7 @@ class _BookEditPageState extends State<BookEditPage> {
         format: _format,
         seriesName: _nz('series'),
         seriesIndex: _volume,
+        edition: _nz('edition'),
         userEditedFields: {
           'title',
           if (authors.isNotEmpty) 'authors',
@@ -317,6 +319,7 @@ class _BookEditPageState extends State<BookEditPage> {
         if (jsonEncode(translators) != o.translators) 'translators',
         if (_format != o.format) 'format',
         if (_nz('series') != o.seriesName) 'seriesName',
+        if (_nz('edition') != o.edition) 'edition',
       };
       await store.updateBook(
         id,
@@ -335,6 +338,7 @@ class _BookEditPageState extends State<BookEditPage> {
           originalYear: Value(_origin.year),
           translators: Value(jsonEncode(translators)),
           format: Value(_format),
+          edition: Value(_nz('edition')),
           spineColor: Value(_spine),
           seriesName: Value(_nz('series')),
           seriesIndex: Value(_nz('series') == null ? null : _volume),
@@ -514,6 +518,7 @@ class _BookEditPageState extends State<BookEditPage> {
                 Expanded(child: _number('year', 'Ano', digits: 4)),
               ]),
               _suggest('publisher', 'Editora', _publishers),
+              _field('edition', 'Edição', helper: 'Por exemplo: bilíngue, comemorativa, 2ª edição'),
               Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 for (final e in kFormatLabels.entries)
                   ChoiceChip(

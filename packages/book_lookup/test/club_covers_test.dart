@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:book_lookup/book_lookup.dart';
 import 'package:book_lookup/src/club_covers.dart' show clubCoversByTitle;
+import 'package:book_lookup/src/club_facts.dart';
 import 'package:book_lookup/src/club_table.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -50,6 +51,34 @@ void main() {
       for (final other in [m(year: box - 9), m(year: box, author: 'Outra Pessoa')]) {
         expect(coverCandidates(i, other).where((u) => u.contains('taglivros')), isEmpty);
       }
+    });
+  });
+
+  group('ficha completa', () {
+    test('cada livro das tabelas tem a sua, com códigos válidos e sem repetição', () {
+      expect(clubFacts.length, clubeTable.length + tagTable.length);
+      final codes = [for (final f in clubFacts) if (f.$4.isNotEmpty) f.$4];
+      expect(codes.every((c) => parseManual(c) is IsbnAccepted), isTrue);
+      expect(codes.toSet().length, codes.length);
+      expect(clubEditions.where((e) => e.edition.isEmpty || e.originalLanguage.isEmpty || e.country.isEmpty), isEmpty);
+    });
+
+    test('na busca vêm páginas, edição, tradução e país', () async {
+      final s = BookSearch(MockClient((_) async => throw http.ClientException('sem rede')));
+      final r = (await s.search('morro dos ventos uivantes clube', clubs: true)).first;
+      expect((r.pageCount, r.year, r.club?.edition), (328, 2024, 'Box #53, setembro de 2024'));
+      expect((r.club?.translators.single, r.club?.originalLanguage, r.club?.country, r.club?.written), ('Eduardo Levy', 'en', 'GB', 1847));
+    });
+
+    test('pelo código de barras: sozinha sem internet, e completando a editora parceira', () {
+      final own = clubEditions.firstWhere((e) => e.isbn?.value == '9786587036564');
+      final m = mergeMetadata(own.isbn!, const [])!;
+      expect((m.title, m.publisher, m.pageCount, m.edition), ('Frankenstein', own.club, own.pages, own.edition));
+      final partner = clubEditions.firstWhere((e) => e.isbn != null && e.club.contains('TAG') && !e.isbn!.value.startsWith('9786588526') && e.pages != null);
+      ProviderFound found(String title) => ProviderFound('x', BookMetadata(isbn13: partner.isbn!, title: title, authors: [?partner.author], publisher: 'Parceira', pageCount: 7), '');
+      final p = mergeMetadata(partner.isbn!, [found(partner.title)])!;
+      expect((p.publisher, p.pageCount, p.edition), ('Parceira', 7, partner.edition));
+      expect(mergeMetadata(partner.isbn!, [found('Zzyzx quadrilátero')])!.edition, isNull, reason: 'a fonte fala de outro livro');
     });
   });
 

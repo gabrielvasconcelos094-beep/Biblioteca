@@ -176,7 +176,9 @@ void main() {
           ..remove('medium');
       }
       for (final b in old['books'] as List) {
-        (b as Map).remove('spineColor');
+        (b as Map)
+          ..remove('spineColor')
+          ..remove('edition');
       }
       await service.restore(BackupContent(old, const {}));
       final b = await book();

@@ -301,6 +301,23 @@ PRAGMA user_version = 6;''')
     dir.deleteSync(recursive: true);
   });
 
+  test('migração v13→v14: nasce a edição, em branco, e nenhum livro muda', () async {
+    final dir = Directory.systemTemp.createTempSync('bib_mig14');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = v3File(dir);
+    final up = AppDatabase(NativeDatabase(file));
+    final before = await up.select(up.books).get();
+    expect(before, isNotEmpty);
+    await up.close();
+    raw.sqlite3.open(file.path)
+      ..execute('ALTER TABLE books DROP COLUMN edition; PRAGMA user_version = 13;')
+      ..dispose();
+    final db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    expect(await db.select(db.books).get(), before);
+    await expectCurrentSchema(db);
+  });
+
   test('migração v5→v6: marcas e sessões da 1.11 viram o diário, sem perder nada', () async {
     final dir = Directory.systemTemp.createTempSync('bib_mig6');
     addTearDown(() => dir.deleteSync(recursive: true));

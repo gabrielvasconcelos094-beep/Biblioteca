@@ -841,3 +841,18 @@ As capas da TAG e do Clube continuavam sem chegar num iPhone de verdade. Pelo IS
 | O pacote não entra no repositório nem no site | As capas são dos clubes. O repositório tem só a ferramenta que o faz |
 | Número de páginas redondo no registro do ISBN fica de fora do pacote | O registro é feito antes de o livro existir, e o número é uma previsão |
 | No iPhone, a versão nova entra na próxima abertura, sem precisar fechar o app por completo, e um aviso oferece abri-la na hora | Quem só sai do app ficava na versão antiga sem saber. Recarregar sem perguntar perderia o que estivesse sendo escrito |
+
+## v1.31.0: o pacote com a ficha completa (sem Advisor)
+
+O pacote da 1.30.0 só levava a capa a quem já tinha os livros. Eram três causas: um livro com ISBN era tratado como outra edição, e editora, ano e páginas ficavam de fora; o arquivo tinha páginas de 30 livros e ISBN de 63, e nada de edição, tradução ou sinopse; e não havia campo para a edição.
+
+| Decisão | Motivo |
+|---|---|
+| Campo novo, Edição (banco v14) | É o que diz de que caixa o livro veio. Serve também para "2ª edição" em qualquer livro |
+| Vem marcado todo livro daqui a que falte algo que o pacote tem | Quem importou o primeiro pacote já tem a capa, e o resto não chegaria sozinho |
+| O que a pessoa escreveu, ou apagou, não muda, e um ISBN que já está noutro livro não é repetido | Preencher o que falta não pode custar o que já existe |
+| Outra edição da mesma obra só recebe a capa (se marcada à mão) e o que é da obra: país, ano, idioma original, sinopse | Páginas e editora são do exemplar |
+| Os dados ficam também no app, e valem na busca e no código de barras | Quem cadastra um livro de clube por outro caminho merece a mesma ficha |
+| Num código do próprio clube a ficha dele manda; no da editora parceira, só completa | O registro do parceiro é o da edição da livraria |
+| Dado que nenhuma fonte dá fica em branco; páginas da edição da livraria só onde a da TAG não se achou | Um número errado é pior do que nenhum. Estes ficam marcados com `~` na tabela |
+| Sinopses do Clube escritas para o app; as da TAG, só no pacote | As da TAG são texto dela, e o repositório é público |

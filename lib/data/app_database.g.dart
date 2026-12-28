@@ -383,6 +383,17 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _editionMeta = const VerificationMeta(
+    'edition',
+  );
+  @override
+  late final GeneratedColumn<String> edition = GeneratedColumn<String>(
+    'edition',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -419,6 +430,7 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     digitalPrice,
     digitalAt,
     spineColor,
+    edition,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -680,6 +692,12 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
         spineColor.isAcceptableOrUnknown(data['spine_color']!, _spineColorMeta),
       );
     }
+    if (data.containsKey('edition')) {
+      context.handle(
+        _editionMeta,
+        edition.isAcceptableOrUnknown(data['edition']!, _editionMeta),
+      );
+    }
     return context;
   }
 
@@ -825,6 +843,10 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
         DriftSqlType.int,
         data['${effectivePrefix}spine_color'],
       ),
+      edition: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}edition'],
+      ),
     );
   }
 
@@ -914,6 +936,9 @@ class BookRow extends DataClass implements Insertable<BookRow> {
   /// A cor da lombada dita pela pessoa (ARGB); nulo = a que o app tirou da capa, em
   /// [coverColor]. Trocar a capa não mexe nela.
   final int? spineColor;
+
+  /// Que edição é esta, por extenso: "Bilíngue", "2ª edição", "Caixa 80".
+  final String? edition;
   const BookRow({
     required this.id,
     this.isbn13,
@@ -949,6 +974,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     this.digitalPrice,
     this.digitalAt,
     this.spineColor,
+    this.edition,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1034,6 +1060,9 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     }
     if (!nullToAbsent || spineColor != null) {
       map['spine_color'] = Variable<int>(spineColor);
+    }
+    if (!nullToAbsent || edition != null) {
+      map['edition'] = Variable<String>(edition);
     }
     return map;
   }
@@ -1122,6 +1151,9 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       spineColor: spineColor == null && nullToAbsent
           ? const Value.absent()
           : Value(spineColor),
+      edition: edition == null && nullToAbsent
+          ? const Value.absent()
+          : Value(edition),
     );
   }
 
@@ -1165,6 +1197,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       digitalPrice: serializer.fromJson<double?>(json['digitalPrice']),
       digitalAt: serializer.fromJson<DateTime?>(json['digitalAt']),
       spineColor: serializer.fromJson<int?>(json['spineColor']),
+      edition: serializer.fromJson<String?>(json['edition']),
     );
   }
   @override
@@ -1205,6 +1238,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       'digitalPrice': serializer.toJson<double?>(digitalPrice),
       'digitalAt': serializer.toJson<DateTime?>(digitalAt),
       'spineColor': serializer.toJson<int?>(spineColor),
+      'edition': serializer.toJson<String?>(edition),
     };
   }
 
@@ -1243,6 +1277,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     Value<double?> digitalPrice = const Value.absent(),
     Value<DateTime?> digitalAt = const Value.absent(),
     Value<int?> spineColor = const Value.absent(),
+    Value<String?> edition = const Value.absent(),
   }) => BookRow(
     id: id ?? this.id,
     isbn13: isbn13.present ? isbn13.value : this.isbn13,
@@ -1286,6 +1321,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     digitalPrice: digitalPrice.present ? digitalPrice.value : this.digitalPrice,
     digitalAt: digitalAt.present ? digitalAt.value : this.digitalAt,
     spineColor: spineColor.present ? spineColor.value : this.spineColor,
+    edition: edition.present ? edition.value : this.edition,
   );
   BookRow copyWithCompanion(BooksCompanion data) {
     return BookRow(
@@ -1357,6 +1393,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       spineColor: data.spineColor.present
           ? data.spineColor.value
           : this.spineColor,
+      edition: data.edition.present ? data.edition.value : this.edition,
     );
   }
 
@@ -1396,7 +1433,8 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           ..write('digitalBought: $digitalBought, ')
           ..write('digitalPrice: $digitalPrice, ')
           ..write('digitalAt: $digitalAt, ')
-          ..write('spineColor: $spineColor')
+          ..write('spineColor: $spineColor, ')
+          ..write('edition: $edition')
           ..write(')'))
         .toString();
   }
@@ -1437,6 +1475,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     digitalPrice,
     digitalAt,
     spineColor,
+    edition,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1475,7 +1514,8 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           other.digitalBought == this.digitalBought &&
           other.digitalPrice == this.digitalPrice &&
           other.digitalAt == this.digitalAt &&
-          other.spineColor == this.spineColor);
+          other.spineColor == this.spineColor &&
+          other.edition == this.edition);
 }
 
 class BooksCompanion extends UpdateCompanion<BookRow> {
@@ -1513,6 +1553,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
   final Value<double?> digitalPrice;
   final Value<DateTime?> digitalAt;
   final Value<int?> spineColor;
+  final Value<String?> edition;
   const BooksCompanion({
     this.id = const Value.absent(),
     this.isbn13 = const Value.absent(),
@@ -1548,6 +1589,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.digitalPrice = const Value.absent(),
     this.digitalAt = const Value.absent(),
     this.spineColor = const Value.absent(),
+    this.edition = const Value.absent(),
   });
   BooksCompanion.insert({
     this.id = const Value.absent(),
@@ -1584,6 +1626,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.digitalPrice = const Value.absent(),
     this.digitalAt = const Value.absent(),
     this.spineColor = const Value.absent(),
+    this.edition = const Value.absent(),
   }) : title = Value(title),
        metadataStatus = Value(metadataStatus),
        createdAt = Value(createdAt),
@@ -1623,6 +1666,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Expression<double>? digitalPrice,
     Expression<DateTime>? digitalAt,
     Expression<int>? spineColor,
+    Expression<String>? edition,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1659,6 +1703,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       if (digitalPrice != null) 'digital_price': digitalPrice,
       if (digitalAt != null) 'digital_at': digitalAt,
       if (spineColor != null) 'spine_color': spineColor,
+      if (edition != null) 'edition': edition,
     });
   }
 
@@ -1697,6 +1742,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Value<double?>? digitalPrice,
     Value<DateTime?>? digitalAt,
     Value<int?>? spineColor,
+    Value<String?>? edition,
   }) {
     return BooksCompanion(
       id: id ?? this.id,
@@ -1733,6 +1779,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       digitalPrice: digitalPrice ?? this.digitalPrice,
       digitalAt: digitalAt ?? this.digitalAt,
       spineColor: spineColor ?? this.spineColor,
+      edition: edition ?? this.edition,
     );
   }
 
@@ -1841,6 +1888,9 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     if (spineColor.present) {
       map['spine_color'] = Variable<int>(spineColor.value);
     }
+    if (edition.present) {
+      map['edition'] = Variable<String>(edition.value);
+    }
     return map;
   }
 
@@ -1880,7 +1930,8 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
           ..write('digitalBought: $digitalBought, ')
           ..write('digitalPrice: $digitalPrice, ')
           ..write('digitalAt: $digitalAt, ')
-          ..write('spineColor: $spineColor')
+          ..write('spineColor: $spineColor, ')
+          ..write('edition: $edition')
           ..write(')'))
         .toString();
   }
@@ -9367,6 +9418,7 @@ typedef $$BooksTableCreateCompanionBuilder =
       Value<double?> digitalPrice,
       Value<DateTime?> digitalAt,
       Value<int?> spineColor,
+      Value<String?> edition,
     });
 typedef $$BooksTableUpdateCompanionBuilder =
     BooksCompanion Function({
@@ -9404,6 +9456,7 @@ typedef $$BooksTableUpdateCompanionBuilder =
       Value<double?> digitalPrice,
       Value<DateTime?> digitalAt,
       Value<int?> spineColor,
+      Value<String?> edition,
     });
 
 final class $$BooksTableReferences
@@ -9755,6 +9808,11 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
 
   ColumnFilters<int> get spineColor => $composableBuilder(
     column: $table.spineColor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get edition => $composableBuilder(
+    column: $table.edition,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10162,6 +10220,11 @@ class $$BooksTableOrderingComposer
     column: $table.spineColor,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get edition => $composableBuilder(
+    column: $table.edition,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BooksTableAnnotationComposer
@@ -10308,6 +10371,9 @@ class $$BooksTableAnnotationComposer
     column: $table.spineColor,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get edition =>
+      $composableBuilder(column: $table.edition, builder: (column) => column);
 
   Expression<T> readsRefs<T extends Object>(
     Expression<T> Function($$ReadsTableAnnotationComposer a) f,
@@ -10607,6 +10673,7 @@ class $$BooksTableTableManager
                 Value<double?> digitalPrice = const Value.absent(),
                 Value<DateTime?> digitalAt = const Value.absent(),
                 Value<int?> spineColor = const Value.absent(),
+                Value<String?> edition = const Value.absent(),
               }) => BooksCompanion(
                 id: id,
                 isbn13: isbn13,
@@ -10642,6 +10709,7 @@ class $$BooksTableTableManager
                 digitalPrice: digitalPrice,
                 digitalAt: digitalAt,
                 spineColor: spineColor,
+                edition: edition,
               ),
           createCompanionCallback:
               ({
@@ -10679,6 +10747,7 @@ class $$BooksTableTableManager
                 Value<double?> digitalPrice = const Value.absent(),
                 Value<DateTime?> digitalAt = const Value.absent(),
                 Value<int?> spineColor = const Value.absent(),
+                Value<String?> edition = const Value.absent(),
               }) => BooksCompanion.insert(
                 id: id,
                 isbn13: isbn13,
@@ -10714,6 +10783,7 @@ class $$BooksTableTableManager
                 digitalPrice: digitalPrice,
                 digitalAt: digitalAt,
                 spineColor: spineColor,
+                edition: edition,
               ),
           withReferenceMapper: (p0) => p0
               .map(

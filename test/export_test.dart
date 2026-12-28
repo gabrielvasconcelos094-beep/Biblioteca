@@ -77,7 +77,7 @@ void main() {
     // Uma releitura, um preço e um título que a planilha tentaria calcular.
     final one = store.snap.books.firstWhere((b) => store.snap.statusOf(b) == BookStatus.done);
     await store.updateBook(one.id, BooksCompanion(
-        title: const Value('=1+1; "aspas"'), rating: const Value(4.5), price: const Value(39.9), translators: const Value('["Lia Wyler"]'),
+        title: const Value('=1+1; "aspas"'), rating: const Value(4.5), price: const Value(39.9), edition: const Value('2ª; revista'), translators: const Value('["Lia Wyler"]'),
         acquiredAt: Value(DateTime(2025, 3, 9)), seriesName: const Value('Saga'), seriesIndex: const Value(1.5)));
     await db.into(db.reads).insert(ReadsCompanion.insert(bookId: one.id, status: 'done', startedAt: kUnknownDate, finishedAt: Value(kUnknownDate)));
     await store.reload();
@@ -96,8 +96,8 @@ void main() {
     expect(back.books, hasLength(s.books.length));
     for (final (i, b) in s.books.indexed) {
       final x = back.books[i], r = s.latestRead(b.id);
-      expect([x.title, x.subtitle, x.isbn13, x.language, x.originalLanguage, x.pages, x.publisher, x.year, x.format, x.rating, x.series, x.volume],
-          [b.title, b.subtitle, b.isbn13, b.languageCode, b.originalLanguage, b.pageCount, b.publisher, b.publishedYear, b.format, b.rating, b.seriesName, b.seriesIndex]);
+      expect([x.title, x.subtitle, x.isbn13, x.language, x.originalLanguage, x.pages, x.publisher, x.edition, x.year, x.format, x.rating, x.series, x.volume],
+          [b.title, b.subtitle, b.isbn13, b.languageCode, b.originalLanguage, b.pageCount, b.publisher, b.edition, b.publishedYear, b.format, b.rating, b.seriesName, b.seriesIndex]);
       expect((x.authors.join('|'), x.translators.join('|')), (s.authorsOf(b).join('|'), s.translatorsOf(b).join('|')));
       expect(x.wished, s.statusOf(b) == BookStatus.wishlist, reason: b.title);
       expect(x.reads.where((r) => r.status == 'done').length, s.readsOf(b.id).where((r) => r.status == 'done').length, reason: b.title);

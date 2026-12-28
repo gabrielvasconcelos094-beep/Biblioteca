@@ -179,7 +179,7 @@ void main() {
       await store.updateBook(
           a,
           BooksCompanion(
-            subtitle: const Value('sub; com "aspas"\ne linha'), publisher: const Value('Editora'), publishedYear: const Value(1999), languageCode: const Value('fr'),
+            subtitle: const Value('sub; com "aspas"\ne linha'), publisher: const Value('Editora'), edition: const Value('2ª, "revista"'), publishedYear: const Value(1999), languageCode: const Value('fr'),
             description: const Value('🙂 descrição'), coverFile: Value('book_${a}_1.jpg'), coverColor: const Value(0xFF112233), spineColor: const Value(0xFF445566), originalLanguage: const Value('de'),
             translators: const Value('["Trad"]'), format: const Value('hardcover'), seriesName: const Value('Série'), seriesIndex: const Value(1.5),
             originCountry: const Value('AT'), originalYear: const Value(-300), rating: const Value(4.5), acquisition: const Value('purchased'), price: const Value(39.9),

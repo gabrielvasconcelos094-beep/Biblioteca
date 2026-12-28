@@ -10,6 +10,9 @@ ENDEREÇO de cada imagem; as imagens continuam no site deles e nada delas é cop
 O Clube só mostra a caixa inteira, com o livro de pé e em perspectiva. Aqui se acham os
 quatro cantos da frente do livro, para o app recortar e endireitar. Confira sempre com
 --ver: um canto errado se corrige em CANTOS ou LARGURA.
+
+Depois, acrescente os livros novos a clubes_edicoes.txt e clubes_obras.txt e rode
+clubes_dados.py, que refaz as fichas na ordem desta tabela.
 """
 import argparse, html, json, os, re, subprocess
 from concurrent.futures import ThreadPoolExecutor

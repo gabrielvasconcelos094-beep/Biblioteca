@@ -1,4 +1,4 @@
-# Estado do projeto (v1.30.0)
+# Estado do projeto (v1.31.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -30,7 +30,9 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Capas de várias fontes, conferidas antes de gravar; capa de outra edição, foto com recorte, galeria ou link | T, R (15 de 15 livros da amostra tinham capa) |
 | Capas dos livros do Clube de Literatura Clássica (85) e da TAG (168, desde novembro de 2019), tiradas do catálogo público de cada clube. No Clube só há a foto da caixa: o app recorta a frente do livro e a endireita | T, R (as 253 imagens baixadas em 28/12/2026; as 85 do Clube vistas uma a uma) |
 | As edições dos clubes aparecem na busca pelo nome, com capa, mesmo sem internet ("mosqueteiros clube", "memphis tag"). Livro já cadastrado sem capa a recebe pela ficha (título, autor e editora), com ou sem ISBN | T; na versão de iPhone, com as imagens de verdade |
-| Pacote de livros: um arquivo com livros prontos e as capas deles. A pessoa marca quais tem; os que já estão na biblioteca sem capa vêm marcados. Só preenche o que falta, e dá para desfazer tudo (`tools/pacote_clubes.py` faz o dos clubes) | T; na versão de iPhone, com o pacote dos 253 livros |
+| Pacote de livros: um arquivo com livros prontos, com a capa e a ficha completa de cada um (editora, edição, ano, páginas, ISBN, tradução, idioma original, país e ano da obra, sinopse). A pessoa marca quais tem; os que já estão na biblioteca com alguma coisa em branco vêm marcados. Só preenche o que falta, sem tocar no que foi escrito à mão, e dá para desfazer tudo (`tools/pacote_clubes.py` faz o dos clubes) | T; na versão de iPhone, com o pacote dos 253 livros |
+| Os mesmos dados dos clubes chegam pela busca e pelo código de barras, mesmo sem internet (`tools/clubes_dados.py`) | T |
+| Campo Edição no livro ("Box #64, agosto de 2025", "2ª edição"): na ficha, na edição do livro e no CSV | T |
 | Ao adicionar: entrar na meta de um ano, dizer em que ano terminou de ler, e, se quiser, país de origem e ano em que a obra foi escrita (à mão, sem busca automática) | T |
 | Ter o livro e lê-lo são coisas separadas: na estante, no Kindle, nos dois ou em nenhum, com qualquer situação de leitura; no cadastro, na ficha, na edição e em vários livros de uma vez | T, E (no emulador, a ficha) |
 | Quando leu: hoje, outro dia, só o ano, início e término (um ou os dois) ou não lembro, sem inventar o que não se sabe | T, E (no emulador, hoje e só o início) |
@@ -184,6 +186,8 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Emojis no emulador:** no Android 9 emulado, os emojis dos comentários saem em branco no app, embora o texto esteja guardado certo. Fora dele, a mesma tela com a mesma fonte os desenha. Num aparelho, ainda não foi conferido.
 - **Capas dos clubes:** a tabela (`tools/clubes.py`) vai até a caixa de dezembro de 2026. Livro de caixa nova só ganha a capa depois de uma atualização do app. Nas capas do Clube, um objeto da foto ainda cobre um pedaço em poucas delas (Invenção de Orfeu, Moby Dick, Obras Completas de Rimbaud). Os livretos que acompanham as caixas não têm foto própria.
 - **TAG com o ISBN da editora parceira:** nenhuma ficha diz que o exemplar é da TAG. Se outra fonte tiver capa, vale ela, e a da TAG fica em "Outras edições". Só entra sozinha quando nenhuma fonte tem capa, o título e o autor combinam e o ano da ficha não diz outra coisa.
+- **Dados dos clubes (253 livros):** faltam as páginas de 4, o ISBN de 86, quem traduziu de uns 40 e o ano da obra de 8 (quase todos coletâneas), porque nenhuma fonte os dá. Em 11 livros da TAG as páginas são as da edição da livraria (marcados com `~` em `tools/clubes_edicoes.txt`). País, idioma original e ano da obra foram preenchidos por conhecimento da obra, e se corrigem na ficha.
+- **1.31.0 no Android:** testes automáticos e assinatura do APK. O pacote foi visto na versão de iPhone, que usa o mesmo código, em navegadores. Nem emulador nem aparelho físico foram usados.
 - **1.30.0 no Android:** testes automáticos e assinatura do APK. A busca, a capa e o pacote foram vistos na versão de iPhone, que usa o mesmo código, em navegadores. Nem emulador nem aparelho físico foram usados.
 - **1.29.0 no Android:** testes automáticos e assinatura do APK. As capas foram vistas na versão de iPhone, que usa o mesmo código, num navegador. Nem emulador nem aparelho físico foram usados.
 - **1.28.0:** as contas foram conferidas por testes que as refazem por outro caminho, com meses de uso ao acaso (`test/calculations_test.dart`), e vistas em imagens geradas das telas. Nem emulador nem aparelho físico foram usados; o banco é o mesmo.

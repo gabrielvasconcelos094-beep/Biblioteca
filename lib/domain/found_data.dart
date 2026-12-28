@@ -62,6 +62,7 @@ List<FoundField> foundFields(BookRow b, BookDraft d, {bool isbnTaken = false}) {
   add('languageCode', 'Idioma', b.languageCode == null ? null : languageLabel(b.languageCode),
       d.languageCode == null ? null : languageLabel(d.languageCode));
   add('publisher', 'Editora', b.publisher, d.publisher);
+  add('edition', 'Edição', b.edition, d.edition);
   add('publishedYear', 'Ano', b.publishedYear?.toString(), d.publishedYear?.toString());
   add('originalLanguage', 'Idioma original', b.originalLanguage == null ? null : languageLabel(b.originalLanguage),
       d.originalLanguage == null ? null : languageLabel(d.originalLanguage));

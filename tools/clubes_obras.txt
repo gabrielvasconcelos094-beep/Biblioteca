@@ -1,0 +1,258 @@
+# País, ano e idioma da obra original (o idioma dos livros do Clube vem do catálogo dele)
+# e, nos do Clube, a sinopse, escrita para o Biblio. Ano vazio = coletânea sem um ano só.
+# Título [(autor)] | país | ano | idioma ou sinopse
+[Clube]
+Um Conto de Duas Cidades | GB | 1859 | Londres e Paris, antes e durante a Revolução Francesa. Um médico libertado depois de dezoito anos na Bastilha, a filha que ele não conhecia e dois homens que a amam têm o destino decidido pelo Terror.
+Um Conto de Natal | GB | 1843 | Na véspera de Natal, o avarento Ebenezer Scrooge recebe a visita do sócio morto e de três espíritos, que lhe mostram o passado, o presente e o que o espera se não mudar.
+A Serpente Ouroboros | GB | 1922 | Num mundo de reis e feiticeiros, os senhores da Demonlândia enfrentam o rei Gorice da Bruxolândia. Uma saga de guerras, viagens e magia, anterior a Tolkien e uma das bases da fantasia moderna.
+A Terra dos Viventes | BR | | A poesia épica de Carlos Nejar, o poeta do pampa: a terra, a palavra, a justiça e a condição humana em versos de fôlego bíblico, com ilustrações de William Blake.
+A Vida Nova | IT | 1294 | Em prosa e verso, o jovem Dante conta como conheceu Beatriz, o que esse amor fez dele e como a morte dela mudou a sua poesia. É o caminho que leva à Divina Comédia.
+O Mestre e Margarita | RU | 1967 | O Diabo chega à Moscou dos anos 1930 com um séquito que inclui um gato falante e põe a cidade de pernas para o ar. Enquanto isso, Margarita tenta salvar o escritor que ama e o romance dele sobre Pôncio Pilatos.
+Os Três Mosqueteiros | FR | 1844 | O jovem gascão D’Artagnan chega a Paris para ser mosqueteiro do rei e faz amizade com Athos, Porthos e Aramis. Juntos, enfrentam as intrigas do cardeal Richelieu e da misteriosa Milady.
+Chūshingura | JP | | Narrativas de Mori Ōgai sobre o Japão dos samurais, em que honra, lealdade e sacrifício são postos à prova.
+O Jogador | RU | 1866 | Numa estação de águas alemã, o preceptor Aleksei Ivânovitch se perde entre a paixão por Polina e a roleta. Dostoiévski, ele mesmo jogador, escreveu o livro em menos de um mês para pagar dívidas.
+Odisseia | GR | -750 | Terminada a guerra de Troia, Odisseu leva dez anos para voltar a Ítaca, entre monstros, deuses e naufrágios. Em casa, Penélope e Telêmaco resistem aos pretendentes que querem o lugar dele.
+A Morte de Arthur | GB | 1485 | A grande reunião das lendas do rei Arthur: a espada na pedra, os cavaleiros da Távola Redonda, o amor de Lancelot e Guinevere, a busca do Graal e a queda de Camelot.
+As Aventuras de Tom Sawyer | US | 1876 | Às margens do Mississippi, o menino Tom Sawyer foge da escola, engana os amigos, apaixona-se por Becky e, com Huckleberry Finn, testemunha um crime que os leva a um tesouro.
+O Ateneu | BR | 1888 | Sérgio lembra os anos passados no internato do severo Aristarco, onde descobre a hipocrisia, a violência e o desejo. Um retrato impiedoso da escola e da sociedade do Império.
+Nós | RU | 1924 | No Estado Único, todos têm número em vez de nome e vivem em casas de vidro. O engenheiro D-503 começa um diário para louvar esse mundo, até conhecer I-330. A distopia que abriu caminho para Huxley e Orwell.
+A Montanha Mágica | DE | 1924 | Hans Castorp vai visitar o primo num sanatório dos Alpes por três semanas e fica sete anos. Entre doentes, amores e debates, o tempo se dilata enquanto a Europa caminha para a guerra.
+Orgulho e Preconceito | GB | 1813 | Elizabeth Bennet, segunda de cinco irmãs sem dote, julga mal o orgulhoso Mr. Darcy, e ele a ela. Uma comédia afiada sobre casamento, dinheiro e primeiras impressões.
+O Fantasma da Ópera | FR | 1910 | Nos subterrâneos da Ópera de Paris vive um gênio desfigurado que ama a jovem cantora Christine Daaé. Quando ela reencontra um amor de infância, o teatro passa a viver sob ameaça.
+Névoa | ES | 1914 | Augusto Pérez se apaixona, é enganado e decide acabar com a própria vida. Antes, vai pedir contas ao autor do livro em que existe. Unamuno chamou esta mistura de romance e filosofia de “nivola”.
+Almas Mortas | RU | 1842 | O amável Tchítchikov viaja pela Rússia comprando servos que já morreram, mas ainda constam no censo. De propriedade em propriedade, surge um retrato cômico e feroz do país.
+Amor de Perdição e Amor de Salvação | PT | 1862 | Duas novelas de Camilo Castelo Branco: na primeira, Simão e Teresa se amam contra o ódio das famílias; na segunda, um homem arruinado por uma paixão encontra outro caminho.
+As Flores do Mal | FR | 1857 | O livro que inaugurou a poesia moderna: a cidade, o tédio, o vício, a beleza e a morte nos versos que levaram Baudelaire ao tribunal.
+Quincas Borba | BR | 1891 | Rubião herda a fortuna, o cachorro e a filosofia do amigo Quincas Borba e se muda para o Rio de Janeiro, onde um casal elegante sabe muito bem o que fazer com o dinheiro dele. Ao vencedor, as batatas.
+O Conde de Monte Cristo | FR | 1844 | Traído no dia do noivado, Edmond Dantès passa catorze anos na prisão do castelo de If. Foge, encontra um tesouro e volta a Paris, rico e irreconhecível, para acertar as contas.
+Os Miseráveis | FR | 1862 | Condenado por roubar um pão, Jean Valjean tenta recomeçar, perseguido pelo inspetor Javert. Em volta dele, Fantine, Cosette, Marius e a Paris das barricadas de 1832.
+Martín Fierro | AR | 1872 | Recrutado à força para a fronteira, o gaúcho Martín Fierro deserta e vira fora da lei. Em versos de cantador, o poema que se tornou o épico nacional argentino.
+Viagens de Gulliver | IE | 1726 | O cirurgião Lemuel Gulliver naufraga entre homens minúsculos, gigantes, sábios numa ilha voadora e cavalos racionais. Uma aventura e uma das sátiras mais ferozes já escritas sobre a humanidade.
+Ivanhoe | GB | 1819 | Na Inglaterra dividida entre saxões e normandos, o cavaleiro Wilfred de Ivanhoe volta das Cruzadas em segredo. Torneios, cercos e Robin Hood no romance que fez a fama da Idade Média.
+O Idiota | RU | 1869 | O príncipe Míchkin, doente e de uma bondade desarmada, volta à Rússia depois de anos num sanatório suíço e se vê entre a bela Nastácia Filíppovna e o violento Rogójin.
+Terra dos Homens | FR | 1939 | Saint-Exupéry relembra os anos de piloto do correio aéreo: os companheiros, os Andes, a queda no deserto e a sede. Uma meditação sobre a responsabilidade e o que une os homens.
+Invenção de Orfeu | BR | 1952 | Um épico moderno em dez cantos, em que Jorge de Lima refaz a viagem de Camões e Dante para dentro de uma ilha imaginária, da memória e da própria poesia.
+Obras Completas (Rimbaud) | FR | | Toda a obra do poeta que parou de escrever por volta dos vinte anos e mudou a poesia, com O barco ébrio, Uma estadia no inferno e Iluminações.
+O Morro dos Ventos Uivantes | GB | 1847 | Nas charnecas de Yorkshire, o órfão Heathcliff e Catherine Earnshaw crescem inseparáveis. Quando ela se casa com outro, o amor vira uma vingança que atravessa duas gerações.
+As Ligações Perigosas | FR | 1782 | Em cartas, a marquesa de Merteuil e o visconde de Valmont, antigos amantes, transformam a sedução num jogo de poder em que os outros são peças, até que as regras lhes escapam.
+Quatro Dramas | RU | | As quatro grandes peças de Tchêkhov: A Gaivota, O Tio Vânia, Três Irmãs e O Jardim das Cerejeiras. Gente que espera, adia e perde, entre o riso e a melancolia.
+Romeu e Julieta | GB | 1597 | Em Verona, os filhos de duas famílias inimigas se apaixonam num baile e se casam em segredo. Em poucos dias, o ódio dos Montecchio e dos Capuleto alcança os dois.
+Moby Dick | US | 1851 | Ismael embarca no baleeiro Pequod e descobre que o capitão Ahab só tem um objetivo: matar a baleia branca que lhe arrancou a perna.
+Fábulas | GR | -550 | A raposa e as uvas, a cigarra e as formigas, a lebre e a tartaruga: as histórias curtas atribuídas a Esopo, em que bichos, deuses e homens ensinam a viver.
+Contos do Grotesco e do Arabesco | US | 1840 | Os vinte e cinco contos que Poe reuniu em 1840, entre eles A Queda da Casa de Usher e William Wilson: casas que adoecem, duplos, enterrados vivos e humor sombrio.
+Saga de Njáll | IS | 1280 | Na Islândia por volta do ano 1000, o sábio Njáll e o guerreiro Gunnar são amigos num mundo em que uma ofensa pequena puxa outra, até o incêndio. A mais célebre das sagas islandesas.
+Romances Completos | BR | | Os quatro romances de Graciliano Ramos num só volume: Caetés, São Bernardo, Angústia e Vidas Secas.
+Pais e Filhos | RU | 1862 | O jovem médico Bazárov, que se diz niilista e não respeita autoridade nenhuma, passa uma temporada no campo e abala a casa dos mais velhos, até que o amor desmente as suas certezas.
+Madame Bovary | FR | 1857 | Casada com um médico de província, Emma Bovary quer a vida dos romances que leu. Amantes e dívidas a afastam cada vez mais do que ela tem. O livro levou Flaubert ao tribunal.
+Don Juan | GB | 1819 | Em Byron, Don Juan não é o sedutor, mas o seduzido: de Sevilha a um harém turco e à corte de Catarina, a Grande, num poema satírico que ri de tudo, inclusive de si.
+Ilusões Perdidas | FR | 1837 | Lucien de Rubempré, poeta bonito e ambicioso, troca a província por Paris e aprende quanto custa o sucesso no mundo dos jornais e dos livros.
+Mil Novecentos e Oitenta e Quatro | GB | 1949 | Na Oceânia do Grande Irmão, Winston Smith reescreve o passado no Ministério da Verdade. Um diário e um amor proibido são os seus primeiros crimes.
+O Finado Mattia Pascal | IT | 1904 | Dado como morto por engano e com dinheiro no bolso, Mattia Pascal resolve ser outra pessoa. Logo descobre que viver sem nome é mais difícil do que parece.
+A Consciência de Zeno | IT | 1923 | A pedido do psicanalista, Zeno Cosini escreve a sua vida: o último cigarro, sempre adiado, a morte do pai, o casamento com a irmã errada e um negócio em ruínas.
+Os Irmãos Karamázov | RU | 1880 | O velho e devasso Fiódor Karamázov é assassinado, e os filhos são todos, de algum modo, culpados. O último romance de Dostoiévski discute Deus, a liberdade e o mal.
+O Processo | CZ | 1925 | Numa manhã, Josef K. é detido sem ter feito nada de mau. Ninguém lhe diz de que é acusado, e ele passa a viver em função de um tribunal que não alcança.
+Trilogia Rural | ES | | As três tragédias de Lorca sobre mulheres do campo espanhol: Bodas de Sangue, Yerma e A Casa de Bernarda Alba. Desejo, honra e silêncio.
+Ifigênia | GR | -405 | Duas tragédias de Eurípides. Em Áulide, Agamêmnon tem de sacrificar a filha para que a frota parta para Troia; entre os Táurios, ela reencontra o irmão Orestes.
+Guerra e Paz | RU | 1869 | Pierre, Natacha, o príncipe Andrei e cinco famílias russas atravessam bailes, batalhas e perdas enquanto Napoleão avança sobre Moscou.
+Coração das Trevas | GB | 1899 | Marlow sobe um rio africano em busca de Kurtz, um agente de marfim admirado por todos. O que encontra é o horror da colonização e do que ela faz com os homens.
+Os Maias | PT | 1888 | Três gerações de uma família de Lisboa e a paixão de Carlos da Maia por uma mulher que acaba de chegar à cidade. Eça retrata, com ironia, um país inteiro.
+Obras Completas (Virgílio) | IT | -19 | Bucólicas, Geórgicas e Eneida: dos pastores aos trabalhos da terra, e daí à viagem de Eneias, de Troia em chamas à fundação do povo romano.
+Frankenstein | GB | 1818 | Victor Frankenstein dá vida a uma criatura feita de restos de mortos e foge dela. Abandonada e temida, a criatura volta para cobrar do criador o que ele lhe deve.
+O Pai Goriot | FR | 1835 | Numa pensão pobre de Paris, o velho Goriot se arruína pelas filhas ricas, que têm vergonha dele. Ao lado, o estudante Rastignac aprende como se sobe na vida.
+Mrs Dalloway | GB | 1925 | Clarissa Dalloway sai para comprar flores para a festa daquela noite. Num só dia de Londres, cruzam-se as lembranças dela e o desespero de Septimus, um ex-combatente.
+Memórias Póstumas de Brás Cubas | BR | 1881 | Já morto, Brás Cubas conta a própria vida sem ter de agradar a ninguém: os amores, os fracassos e as teorias de um homem rico que não fez nada. O livro que renovou o romance brasileiro.
+Jane Eyre | GB | 1847 | Órfã e sem dinheiro, Jane Eyre se torna preceptora em Thornfield Hall e se apaixona pelo patrão, Mr. Rochester. Mas a casa guarda um segredo no último andar.
+Fausto | DE | 1808 | Cansado de tudo o que estudou, o doutor Fausto aposta a alma com Mefistófeles em troca de um instante que mereça durar. A paixão por Margarida é o primeiro preço.
+Oliver Twist | GB | 1838 | Nascido num asilo de pobres, Oliver foge para Londres e cai nas mãos de Fagin e do seu bando de meninos ladrões. Dickens mostra o crime sem romantismo e a miséria sem desculpas.
+Oréstia | GR | -458 | A única trilogia grega que chegou inteira: Agamêmnon volta de Troia e é morto pela mulher, Orestes vinga o pai e as Fúrias o perseguem, até que a justiça tome o lugar da vingança.
+Anna Karênina | RU | 1878 | Casada e respeitada, Anna se apaixona pelo conde Vrónski e perde o seu lugar na sociedade. Em paralelo, Liévin procura no campo e no casamento um sentido para a vida.
+Os Lusíadas | PT | 1572 | A viagem de Vasco da Gama à Índia, entre deuses, tempestades e o gigante Adamastor, com a história de Portugal cantada em dez cantos.
+Crime e Castigo | RU | 1866 | Raskólnikov, um estudante pobre de São Petersburgo, mata uma velha agiota convencido de que tem esse direito. O castigo começa antes que alguém desconfie.
+Michael Kohlhaas | DE | 1810 | Um criador de cavalos honrado sofre uma injustiça de um nobre e não consegue reparação. Decidido a obtê-la a qualquer preço, põe a Saxônia em chamas.
+A Pequena Fadette | FR | 1849 | No interior da França, a menina malvista por todos como feiticeira muda a vida dos gêmeos Landry e Sylvinet. Um dos romances campestres de George Sand.
+Os Sertões | BR | 1902 | A terra, o homem e a luta: Euclides da Cunha conta a guerra de Canudos e a resistência de Antônio Conselheiro, num livro que é reportagem, ensaio e denúncia.
+A Letra Encarnada | US | 1850 | Na Boston puritana, Hester Prynne é condenada a levar no peito um A bordado, por adultério, e se recusa a dizer quem é o pai da filha.
+Um Diário do Ano da Peste | GB | 1722 | A peste de 1665 em Londres, contada por um seleiro que decidiu ficar: as casas lacradas, os números de mortos, os boatos, o medo e a coragem.
+A Volta ao Mundo em Oitenta Dias | FR | 1873 | Phileas Fogg aposta a fortuna que dá a volta ao mundo em oitenta dias. Parte na mesma noite com o criado Passepartout, seguido por um detetive que o toma por ladrão.
+Dom Quixote | ES | 1605 | De tanto ler romances de cavalaria, um fidalgo da Mancha resolve ser cavaleiro andante e sai pelo mundo com Sancho Pança. O livro que inventou o romance moderno.
+A Tempestade | GB | 1611 | Exilado numa ilha com a filha Miranda, o duque Próspero usa a magia para fazer naufragar ali os inimigos. Entre o espírito Ariel e o revoltado Caliban, terá de escolher entre a vingança e o perdão.
+Jerusalém Libertada | IT | 1581 | O cerco de Jerusalém na Primeira Cruzada, com Godofredo de Bulhão, a feiticeira Armida e o amor trágico de Tancredo pela guerreira Clorinda.
+Os Trabalhadores do Mar | FR | 1866 | Na ilha de Guernsey, o solitário Gilliatt enfrenta sozinho o mar, a tempestade e um polvo para salvar o motor de um navio encalhado e ganhar a mão de Déruchette.
+O Livro do Desassossego | PT | 1982 | O diário sem acontecimentos de Bernardo Soares, ajudante de guarda-livros em Lisboa: fragmentos sobre o sonho, o tédio e o não ser ninguém, achados na arca de Fernando Pessoa.
+O Grande Gatsby | US | 1925 | No verão de 1922, Nick Carraway se torna vizinho do misterioso Jay Gatsby, que dá festas enormes à espera de que uma única pessoa apareça.
+Dom Casmurro | BR | 1899 | Bentinho escreve a história do seu amor por Capitu, a menina dos olhos de ressaca, e do ciúme que destruiu tudo. Traiu ou não traiu? Só temos a palavra dele.
+Hamlet | GB | 1603 | O fantasma do rei da Dinamarca diz ao filho que foi assassinado pelo irmão, que lhe tomou a coroa e a mulher. O príncipe Hamlet se finge de louco, hesita e investiga.
+O Retrato de Dorian Gray | IE | 1890 | O belo Dorian Gray deseja que o seu retrato envelheça no lugar dele e é atendido. Livre de consequências, entrega-se a tudo, enquanto a tela guarda as marcas.
+Paraíso Perdido | GB | 1667 | Expulso do Céu, Satã jura vingança e vai ao Éden tentar Adão e Eva. O grande épico da língua inglesa sobre a liberdade, a culpa e a queda.
+Trilogia Lima Barreto | BR | | Três romances do Rio de Janeiro visto de baixo: Recordações do Escrivão Isaías Caminha, Triste Fim de Policarpo Quaresma e Vida e Morte de M. J. Gonzaga de Sá.
+O Vermelho e o Negro | FR | 1830 | Filho de um carpinteiro e admirador de Napoleão, Julien Sorel usa a Igreja e as mulheres para subir na França da Restauração, dividido entre a ambição e o que sente.
+A Divina Comédia | IT | 1321 | Perdido numa selva escura, Dante atravessa o Inferno e o Purgatório guiado por Virgílio e sobe ao Paraíso com Beatriz. O poema que resume a Idade Média e funda a língua italiana.
+[TAG]
+Quase todos os homens de Lagos são loucos | NG | 2021 | en
+A rua | US | 1946 | en
+O Retrato de casamento | GB | 2022 | en
+A profecia de Dali | FR | 2023 | fr
+A neta do Sr. Linh | FR | 2005 | fr
+A Ghostwriter | US | 2025 | en
+Toda caixa-preta é laranja | BR | 2026 | pt
+Junie | US | 2025 | en
+Os Armários vazios | FR | 1974 | fr
+A Correspondente | US | 2025 | en
+Sinopse de amor e guerra | PT | 2021 | pt
+O gosto da liberdade | VE | 2024 | en
+O voo da guará vermelha | BR | 2005 | pt
+Maior que o céu | FR | 2024 | fr
+O que podemos saber | GB | 2025 | en
+As mulheres-leão de Teerã | US | 2024 | en
+O verão em que mamãe teve olhos verdes | MD | 2017 | ro
+Um oceano de coisas não ditas | US | 2025 | en
+Maria Altamira | BR | 2020 | pt
+No rastro da mentira | US | 2024 | en
+Venham e juntem-se a mim | US | 1974 | en
+Os nomes | GB | 2025 | en
+Dakota Blues | BR | 2025 | pt
+Quando os pássaros voam para o sul | SE | 2024 | sv
+Knulp | DE | 1915 | de
+O menino que desenhava as sombras | IT | 2022 | it
+Trópico da violência | FR | 2016 | fr
+Seis dias em Bombaim | US | 2025 | en
+A era da inocência | US | 1920 | en
+Ecos da Floresta | US | 2024 | en
+Do amor e outros demônios | CO | 1994 | es
+Maya & Natasha | US | 2025 | en
+O desabamento | FR | 2024 | fr
+O namorado | US | 2024 | en
+Corregidora | US | 1975 | en
+Invasores del Norte | US | 2023 | en
+Se adaptar | FR | 2021 | fr
+Um rio na escuridão | JP | 2000 | ja
+O amante | FR | 1984 | fr
+A contagem dos sonhos | NG | 2025 | en
+Mundos de uma noite só | BR | 2020 | pt
+E se eu morrer amanhã? | PT | | pt
+Nadando no escuro | PL | 2020 | en
+Pactos mortais | GB | 2023 | en
+Proclamem nas montanhas | US | 1953 | en
+Como arruinar um casamento | US | 2024 | en
+Os malaquias | BR | 2010 | pt
+Uma bela vida | FR | 2023 | fr
+Este lado de Providence | US | 2016 | en
+Os descaminhos de June Farrow | US | 2023 | en
+Mau hábito | ES | 2023 | es
+A voz das águas | SD | 2023 | en
+A voz que ninguém escutou | BR | 2024 | pt
+A vida impossível | GB | 2024 | en
+Línguas | IT | 2021 | it
+No último verão da State Street | US | 2022 | en
+A árvore mais sozinha do mundo | BR | 2024 | pt
+Lua de Sangue | NO | 2022 | no
+Os vulneráveis | US | 2023 | en
+23 minutos | BR | 2024 | pt
+Primeiro sangue | BE | 2021 | fr
+Queria que você estivesse aqui | US | 2021 | en
+Água funda | BR | 1946 | pt
+O coletivo de crochê de Copeton | AU | 2023 | en
+Na praia | GB | 2007 | en
+Anna O | GB | 2024 | en
+O garoto do riquixá | CN | 1937 | zh
+As quatro vidas de Daiyu | US | 2022 | en
+Meu pai e suas apostas | US | 1970 | en
+A noite vai te encontrar | US | 2023 | en
+Ela se chama Rodolfo | BR | 2022 | pt
+A outra princesa | US | 2023 | en
+Em algum lugar lá fora | US | 2022 | en
+Lugar errado, hora errada | GB | 2022 | en
+A outra volta do parafuso | US | 1898 | en
+A conspiração do violino | US | 2022 | en
+Oração para desaparecer | BR | 2023 | pt
+As montanhas cantam | VN | 2020 | en
+País sem chapéu | HT | 1996 | fr
+Hadley e Grace | US | 2022 | en
+Memphis | US | 2022 | en
+A bibliotecária dos livros queimados | US | 2023 | en
+A mulher do século | US | 1955 | en
+O que resta de nós | FR | 2022 | fr
+Lar em chamas | PK | 2017 | en
+Colheita de ossos | BR | 2023 | pt
+Como ficar podre de rico na Ásia emergente | PK | 2013 | en
+Criaturas extraordinariamente brilhantes | US | 2022 | en
+Coisas Humanas | FR | 2019 | fr
+Exílio | US | 2020 | en
+Migrações | AU | 2020 | en
+Uma centelha na escuridão | US | 2022 | en
+Mama | US | 1987 | en
+Quando acreditávamos em sereias | US | 2019 | en
+Alguém para correr comigo | IL | 2000 | he
+Loucos por Livros | US | 2022 | en
+As Maravilhas | ES | 2020 | es
+O Mistério de Henri Pick | FR | 2016 | fr
+Apocalipse Bebê | FR | 2010 | fr
+Honra | US | 2022 | en
+A ilha das árvores perdidas | TR | 2021 | en
+Alguém que você conhece | CA | 2019 | en
+Com armas sonolentas | BR | 2018 | pt
+Escritores e amantes | US | 2020 | en
+À beira-mar | TZ | 2001 | en
+Pheby | US | 2021 | en
+K. | BR | 2011 | pt
+Greenwich Park | GB | 2021 | en
+Casas vazias | MX | 2018 | es
+A pequena loja de venenos | US | 2021 | en
+Indígenas de Férias | CA | 2020 | en
+O Beijo do Rio | BR | 2022 | pt
+O parque das irmãs magníficas | AR | 2019 | es
+O livro dos anseios | US | 2020 | en
+Samarcanda | LB | 1988 | fr
+Verônica e os pinguins | GB | 2020 | en
+Pesado | US | 2018 | en
+A pintora de henna | US | 2020 | en
+Nada para ver aqui | US | 2019 | en
+Igualzinho a você | GB | 2020 | en
+Clara da luz do mar | HT | 2013 | en
+Menino mamba-negra | GB | 2010 | en
+Aprender a falar com as plantas | ES | 2018 | ca
+Última Parada | US | 2021 | en
+A trégua | UY | 1960 | es
+Em fogo lento | GB | 2021 | en
+Sonhos em tempo de guerra | KE | 2010 | en
+Os 100 anos de Lenni e Margot | GB | 2021 | en
+Mapeador de ausências | MZ | 2020 | pt
+A biblioteca da meia-noite | GB | 2020 | en
+Espelho partido | ES | 1974 | ca
+Somos todos adultos aqui | US | 2020 | en
+O pássaro secreto | BR | 2021 | pt
+Gostaria que você estivesse aqui | BR | 2021 | pt
+Nêmesis | US | 2010 | en
+A garota que não se calou | NG | 2020 | en
+O céu da meia-noite | US | 2016 | en
+Eu não sei quem você é | GB | 2019 | en
+Sula | US | 1973 | en
+Longo e claro rio | US | 2020 | en
+A mulher ruiva | TR | 2016 | tr
+Frida Kahlo e as cores da vida | DE | 2019 | de
+Moisés negro | CG | 2015 | fr
+O mapa de sal e estrelas | US | 2018 | en
+O dia em que a poesia derrotou um ditador | CL | 2011 | es
+O jardim de bronze | AR | 2012 | es
+Minha vida de rata | US | 2019 | en
+A vida secreta dos escritores | FR | 2019 | fr
+Tudo de bom vai acontecer | NG | 2005 | en
+Cartada final | US | 2019 | en
+Afirma Pereira | IT | 1994 | it
+Querido Edward | US | 2020 | en
+Sul da fronteira, oeste do sol | JP | 1992 | ja
+Carrossel Sombrio e outras histórias | US | 2019 | en
+Todos os nossos ontens | IT | 1952 | it
+Minha adorável esposa | US | 2019 | en
+A Terceira Vida de Grange Copeland | US | 1970 | en
+O Sol Mais Brilhante | US | 2018 | en
+Ponto Cardeal | FR | 2017 | fr
+Os Sonhadores | US | 2019 | en
+Um homem bom é difícil de encontrar e outras histórias | US | 1955 | en
+Herdeiras do mar | US | 2018 | en
+Estação Atocha | US | 2011 | en
+Escola de contos eróticos para viúvas | SG | 2017 | en
+Adeus, Gana | US | 2013 | en
+Nascido do crime | ZA | 2016 | en
+Uma escada para o céu | IE | 2018 | en
+As Sete Mortes de Evelyn Hardcastle | GB | 2018 | en

@@ -7,6 +7,7 @@ import 'google_volume_provider.dart';
 import 'library_catalogs.dart';
 import 'lookup_orchestrator.dart';
 import 'open_library_provider.dart';
+import 'search_ranking.dart' show SearchRanking;
 
 /// Escolhe as fontes pelo grupo de registro do ISBN: o país/idioma onde o
 /// livro foi publicado diz qual catálogo o conhece melhor. Sem [googleKey] a
@@ -78,6 +79,7 @@ String sourceLabel(String id) => switch (id) {
       DnbProvider.providerId => 'Biblioteca Nacional da Alemanha',
       BnfProvider.providerId => 'Biblioteca Nacional da França',
       K10plusProvider.providerId => 'K10plus (bibliotecas europeias)',
+      SearchRanking.clubs => 'Catálogos dos clubes de livro',
       _ => id,
     };
 

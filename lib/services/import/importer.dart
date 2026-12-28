@@ -137,6 +137,7 @@ class LibraryImporter {
 
   /// O livro daqui que a pessoa apontou tem outro ISBN: é outra edição.
   bool _otherIsbn(IncomingBook b) {
+    if (b.sameEdition case final same?) return !same;
     final had = b.here == null ? null : store.snap.book(b.here!)?.isbn13;
     return had != null && had != b.isbn13;
   }
@@ -151,6 +152,7 @@ class LibraryImporter {
           authors: Value(jsonEncode(b.authors)),
           translators: Value(jsonEncode(b.translators)),
           publisher: Value(b.publisher),
+          edition: Value(b.edition),
           publishedYear: Value(b.year),
           pageCount: Value(b.pages),
           languageCode: Value(b.language),
@@ -187,14 +189,18 @@ class LibraryImporter {
     Object? had(String json) => some(BookRepository.decodeList(json));
     String? list(List<String> l) => l.isEmpty ? null : jsonEncode(l);
     final placeholder = row.metadataStatus == MetadataStatus.pending.name;
+    // Um código não pode estar em dois livros.
+    final code = b.isbn13 != null && row.isbn13 == null && !otherEdition && !edited.contains('isbn13') &&
+        await (db.select(db.books)..where((x) => x.isbn13.equals(b.isbn13!))).getSingleOrNull() == null;
     final c = BooksCompanion(
       title: placeholder ? Value(b.title) : const Value.absent(),
       metadataStatus: placeholder ? Value(MetadataStatus.partial.name) : const Value.absent(),
-      isbn13: b.isbn13 != null && row.isbn13 == null && !otherEdition ? Value(b.isbn13) : const Value.absent(),
+      isbn13: code ? Value(b.isbn13) : const Value.absent(),
       subtitle: fill('subtitle', row.subtitle, b.subtitle),
       authors: fill('authors', had(row.authors), list(b.authors)),
       translators: fill('translators', had(row.translators), otherEdition ? null : list(b.translators)),
       publisher: fill('publisher', row.publisher, otherEdition ? null : b.publisher),
+      edition: fill('edition', row.edition, otherEdition ? null : b.edition),
       publishedYear: fill('publishedYear', row.publishedYear, otherEdition ? null : b.year),
       pageCount: fill('pageCount', row.pageCount, otherEdition ? null : b.pages),
       languageCode: fill('languageCode', row.languageCode, b.language),

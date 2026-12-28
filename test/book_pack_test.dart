@@ -33,7 +33,10 @@ Uint8List _pack() => _zip({
       'livros': [
         {'grupo': 'Clube', 'titulo': 'Frankenstein', 'autores': ['Mary Shelley'], 'editora': _clube, 'idioma': 'pt', 'isbn': '9786587036564', 'ano': 2022, 'paginas': 416, 'capa': '0.jpg'},
         {'grupo': 'Clube', 'titulo': 'Os Três Mosqueteiros', 'autores': ['Alexandre Dumas'], 'editora': _clube, 'idioma': 'pt', 'capa': '1.jpg'},
-        {'grupo': 'TAG', 'titulo': 'Memphis', 'autores': ['Tara M. Stringfellow'], 'editora': _tag, 'idioma': 'pt', 'ano': 2023, 'capa': '2.jpg'},
+        {
+          'grupo': 'TAG', 'titulo': 'Memphis', 'autores': ['Tara M. Stringfellow'], 'editora': _tag, 'edicao': 'TAG Inéditos, maio de 2023', 'idioma': 'pt', 'ano': 2023, 'capa': '2.jpg', //
+          'paginas': 288, 'isbn': '9786587036380', 'traducao': ['Quem Traduziu'], 'idioma_original': 'en', 'pais': 'US', 'ano_obra': 2022, 'sinopse': 'Três gerações.',
+        },
         {'grupo': 'TAG', 'titulo': 'Mama', 'autores': ['Terry McMillan'], 'editora': _tag, 'idioma': 'pt', 'capa': '3.jpg'},
       ],
     }, covers: {for (var i = 0; i < 4; i++) '$i.jpg': _jpg(i * 60)});
@@ -77,13 +80,14 @@ void main() {
       memphis = await add('Memphis', 'Tara Stringfellow');
       penguin = await add('Frankenstein', 'Mary Shelley', publisher: 'Penguin', isbn: '9788582850183');
       mama = await add('Mama', 'Terry McMillan', cover: 'minha.jpg');
+      await (s.db.update(s.db.books)..where((b) => b.id.equals(mama))).write(const BooksCompanion(publisher: Value(_tag), languageCode: Value('pt')));
       await s.store.reload();
     });
     await s.show(t, PackPage(_open(_pack())));
 
-    expect(find.textContaining('Um livro da sua biblioteca está sem capa'), findsOneWidget);
-    expect(find.text('Aqui, sem capa'), findsOneWidget, reason: 'a edição da Penguin é outra: não ganha a capa do Clube sozinha');
-    expect(find.text('Já está aqui'), findsNWidgets(2));
+    expect(find.textContaining('Um livro da sua biblioteca está incompleto'), findsOneWidget);
+    expect(find.text('Aqui, incompleto'), findsOneWidget, reason: 'a edição da Penguin é outra: não ganha a capa do Clube sozinha');
+    expect(find.text('Já está aqui'), findsWidgets);
     expect(find.text('Continuar com 1 livro'), findsOneWidget);
 
     // marcar todos: os que faltam; os que já estão aqui com capa ficam de fora
@@ -102,6 +106,8 @@ void main() {
     expect(snap.books, hasLength(4));
     final m = snap.book(memphis)!;
     expect((m.title, m.rating, m.publisher, m.publishedYear, m.coverFile != null), ('Memphis', 4.0, _tag, 2023, true));
+    expect((m.edition, m.pageCount, m.isbn13, m.translators, m.originalLanguage), ('TAG Inéditos, maio de 2023', 288, '9786587036380', '["Quem Traduziu"]', 'en'));
+    expect((m.languageCode, m.originCountry, m.originalYear, m.description), ('pt', 'US', 2022, 'Três gerações.'));
     expect(m.authors, jsonEncode(['Tara Stringfellow']));
     expect((snap.book(penguin)!.publisher, snap.book(penguin)!.coverFile, snap.book(penguin)!.isbn13), ('Penguin', null, '9788582850183'));
     expect(snap.book(mama)!.coverFile, 'minha.jpg');
@@ -140,6 +146,43 @@ void main() {
     final b = s.store.snap.book(id)!;
     expect((b.coverFile != null, b.isbn13, b.pageCount, b.publishedYear, b.publisher), (true, '9788582850183', null, null, null));
     expect(s.store.snap.books, hasLength(1));
+    await s.close(t);
+  });
+
+  testWidgets('quem já tinha trazido só a capa recebe o resto, sem mudar o que foi escrito à mão nem repetir um código', (t) async {
+    final s = await Screens.open(t, sample: false);
+    late int memphis, frank;
+    await t.runAsync(() async {
+      Future<int> add(BooksCompanion b) => s.db.into(s.db.books).insert(b);
+      memphis = await add(BooksCompanion.insert(
+          title: 'Memphis', authors: Value(jsonEncode(['Tara M. Stringfellow'])), publisher: const Value(_tag), publishedYear: const Value(2023), languageCode: const Value('pt'), coverFile: const Value('c.jpg'), //
+          isbn13: const Value('9786587036380'), pageCount: const Value(300), userEditedFields: Value(jsonEncode(['pageCount', 'description', 'originCountry'])), //
+          metadataStatus: 'manual', createdAt: DateTime(2026), updatedAt: DateTime(2026)));
+      frank = await add(BooksCompanion.insert(
+          title: 'Frankenstein', authors: Value(jsonEncode(['Mary Shelley'])), publisher: const Value(_clube), coverFile: const Value('f.jpg'), //
+          metadataStatus: 'manual', createdAt: DateTime(2026), updatedAt: DateTime(2026)));
+      // o código do Frankenstein do pacote já está noutra ficha
+      await add(BooksCompanion.insert(title: 'Ficha com o código trocado', isbn13: const Value('9786587036564'), metadataStatus: 'manual', createdAt: DateTime(2026), updatedAt: DateTime(2026)));
+      await s.store.reload();
+    });
+    await s.show(t, PackPage(_open(_pack())));
+    final wanted = find.textContaining('incomplet');
+    expect(wanted, findsWidgets);
+    await t.tap(find.textContaining('Continuar com'));
+    await s.settle(t);
+    await t.tap(find.textContaining(RegExp(r'^Completar \d')));
+    for (var i = 0; i < 60 && s.store.snap.book(memphis)!.edition == null; i++) {
+      await s.settle(t, 10);
+    }
+    final m = s.store.snap.book(memphis)!;
+    expect((m.edition, m.translators, m.originalLanguage, m.originalYear), ('TAG Inéditos, maio de 2023', '["Quem Traduziu"]', 'en', 2022));
+    expect((m.pageCount, m.description, m.originCountry, m.coverFile), (300, null, null, 'c.jpg'), reason: 'escrito, ou apagado, à mão');
+    final books = s.store.snap.books;
+    expect(books, hasLength(3));
+    expect(books.where((b) => b.isbn13 == '9786587036564').single.title, isNot('Memphis'));
+    if (books.any((b) => b.id == frank && b.pageCount != null)) expect(s.store.snap.book(frank)!.isbn13, isNull);
+    await s.show(t, PackPage(_open(_pack())));
+    expect(find.textContaining('Memphis'), findsOneWidget);
     await s.close(t);
   });
 

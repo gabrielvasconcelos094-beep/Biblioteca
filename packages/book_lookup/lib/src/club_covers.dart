@@ -1,7 +1,11 @@
 import 'package:isbn_core/isbn_core.dart';
 
+import 'club_facts.dart';
 import 'club_table.dart';
+import 'lookup_orchestrator.dart' show titlesAgree;
+import 'metadata.dart';
 import 'search_query.dart' show tokensOf;
+import 'search_ranking.dart' show SearchRanking;
 
 /// Capas dos clubes do livro, que nenhuma das outras fontes tem.
 ///
@@ -17,6 +21,12 @@ import 'search_query.dart' show tokensOf;
     final tail = code.substring(10);
     for (final e in clubeTable) {
       if (e.$4.split(' ').contains(tail)) return (sure: [_clubePhoto(e)], likely: const []);
+    }
+  }
+  // O ISBN da editora parceira, quando se sabe que é o da caixinha.
+  if (code.isNotEmpty) {
+    for (final e in clubEditions) {
+      if (e.isbn?.value == code) return (sure: [e.cover], likely: const []);
     }
   }
   if (title == null || title.trim().isEmpty) return (sure: sure, likely: likely);
@@ -55,23 +65,77 @@ List<String> clubCoversByTitle(String title, String? author) {
 
 /// As edições dos clubes. Elas não estão nas outras fontes, ou estão sem capa: na busca
 /// pelo nome, saem daqui, e nem precisam de internet.
-typedef ClubEdition = ({String club, String title, String? author, Isbn13? isbn, int? year, String cover});
+///
+/// [country], [written]: país (duas letras) e ano da obra.
+typedef ClubEdition = ({
+  String club,
+  String title,
+  String? author,
+  Isbn13? isbn,
+  int? year,
+  String cover,
+  String edition,
+  int? pages,
+  List<String> translators,
+  String originalLanguage,
+  String country,
+  int? written,
+  String? synopsis,
+});
 
 const clubeName = 'Clube de Literatura Clássica', tagName = 'TAG - Experiências Literárias';
 
 final List<ClubEdition> clubEditions = [
-  for (final e in clubeTable)
-    (
-      club: clubeName,
-      title: e.$2,
-      author: e.$3.isEmpty ? null : e.$3,
-      // Com mais de um volume, nenhum dos códigos é o da caixa.
-      isbn: e.$4.length == 3 ? (parseManual('$_clubePrefix${e.$4}') as IsbnAccepted).isbn : null,
-      year: null,
-      cover: _clubePhoto(e),
-    ),
-  for (final (t, a, url, year) in tagTable) (club: tagName, title: t, author: a, isbn: null, year: year, cover: url),
+  for (final (i, e) in clubeTable.indexed) _edition(clubeName, e.$2, e.$3, _clubePhoto(e), clubFacts[i]),
+  for (final (i, (t, a, url, _)) in tagTable.indexed) _edition(tagName, t, a, url, clubFacts[clubeTable.length + i]),
 ];
+
+ClubEdition _edition(String club, String title, String author, String cover, (String, int?, int?, String, String, String, String, int?, String) f) => (
+      club: club,
+      title: title,
+      author: author.isEmpty ? null : author,
+      isbn: switch (parseManual(f.$4)) { IsbnAccepted(:final isbn) => isbn, _ => null },
+      year: f.$2,
+      cover: cover,
+      edition: f.$1,
+      pages: f.$3,
+      translators: f.$5.isEmpty ? const [] : f.$5.split(';'),
+      originalLanguage: f.$6,
+      country: f.$7,
+      written: f.$8,
+      synopsis: f.$9.isEmpty ? null : f.$9,
+    );
+
+/// O livro de clube que tem este código.
+ClubEdition? clubEditionByIsbn(Isbn13 isbn) => clubEditions.where((e) => e.isbn == isbn).firstOrNull;
+
+/// A ficha da edição de um clube, no formato das outras fontes.
+BookMetadata clubMetadata(ClubEdition e, Isbn13 isbn) => BookMetadata.from(
+      SearchRanking.clubs,
+      isbn,
+      title: e.title,
+      authors: [?e.author],
+      publisher: e.club,
+      publishedYear: e.year,
+      pageCount: e.pages,
+      languageCode: 'pt',
+      description: e.synopsis,
+      coverUrls: [e.cover],
+      originalLanguage: e.originalLanguage,
+      translators: e.translators,
+      edition: e.edition,
+    );
+
+/// [m] com o que se sabe da edição de clube que tem o código [isbn]. Num código do
+/// próprio clube, a ficha dele manda; no de uma editora parceira, só completa.
+BookMetadata? withClub(Isbn13 isbn, BookMetadata? m) {
+  final e = clubEditionByIsbn(isbn);
+  if (e == null) return m;
+  final club = clubMetadata(e, isbn);
+  if (m == null) return club;
+  if (m.title case final t? when !titlesAgree(t, e.title)) return m;
+  return isbn.value.startsWith(_clubePrefix) || isbn.value.startsWith(_tagPrefix) ? club.filledFrom(m) : m.filledFrom(club);
+}
 
 /// O título sem artigos, acentos nem pontuação: igual para "Os Trabalhadores do Mar" e
 /// "Trabalhadores do mar".

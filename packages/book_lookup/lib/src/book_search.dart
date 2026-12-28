@@ -39,6 +39,9 @@ final class BookSearchResult {
   /// Campos que só os catálogos de biblioteca trazem (tradutor, original…).
   final BookMetadata? extra;
 
+  /// O livro do clube que este resultado é.
+  final ClubEdition? club;
+
   /// O volume no Google Books, quando veio de lá.
   final String? gid;
 
@@ -59,6 +62,7 @@ final class BookSearchResult {
     this.coverUrls = const [],
     this.sources = const {},
     this.extra,
+    this.club,
     this.gid,
     this.editions = 1,
   });
@@ -98,6 +102,7 @@ final class BookSearchResult {
         coverUrls: dedupUrls([...coverUrls, ...o.coverUrls]),
         sources: {...sources, ...o.sources},
         extra: extra ?? o.extra,
+        club: club ?? o.club,
         gid: gid ?? o.gid,
         editions: editions > o.editions ? editions : o.editions,
       );
@@ -107,7 +112,7 @@ final class BookSearchResult {
   BookMetadata? toMetadata({Isbn13? forIsbn}) {
     final i = forIsbn ?? isbn;
     if (i == null) return null;
-    return BookMetadata(
+    final own = BookMetadata(
       isbn13: i,
       title: title,
       subtitle: subtitle,
@@ -120,6 +125,7 @@ final class BookSearchResult {
       coverUrl: coverUrls.isEmpty ? null : coverUrls.first,
       coverUrls: coverUrls,
     ).filledFrom(extra);
+    return club == null ? own : own.filledFrom(clubMetadata(club!, i));
   }
 }
 
@@ -355,10 +361,13 @@ final class BookSearch {
               authors: [?e.author],
               publisher: e.club,
               year: e.year,
+              pageCount: e.pages,
               languageCode: 'pt',
+              description: e.synopsis,
               isbn: e.isbn,
               coverUrls: [e.cover],
               sources: const {SearchRanking.clubs},
+              club: e,
             )
                 case final r when ranking.isAsked(r))
               r,

@@ -27,6 +27,9 @@ final class BookDraft {
   final String? seriesName;
   final double? seriesIndex;
 
+  /// "Bilíngue", "2ª edição".
+  final String? edition;
+
   /// Sobre a obra, só preenchidos à mão.
   final String? originCountry;
   final int? originalYear;
@@ -48,6 +51,7 @@ final class BookDraft {
     this.format,
     this.seriesName,
     this.seriesIndex,
+    this.edition,
     this.originCountry,
     this.originalYear,
   });
@@ -64,11 +68,12 @@ final class BookDraft {
         languageCode: r.languageCode ?? languageCode,
         description: r.description,
         status: r.extra?.isComplete ?? false ? MetadataStatus.complete : MetadataStatus.partial,
-        originalLanguage: r.extra?.originalLanguage,
-        translators: r.extra?.translators ?? const [],
+        originalLanguage: r.extra?.originalLanguage ?? r.club?.originalLanguage,
+        translators: r.extra?.translators ?? r.club?.translators ?? const [],
         format: r.extra?.format,
         seriesName: r.extra?.seriesName,
         seriesIndex: r.extra?.seriesIndex,
+        edition: r.extra?.edition ?? r.club?.edition,
         originCountry: originCountry,
         originalYear: originalYear,
         userEditedFields: {if (originCountry != null) 'originCountry', if (originalYear != null) 'originalYear'},
@@ -91,6 +96,7 @@ final class BookDraft {
         format: m.format,
         seriesName: m.seriesName,
         seriesIndex: m.seriesIndex,
+        edition: m.edition,
       );
 }
 
@@ -126,6 +132,7 @@ class BookRepository {
           format: Value(d.format),
           seriesName: Value(d.seriesName),
           seriesIndex: Value(d.seriesName == null ? null : d.seriesIndex),
+          edition: Value(d.edition),
           originCountry: Value(d.originCountry),
           originalYear: Value(d.originalYear),
           createdAt: t,
@@ -178,6 +185,7 @@ class BookRepository {
       if (decodeList(row.translators).isEmpty && m.translators.isNotEmpty) 'translators',
       if (row.format == null && m.format != null) 'format',
       if (row.seriesName == null && m.seriesName != null) 'seriesName',
+      if (row.edition == null && m.edition != null) 'edition',
     }.difference(edited);
   }
 
@@ -211,6 +219,7 @@ class BookRepository {
         format: put('format', m.format),
         seriesName: put('seriesName', m.seriesName),
         seriesIndex: f.contains('seriesName') ? Value(m.seriesIndex) : const Value.absent(),
+        edition: put('edition', m.edition),
         metadataStatus: Value((m.isComplete ? MetadataStatus.complete : MetadataStatus.partial).name),
         updatedAt: Value(DateTime.now()),
       ),
@@ -259,6 +268,7 @@ class BookRepository {
       format: put('format', d.format),
       seriesName: put('seriesName', d.seriesName),
       seriesIndex: keys.contains('seriesName') ? Value(d.seriesIndex) : const Value.absent(),
+      edition: put('edition', d.edition),
       metadataStatus: status == null ? const Value.absent() : Value(status.name),
       updatedAt: Value(DateTime.now()),
     ));

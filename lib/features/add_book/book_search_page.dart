@@ -559,7 +559,7 @@ class _NoIsbnSheetState extends State<_NoIsbnSheet> {
   bool _coverDone = false;
   bool _saving = false;
   late final _entry = EntryChoice(widget.addAs);
-  final _origin = OriginChoice();
+  late final _origin = OriginChoice(widget.result.club?.country, widget.result.club?.written);
   ({int id, List<String> facts})? _done;
 
   @override

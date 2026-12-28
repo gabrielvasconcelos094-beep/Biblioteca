@@ -102,6 +102,10 @@ class Books extends Table {
   /// A cor da lombada dita pela pessoa (ARGB); nulo = a que o app tirou da capa, em
   /// [coverColor]. Trocar a capa não mexe nela.
   IntColumn get spineColor => integer().nullable()();
+
+  // ---- v14 ----
+  /// Que edição é esta, por extenso: "Bilíngue", "2ª edição", "Caixa 80".
+  TextColumn get edition => text().nullable()();
 }
 
 /// Uma "leitura" de um livro (permite ler de novo). O status do livro é
@@ -439,7 +443,7 @@ class AppDatabase extends _$AppDatabase {
         } on Object {/* sem a cópia, a migração continua sendo tudo ou nada */}
       };
 
-  static const currentVersion = 13;
+  static const currentVersion = 14;
 
   @override
   int get schemaVersion => currentVersion;
@@ -561,6 +565,7 @@ class AppDatabase extends _$AppDatabase {
             if (from >= 6) await _add(m, pageMarks, pageMarks.quote);
             await rateReads();
           }
+          if (from < 14) await _add(m, books, books.edition);
           await customStatement('PRAGMA user_version = $to');
         }),
       );

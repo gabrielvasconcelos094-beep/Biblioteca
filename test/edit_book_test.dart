@@ -81,11 +81,13 @@ void main() {
     await t.tap(find.text('Georgiano'));
     await s.settle(t, 3);
     await t.enterText(find.widgetWithText(TextFormField, 'Quem traduziu ou colaborou'), 'Paulo Bezerra, Outra Pessoa');
+    await t.enterText(find.widgetWithText(TextFormField, 'Edição', skipOffstage: false), '2ª edição');
     await t.tap(_save);
     await s.settle(t, 6);
     final b = s.store.snap.book(id)!;
     expect((b.format, b.originalLanguage, s.store.snap.translatorsOf(b).join('|')), ('ebook', 'ka', 'Paulo Bezerra|Outra Pessoa'));
-    expect(BookRepository.decodeList(b.userEditedFields), containsAll(['format', 'originalLanguage', 'translators']));
+    expect(b.edition, '2ª edição');
+    expect(BookRepository.decodeList(b.userEditedFields), containsAll(['format', 'originalLanguage', 'translators', 'edition']));
     expect(BookRepository.decodeList(b.userEditedFields), isNot(contains('title')));
     await s.close(t);
   });

@@ -18,7 +18,7 @@ class CsvService {
     'Formato', 'Situação', 'Nota', 'Início', 'Fim', 'Vezes lido', 'Página atual', 'Localização', 'Série', 'Volume', 'Coleções', 'Tags',
     'Preço', 'Comprado em', 'Adicionado em',
     'País de origem', 'Escrito em',
-    'Acervo', 'Preço do digital', 'Digital desde', 'Datas das leituras', 'Favorito', 'Ranking', //
+    'Acervo', 'Preço do digital', 'Digital desde', 'Datas das leituras', 'Favorito', 'Ranking', 'Edição', //
   ];
 
   /// Todas as leituras do livro, da primeira à última: "2020-01-02 a 2020-02-03",
@@ -68,7 +68,7 @@ class CsvService {
             if (!atHand(k)) 'Não tenho',
           ].join('; '),
           k.digitalPrice?.toStringAsFixed(2).replaceAll('.', ','), d(k.digitalAt), cycles(s.readsOf(k.id)),
-          s.isFavorite(k.id) ? 'Sim' : '', _names([for (final c in inside) if (s.rankIn(c.id, k.id) case final n?) '${c.name}: $n']), //
+          s.isFavorite(k.id) ? 'Sim' : '', _names([for (final c in inside) if (s.rankIn(c.id, k.id) case final n?) '${c.name}: $n']), k.edition, //
         ])
           _q(v?.toString()),
       ].join(';'));
