@@ -4,7 +4,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:isbn_core/isbn_core.dart';
 
+import 'credited.dart';
 import 'language_codes.dart';
+import 'lookup_orchestrator.dart' show titlesAgree;
 import 'metadata.dart';
 import 'provider.dart';
 import 'tidy_text.dart';
@@ -217,6 +219,7 @@ final class GoogleBooksProvider implements BookMetadataProvider {
     // Correspondência de edição: só aceitamos volumes cujos identificadores
     // contenham o ISBN-13 consultado (ou o ISBN-10 equivalente).
     final wanted = {isbn.value, if (isbn.isbn10 != null) isbn.isbn10!};
+    BookMetadata? m;
     for (final item in items) {
       if (item is! Map<String, dynamic>) continue;
       final info = item['volumeInfo'];
@@ -233,9 +236,12 @@ final class GoogleBooksProvider implements BookMetadataProvider {
         }
       }
       if (ids.intersection(wanted).isEmpty) continue;
-      return ProviderFound(id, _toMetadata(isbn, info), body);
+      // Duas fichas do mesmo ISBN: a segunda pode ter as páginas que faltam na
+      // primeira.
+      final other = _toMetadata(isbn, info);
+      m = m == null || !m.hasTitle ? other.filledFrom(m) : (other.hasTitle && titlesAgree(m.title!, other.title!) ? m.filledFrom(other) : m);
     }
-    return ProviderNotFound(id, identifierMismatch: true);
+    return m == null ? ProviderNotFound(id, identifierMismatch: true) : ProviderFound(id, m, body);
   }
 
   BookMetadata _toMetadata(Isbn13 isbn, Map<String, dynamic> v) {
@@ -244,7 +250,7 @@ final class GoogleBooksProvider implements BookMetadataProvider {
       return x is String && x.trim().isNotEmpty ? plainText(x) : null;
     }
 
-    final title = str('title'), pages = v['pageCount'], links = v['imageLinks'];
+    final title = str('title'), links = v['imageLinks'];
     return BookMetadata.from(
       id,
       isbn,
@@ -253,11 +259,11 @@ final class GoogleBooksProvider implements BookMetadataProvider {
       authors: [
         if (v['authors'] is List)
           for (final a in v['authors'] as List)
-            if (a is String && a.trim().isNotEmpty) calm(a.trim()),
+            if (a is String && isAuthor(a)) calm(uninverted(a.trim())),
       ],
       publisher: switch (str('publisher')) { null => null, final p => calm(p) },
       publishedYear: parseYear(str('publishedDate')),
-      pageCount: pages is int && pages > 0 ? pages : null,
+      pageCount: plausiblePages(v['pageCount']),
       languageCode: normalizeLanguageCode(str('language')),
       description: synopsis(v['description'] is String ? v['description'] as String : null, title: title),
       coverUrls: links is Map ? googleCoverVariants(links) : const [],

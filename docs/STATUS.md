@@ -1,4 +1,4 @@
-# Estado do projeto (v1.25.1)
+# Estado do projeto (v1.26.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -23,8 +23,10 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | ISBN impresso lido pela câmera quando o código está rasgado ou não existe | T, E |
 | Prateleira inteira em sequência, com conferência no fim e rascunho salvo | T, E |
 | ISBN digitado (10 ou 13), cadastro à mão | T, E |
-| Busca por título ou autor, no idioma de quem lê, com filtro por idioma | T, R |
-| Sete fontes de dados, na ordem do país do ISBN; o livro entra só com o ISBN se nenhuma responder e se completa depois | T, R |
+| Busca por título, autor e editora, no idioma de quem lê, com as edições brasileiras na frente e filtro por idioma | T, R (50 buscas: o livro certo em primeiro em 42, contra 16 na 1.25.1; a edição da editora procurada entre as oito primeiras em 32 de 35, contra 15) |
+| Autor que uma fonte errou (o caso "Raphael Montes" da Open Library): não entra mais no cadastro, e os livros que já estavam errados são mostrados com o nome certo para corrigir de uma vez, com desfazer | T, R |
+| Livros com ISBN a que faltam páginas, autor, idioma ou capa são perguntados de novo, uma vez, quando o app passa a ter fontes melhores; só o que está em branco é preenchido | T |
+| Oito fontes de dados, na ordem do país do ISBN; o livro entra só com o ISBN se nenhuma responder e se completa depois | T, R |
 | Capas de várias fontes, conferidas antes de gravar; capa de outra edição, foto com recorte, galeria ou link | T, R (15 de 15 livros da amostra tinham capa) |
 | Ao adicionar: entrar na meta de um ano, dizer em que ano terminou de ler, e, se quiser, país de origem e ano em que a obra foi escrita (à mão, sem busca automática) | T |
 | Ter o livro e lê-lo são coisas separadas: na estante, no Kindle, nos dois ou em nenhum, com qualquer situação de leitura; no cadastro, na ficha, na edição e em vários livros de uma vez | T, E (no emulador, a ficha) |
@@ -143,12 +145,13 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
 ## Fontes de dados, vistas ao vivo
 
-| Fonte | Situação em 23/12/2026 |
+| Fonte | Situação em 28/12/2026 |
 |---|---|
 | Google Books (API) | Sem chave, a cota é zero: o app nem tenta. Com chave, o caminho só foi testado com respostas gravadas. |
 | Google Books (feed antigo) | Responde sem chave, inclusive na busca por nome. É a fonte principal de quem não tem chave. |
-| BrasilAPI (registro brasileiro de ISBN) | Responde. Registros antigos vêm sem autor e sem páginas; o app pergunta de novo pela Open Library. |
-| Open Library | Responde com o formato esperado. Do ambiente de desenvolvimento, a conexão cai na maioria das vezes. |
+| Google Books (pelo código exato) | Responde sem chave. É a fonte que mais traz páginas e autor dos livros daqui, inclusive dos que a busca do Google esconde. |
+| BrasilAPI (registro brasileiro de ISBN) | Responde. Registros antigos vêm sem autor e sem páginas, e o que ela repassa da Open Library pode trazer o autor errado; o app completa e corrige pelas outras fontes. |
+| Open Library | Responde. Um registro dela, o antigo "autor não identificado", hoje se chama Raphael Montes e está em centenas de livros de outras pessoas; o app o recusa. |
 | DNB (Alemanha) | Responde. |
 | BnF (França) | Responde. Livros antigos só são achados pelo ISBN de 10 dígitos, e o app procura pelos dois. |
 | K10plus | Não respondeu nenhuma vez do ambiente de desenvolvimento. Testada só com respostas gravadas. |
@@ -160,6 +163,8 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 
 - **Aparelho físico:** ver acima. O que mais depende dele é a câmera (foco, luz, reflexo), a vibração, o bipe, a biometria e o desempenho.
 - **Chave do Google Books:** opcional e de graça, mas é preciso criar a sua. Sem ela, livros raros podem vir sem sinopse.
+- **Edições que nenhuma fonte lista pelo nome:** algumas só são achadas pelo ISBN. É o caso do "Mrs. Dalloway" de papel da Penguin: pelo nome vem a edição digital da mesma casa. De 50 buscas de prova, 5 não trouxeram o livro certo só com o título; com o autor junto, a maioria aparece.
+- **Páginas:** alguns livros não têm o número em nenhuma fonte (2 de 48 na amostra). O cadastro pede, e pode ficar para depois.
 - **Quem traduziu:** a separação compara com as edições de outros países. Se a pessoa que escreveu não é publicada fora, a lista de nomes fica como a fonte mandou. Prefácio e organização podem aparecer junto com a tradução.
 - **Capa pelo ISBN na Amazon:** é um endereço sem documentação oficial e só existe para ISBN que começa com 978.
 - **Idioma da interface:** só português do Brasil. O Bookmory tem 14 idiomas de interface.
@@ -173,7 +178,8 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Ajuda de uma IA:** a qualidade das respostas é da IA usada. O app confere formato, título, datas impossíveis e contradições com a biblioteca, não se o ano está certo.
 - **Histórico do Skoob:** depende do que a IA consegue ler nas capturas. O app percebe arquivo cortado, registros a menos e datas impossíveis, não uma palavra trocada. Convém comparar alguns registros com as telas.
 - **Emojis no emulador:** no Android 9 emulado, os emojis dos comentários saem em branco no app, embora o texto esteja guardado certo. Fora dele, a mesma tela com a mesma fonte os desenha. Num aparelho, ainda não foi conferido.
-- **Emulador desta versão:** o Android 9 emulado travou duas vezes no código de janelas do próprio sistema ao abrir ou fechar o teclado, com o app parado à espera. O fluxo do fim de leitura foi visto com o teclado emulado desligado; a digitação, só nos testes.
+- **Emulador na 1.26.0:** atualização por cima da 1.25.1, com as fontes de verdade: aviso no Início, correção de dois autores trocados, páginas e capas completadas, busca e cadastro. Todo o resto do banco ficou idêntico.
+- **Emulador na 1.23.0:** o Android 9 emulado travou duas vezes no código de janelas do próprio sistema ao abrir ou fechar o teclado, com o app parado à espera. O fluxo do fim de leitura foi visto com o teclado emulado desligado; a digitação, só nos testes.
 - **Classificações:** as contas valem para os livros classificados, e o app diz quantos são. A ficha de origem não muda com a tradição literária, nem o contrário.
 - **Cópia de segurança:** a desta versão (formato 10) não abre em versões anteriores do app.
 - **PDF:** títulos em escritas que a fonte do app não tem (japonês, cirílico, grego) entram como imagem e não podem ser pesquisados no arquivo.

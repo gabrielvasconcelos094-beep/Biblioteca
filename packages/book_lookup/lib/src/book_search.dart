@@ -5,12 +5,16 @@ import 'package:http/http.dart' as http;
 import 'package:isbn_core/isbn_core.dart';
 
 import 'cover_candidates.dart';
+import 'credited.dart';
 import 'google_books_provider.dart';
 import 'google_feed_provider.dart';
+import 'google_volume_provider.dart';
 import 'language_codes.dart';
 import 'library_catalogs.dart';
 import 'metadata.dart';
 import 'open_library_provider.dart';
+import 'search_query.dart';
+import 'search_ranking.dart';
 import 'tidy_text.dart';
 
 /// Um livro encontrado na busca por título/autor (sem ISBN digitado).
@@ -34,6 +38,13 @@ final class BookSearchResult {
   /// Campos que só os catálogos de biblioteca trazem (tradutor, original…).
   final BookMetadata? extra;
 
+  /// O volume no Google Books, quando veio de lá.
+  final String? gid;
+
+  /// De quantas edições da obra a fonte sabe: um livro muito publicado é quase
+  /// sempre o que se procura.
+  final int editions;
+
   const BookSearchResult({
     required this.title,
     this.subtitle,
@@ -47,7 +58,15 @@ final class BookSearchResult {
     this.coverUrls = const [],
     this.sources = const {},
     this.extra,
+    this.gid,
+    this.editions = 1,
   });
+
+  /// A edição, para reconhecê-la de uma resposta para outra.
+  String get key => isbn?.value ?? '${nameKey(title)}|${authors.isEmpty ? '' : nameKey(authors.first)}|${year ?? ''}';
+
+  /// Já dá para saber que edição é esta.
+  bool get isDetailed => authors.isNotEmpty && publisher != null && pageCount != null;
 
   factory BookSearchResult.fromMetadata(String source, BookMetadata m) => BookSearchResult(
         title: m.title!,
@@ -64,7 +83,8 @@ final class BookSearchResult {
         extra: m,
       );
 
-  BookSearchResult _mergedWith(BookSearchResult o) => BookSearchResult(
+  /// Os dados deste e, no que faltar, os de [o].
+  BookSearchResult mergedWith(BookSearchResult o) => BookSearchResult(
         title: title,
         subtitle: subtitle ?? o.subtitle,
         authors: authors.isNotEmpty ? authors : o.authors,
@@ -77,6 +97,8 @@ final class BookSearchResult {
         coverUrls: dedupUrls([...coverUrls, ...o.coverUrls]),
         sources: {...sources, ...o.sources},
         extra: extra ?? o.extra,
+        gid: gid ?? o.gid,
+        editions: editions > o.editions ? editions : o.editions,
       );
 
   /// Metadados no formato da busca por ISBN (para o cadastro). [forIsbn]: o
@@ -117,6 +139,14 @@ final class SearchSnapshot {
 
   /// Nenhuma fonte conseguiu responder: não dá para dizer "não existe".
   bool get allFailed => done && answered.isEmpty && failures.isNotEmpty;
+
+  /// Os mesmos livros com os de [shown] no lugar em que já estavam: quem está
+  /// lendo a lista não a vê pular. O que chegou depois entra no fim.
+  SearchSnapshot keeping(List<BookSearchResult> shown) {
+    final now = {for (final r in results) r.key: r};
+    final order = [for (final r in shown) ?now.remove(r.key)];
+    return SearchSnapshot([...order, ...now.values], done: done, failures: failures, answered: answered);
+  }
 }
 
 /// A Open Library lista os ISBNs de todas as edições da obra: dá preferência
@@ -142,33 +172,20 @@ Isbn13? _isbnFrom(Iterable<String> raw, {bool preferBrazil = false}) {
   return ten;
 }
 
-/// Uma palavra que quase todo livro de um idioma tem. O feed do Google procura
-/// no texto e ignora o filtro de idioma: com "uma" na consulta, "1984 orwell"
-/// passa de nenhuma para 19 edições em português entre as 20 primeiras
-/// (conferido em dezembro de 2026). Só entram idiomas em que isso funcionou.
-const _everyBookSays = {
-  'pt': 'uma', 'en': 'the', 'es': 'los', 'fr': 'les', 'de': 'eine', 'it': 'della', //
-  'ca': 'amb', 'nl': 'een', 'sv': 'och', 'pl': 'jest',
-};
-
-/// Palavras que dizem em que idioma a pessoa escreveu a consulta.
-const _telling = {
-  'the': 'en', 'of': 'en', 'and': 'en', 'les': 'fr', 'et': 'fr', 'une': 'fr', 'du': 'fr', 'der': 'de', 'die': 'de', //
-  'und': 'de', 'los': 'es', 'el': 'es', 'las': 'es', 'y': 'es', 'il': 'it', 'della': 'it', 'gli': 'it', //
-  'uma': 'pt', 'do': 'pt', 'dos': 'pt', 'os': 'pt', 'ao': 'pt', 'um': 'pt',
-};
-
-/// Resumos, guias e cadernos sobre um livro, que não são o livro.
-final _about = RegExp(
-    r'\b(resumo|resumen|summary|sumario|analise|analisis|analysis|fiche de lecture|zusammenfassung|workbook|caderno de (exercicios|atividades)|guia de (estudo|leitura)|study guide|sparknotes|cliffsnotes|bookrags|quicklet)\b');
-
-/// Busca livre por título, autor ou os dois ("dom casmurro machado"), nas
-/// fontes em paralelo. Os resultados aparecem conforme chegam; a mesma edição
-/// (mesmo ISBN) vinda de duas fontes é fundida. Se o Google estiver sem cota,
-/// entra o feed reserva; se vier pouca coisa, o catálogo K10plus.
+/// Busca livre por título, autor ou os dois ("dom casmurro machado"), com a
+/// editora se a pessoa quiser ("fausto 34").
 ///
-/// Cada fonte entrega primeiro o que mais combina com a consulta e com os
-/// idiomas de quem lê ([watch]); o que já apareceu não muda de lugar.
+/// Uma consulta só não basta: a busca do Google esconde a maioria das edições
+/// brasileiras e a Open Library mostra uma por obra. Por isso são três rodadas:
+///
+/// 1. várias perguntas ao Google e uma à Open Library, ao mesmo tempo;
+/// 2. com a obra reconhecida, as outras edições dela: pelo título e autor, e
+///    pelos ISBNs brasileiros que a Open Library conhece;
+/// 3. a ficha inteira das que vieram sem editora ou sem páginas.
+///
+/// Tudo entra numa lista só, na ordem do que mais combina com a consulta e com
+/// quem lê; uma fonte lenta não segura as outras. Quem deixa de ouvir a busca a
+/// interrompe.
 final class BookSearch {
   final http.Client _client;
   final GoogleBooksProvider? google;
@@ -179,7 +196,7 @@ final class BookSearch {
   final bool fallbacks;
 
   /// Abaixo disto vale perguntar também ao K10plus.
-  static const _few = 6;
+  static const _few = 3;
 
   BookSearch(
     this._client, {
@@ -189,116 +206,158 @@ final class BookSearch {
     String openLibraryUrl = 'https://openlibrary.org/search.json',
   }) : _openLibrary = Uri.parse(openLibraryUrl);
 
-  Future<List<BookSearchResult>> search(String query, {int max = 40, List<String> readIn = const ['pt'], String? only}) async =>
+  Future<List<BookSearchResult>> search(String query, {int max = 60, List<String> readIn = const ['pt'], String? only}) async =>
       (await watch(query, max: max, readIn: readIn, only: only).last).results;
 
+  /// Espera por mais respostas antes de mostrar as primeiras, para a lista já
+  /// nascer quase na ordem.
+  static const _gather = Duration(milliseconds: 600);
+
+  /// Depois disso, de quanto em quanto tempo a lista muda, no máximo.
+  static const _pause = Duration(milliseconds: 250);
+
+  /// Quantos livros do alto da lista têm a ficha completada.
+  static const _detailed = 16;
+
   /// [readIn]: idiomas de quem lê, do mais para o menos usado; o primeiro ganha
-  /// uma consulta só para ele. [only]: traz apenas edições neste idioma.
-  Stream<SearchSnapshot> watch(String query, {int max = 40, List<String> readIn = const ['pt'], String? only}) {
-    final q = query.trim();
-    if (q.length < 2) return Stream.value(const SearchSnapshot([], done: true));
-    final said = [for (final w in foldText(q).split(RegExp(r'\s+'))) ?_telling[w]].firstOrNull;
-    final langs = {?only, ?said, ...readIn}.toList();
-    final ranking = _Ranking(q, langs);
+  /// consultas só para ele. [only]: traz apenas edições neste idioma.
+  Stream<SearchSnapshot> watch(String query, {int max = 60, List<String> readIn = const ['pt'], String? only}) {
+    if (query.trim().length < 2) return Stream.value(const SearchSnapshot([], done: true));
+    final q = SearchQuery(query);
+    final langs = {?only, ?q.language, ...readIn}.toList();
     final focus = langs.firstOrNull;
+    final ranking = SearchRanking(q, langs);
     final controller = StreamController<SearchSnapshot>();
-    final out = <BookSearchResult>[];
-    final byIsbn = <String, int>{};
-    final byTitle = <String, int>{};
+    final found = <BookSearchResult>[];
     final failures = <String, SearchFailure>{};
     final answered = <String>{};
+    Timer? soon;
+    var showing = false;
 
-    String key(BookSearchResult r) => '${nameKey(r.title)}|${r.authors.isEmpty ? '' : nameKey(r.authors.first)}';
-    void add(List<BookSearchResult> list) {
-      for (final r in list) {
-        final i = r.isbn != null ? byIsbn[r.isbn!.value] : null;
-        if (i != null) {
-          out[i] = out[i]._mergedWith(r);
-          continue;
-        }
-        // Sem ISBN na Open Library: funde com a mesma obra do Google só se
-        // aquele resultado também não tiver ISBN (não mistura edições).
-        final t = byTitle[key(r)];
-        if (r.isbn == null && t != null) {
-          out[t] = out[t]._mergedWith(r);
-          continue;
-        }
-        if (out.length >= max) continue;
-        if (r.isbn != null) byIsbn[r.isbn!.value] = out.length;
-        byTitle.putIfAbsent(key(r), () => out.length);
-        out.add(r);
-      }
-    }
+    List<BookSearchResult> ranked() => ranking.order(found).take(max).toList();
 
-    void emit(bool done) {
+    void emit({bool done = false}) {
+      soon?.cancel();
+      soon = null;
       if (controller.isClosed) return;
-      controller.add(SearchSnapshot(List.unmodifiable(out),
-          done: done, failures: Map.unmodifiable(failures), answered: Set.unmodifiable(answered)));
+      showing |= found.isNotEmpty;
+      controller.add(SearchSnapshot(List.unmodifiable(ranked()),
+          done: done,
+          failures: Map.unmodifiable({for (final f in failures.entries) if (!answered.contains(f.key)) f.key: f.value}),
+          answered: Set.unmodifiable(answered)));
     }
 
-    Future<bool> run(String id, Future<List<BookSearchResult>> Function() f) async {
-      var ok = true;
+    /// Uma pergunta: o que vier entra na lista; uma falha não derruba as outras.
+    Future<bool> ask(String id, Future<List<BookSearchResult>> Function() f, {bool loose = false}) async {
+      if (controller.isClosed) return false;
       try {
         final r = await f();
         answered.add(id);
-        add(ranking.sort(only == null ? r : r.where((x) => x.languageCode == only)));
+        found.addAll([
+          for (final x in r)
+            if ((only == null || x.languageCode == only) && (loose || ranking.fits(x))) x,
+        ]);
       } on _Limited {
         failures[id] = SearchFailure.rateLimited;
-        ok = false;
+        return false;
       } on Object {
-        failures[id] = SearchFailure.network;
-        ok = false;
+        failures[id] ??= SearchFailure.network;
+        return false;
       }
-      emit(false);
-      return ok;
+      if (found.isNotEmpty && !controller.isClosed) soon ??= Timer(showing ? _pause : _gather, emit);
+      return true;
     }
 
-    controller.onListen = () async {
-      await Future.wait([
-        if (google != null)
-          () async {
-            // Sem chave a API não responde: vai direto ao feed.
-            final ok = google!.hasKey &&
-                await run(
-                    GoogleBooksProvider.providerId,
-                    () => _both(ranking, only == null ? () => _google(q) : null, focus == null ? null : () => _google(q, language: focus)));
-            if (!ok && fallbacks) {
-              final hint = _everyBookSays[focus];
-              await run(GoogleFeedProvider.providerId,
-                  () => _both(ranking, only == null || hint == null ? () => _feed(q) : null, hint == null ? null : () => _feed('$q $hint')));
-            }
-          }(),
-        run(OpenLibraryProvider.providerId, () => _openLib(q, focus, only: only != null)),
-      ]);
-      if (fallbacks && out.length < _few) await run(K10plusProvider.providerId, () => _k10plus(q));
-      emit(true);
+    const feed = GoogleFeedProvider.providerId;
+
+    /// Completa as fichas do alto da lista: "Mrs. Dalloway, 2017" não diz de quem é
+    /// a edição.
+    final detailed = <String>{}, volumes = <String>{};
+    Future<void> detail() async {
+      if (google == null || !fallbacks || controller.isClosed) return;
+      final bare = [
+        for (final r in ranked().take(_detailed))
+          if (!r.isDetailed && detailed.add(r.key)) r,
+      ];
+      await _volumes([for (final r in bare) if (r.gid == null) ?r.isbn], [for (final r in bare) ?r.gid], volumes, (r) => ask(feed, () async => [r], loose: true));
+    }
+
+    Future<void> askGoogle() async {
+      if (google == null) return;
+      Future<void> several(bool plain) => Future.wait([
+            for (final x in q.feedQueries(focus, plain: plain, anyLanguage: only == null)) ask(feed, () => _feed(x), loose: x == q.text),
+          ]);
+      // Sem chave a API não responde: vai direto ao feed.
+      var api = false;
+      if (google!.hasKey) {
+        final more = fallbacks ? several(false) : null;
+        final all = await Future.wait([
+          if (only == null) ask(GoogleBooksProvider.providerId, () => _google(q.text), loose: true),
+          if (focus != null) ask(GoogleBooksProvider.providerId, () => _google(q.text, language: focus)),
+        ]);
+        api = all.contains(true);
+        await more;
+      }
+      if (!fallbacks) return;
+      if (!api) await several(true);
+      if (found.isNotEmpty) emit();
+      // A obra já é conhecida: as outras edições dela.
+      await Future.wait([for (final x in ranking.deeper(ranked(), focus)) ask(feed, () => _feed(x))]);
+      await detail();
+    }
+
+    Future<void> askOpenLibrary() async {
+      var shelf = const <Isbn13>[];
+      await ask(OpenLibraryProvider.providerId, () async {
+        final r = await _openLib(q.rest, focus, only: only != null);
+        if (focus == 'pt') shelf = r.brazilian;
+        return r.books;
+      }, loose: true);
+      if (google == null || !fallbacks || controller.isClosed) return;
+      // Ela só diz o ISBN das edições daqui: a ficha delas está no Google.
+      final known = {for (final x in found) if (x.gid != null) ?x.isbn?.value};
+      await _volumes(shelf.where((i) => !known.contains(i.value)).take(20).toList(), const [], volumes, (r) => ask(feed, () async => [r]));
+    }
+
+    Future<void> run() async {
+      await Future.wait([askGoogle(), askOpenLibrary()]);
+      if (fallbacks && found.where(ranking.isAsked).length < _few) {
+        await ask(K10plusProvider.providerId, () => _k10plus(q.text), loose: true);
+      }
+      await detail();
+      emit(done: true);
       await controller.close();
-    };
+    }
+
+    controller
+      ..onListen = () {
+        unawaited(run());
+      }
+      ..onCancel = () {
+        soon?.cancel();
+        if (!controller.isClosed) unawaited(controller.close());
+      };
     return controller.stream;
   }
 
-  /// A consulta como foi escrita e a do idioma de quem lê, juntas. A segunda
-  /// procura também no texto dos livros: só fica o que combina com a consulta.
-  /// Uma pode falhar sem derrubar a outra.
-  Future<List<BookSearchResult>> _both(
-    _Ranking ranking,
-    Future<List<BookSearchResult>> Function()? plain,
-    Future<List<BookSearchResult>> Function()? focused,
-  ) async {
-    Object? failure;
-    Future<List<BookSearchResult>> safely(Future<List<BookSearchResult>> Function()? f) async {
-      try {
-        return f == null ? const [] : await f();
-      } on Object catch (e) {
-        failure = e;
-        return const [];
+  /// As fichas inteiras de [isbns] e dos volumes [gids], conforme chegam. O que
+  /// falhar fica de fora: é um complemento. [asked]: os volumes já pedidos.
+  Future<void> _volumes(List<Isbn13> isbns, List<String> gids, Set<String> asked, void Function(BookSearchResult) onFound) async {
+    try {
+      final links = isbns.isEmpty ? const <String, String>{} : GoogleVolumeProvider.links(utf8.decode((await _get(GoogleVolumeProvider.linksUri(isbns))).bodyBytes));
+      final queue = [...gids, ...links.values].where(asked.add).toList();
+      Future<void> work() async {
+        while (queue.isNotEmpty) {
+          final gid = queue.removeAt(0);
+          try {
+            final res = await _get(GoogleVolumeProvider.volumeUri(gid));
+            _fromFeed(res).forEach(onFound);
+          } on Object {/* sem a ficha, fica o que já se sabe */}
+        }
       }
-    }
 
-    final (a, b) = await (safely(plain), safely(focused)).wait;
-    final all = [...a, ...b.where(ranking.fits)];
-    if (all.isEmpty && failure != null) throw failure!;
-    return all;
+      await Future.wait([for (var i = 0; i < 6; i++) work()]);
+    } on Object {/* idem */}
   }
 
   Future<http.Response> _get(Uri uri) async => _checked(await _client.get(uri).timeout(timeout));
@@ -366,28 +425,28 @@ final class BookSearch {
     ];
   }
 
-  Future<List<BookSearchResult>> _feed(String q) async {
-    final res = await _get(GoogleFeedProvider.query(q, max: 20));
-    return [
-      for (final v in GoogleFeedProvider.volumes(utf8.decode(res.bodyBytes, allowMalformed: true)))
-        BookSearchResult(
-          title: v.title,
-          subtitle: v.subtitle,
-          authors: v.authors,
-          publisher: v.publisher,
-          year: v.year,
-          pageCount: v.pages,
-          languageCode: v.language,
-          description: v.description,
-          isbn: _isbnFrom(v.ids),
-          coverUrls: v.covers,
-          sources: const {GoogleFeedProvider.providerId},
-        ),
-    ];
-  }
+  Future<List<BookSearchResult>> _feed(String q) async => _fromFeed(await _get(GoogleFeedProvider.query(q, max: 20)));
+
+  List<BookSearchResult> _fromFeed(http.Response res) => [
+        for (final v in GoogleFeedProvider.volumes(utf8.decode(res.bodyBytes, allowMalformed: true)))
+          BookSearchResult(
+            title: v.title,
+            subtitle: v.subtitle,
+            authors: v.authors,
+            publisher: v.publisher,
+            year: v.year,
+            pageCount: v.pages,
+            languageCode: v.language,
+            description: v.description,
+            isbn: _isbnFrom(v.ids),
+            coverUrls: v.covers,
+            sources: const {GoogleFeedProvider.providerId},
+            gid: v.gid,
+          ),
+      ];
 
   Future<List<BookSearchResult>> _k10plus(String q) async {
-    final res = await _get(K10plusProvider.searchUri(q));
+    final res = _checked(await _client.get(K10plusProvider.searchUri(q)).timeout(const Duration(seconds: 5)));
     return [
       for (final m in K10plusProvider(_client).searchResults(utf8.decode(res.bodyBytes, allowMalformed: true)))
         BookSearchResult.fromMetadata(K10plusProvider.providerId, m),
@@ -404,18 +463,17 @@ final class BookSearch {
           if (e is Map && e['identifier'] is String) e['identifier'] as String,
     ];
     final links = v['imageLinks'];
-    final pages = v['pageCount'];
     return BookSearchResult(
       title: tidyTitle(title),
       subtitle: str(v['subtitle']),
       authors: [
         if (v['authors'] is List)
           for (final a in v['authors'] as List)
-            if (str(a) != null) calm(str(a)!),
+            if (str(a) case final n? when isAuthor(n)) calm(uninverted(n)),
       ],
       publisher: str(v['publisher']),
       year: parseYear(str(v['publishedDate'])),
-      pageCount: pages is int && pages > 0 ? pages : null,
+      pageCount: plausiblePages(v['pageCount']),
       languageCode: normalizeLanguageCode(str(v['language'])),
       description: str(v['description']),
       isbn: _isbnFrom(ids),
@@ -426,22 +484,51 @@ final class BookSearch {
 
   /// A Open Library acha OBRAS, com o título da língua original. Com `lang` ela
   /// aponta a edição de cada obra que melhor serve a quem lê; essa é a que vale.
-  /// [only]: só obras que têm edição no idioma pedido.
-  Future<List<BookSearchResult>> _openLib(String q, String? language, {bool only = false}) async {
+  /// [only]: só obras que têm edição no idioma pedido. `brazilian`: os ISBNs do
+  /// Brasil que ela conhece dessas obras, das mais próximas para as outras.
+  Future<({List<BookSearchResult> books, List<Isbn13> brazilian})> _openLib(String q, String? language, {bool only = false}) async {
     final marc = only && language != null ? marcLanguage(language) : null;
     final res = await _get(_openLibrary.replace(queryParameters: {
       'q': marc == null ? q : '$q language:$marc',
       'lang': ?language,
       'limit': '20',
-      'fields': 'title,subtitle,author_name,first_publish_year,isbn,cover_i,number_of_pages_median,language,publisher,'
+      'fields': 'title,subtitle,author_name,author_key,edition_count,first_publish_year,isbn,cover_i,number_of_pages_median,language,publisher,'
           'editions,editions.title,editions.subtitle,editions.isbn,editions.language,editions.publisher,editions.publish_year,editions.cover_i',
     }));
     final json = jsonDecode(utf8.decode(res.bodyBytes));
     final docs = json is Map ? json['docs'] : null;
-    if (docs is! List) return const [];
+    if (docs is! List) return (books: const <BookSearchResult>[], brazilian: const <Isbn13>[]);
     String? str(Object? x) => x is String && x.trim().isNotEmpty ? x.trim() : null;
     List<String> strings(Object? l) => [if (l is List) for (final x in l) ?str(x)];
     final out = <BookSearchResult>[];
+    final shelf = <String, Isbn13>{};
+    // Primeiro as obras com esse nome: "neve" também é o "Snow" de Orhan Pamuk.
+    final exact = docs.whereType<Map>().where((d) {
+      final e = d['editions'] is Map ? (d['editions'] as Map)['docs'] : null;
+      return [d, if (e is List) ...e.whereType<Map>()].any((x) => SearchRanking.sameName(str(x['title']) ?? '', q));
+    });
+    for (final d in {...exact, ...docs.whereType<Map>().take(5)}) {
+      for (final i in strings(d['isbn']).where((i) => RegExp('^978-?(65|85)').hasMatch(i)).take(12)) {
+        if (parseManual(i) case IsbnAccepted(:final isbn)) shelf[isbn.value] = isbn;
+      }
+    }
+    // A mesma pessoa pode estar em cirílico numa obra e em letras latinas noutra.
+    final byKey = <String, String>{};
+    List<String> writers(Map d) {
+      final names = strings(d['author_name']), keys = strings(d['author_key']);
+      String? key(int i) => keys.length == names.length ? keys[i] : null;
+      return [
+        for (final (i, n) in names.indexed)
+          if (isAuthor(n, key: key(i))) ?(isForeignScript(n) ? byKey[key(i)] : calm(n)),
+      ];
+    }
+
+    for (final d in docs.whereType<Map>()) {
+      final names = strings(d['author_name']), keys = strings(d['author_key']);
+      for (final (i, k) in keys.indexed) {
+        if (keys.length == names.length && !isForeignScript(names[i])) byKey[k] ??= calm(names[i]);
+      }
+    }
     for (final d in docs.whereType<Map>()) {
       final found = d['editions'] is Map ? (d['editions'] as Map)['docs'] : null;
       final e = found is List ? found.whereType<Map>().where((e) => str(e['title']) != null).firstOrNull : null;
@@ -452,14 +539,18 @@ final class BookSearch {
       final langs = strings(b['language']);
       final years = e?['publish_year'];
       final pages = d['number_of_pages_median'];
+      final editions = switch (d['edition_count']) { final int n when n > 0 => n, _ => 1 };
+      // Sem a edição, a editora e o ano podem ser de qualquer uma das centenas da
+      // obra: "Crime e castigo" da Editora 34 saía como "Read Books, 1866".
+      final whole = e == null && editions > 1;
       out.add(BookSearchResult(
         title: tidyTitle(title),
         subtitle: switch (str(b['subtitle'])) { null => null, final s => calm(s) },
-        authors: [for (final a in strings(d['author_name'])) calm(a)],
-        publisher: strings(b['publisher']).firstOrNull,
-        year: switch (e == null ? d['first_publish_year'] : (years is List ? years.firstOrNull : years)) { final int y => y, _ => null },
+        authors: writers(d),
+        publisher: whole ? null : strings(b['publisher']).firstOrNull,
+        year: switch (whole ? null : e == null ? d['first_publish_year'] : (years is List ? years.firstOrNull : years)) { final int y => y, _ => null },
         // A média das edições não diz quantas páginas tem ESTA.
-        pageCount: e == null && pages is int && pages > 0 ? pages : null,
+        pageCount: e == null && !whole ? plausiblePages(pages) : null,
         // A obra lista os idiomas de TODAS as edições: só vale se houver um só.
         languageCode: langs.length == 1 ? normalizeLanguageCode(langs.first) : null,
         isbn: isbn,
@@ -469,62 +560,10 @@ final class BookSearch {
           if (isbn != null) openLibraryIsbnCover(isbn),
         ],
         sources: const {OpenLibraryProvider.providerId},
+        editions: editions,
       ));
     }
-    return out;
-  }
-}
-
-/// Põe na frente o que mais combina com a consulta e com quem lê.
-final class _Ranking {
-  final List<String> words;
-  final String _key;
-  final bool _wantsAbout;
-  final List<String> languages;
-
-  _Ranking(String query, this.languages)
-      : words = _wordsOf(query),
-        _key = nameKey(query),
-        _wantsAbout = _about.hasMatch(foldText(query));
-
-  static List<String> _wordsOf(String s) {
-    final all = foldText(s).split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).toList();
-    final strong = all.where((w) => w.length >= 3 && !_telling.containsKey(w)).toList();
-    return strong.isEmpty ? all : strong;
-  }
-
-  /// Fração das palavras da consulta que aparecem no título ou nos autores.
-  double _hits(BookSearchResult r) {
-    if (words.isEmpty) return 1;
-    final text = foldText([r.title, ?r.subtitle, ...r.authors].join(' '));
-    return words.where(text.contains).length / words.length;
-  }
-
-  bool fits(BookSearchResult r) => _hits(r) >= .5;
-
-  double _score(BookSearchResult r) {
-    final lang = languages.indexOf(r.languageCode ?? '');
-    final title = nameKey(r.title), authors = foldText(r.authors.join(' '));
-    return _hits(r) * 100 +
-        (lang == 0 ? 30 : (lang > 0 ? 18 : (r.languageCode == null ? 5 : 0))) +
-        // Procurou por uma pessoa: os livros dela vêm antes dos livros sobre ela.
-        (words.isNotEmpty && words.every(authors.contains) ? 30 : 0) +
-        // O livro com esse nome, mesmo noutro idioma, antes de um livro sobre ele.
-        (title.isNotEmpty && _key.contains(title) ? 25 : 0) +
-        (r.isbn == null ? 0 : 6) +
-        (r.coverUrls.isEmpty ? 0 : 4) -
-        (!_wantsAbout && _about.hasMatch(foldText('${r.title} ${r.subtitle ?? ''} ${r.authors.join(' ')}')) ? 60 : 0);
-  }
-
-  /// Ordem estável: empates ficam como a fonte mandou. Havendo o que se pediu,
-  /// sai o que não tem nenhuma palavra em comum.
-  List<BookSearchResult> sort(Iterable<BookSearchResult> list) {
-    final enough = list.where((r) => _hits(r) == 1).length >= 3;
-    final scored = [
-      for (final (i, r) in list.indexed)
-        if (!enough || _hits(r) > 0) (i, _score(r), r),
-    ]..sort((a, b) => a.$2 == b.$2 ? a.$1.compareTo(b.$1) : b.$2.compareTo(a.$2));
-    return [for (final s in scored) s.$3];
+    return (books: out, brazilian: shelf.values.toList());
   }
 }
 

@@ -1,5 +1,7 @@
 import 'package:isbn_core/isbn_core.dart';
 
+import 'tidy_text.dart';
+
 /// Metadados de um livro como devolvidos por UM provedor (ou fundidos).
 final class BookMetadata {
   final Isbn13 isbn13;
@@ -144,6 +146,9 @@ final class BookMetadata {
   /// livro pelo título: o código lido é o do exemplar dele).
   BookMetadata withIsbn(Isbn13 isbn) => BookMetadata(isbn13: isbn).filledFrom(this);
 
+  /// Os mesmos dados com os nomes dos autores escritos de outro jeito.
+  BookMetadata withAuthors(List<String> names) => BookMetadata(isbn13: isbn13, authors: names, sources: {'authors': ?sources['authors']}, weak: weak)._with(this);
+
   /// Completa os campos vazios com os de [o] (mesma edição, outra fonte).
   /// Capas: as deste primeiro, depois as de [o].
   BookMetadata filledFrom(BookMetadata? o) {
@@ -168,7 +173,7 @@ final class BookMetadata {
     return BookMetadata(
       isbn13: isbn13,
       title: hasTitle ? title : o.title,
-      subtitle: subtitle ?? o.subtitle,
+      subtitle: subtitle ?? (repeatsTitle(title, o.subtitle) ? null : o.subtitle),
       authors: authors.isNotEmpty ? authors : o.authors,
       publisher: publisher ?? o.publisher,
       publishedYear: publishedYear ?? o.publishedYear,

@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:book_lookup/book_lookup.dart' show BookSearch;
 import 'package:flutter/foundation.dart';
+import 'package:isbn_core/isbn_core.dart';
 
 import '../data/app_database.dart';
 import '../data/book_repository.dart';
 import '../data/cover_store.dart';
+import '../domain/found_data.dart';
 import '../features/add_book/add_book_flow.dart';
+import 'author_check.dart';
 
 /// O que o app completa sozinho, em segundo plano: primeiro as capas que um
 /// arquivo importado só apontava (um endereço na internet), depois os dados e as
@@ -16,11 +20,16 @@ import '../features/add_book/add_book_flow.dart';
 class CatchUp extends ChangeNotifier {
   static const _key = 'covers.queue';
 
+  /// Muda quando as fontes passam a saber mais. Na primeira vez que uma versão do
+  /// app abre com outro número, os livros a que falta algo são perguntados de novo.
+  static const _sourcesKey = 'lookup.sources', _sources = '2';
+
   final AppDatabase db;
   final CoverStore covers;
   final AddBookFlow flow;
   late final BookRepository _repo = BookRepository(db);
-  CatchUp(this.db, this.covers, this.flow) {
+  final AuthorCheck authors;
+  CatchUp(this.db, this.covers, this.flow, {BookSearch? search}) : authors = AuthorCheck(db, flow, search) {
     flow.completing.addListener(notifyListeners);
   }
 
@@ -88,9 +97,30 @@ class CatchUp extends ChangeNotifier {
   }
 
   Future<void> _round(bool force) async {
+    await _askAgain();
     await _downloadCovers();
+    await authors.run();
     await flow.completePending(force: force);
   }
+
+  /// Põe na fila, uma vez só, os livros com ISBN a que falta página, autor, idioma
+  /// ou capa. Só o que está em branco é preenchido.
+  Future<void> _askAgain() => db.transaction(() async {
+        final v = await (db.select(db.appSettings)..where((s) => s.key.equals(_sourcesKey))).getSingleOrNull();
+        if (v?.value == _sources) return;
+        for (final b in await db.select(db.books).get()) {
+          final own = BookRepository.decodeList(b.userEditedFields);
+          final lacks = [
+            if (!own.contains('pageCount') && b.pageCount == null) 'pageCount',
+            if (!own.contains('authors') && b.authors == '[]') 'authors',
+            if (!own.contains('languageCode') && b.languageCode == null) 'languageCode',
+            if (b.coverFile == null && !BookRepository.coverEditedByUser(b)) 'cover',
+          ];
+          if (b.isbn13 == null || lacks.isEmpty || onlyIsbn(b)) continue;
+          if (parseManual(b.isbn13!) case IsbnAccepted(:final isbn)) await _repo.addPending(isbn);
+        }
+        await db.into(db.appSettings).insertOnConflictUpdate(AppSettingsCompanion.insert(key: _sourcesKey, value: _sources));
+      });
 
   Future<void> _downloadCovers() async {
     final left = await _read(db);

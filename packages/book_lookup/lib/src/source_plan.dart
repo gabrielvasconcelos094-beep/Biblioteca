@@ -3,6 +3,7 @@ import 'package:isbn_core/isbn_core.dart';
 import 'brasil_api_provider.dart';
 import 'google_books_provider.dart';
 import 'google_feed_provider.dart';
+import 'google_volume_provider.dart';
 import 'library_catalogs.dart';
 import 'lookup_orchestrator.dart';
 import 'open_library_provider.dart';
@@ -13,6 +14,8 @@ import 'open_library_provider.dart';
 LookupPlan planByIsbnGroup(Isbn13 isbn, {bool googleKey = true}) {
   const api = GoogleBooksProvider.providerId;
   const feed = GoogleFeedProvider.providerId;
+  // Pelo código exato: acha edições que a busca do Google esconde.
+  const exact = GoogleVolumeProvider.providerId;
   const open = OpenLibraryProvider.providerId;
   const brasil = BrasilApiProvider.providerId;
   const dnb = DnbProvider.providerId;
@@ -22,25 +25,25 @@ LookupPlan planByIsbnGroup(Isbn13 isbn, {bool googleKey = true}) {
   final reserve = [if (googleKey) feed];
   return switch (isbnRegion(isbn)) {
     IsbnRegion.brazil => LookupPlan(
-      first: [google, brasil, open],
+      first: [exact, google, brasil, open],
       then: [...reserve, k10],
       // O registro de ISBN manda: às vezes o Google liga o código a outro livro.
-      priority: [brasil, google, ...reserve, open, k10],
+      priority: [brasil, exact, google, ...reserve, open, k10],
     ),
     IsbnRegion.german => LookupPlan(
-      first: [dnb, google, open],
+      first: [dnb, exact, google, open],
       then: [...reserve, k10, brasil],
-      priority: [dnb, k10, google, ...reserve, open, brasil],
+      priority: [dnb, k10, exact, google, ...reserve, open, brasil],
     ),
     IsbnRegion.french => LookupPlan(
-      first: [bnf, google, open],
+      first: [bnf, exact, google, open],
       then: [...reserve, k10, brasil],
-      priority: [bnf, google, ...reserve, open, k10, brasil],
+      priority: [bnf, exact, google, ...reserve, open, k10, brasil],
     ),
     IsbnRegion.other => LookupPlan(
-      first: [google, open],
+      first: [exact, google, open],
       then: [...reserve, k10, brasil, dnb, bnf],
-      priority: [google, ...reserve, open, k10, brasil, dnb, bnf],
+      priority: [exact, google, ...reserve, open, k10, brasil, dnb, bnf],
     ),
   };
 }
@@ -69,6 +72,7 @@ IsbnRegion isbnRegion(Isbn13 isbn) {
 String sourceLabel(String id) => switch (id) {
       GoogleBooksProvider.providerId => 'Google Books',
       GoogleFeedProvider.providerId => 'Google Books (reserva)',
+      GoogleVolumeProvider.providerId => 'Google Books (pelo código)',
       OpenLibraryProvider.providerId => 'Open Library',
       BrasilApiProvider.providerId => 'BrasilAPI',
       DnbProvider.providerId => 'Biblioteca Nacional da Alemanha',
@@ -81,6 +85,7 @@ String sourceLabel(String id) => switch (id) {
 String sourceShortLabel(String id) => switch (id) {
       GoogleBooksProvider.providerId => 'Google Books',
       GoogleFeedProvider.providerId => 'Google (reserva)',
+      GoogleVolumeProvider.providerId => 'Google (código)',
       DnbProvider.providerId => 'DNB',
       BnfProvider.providerId => 'BnF',
       K10plusProvider.providerId => 'K10plus',
@@ -104,6 +109,7 @@ Isbn13 probeIsbn(String id) {
 String sourceAbout(String id) => switch (id) {
       GoogleBooksProvider.providerId => 'Livros do mundo todo, com sinopse e capa. Precisa de uma chave.',
       GoogleFeedProvider.providerId => 'O acervo do Google pelo caminho antigo, sem chave.',
+      GoogleVolumeProvider.providerId => 'A ficha exata de um ISBN, com páginas e editora. Sem chave.',
       OpenLibraryProvider.providerId => 'Catálogo aberto, forte em livros em inglês.',
       BrasilApiProvider.providerId => 'O registro brasileiro de ISBN e outras bases.',
       DnbProvider.providerId => 'O que se publica em alemão.',

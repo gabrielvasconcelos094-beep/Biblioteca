@@ -91,6 +91,8 @@ BookMetadata? mergeMetadata(
       if (!trKeys.contains(nameKey(a))) a,
   ];
   if (onlyAuthors.isNotEmpty) authors = onlyAuthors;
+  final signed = [for (final f in ordered) if (!f.metadata.weak.contains('authors')) ...f.metadata.authors];
+  authors = {for (final a in authors) _bestSpelling(a, signed)}.toList();
 
   // Título e subtítulo vêm da MESMA fonte sempre que ela tiver os dois:
   // misturar dá "Der Marsianer: a novel". Os em maiúsculas ficam por último.
@@ -101,7 +103,7 @@ BookMetadata? mergeMetadata(
       ordered
           .where((f) => title != null && _sameTitle(f.metadata.title, title))
           .map((f) {
-            final s = f.metadata.subtitle;
+            final s = repeatsTitle(title, f.metadata.subtitle) ? null : f.metadata.subtitle;
             if (s != null) sources['subtitle'] = f.providerId;
             return s;
           })
@@ -139,6 +141,31 @@ BookMetadata? mergeMetadata(
     sources: sources,
     weak: weak,
   );
+}
+
+/// O nome como a pessoa assina. O registro brasileiro perde os acentos ("Joao
+/// Guimaraes Rosa") e às vezes traz o nome do documento ("Raphael Montes de
+/// Carvalho") ou come a última letra ("Johann Wolfgang von Goeth"): havendo quem
+/// escreva melhor, vale essa grafia.
+String _bestSpelling(String name, List<String> signed) {
+  final key = nameKey(name);
+  int accents(String s) => s.runes.where((c) => c > 127).length;
+  var best = name;
+  for (final o in signed) {
+    if (nameKey(o) == key && accents(o) > accents(best)) best = o;
+  }
+  if (best != name) return best;
+  for (final o in signed) {
+    final k = nameKey(o);
+    if (key.length >= 8 && k.length == key.length + 1 && k.startsWith(key) && o.trim().split(RegExp(r'\s+')).length == name.trim().split(RegExp(r'\s+')).length) return o;
+  }
+  Set<String> words(String s) => foldText(s).split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).toSet();
+  final own = words(name);
+  for (final o in signed) {
+    final w = words(o);
+    if (w.length >= 2 && w.length < own.length && own.containsAll(w) && foldText(name).startsWith(foldText(o))) return o;
+  }
+  return name;
 }
 
 /// Tira quem fala de outro livro. Entre duas versões vence a de mais fontes;

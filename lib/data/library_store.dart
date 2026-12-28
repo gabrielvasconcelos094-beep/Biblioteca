@@ -13,6 +13,7 @@ import '../domain/review.dart';
 import '../domain/skoob_file.dart' show SkoobRecord;
 import '../domain/shelf_grid.dart';
 import '../domain/snapshot.dart';
+import '../domain/suspect_authors.dart' show AuthorChecks;
 import 'app_database.dart';
 import 'book_repository.dart';
 import 'cover_store.dart';
@@ -1125,6 +1126,50 @@ class LibraryStore extends ChangeNotifier {
         });
   }
 
+  /// Troca o autor que uma fonte errou pelo que as outras dizem. Quem traduziu só
+  /// entra onde não havia ninguém. A pessoa confirmou: as consultas não mexem mais.
+  Future<Undo> correctAuthors(Map<int, ({List<String> authors, List<String> translators})> names) async {
+    final changed = <(BookRow, BookRow)>[];
+    await db.transaction(() async {
+      for (final b in await db.select(db.books).get()) {
+        final to = names[b.id];
+        if (to == null || to.authors.isEmpty) continue;
+        final edited = BookRepository.decodeList(b.userEditedFields).toSet();
+        final helpers = to.translators.isNotEmpty && BookRepository.decodeList(b.translators).isEmpty && !edited.contains('translators');
+        final now = b.copyWith(
+            authors: jsonEncode(to.authors),
+            translators: helpers ? jsonEncode(to.translators) : b.translators,
+            userEditedFields: jsonEncode({...edited, 'authors'}.toList()..sort()),
+            updatedAt: DateTime.now());
+        await _putNames(now);
+        changed.add((b, now));
+      }
+    });
+    return () => _backToNames(changed);
+  }
+
+  /// Estes autores estão resolvidos: o app não volta a perguntar por eles.
+  Future<void> settleAuthors(Iterable<BookRow> books) => db.transaction(() async {
+        final v = await (db.select(db.appSettings)..where((s) => s.key.equals(AuthorChecks.key))).getSingleOrNull();
+        await putSetting(AuthorChecks.key, AuthorChecks.read(v?.value).settle(books).write());
+      });
+
+  Future<void> _putNames(BookRow b) => (db.update(db.books)..where((x) => x.id.equals(b.id))).write(BooksCompanion(
+      authors: Value(b.authors), translators: Value(b.translators), userEditedFields: Value(b.userEditedFields), updatedAt: Value(b.updatedAt)));
+
+  /// Desfaz uma troca de nomes sem mexer no que se tiver editado depois.
+  Future<void> _backToNames(List<(BookRow, BookRow)> changed) => db.transaction(() async {
+        for (final (was, then) in changed) {
+          final b = await (db.select(db.books)..where((x) => x.id.equals(was.id))).getSingleOrNull();
+          if (b == null) continue;
+          await (db.update(db.books)..where((x) => x.id.equals(b.id))).write(BooksCompanion(
+            authors: b.authors == then.authors ? Value(was.authors) : const Value.absent(),
+            translators: b.translators == then.translators ? Value(was.translators) : const Value.absent(),
+            userEditedFields: b.userEditedFields == then.userEditedFields ? Value(was.userEditedFields) : const Value.absent(),
+          ));
+        }
+      });
+
   /// Muda o nome de quem escreveu (ou traduziu) em todos os livros. Se [to] já está na
   /// lista de um deles, fica uma vez só. É escolha da pessoa: as consultas não voltam
   /// ao nome de antes. Desfazer não mexe no que se tiver editado depois.
@@ -1140,22 +1185,11 @@ class LibraryStore extends ChangeNotifier {
         final edited = {...BookRepository.decodeList(b.userEditedFields), if (writers.contains(from)) 'authors', if (helpers.contains(from)) 'translators'};
         final now = b.copyWith(
             authors: jsonEncode(swap(writers)), translators: jsonEncode(swap(helpers)), userEditedFields: jsonEncode(edited.toList()..sort()), updatedAt: DateTime.now());
-        await (db.update(db.books)..where((x) => x.id.equals(b.id))).write(BooksCompanion(
-            authors: Value(now.authors), translators: Value(now.translators), userEditedFields: Value(now.userEditedFields), updatedAt: Value(now.updatedAt)));
+        await _putNames(now);
         changed.add((b, now));
       }
     });
-    return () => db.transaction(() async {
-          for (final (was, then) in changed) {
-            final b = await (db.select(db.books)..where((x) => x.id.equals(was.id))).getSingleOrNull();
-            if (b == null) continue;
-            await (db.update(db.books)..where((x) => x.id.equals(b.id))).write(BooksCompanion(
-              authors: b.authors == then.authors ? Value(was.authors) : const Value.absent(),
-              translators: b.translators == then.translators ? Value(was.translators) : const Value.absent(),
-              userEditedFields: b.userEditedFields == then.userEditedFields ? Value(was.userEditedFields) : const Value.absent(),
-            ));
-          }
-        });
+    return () => _backToNames(changed);
   }
 
   /// O livro fica nestas coleções, e só nelas. Nas em que já estava, no mesmo lugar.

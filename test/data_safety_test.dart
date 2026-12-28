@@ -103,6 +103,15 @@ void main() {
     expect((b.rating, b.originCountry, store.snap.notesOf(a).map((n) => n.body).join()), (null, 'BR', 'escrita depois'));
   });
 
+  test('o preenchimento sozinho não repete no subtítulo o que o título já diz', () async {
+    final repo = BookRepository(db);
+    final id = await repo.insert(BookDraft(isbn13: null, title: 'Grande sertão: veredas', authors: const ['João Guimarães Rosa'], status: MetadataStatus.partial));
+    final isbn = (parseManual('9788535931983') as IsbnAccepted).isbn;
+    await repo.applyLateMetadata((await repo.byId(id))!, BookMetadata(isbn13: isbn, title: 'Grande sertão', subtitle: 'veredas: o diabo na rua', pageCount: 559));
+    final b = (await repo.byId(id))!;
+    expect((b.title, b.subtitle, b.pageCount), ('Grande sertão: veredas', null, 559));
+  });
+
   test('os dados da internet não passam por cima do que se digitou enquanto eles vinham', () async {
     final repo = BookRepository(db);
     final a = await book('Lento', pages: null);

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:book_lookup/book_lookup.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
@@ -101,6 +102,10 @@ class _BookSearchPageState extends State<BookSearchPage> {
   String _searched = '';
   int _gen = 0;
 
+  /// A pessoa já está mexendo na lista: o que chega depois entra no fim, sem tirar
+  /// do lugar o que ela está vendo.
+  bool _reading = false;
+
   /// Só este idioma; nulo = todos, com os de quem lê na frente.
   String? _only;
 
@@ -147,6 +152,7 @@ class _BookSearchPageState extends State<BookSearchPage> {
     final store = context.read<LibraryStore>();
     setState(() {
       _loading = true;
+      _reading = false;
       _only = only;
       if (q != _searched) _seen = const [];
     });
@@ -158,7 +164,7 @@ class _BookSearchPageState extends State<BookSearchPage> {
       if (!mounted || gen != _gen || (r.results.isEmpty && !r.done)) return;
       setState(() {
         _last = r;
-        _results = r.results;
+        _results = _reading && _searched == q ? r.keeping(_results ?? const []).results : r.results;
         _searched = q;
         _loading = !r.done;
         if (only == null) _seen = {for (final x in r.results) ?x.languageCode}.toList();
@@ -234,7 +240,9 @@ class _BookSearchPageState extends State<BookSearchPage> {
                       forIsbn: _lending,
                       language: _only,
                       onAnyLanguage: () => _pickLanguage(null))
-                  : ListView.separated(
+                  : Listener(
+                      onPointerDown: (_) => _reading = true,
+                      child: ListView.separated(
                       padding: EdgeInsets.fromLTRB(16, 8, 16, bottomGap(context, 32)),
                       itemCount: results.length + 1,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -244,21 +252,21 @@ class _BookSearchPageState extends State<BookSearchPage> {
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
                               '${_answered(_last)}Não achou a edição certa? '
-                              'Tente com o nome do autor${_lending ? '' : ' ou cadastre à mão'}.',
+                              'Escreva também a editora ou o autor${_lending ? '' : ', ou cadastre à mão'}.',
                               style: TextStyle(color: p.muted, fontSize: 12.5),
                             ),
                           );
                         }
                         final r = results[i];
                         return _ResultTile(
-                          key: ObjectKey(r),
+                          key: ValueKey(r.key),
                           result: r,
                           showLanguage: _only == null,
                           owned: r.isbn != null && owned.contains(r.isbn!.value),
                           onTap: () => Navigator.pop(context, r),
                         );
                       },
-                    ),
+                    )),
         ),
       ]),
     );
@@ -306,6 +314,7 @@ class _Hint extends StatelessWidget {
       const SizedBox(height: 6),
       Text(
         'Digite o título, o autor ou os dois juntos, como “dom casmurro machado”. '
+        'Se quer uma edição, junte a editora: “fausto 34”, “mrs dalloway penguin”. '
         'Os dados e a capa vêm da internet; você confere antes de salvar.',
         textAlign: TextAlign.center,
         style: TextStyle(color: p.muted, height: 1.35),
@@ -454,10 +463,11 @@ class _NetCover extends StatefulWidget {
 class _NetCoverState extends State<_NetCover> {
   /// A primeira URL de cada fonte costuma ser a versão grande; para a lista, a
   /// menor (última do Google) carrega mais rápido.
-  late final _urls = [
-    ?widget.result.coverUrls.where((u) => !u.contains('fife=')).firstOrNull ?? widget.result.coverUrls.firstOrNull,
-    if (widget.result.isbn case final i?) ?amazonIsbnCover(i),
-  ];
+  late List<String> _urls = _of(widget.result);
+  static List<String> _of(BookSearchResult r) => [
+        ?r.coverUrls.where((u) => !u.contains('fife=')).firstOrNull ?? r.coverUrls.firstOrNull,
+        if (r.isbn case final i?) ?amazonIsbnCover(i),
+      ];
   int _at = 0;
   ImageStream? _stream;
   ImageInfo? _image;
@@ -477,6 +487,19 @@ class _NetCoverState extends State<_NetCover> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_stream == null) _load();
+  }
+
+  /// Outra fonte completou o resultado e pode ter trazido a capa que faltava.
+  @override
+  void didUpdateWidget(_NetCover old) {
+    super.didUpdateWidget(old);
+    if (_image != null) return;
+    final urls = _of(widget.result);
+    if (listEquals(urls, _urls)) return;
+    _stop();
+    _urls = urls;
+    _at = 0;
+    _load();
   }
 
   void _load() {

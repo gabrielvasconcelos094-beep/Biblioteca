@@ -18,6 +18,7 @@ import '../classes/explore_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../feed/feed_card.dart';
 import '../notes/day_note_card.dart';
+import '../organize/author_check_page.dart';
 import '../organize/index_page.dart';
 import '../settings/settings_page.dart';
 import 'home_books.dart';
@@ -141,6 +142,7 @@ class _HomePageState extends State<HomePage> {
           padding: EdgeInsets.fromLTRB(16, 10, 16, MediaQuery.paddingOf(context).bottom + 88),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const PendingBanner(),
+            const AuthorFixBanner(),
             for (final w in cards)
               // Sem mudar de estado quando outro card aparece, some ou troca de lugar.
               Padding(key: ValueKey(w.runtimeType), padding: const EdgeInsets.only(bottom: 14), child: w),

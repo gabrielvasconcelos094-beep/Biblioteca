@@ -167,7 +167,7 @@ class BookRepository {
     final edited = decodeList(row.userEditedFields).toSet();
     return {
       if (row.metadataStatus == MetadataStatus.pending.name && m.hasTitle) 'title',
-      if (row.subtitle == null && m.subtitle != null) 'subtitle',
+      if (row.subtitle == null && m.subtitle != null && !repeatsTitle(row.metadataStatus == MetadataStatus.pending.name ? m.title : row.title, m.subtitle)) 'subtitle',
       if (decodeList(row.authors).isEmpty && m.authors.isNotEmpty) 'authors',
       if (row.publisher == null && m.publisher != null) 'publisher',
       if (row.publishedYear == null && m.publishedYear != null) 'publishedYear',

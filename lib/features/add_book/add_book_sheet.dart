@@ -531,6 +531,9 @@ class _DraftFormState extends State<_DraftForm> {
   String? _lang;
   bool _langTouched = false;
   final _touched = <String>{};
+
+  /// O que as fontes puseram em cada campo, para saber se alguém mexeu nele.
+  final _filled = <String, String>{};
   late BookMetadata? _fetched = widget.metadata;
   String? _titleError;
   bool _saving = false;
@@ -591,7 +594,9 @@ class _DraftFormState extends State<_DraftForm> {
     final v = _values(m);
     for (final e in _byField.entries) {
       if (_touched.contains(e.key)) continue;
-      if (e.value.text.isEmpty) e.value.text = v[e.key]!;
+      // Cada fonte que responde pode corrigir a anterior; o que se digitou fica.
+      if (v[e.key]!.isEmpty || e.value.text != (_filled[e.key] ?? '')) continue;
+      e.value.text = _filled[e.key] = v[e.key]!;
     }
   }
 

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:isbn_core/isbn_core.dart';
 
+import 'credited.dart';
 import 'language_codes.dart';
 import 'lookup_orchestrator.dart' show titlesAgree;
 import 'metadata.dart';
@@ -83,8 +84,10 @@ final class BrasilApiProvider implements BookMetadataProvider {
         other |= returned != null;
         continue;
       }
-      final m = _toMetadata(isbn, j);
+      var m = _toMetadata(isbn, j);
       if (!m.hasTitle) continue;
+      // A Open Library por outro caminho não vale como registro.
+      if (j['provider'] == 'open-library') m = m.asWeak();
       // A segunda resposta não é o registro: completa, mas não manda.
       all = all == null ? m : (titlesAgree(all.title!, m.title!) ? all.filledFrom(m.asWeak()) : all);
     }
@@ -97,7 +100,7 @@ final class BrasilApiProvider implements BookMetadataProvider {
       return x is String && x.trim().isNotEmpty ? plainText(x) : null;
     }
 
-    final raw = str('title'), pages = json['page_count'], cover = str('cover_url');
+    final raw = str('title'), cover = str('cover_url'), borrowed = json['provider'] == 'open-library';
     // `format` não é usado: a CBL marca como digitais livros antigos de papel.
     final split = raw == null ? null : splitTitle(tidyTitle(raw));
     final sub = str('subtitle');
@@ -109,11 +112,11 @@ final class BrasilApiProvider implements BookMetadataProvider {
       authors: [
         if (json['authors'] is List)
           for (final a in json['authors'] as List)
-            if (a is String && a.trim().isNotEmpty) calm(a.trim().replaceAll(RegExp(r'\s+'), ' ')),
+            if (a is String && isAuthor(a) && !(borrowed && isSuspectWithoutKey(a))) calm(a.trim().replaceAll(RegExp(r'\s+'), ' ')),
       ],
       publisher: switch (str('publisher')) { null => null, final p => calm(p) },
       publishedYear: json['year'] is int ? json['year'] as int : parseYear(str('year')),
-      pageCount: pages is int && pages > 0 ? pages : null,
+      pageCount: plausiblePages(json['page_count']),
       languageCode: normalizeLanguageCode(str('language')),
       description: synopsis(json['synopsis'] is String ? json['synopsis'] as String : null, title: raw),
       coverUrls: [if (cover != null) cover.replaceFirst('http://', 'https://')],

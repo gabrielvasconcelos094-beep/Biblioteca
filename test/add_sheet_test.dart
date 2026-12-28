@@ -1,6 +1,7 @@
 // A folha de cadastro: situação com que o livro entra, livro que já é da
 // biblioteca, falhas das fontes (com o que dá para fazer em cada uma) e cadastro
 // em sequência.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -416,6 +417,23 @@ void main() {
     await open_(t);
     expect(find.text('Tradução e colaboração de Alexandre Hubner e Heloisa Jahn'), findsOneWidget);
     expect(find.text('George Orwell'), findsOneWidget);
+  });
+
+  testWidgets('a fonte que erra responde primeiro: a certa corrige, e o campo não vira "escrito à mão"', (t) async {
+    final right = Completer<ProviderResult>();
+    google.answer = (_) => right.future;
+    open.answer = (_) async => ProviderFound('open_library', BookMetadata.from('open_library', isbn, title: 'O Cortiço', authors: const ['Outra Pessoa']), '');
+    await open_(t);
+    expect(find.textContaining('Outra Pessoa'), findsOneWidget);
+    right.complete(found);
+    await idle(t);
+    expect(find.textContaining('Outra Pessoa'), findsNothing);
+    expect(find.textContaining('Aluísio Azevedo'), findsOneWidget);
+    await t.ensureVisible(find.text('Adicionar à biblioteca'));
+    await t.tap(find.text('Adicionar à biblioteca'));
+    await idle(t, 10);
+    final b = (await t.runAsync(() => repo.findByIsbn(isbn)))!;
+    expect((b.authors, b.userEditedFields), ('["Aluísio Azevedo"]', '[]'));
   });
 
   testWidgets('salvar sem esperar a fonte lenta: o que faltava chega depois', (t) async {

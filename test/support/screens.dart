@@ -83,7 +83,7 @@ class Screens {
 
   /// Busca pelo nome: sem rede, a não ser que o teste ponha outra.
   BookSearch search = BookSearch(MockClient((_) async => throw http.ClientException('sem rede')));
-  late final CatchUp catchUp = CatchUp(db, covers, flow);
+  late final CatchUp catchUp = CatchUp(db, covers, flow, search: search);
   late final AutoBackup autoBackup = AutoBackup(store, BackupService(db, covers), dir);
   Screens._(this.db, this.store, this.covers, this.dir, this.ids, this.flow, this.camera);
 

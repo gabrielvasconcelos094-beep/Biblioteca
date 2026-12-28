@@ -210,7 +210,7 @@ class AddBookFlow extends ChangeNotifier {
     // 2) cache (payload bruto por provedor, reparseado com as regras atuais)
     final cachedMerged = await _fromCache(isbn);
     if (gen != _generation) return;
-    if (cachedMerged != null && cachedMerged.isComplete) {
+    if (cachedMerged != null && cachedMerged.isEnough) {
       _emit(AddBookState(
         phase: AddPhase.result,
         isbn: isbn,
@@ -258,10 +258,10 @@ class AddBookFlow extends ChangeNotifier {
   /// Usada pela leitura em série e pela importação.
   Future<({BookMetadata? metadata, LookupFailure? failure})> find(Isbn13 isbn) async {
     final known = await _fromCache(isbn);
-    if (known != null && known.isComplete) return (metadata: known, failure: null);
+    if (known != null && known.isEnough) return (metadata: known, failure: null);
     try {
       final last = await _ask(isbn);
-      final m = last.metadata ?? known;
+      final m = last.metadata?.filledFrom(known) ?? known;
       return (metadata: m, failure: m == null ? _failureOf(last.status) : null);
     } on Object {
       return (metadata: known, failure: known == null ? LookupFailure.network : null);
@@ -289,7 +289,7 @@ class AddBookFlow extends ChangeNotifier {
       }
       if (gen != _generation) return;
       final sources = _sourcesOf(snap);
-      final m = snap.metadata?.filledFrom(_seed) ?? known;
+      final m = snap.metadata?.filledFrom(known ?? _seed) ?? known;
       if (m != null) {
         _emit(AddBookState(
           phase: AddPhase.result,

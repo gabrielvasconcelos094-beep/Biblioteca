@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:biblioteca/domain/suspect_authors.dart';
 import 'package:biblioteca/features/stats/holdings_page.dart';
 import 'package:biblioteca/features/settings/developer_page.dart';
 import 'package:biblioteca/features/settings/skoob_import_page.dart';
@@ -51,6 +52,7 @@ import 'package:biblioteca/features/notes/quote_card_page.dart';
 import 'package:biblioteca/features/notes/review_page.dart';
 import 'package:biblioteca/features/notes/review_settings.dart';
 import 'package:biblioteca/features/library/library_view.dart';
+import 'package:biblioteca/features/organize/author_check_page.dart';
 import 'package:biblioteca/features/organize/index_page.dart';
 import 'package:biblioteca/features/organize/collection_page.dart';
 import 'package:biblioteca/features/organize/organize_pages.dart';
@@ -251,6 +253,7 @@ Offset _onPhoto(WidgetTester t, String word) {
 /// As fontes do app, cada uma num estado.
 List<BookMetadataProvider> _sources() => [
       GoogleBooksProvider(MockClient((_) async => http.Response('{"error":{"details":[{"reason":"API_KEY_INVALID"}]}}', 400))),
+      FakeSource.found('google_volume'),
       FakeSource.found('google_feed'),
       FakeSource.gives('open_library', const ProviderRateLimited('open_library', retryAfter: Duration(minutes: 5))),
       FakeSource.found('brasil_api'),
@@ -293,6 +296,23 @@ BookSearch _search() {
         200)),
     google: GoogleBooksProvider(MockClient((_) async => http.Response('', 429))),
   );
+}
+
+/// Quatro livros com o autor que uma fonte errou, já conferidos com as outras.
+Future<void> _wrongAuthors(Screens s) async {
+  final repo = BookRepository(s.db);
+  var checks = const AuthorChecks();
+  for (final (title, was, authors, helpers) in const [
+    ('Grande sertão: veredas', 'Raphael Montes', ['João Guimarães Rosa'], <String>[]),
+    ('Absalão, Absalão!', 'Raphael Montes', ['William Faulkner'], ['Celso Mauro Paciornik']),
+    ('O duplo', 'Фёдор Достоевский', ['Fiódor Dostoiévski'], ['Paulo Bezerra']),
+    ('Um livro sem dono', 'Raphael Montes', <String>[], <String>[]),
+  ]) {
+    final id = await repo.insert(BookDraft(isbn13: null, title: title, authors: [was], languageCode: 'pt', status: MetadataStatus.complete));
+    checks = checks.propose(AuthorFix(bookId: id, title: title, was: [was], authors: authors, translators: helpers));
+  }
+  await s.store.putSetting(AuthorChecks.key, checks.write());
+  await s.store.reload();
 }
 
 /// Um diário com páginas, porcentagens e comentários.
@@ -1274,6 +1294,14 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 2);
     await s.shot(t, 'quem_traduziu_nomes');
   }),
+  TourScreen('autores_errados', (_) => const AuthorCheckPage(), before: _wrongAuthors, then: (t, s) async {
+    await t.scrollUntilVisible(find.text('Nas fontes: Fiódor Dostoiévski'), 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('Nas fontes: Fiódor Dostoiévski'));
+    await s.settle(t, 2);
+    await s.shot(t, 'autores_errados_escolha');
+  }),
+  TourScreen('autores_aviso', (_) => const MainShell(), before: _wrongAuthors, scroll: const [500]),
+  TourScreen('autores_certos', (_) => const AuthorCheckPage()),
   TourScreen('preto_inicio', (_) => const MainShell(), theme: 'amoled'),
   TourScreen('preto_calendario', (_) => const CalendarPage(), theme: 'amoled'),
   TourScreen('fontes', (_) => const DataSourcesPage(), sources: _sources, scroll: [500], then: (t, s) async {

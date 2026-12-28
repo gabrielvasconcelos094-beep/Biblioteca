@@ -1,6 +1,7 @@
 // Busca por título/autor: digitar o nome, escolher o resultado e cadastrar
 // (com ISBN pela folha normal; sem ISBN pela confirmação própria). Também a
 // seleção de livros da meta sem leitor de código.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -217,6 +218,40 @@ void main() {
     await settle(t, 3);
     expect(find.text('O Cortiço'), findsOneWidget);
     expect(find.text('Le Mulâtre'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await settle(t, 2);
+  });
+
+  testWidgets('a lista não pula debaixo do dedo: o que chega depois entra no fim', (t) async {
+    phone(t);
+    final slow = Completer<http.Response>();
+    String entry(String title, String isbn, {String? house}) => '<entry><id>http://www.google.com/books/feeds/volumes/$isbn</id><dc:creator>Goethe</dc:creator>'
+        '<dc:format>300 pages</dc:format><dc:identifier>ISBN:$isbn</dc:identifier><dc:language>pt</dc:language>'
+        '${house == null ? '' : '<dc:publisher>$house</dc:publisher>'}<dc:title>$title</dc:title></entry>';
+    http.Response feed(List<String> l) => http.Response.bytes(
+        utf8.encode('<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms">${l.join()}</feed>'), 200);
+    search = BookSearch(MockClient((r) async {
+      if (r.url.host != 'books.google.com') return http.Response('{"docs":[]}', 200);
+      final q = r.url.queryParameters['q'];
+      if (q == 'fausto') return feed([entry('Fausto e outros', '9788535914849', house: 'Editora X')]);
+      if (q == 'fausto inpublisher:editora') return slow.future;
+      return feed(const []);
+    }), google: GoogleBooksProvider(MockClient((_) async => http.Response('', 429))));
+    List<String> shown() => [
+          for (final w in t.widgetList<Text>(find.textContaining(RegExp('^Fausto'))))
+            if (w.maxLines == 2) w.data!,
+        ];
+    await t.pumpWidget(app(const BookSearchPage(initial: 'fausto')));
+    await settle(t, 4);
+    expect(shown(), ['Fausto e outros']);
+    await t.drag(find.text('Fausto e outros'), const Offset(0, -20));
+    slow.complete(feed([entry('Fausto', '9788551306673', house: 'Autêntica')]));
+    await settle(t, 4);
+    expect(shown(), ['Fausto e outros', 'Fausto']);
+    // Quem ainda não tocou na lista a vê na melhor ordem.
+    await t.pumpWidget(app(BookSearchPage(key: UniqueKey(), initial: 'fausto')));
+    await settle(t, 6);
+    expect(shown(), ['Fausto', 'Fausto e outros']);
     await t.pumpWidget(const SizedBox());
     await settle(t, 2);
   });

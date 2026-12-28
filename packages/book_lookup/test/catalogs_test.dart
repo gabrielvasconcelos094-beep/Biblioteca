@@ -156,16 +156,16 @@ void main() {
   group('plano por grupo do ISBN', () {
     test('cada país começa pelo catálogo certo', () {
       // O registro brasileiro de ISBN manda nos livros daqui.
-      expect(planByIsbnGroup(isbn('9786559211319')).first, ['google_books', 'brasil_api', 'open_library']);
+      expect(planByIsbnGroup(isbn('9786559211319')).first, ['google_volume', 'google_books', 'brasil_api', 'open_library']);
       expect(planByIsbnGroup(isbn('9786559211319')).priority.first, 'brasil_api');
       expect(planByIsbnGroup(isbn('9783453315839')).priority.first, 'dnb');
       expect(planByIsbnGroup(isbn('9782070643028')).priority.first, 'bnf');
-      expect(planByIsbnGroup(isbn('9780140328721')).first, ['google_books', 'open_library']);
+      expect(planByIsbnGroup(isbn('9780140328721')).first, ['google_volume', 'google_books', 'open_library']);
       // Sem chave a API do Google não aceita nada: o feed vai no lugar dela.
       for (final x in ['9786559211319', '9783453315839', '9782070643028', '9780140328721']) {
         final p = planByIsbnGroup(isbn(x), googleKey: false);
         expect([...p.first, ...p.then, ...p.priority], isNot(contains('google_books')));
-        expect(p.first, contains('google_feed'));
+        expect(p.first, containsAll(['google_volume', 'google_feed']));
         expect(p.then, isNot(contains('google_feed')));
         expect(p.priority.toSet().length, p.priority.length);
       }

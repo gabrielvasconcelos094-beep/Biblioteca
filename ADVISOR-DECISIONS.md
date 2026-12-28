@@ -754,3 +754,33 @@ A tela de anos muda de propósito um teste da 1.17: dois anos já não ficam mar
 | "Ver suas estantes" volta como botão grande, logo abaixo de "Onde está…?", e o ícone do alto sai | Na 1.25.0 o caminho ficou reduzido a um link e a um ícone que quase não se viam. Foi erro: o pedido era trocar só a estante de lombadas |
 | "Destaques do acervo" sai | Pedido de quem usa |
 | Sem estante montada, só aparece o convite a montar a primeira | Não há onde procurar ainda |
+
+## v1.26.0: autor certo, edições brasileiras e páginas (sem Advisor)
+
+O que se viu ao vivo, em 27 e 28/12/2026:
+
+- O registro `OL2965820A` da Open Library era o "autor não identificado", ligado a umas 270 obras. Em junho de 2026 alguém o renomeou para "Raphael Montes". A BrasilAPI repassa o nome sem o registro. O Raphael Montes de verdade tem outros dois registros.
+- A busca do Google esconde muitas edições brasileiras. A ficha delas existe e se acha pelo código exato (`jscmd=viewapi`, o recurso documentado para sites).
+- Em 48 ISBNs de editoras daqui: sem páginas em 7 na 1.25.1 e em 2 agora; sem autor em 2 e agora em nenhum; dois com autor errado ou noutro alfabeto, e agora nenhum.
+
+| Decisão | Motivo |
+|---|---|
+| O registro errado é recusado pelo número, não pelo nome; só na BrasilAPI, que não traz o número, vale o nome | Os livros dele continuam a entrar com o autor certo |
+| Nome noutro alfabeto perde para o de qualquer outra fonte, mas serve se for o único | A Open Library guarda a obra no original |
+| Nova fonte: Google Books pelo código exato, consultada junto com as outras | É a que mais tem páginas e autor dos livros daqui |
+| Quando a ficha do código não tem páginas, procura-se outra ficha do mesmo ISBN | O "Fausto" da Editora 34 tem duas, e só uma diz 413 |
+| Uma, duas ou quatro páginas contam como "não sei" | A CBL preenche assim o que não sabe |
+| Na folha de cadastro, a fonte que responde depois pode corrigir a primeira; o que se digitou fica | O nome errado que chegava antes ficava na tela e ainda era gravado como escrito à mão |
+| Um resultado guardado sem páginas ou idioma é mostrado e perguntado de novo | Antes bastava ter título, autor e capa, e as páginas nunca vinham |
+| A busca pelo nome pergunta em ondas: o que se escreveu, com e sem editora brasileira; depois as edições da obra reconhecida; por fim as fichas dos primeiros resultados | Uma consulta só traz as edições de fora e adaptações |
+| A primeira lista espera 0,6 s; depois ela melhora, e para de mudar de lugar quando se toca nela | Rápida, sem fugir debaixo do dedo |
+| A editora escrita junto do título filtra a edição, e no Brasil a Penguin é a Companhia das Letras | É como se pede um livro numa livraria |
+| Editoras com nome de palavra comum (Planeta, Aleph, Seguinte) só contam como editora com "editora" escrito antes | "O dia seguinte" e "Viagem ao planeta" são títulos |
+| Ficha sem editora: os prefixos só da Editora 34 e da Companhia das Letras dizem de quem é | O Google deixa a editora em branco em boa parte delas |
+| Nome a que falta a última letra perde para o completo de outra fonte | A CBL registra "Johann Wolfgang von Goeth", e assim o tradutor não se separava |
+| Resultados da Open Library sem edição apontada não mostram editora, ano nem páginas | Eram de outra edição ("Crime e castigo" da Editora 34 aparecia como "Read Books, 2009") |
+| O app pergunta sozinho pelos livros com autor suspeito, mas só corrige com um toque, mostrando o antes e o depois | A ficha é de quem usa; os livros do próprio Raphael Montes não aparecem |
+| Um livro suspeito é mostrado mesmo se o autor consta como escrito à mão | O erro da folha de cadastro punha essa marca sem ninguém ter digitado |
+| Conferir a biblioteca inteira é um botão, e nada vem marcado | Pseudônimo e organizador também dão diferença |
+
+O que continua sem solução: algumas edições não aparecem pelo nome porque nenhuma fonte aberta as lista (o "Mrs. Dalloway" de papel da Penguin, por exemplo, só pelo ISBN; pelo nome vem a edição digital da mesma casa).

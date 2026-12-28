@@ -7,6 +7,7 @@ import 'package:isbn_core/isbn_core.dart';
 import 'brasil_api_provider.dart';
 import 'google_books_provider.dart';
 import 'google_feed_provider.dart';
+import 'google_volume_provider.dart';
 import 'metadata.dart';
 import 'provider.dart';
 import 'source_plan.dart';
@@ -27,7 +28,7 @@ final class AuthorRoles {
   AuthorRoles(this._client, {this.timeout = const Duration(seconds: 4)});
 
   /// Fontes que misturam autores com quem colaborou.
-  static const _mixed = {GoogleBooksProvider.providerId, GoogleFeedProvider.providerId, BrasilApiProvider.providerId};
+  static const _mixed = {GoogleBooksProvider.providerId, GoogleFeedProvider.providerId, GoogleVolumeProvider.providerId, BrasilApiProvider.providerId};
 
   /// Edições de fora que provam que um autor é publicado no exterior.
   static const _abroadEnough = 5;

@@ -20,6 +20,7 @@ import '../../services/lock.dart';
 import '../../services/notifications.dart';
 import '../goals/goals_page.dart';
 import '../notes/review_settings.dart';
+import '../organize/author_check_page.dart';
 import '../organize/names_page.dart';
 import '../organize/roles_page.dart';
 import 'data_sources_page.dart';
@@ -248,6 +249,12 @@ class BooksSettings extends StatelessWidget {
         onChanged: store.setAuthorLastFirst,
       ),
       const _MissingCoversTile(),
+      ListTile(
+        title: const Text('Conferir autores'),
+        subtitle: Text(authorsSummary(store) ?? 'Compara os autores da biblioteca com as fontes'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => openAuthorCheck(context),
+      ),
       ListTile(
         title: const Text('Separar quem traduziu'),
         subtitle: Text(switch (uncheckedAuthors(store).length) {

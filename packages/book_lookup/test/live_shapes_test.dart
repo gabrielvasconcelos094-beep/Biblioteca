@@ -314,7 +314,8 @@ void main() {
     test('o idioma de quem lê vem na frente e resumos vão para o fim', () async {
       final asked = <String>[];
       final s = await search({'1984 orwell': plain, '1984 orwell uma': hinted}, asked: asked).watch('1984 orwell', readIn: ['pt', 'fr']).last;
-      expect(asked, unorderedEquals(['1984 orwell', '1984 orwell uma']));
+      expect(asked, containsAll(['1984 orwell', '1984 orwell uma', 'intitle:"1984 orwell"', '1984 orwell inpublisher:editora']));
+      expect(asked.toSet().length, asked.length, reason: 'nenhuma pergunta repetida');
       expect([for (final r in s.results) (r.languageCode, r.title)], [
         ('pt', '1984'),
         ('fr', '1984'),
@@ -324,10 +325,10 @@ void main() {
       ]);
     });
 
-    test('só um idioma: uma consulta, só edições nele', () async {
+    test('só um idioma: só edições nele', () async {
       final asked = <String>[];
       final s = await search({'orwell les': plain}, asked: asked).watch('orwell', only: 'fr').last;
-      expect(asked, ['orwell les']);
+      expect(asked, allOf(contains('orwell les'), isNot(contains('orwell'))));
       expect([for (final r in s.results) r.languageCode], ['fr']);
     });
 
@@ -364,7 +365,7 @@ void main() {
           '"language":["rus","por","eng"],"isbn":["9780140449136","9788573266467"],"cover_i":1,"number_of_pages_median":500,'
           '"editions":{"numFound":290,"start":0,"docs":[{"key":"/books/OL1M","title":"CRIME E CASTIGO","language":["por"],'
           '"isbn":["8573266465","9788573266467"],"publisher":["Editora 34"],"publish_year":[2016],"cover_i":7}]}},'
-          '{"title":"Obra sem edição apontada","language":["por"],"number_of_pages_median":90,"editions":{"docs":[]}}]}';
+          '{"title":"Castigo sem edição apontada","language":["por"],"number_of_pages_median":90,"editions":{"docs":[]}}]}';
       final c = MockClient((r) async {
         if (r.url.host == 'openlibrary.org') asked = r.url;
         return utf(r.url.host == 'openlibrary.org' ? editions : feed(const []));

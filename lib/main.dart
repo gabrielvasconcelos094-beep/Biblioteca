@@ -102,7 +102,7 @@ Future<void> main() async {
   );
 
   // Preenchimento tardio: ao abrir o app e quando a conectividade voltar.
-  final catchUp = CatchUp(db, covers, flow);
+  final catchUp = CatchUp(db, covers, flow, search: search);
   final backup = BackupService(db, covers);
   await backup.finishRestore().catchError((Object _) {});
   unawaited(store.forgetMissingCovers().catchError((Object _) => 0).whenComplete(catchUp.run));

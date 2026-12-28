@@ -1,15 +1,19 @@
 import 'package:isbn_core/isbn_core.dart';
 import 'package:xml/xml.dart';
 
+import 'credited.dart';
 import 'google_books_provider.dart';
 import 'http_source.dart';
 import 'language_codes.dart';
+import 'lookup_orchestrator.dart' show titlesAgree;
 import 'metadata.dart';
 import 'provider.dart';
 import 'tidy_text.dart';
 
-/// Um volume do feed Atom do Google Books.
+/// Um volume do feed Atom do Google Books. [gid]: o código do volume, para pedir
+/// a ficha inteira (a lista da busca costuma vir sem editora).
 typedef FeedVolume = ({
+  String? gid,
   String title,
   bool shouting,
   String? subtitle,
@@ -64,13 +68,14 @@ final class GoogleFeedProvider extends HttpSource {
       final gid = e.childElements.where((c) => c.name.local == 'id').firstOrNull?.innerText.split('/').last.trim();
       final hasThumb = e.childElements.any((c) => c.name.local == 'link' && (c.getAttribute('rel') ?? '').endsWith('/thumbnail'));
       out.add((
+        gid: gid == null || gid.isEmpty ? null : gid,
         title: tidyTitle(titles.first),
         shouting: isShouting(titles.first),
         subtitle: titles.length > 1 ? titles.sublist(1).map(calm).join(' — ') : null,
-        authors: dc('creator').map(calm).toList(),
+        authors: dc('creator').where(isAuthor).map((a) => calm(uninverted(a))).toList(),
         publisher: switch (dc('publisher').firstOrNull) { null => null, final p => calm(p) },
         year: parseYear(dc('date').firstOrNull),
-        pages: dc('format').map(parsePages).nonNulls.firstOrNull,
+        pages: plausiblePages(dc('format').map(parsePages).nonNulls.firstOrNull),
         language: normalizeLanguageCode(dc('language').firstOrNull),
         description: synopsis(dc('description').firstOrNull, title: titles.first),
         ids: [
@@ -88,7 +93,11 @@ final class GoogleFeedProvider extends HttpSource {
   }
 
   @override
-  ProviderResult parse(Isbn13 isbn, String body) {
+  ProviderResult parse(Isbn13 isbn, String body) => parseFeed(id, isbn, body);
+
+  /// Lê uma resposta do feed (a lista da busca ou a ficha de um volume) à procura
+  /// de [isbn].
+  static ProviderResult parseFeed(String id, Isbn13 isbn, String body) {
     final List<FeedVolume> all;
     try {
       all = volumes(body);
@@ -102,20 +111,27 @@ final class GoogleFeedProvider extends HttpSource {
     // não o mostra. Se for a única resposta, serve como dado de segunda mão.
     final v = all.where(mine).firstOrNull ?? (all.length == 1 && all.single.ids.isEmpty ? all.single : null);
     if (v == null) return ProviderNotFound(id, identifierMismatch: true);
-    final m = BookMetadata.from(
-      id,
-      isbn,
-      title: v.title,
-      subtitle: v.subtitle,
-      authors: v.authors,
-      publisher: v.publisher,
-      publishedYear: v.year,
-      pageCount: v.pages,
-      languageCode: v.language,
-      description: v.description,
-      coverUrls: v.covers,
-      weak: {if (v.shouting) 'title'},
-    );
-    return ProviderFound(id, mine(v) ? m : m.asWeak(), body);
+    BookMetadata data(FeedVolume v) => BookMetadata.from(
+          id,
+          isbn,
+          title: v.title,
+          subtitle: v.subtitle,
+          authors: v.authors,
+          publisher: v.publisher,
+          publishedYear: v.year,
+          pageCount: v.pages,
+          languageCode: v.language,
+          description: v.description,
+          coverUrls: v.covers,
+          weak: {if (v.shouting) 'title'},
+        );
+    var m = data(v);
+    if (!mine(v)) return ProviderFound(id, m.asWeak(), body);
+    // O Google às vezes tem duas fichas do mesmo ISBN, uma sem páginas e a outra
+    // com: as duas falam do mesmo livro.
+    for (final o in all.where(mine).skip(1)) {
+      if (titlesAgree(v.title, o.title)) m = m.filledFrom(data(o));
+    }
+    return ProviderFound(id, m, body);
   }
 }

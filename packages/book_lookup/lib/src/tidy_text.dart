@@ -143,3 +143,13 @@ String foldText(String s) {
 
 /// Chave de comparação de nomes: "J. R. R. Tolkien" = "J.R.R. Tolkien".
 String nameKey(String s) => foldText(s).replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+/// O subtítulo repete o que o título já diz: "Grande sertão: veredas" com
+/// "veredas: o diabo na rua". Fontes diferentes cortam o nome em lugares diferentes.
+bool repeatsTitle(String? title, String? subtitle) {
+  if (title == null || subtitle == null) return false;
+  final all = nameKey(title), sub = nameKey(subtitle);
+  if (sub.isEmpty || all.isEmpty) return false;
+  final tail = nameKey(RegExp(r'[:;–—]\s*(.+)$|\s-\s(.+)$').firstMatch(title)?[0] ?? '');
+  return all == sub || all.endsWith(sub) && sub.length > 3 || tail.length > 3 && sub.startsWith(tail);
+}

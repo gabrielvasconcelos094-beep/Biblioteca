@@ -32,8 +32,8 @@ Há também uma [versão para iPhone](iphone/README.md), gerada a partir deste m
 
 ## O que ele faz
 
-- **Lê o ISBN pela câmera**, pelo código de barras ou pelo número impresso, e também uma prateleira inteira em sequência, com conferência no fim. Sem câmera: ISBN digitado, busca por título ou autor, cadastro à mão.
-- **Busca os dados em sete fontes**, na ordem do país do ISBN: dois catálogos do Google, Open Library, BrasilAPI, DNB, BnF e K10plus. Se nenhuma responder, o livro entra só com o ISBN e se completa depois.
+- **Lê o ISBN pela câmera**, pelo código de barras ou pelo número impresso, e também uma prateleira inteira em sequência, com conferência no fim. Sem câmera: ISBN digitado, busca por título, autor ou os dois, com a editora junto se quiser ("fausto 34"), e cadastro à mão.
+- **Busca os dados em oito fontes**, na ordem do país do ISBN: três caminhos do Google Books, Open Library, BrasilAPI, DNB, BnF e K10plus. Se nenhuma responder, o livro entra só com o ISBN e se completa depois.
 - **Acha livros pelo nome** no idioma de quem lê, com filtro por idioma e a edição certa na frente.
 - **Diz onde o livro está**: estantes, prateleiras, códigos como `LF-B2-07`, etiquetas com QR para imprimir e um Localizador por título, autor ou ISBN. A letra é a coluna e o número é a fileira.
 - **Separa ter de ler**: o livro pode estar na estante, no Kindle, nos dois ou em nenhum, e você pode querer lê-lo, estar lendo ou já ter lido. O acervo tem uma guia só dele, inteiro, físico ou digital: quantos estão lidos e por ler, onde está cada um na estante, as estantes desenhadas, mapa, países e temas.

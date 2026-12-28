@@ -66,7 +66,7 @@ void main() {
     });
     final r = await searchWith(c).search('machado de assis');
     expect(seen, containsAll(['g.test', 'ol.test']));
-    expect(r.map((e) => e.title), ['Dom Casmurro', 'Memórias Póstumas de Brás Cubas', 'Quincas Borba']);
+    expect(r.map((e) => e.title), ['Dom Casmurro', 'Quincas Borba', 'Memórias Póstumas de Brás Cubas']);
     final dom = r.first;
     expect(dom.isbn!.value, '9788535910704');
     expect(dom.sources, {'google_books', 'open_library'});
@@ -75,13 +75,13 @@ void main() {
     expect(dom.year, 2016);
     expect(dom.coverUrls.any((u) => u.contains('books.google')), isTrue);
     expect(dom.coverUrls.any((u) => u.contains('/b/id/42-L')), isTrue);
-    expect(r[1].isbn, isNull);
-    expect(r[1].pageCount, 300);
-    expect(r[2].year, 1891);
+    expect(r[2].isbn, isNull);
+    expect(r[2].pageCount, 300);
+    expect(r[1].year, 1891);
     final m = dom.toMetadata()!;
     expect(m.title, 'Dom Casmurro');
     expect(m.isbn13.value, '9788535910704');
-    expect(r[1].toMetadata(), isNull);
+    expect(r[2].toMetadata(), isNull);
   });
 
   test('Open Library: prefere a edição brasileira entre os ISBNs da obra', () async {

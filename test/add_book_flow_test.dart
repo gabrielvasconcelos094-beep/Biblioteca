@@ -37,6 +37,9 @@ class FakeProvider implements BookMetadataProvider {
           title: 'Cached $body',
           authors: const ['Autor'],
           coverUrl: 'https://x/c.jpg',
+          languageCode: 'en',
+          // "sem páginas": a ficha que uma fonte deu pela metade.
+          pageCount: body == 'sem páginas' ? null : 90,
         ),
         body,
       );
@@ -162,6 +165,23 @@ void main() {
     expect(s.fromCache, isTrue);
     expect(s.metadata?.title, 'Cached XYZ');
     expect(provider.calls, 0);
+  });
+
+  test('cache sem as páginas: mostra o que há e pergunta de novo', () async {
+    await repo.putCache(isbn, 'p1', 'sem páginas');
+    provider.handler = (_) => ProviderFound('p1', fullMeta(), 'p');
+    final seen = <(String?, int?)>[];
+    flow.addListener(() {
+      if (flow.state.phase == AddPhase.result) seen.add((flow.state.metadata?.title, flow.state.metadata?.pageCount));
+    });
+    await flow.start(isbn);
+    await pumpEventQueue(times: 50);
+    expect(seen.first, ('Cached sem páginas', null));
+    expect((flow.state.metadata?.pageCount, provider.calls), (96, 1));
+    // Sem internet, vale o que já se sabia.
+    provider.handler = (_) => const ProviderNetworkError('p1', 'sem rede');
+    await repo.putCache(isbn, 'p1', 'sem páginas');
+    expect((await flow.find(isbn)).metadata?.title, 'Cached sem páginas');
   });
 
   test('sem rede → failed(network), ISBN preservado; salvar só com ISBN cria pending', () async {

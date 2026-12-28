@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:isbn_core/isbn_core.dart';
 
 import 'cover_candidates.dart';
+import 'credited.dart';
 import 'language_codes.dart';
 import 'metadata.dart';
 import 'provider.dart';
@@ -105,7 +106,8 @@ final class OpenLibraryProvider implements BookMetadataProvider {
     final authors = <String>[
       if (d['authors'] is List)
         for (final a in d['authors'] as List)
-          if (a is Map && str(a['name']) != null) calm(str(a['name'])!),
+          if (a is Map)
+            if (str(a['name']) case final n? when isAuthor(n, key: str(a['key']))) calm(n),
     ];
     final publishers = d['publishers'];
     final publisher = publishers is List && publishers.isNotEmpty
@@ -165,11 +167,11 @@ final class OpenLibraryProvider implements BookMetadataProvider {
         originalLanguage: from is List && from.isNotEmpty && from.first is Map ? normalizeLanguageCode(str((from.first as Map)['key'])) : null,
         publisher: publisher,
         publishedYear: parseYear(str(d['publish_date'])),
-        pageCount: pages is int && pages > 0 ? pages : null,
+        pageCount: plausiblePages(pages),
         languageCode: lang,
         description: synopsis(description, title: title),
         coverUrls: covers,
-        weak: {if (title != null && isShouting(title)) 'title'},
+        weak: {if (title != null && isShouting(title)) 'title', if (authors.any(isForeignScript)) 'authors'},
       ),
       body,
     );

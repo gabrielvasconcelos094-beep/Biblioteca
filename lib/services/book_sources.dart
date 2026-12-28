@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 LookupOrchestrator buildOrchestrator(http.Client client, GoogleBooksProvider google) => LookupOrchestrator(
       [
         google,
+        GoogleVolumeProvider(client),
         GoogleFeedProvider(client),
         OpenLibraryProvider(client),
         BrasilApiProvider(client),
