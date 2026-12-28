@@ -1,18 +1,20 @@
-// Guarda o app no aparelho, para abrir sem internet. Cada versão tem a sua
-// gaveta: a nova só entra quando a antiga estiver fechada, e nunca se misturam.
+// Guarda o app no aparelho, para abrir sem internet. Cada versão tem a sua gaveta. A
+// nova toma o lugar assim que termina de baixar: a página aberta já tem na memória tudo
+// o que usa e segue como está, e a próxima abertura é na versão nova. Até a 1.29.0 era
+// preciso fechar o app por completo, e quem só saía dele ficava meses na antiga.
 // montar.py preenche a versão e a lista.
 const DRAWER = 'biblio-{{VERSAO}}';
 const CORE = {{LISTA}};
 
 // 1.20.0 e 1.20.0-2, em que o toque falhava ou caía fora do lugar em alguns iPhones:
-// quem está nelas mal consegue usar o app, então a nova entra na hora e a página recarrega.
+// quem está nelas mal consegue usar o app, então a página recarrega na hora.
 const BROKEN = ['biblio-c75c6febd5ee', 'biblio-489f49c905b6'];
 const rescue = async () => (await caches.keys()).some((k) => BROKEN.includes(k));
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const c = await caches.open(DRAWER);
   await c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' })));
-  if (await rescue()) await self.skipWaiting();
+  await self.skipWaiting();
 })()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   const again = await rescue();

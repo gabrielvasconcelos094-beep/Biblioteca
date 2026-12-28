@@ -159,7 +159,7 @@ class _BookSearchPageState extends State<BookSearchPage> {
     // Mostra cada fonte assim que responde; a mais lenta não segura as outras.
     _sub = context
         .read<BookSearch>()
-        .watch(q, readIn: readingLanguages(store.snap, store.defaultLanguage), only: only)
+        .watch(q, readIn: readingLanguages(store.snap, store.defaultLanguage), only: only, clubs: true)
         .listen((r) {
       if (!mounted || gen != _gen || (r.results.isEmpty && !r.done)) return;
       setState(() {
@@ -504,8 +504,16 @@ class _NetCoverState extends State<_NetCover> {
 
   void _load() {
     if (_at >= _urls.length) return;
-    _stream = NetworkImage(_urls[_at]).resolve(createLocalImageConfiguration(context))..addListener(_listener);
+    final url = _urls[_at];
+    if (!url.contains('#')) return _show(NetworkImage(url));
+    // A foto de uma caixa do Clube: a capa ainda precisa ser recortada dela.
+    unawaited(context.read<CoverStore>().fetch(url).then((c) {
+      if (!mounted || _stream != null || _image != null || _at >= _urls.length || _urls[_at] != url) return;
+      c == null ? _next() : _show(MemoryImage(c.bytes));
+    }));
   }
+
+  void _show(ImageProvider image) => _stream = image.resolve(createLocalImageConfiguration(context))..addListener(_listener);
 
   void _stop() {
     _stream?.removeListener(_listener);

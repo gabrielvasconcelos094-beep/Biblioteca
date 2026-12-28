@@ -7,8 +7,8 @@ import 'search_query.dart' show tokensOf;
 ///
 /// [sure]: o ISBN ou a editora dizem que o exemplar é do clube.
 /// [likely]: a TAG também distribui o livro com o ISBN da editora parceira. O título, o
-/// autor e o ano combinam, mas pode ser a edição da livraria: só vale se nenhuma outra
-/// fonte tiver a capa.
+/// autor e o ano (se a ficha o tem) combinam, mas pode ser a edição da livraria: só vale
+/// se nenhuma outra fonte tiver a capa.
 ({List<String> sure, List<String> likely}) clubCovers({Isbn13? isbn, String? title, List<String> authors = const [], String? publisher, int? year}) {
   final code = isbn?.value ?? '', house = tokensOf(publisher ?? '');
   final sure = <String>[], likely = <String>[];
@@ -34,7 +34,7 @@ import 'search_query.dart' show tokensOf;
     // Na ficha da própria TAG, o autor às vezes é quem organizou a edição.
     if (tag && (by || m == _Match.whole)) {
       sure.add(url);
-    } else if (by && m == _Match.whole && year != null && (year - box).abs() <= 1) {
+    } else if (by && m == _Match.whole && (year == null || (year - box).abs() <= 1)) {
       likely.add(url);
     }
   }
@@ -52,6 +52,34 @@ List<String> clubCoversByTitle(String title, String? author) {
       if (_title(title, t) == _Match.whole && _author(by, a)) url,
   ];
 }
+
+/// As edições dos clubes. Elas não estão nas outras fontes, ou estão sem capa: na busca
+/// pelo nome, saem daqui, e nem precisam de internet.
+typedef ClubEdition = ({String club, String title, String? author, Isbn13? isbn, int? year, String cover});
+
+const clubeName = 'Clube de Literatura Clássica', tagName = 'TAG - Experiências Literárias';
+
+final List<ClubEdition> clubEditions = [
+  for (final e in clubeTable)
+    (
+      club: clubeName,
+      title: e.$2,
+      author: e.$3.isEmpty ? null : e.$3,
+      // Com mais de um volume, nenhum dos códigos é o da caixa.
+      isbn: e.$4.length == 3 ? (parseManual('$_clubePrefix${e.$4}') as IsbnAccepted).isbn : null,
+      year: null,
+      cover: _clubePhoto(e),
+    ),
+  for (final (t, a, url, year) in tagTable) (club: tagName, title: t, author: a, isbn: null, year: year, cover: url),
+];
+
+/// O título sem artigos, acentos nem pontuação: igual para "Os Trabalhadores do Mar" e
+/// "Trabalhadores do mar".
+String titleKey(String title) => _words(title).where((w) => !_articles.contains(w)).join(' ');
+
+/// Um dos [authors] é [other], ainda que escrito de outro jeito. Sem autor de um dos
+/// lados, não há o que contradizer.
+bool sameAuthor(List<String> authors, String? other) => _author(authors, other ?? '');
 
 const _clubePrefix = '9786587036', _tagPrefix = '9786588526';
 
@@ -84,6 +112,9 @@ bool _author(List<String> authors, String entry) {
   if (e.isEmpty || authors.isEmpty) return true;
   return authors.any((a) {
     final w = _words(a);
-    return w.isNotEmpty && (w.contains(e.last) || e.contains(w.last));
+    if (w.isEmpty) return false;
+    if (w.contains(e.last) || e.contains(w.last)) return true;
+    // "Dostoiévski", "Dostoyevsky".
+    return w.last.length > 5 && e.last.length > 5 && w.last.substring(0, 4) == e.last.substring(0, 4);
   });
 }

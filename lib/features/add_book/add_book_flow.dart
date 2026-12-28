@@ -489,17 +489,24 @@ class AddBookFlow extends ChangeNotifier {
     final isbn = parsed.isbn;
     final last = await _ask(isbn);
     final m = last.metadata;
+    if (m != null) await repo.applyLateMetadata(book, m);
+    if (book.coverFile == null && !BookRepository.coverEditedByUser(book)) {
+      final c = await covers.fetchFirst(_coversOf(book, isbn, m));
+      if (c != null) await repo.fillCover(book.id, () => covers.save(book.id, c));
+    }
     if (m == null) {
       await repo.bumpPending(isbn13, last.status.name);
       return last.status;
     }
-    await repo.applyLateMetadata(book, m);
-    if (book.coverFile == null && !BookRepository.coverEditedByUser(book)) {
-      final c = await covers.fetchFirst(coverCandidates(isbn, m));
-      if (c != null) await repo.fillCover(book.id, () => covers.save(book.id, c));
-    }
     await repo.removePending(isbn13);
     return LookupStatus.complete;
+  }
+
+  /// Onde procurar a capa de um livro da biblioteca. O que a pessoa escreveu na ficha
+  /// também diz que o exemplar é de um clube, quando nenhuma fonte sabe disso.
+  List<String> _coversOf(BookRow b, Isbn13 isbn, BookMetadata? m) {
+    final club = clubCovers(isbn: isbn, title: b.title, authors: BookRepository.decodeList(b.authors), publisher: b.publisher, year: b.publishedYear);
+    return dedupUrls([...club.sure, if (m != null) ...coverCandidates(isbn, m), ...club.likely]);
   }
 
   /// Todas as URLs de capa conhecidas para uma edição: cache de consultas →

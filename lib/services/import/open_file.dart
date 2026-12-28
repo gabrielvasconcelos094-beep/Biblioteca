@@ -7,14 +7,15 @@ import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 
 import '../backup.dart';
+import 'book_pack.dart';
 import 'bookmory_reader.dart';
 import 'incoming.dart';
 import 'list_reader.dart';
 import 'xlsx.dart';
 
 /// Descobre o que é o arquivo pelo CONTEÚDO (o nome não importa) e o lê: uma
-/// [IncomingLibrary] para conferir e somar, ou um [BackupContent] nosso para
-/// restaurar. Lança [FormatException] com uma frase para a pessoa.
+/// [IncomingLibrary] para conferir e somar, um [BookPack] para escolher, ou um
+/// [BackupContent] nosso para restaurar. Lança [FormatException] com uma frase para a pessoa.
 Future<Object> openLibraryFile(Uint8List bytes, Directory tmp) {
   final dir = tmp.path;
   return Isolate.run(() => openLibraryFileSync(bytes, Directory(dir)));
@@ -32,6 +33,7 @@ Object openLibraryFileSync(Uint8List bytes, Directory tmp) {
     }
     final names = {for (final f in zip.files) if (f.isFile) p.basename(f.name).toLowerCase(): f};
     if (names.containsKey('biblioteca.json')) return BackupService.openSync(bytes);
+    if (names.containsKey(BookPack.entry)) return BookPack.read(zip);
     if (names.containsKey('new_bookmory.db') || names.containsKey('bookmory.db')) return readBookmory(BookmoryArchive.fromZip(bytes, tmp));
     final lists = [for (final e in names.entries) if (e.key.endsWith('.csv') || e.key.endsWith('.tsv')) e.value];
     if (lists.length == 1) return readList(decodeText(lists.single.content));

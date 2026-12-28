@@ -10,6 +10,7 @@ enum IncomingSource {
   goodreads('Goodreads'),
   storygraph('StoryGraph'),
   biblioteca('Biblioteca'),
+  pack('pacote'),
   sheet('planilha');
 
   final String label;
@@ -94,6 +95,9 @@ class IncomingBook {
   /// Código da prateleira ("LF-B2").
   final String? shelf;
 
+  /// O livro da biblioteca que é este, quando a pessoa já disse qual.
+  final int? here;
+
   const IncomingBook({
     required this.title,
     this.subtitle,
@@ -126,6 +130,7 @@ class IncomingBook {
     this.cover,
     this.coverUrl,
     this.shelf,
+    this.here,
   });
 
   /// Quer ler, e o arquivo não diz se já tem.

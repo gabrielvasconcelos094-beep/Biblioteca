@@ -826,3 +826,18 @@ O que continua sem solução: algumas edições não aparecem pelo nome porque n
 | Do Clube, o app recorta e endireita a frente do livro na foto da caixa | É a única imagem que existe. Os cantos foram achados pela transparência da foto e conferidos um a um |
 | Pelo ISBN sempre que possível; pela editora, só com título e autor iguais | Os livretos das caixas têm o mesmo prefixo, e um deles também se chama "Ifigênia" |
 | TAG com ISBN da editora parceira: capa por último, e só com o ano da caixinha | Pode ser a edição da livraria. A outra capa fica a um toque, em "Outras edições" |
+
+## v1.30.0: os clubes na busca, o pacote de livros e a atualização no iPhone (sem Advisor)
+
+As capas da TAG e do Clube continuavam sem chegar num iPhone de verdade. Pelo ISBN, elas chegam no motor do Safari. Ficavam de fora o livro cadastrado pelo nome (as fontes quase não têm as edições dos clubes, e a pessoa acaba com outra edição ou nenhuma capa), o livro sem ISBN ou que nenhuma fonte conhece, e quem ainda estava numa versão anterior do site sem saber. Qual dos três foi o caso, não há como ver daqui; os três foram resolvidos.
+
+| Decisão | Motivo |
+|---|---|
+| As edições dos clubes são resultados da busca pelo nome, vindos da tabela do app | É como quem não tem o código cadastra. Só aparecem quando têm tudo o que se escreveu |
+| A tabela não opina na correção de autores | Ela conhece um livro de cada nome, e "Honra" ou "Mama" também são de outras pessoas |
+| Sem capa em nenhuma fonte, a ficha da pessoa também serve para reconhecer o clube | A ficha pode dizer "TAG" quando nenhuma fonte sabe |
+| O pacote pergunta quais livros a pessoa tem | Importar 253 livros que ela não tem estragaria a biblioteca e as contas. Quem quiser todos tem "Marcar todos" |
+| Vêm marcados só os que já estão aqui, sem capa, e são a mesma edição | É o único caso em que não há dúvida. Uma edição da Penguin não ganha a capa do Clube sozinha |
+| O pacote não entra no repositório nem no site | As capas são dos clubes. O repositório tem só a ferramenta que o faz |
+| Número de páginas redondo no registro do ISBN fica de fora do pacote | O registro é feito antes de o livro existir, e o número é uma previsão |
+| No iPhone, a versão nova entra na próxima abertura, sem precisar fechar o app por completo, e um aviso oferece abri-la na hora | Quem só sai do app ficava na versão antiga sem saber. Recarregar sem perguntar perderia o que estivesse sendo escrito |

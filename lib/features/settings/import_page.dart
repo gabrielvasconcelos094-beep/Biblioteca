@@ -15,6 +15,7 @@ import '../../domain/snapshot.dart';
 import '../../services/auto_backup.dart';
 import '../../services/backup.dart';
 import '../../services/catch_up.dart';
+import '../../services/import/book_pack.dart';
 import '../../services/import/importer.dart';
 import '../../services/import/incoming.dart';
 import '../../services/import/open_file.dart';
@@ -24,6 +25,7 @@ import '../shelves/spines.dart';
 import '../stats/charts.dart';
 import 'backup_page.dart';
 import 'files.dart';
+import 'pack_page.dart';
 
 /// Traz uma biblioteca pronta: escolhe o arquivo, reconhece de onde veio e abre
 /// a conferência.
@@ -49,7 +51,8 @@ class _ImportPageState extends State<ImportPage> {
       if (found is BackupContent) {
         if (await restoreBackup(context, found) && mounted) Navigator.of(context).pop();
       } else {
-        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ImportReviewPage(found as IncomingLibrary)));
+        await Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => found is BookPack ? PackPage(found) : ImportReviewPage(found as IncomingLibrary)));
       }
     } on FormatException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -80,6 +83,11 @@ class _ImportPageState extends State<ImportPage> {
       'Planilha',
       'Excel (.xlsx) ou CSV, com o nome das colunas na primeira linha. Só o título é obrigatório.',
       'São aproveitadas as colunas de autor, ISBN, idioma, páginas, editora, ano, formato, situação, nota, início, término, série, volume, tags e localização.',
+    ),
+    (
+      'Pacote de livros',
+      'Um arquivo .zip com livros prontos e as capas deles, como o dos clubes do livro.',
+      'Você marca quais tem, e só esses entram. Os que já estão aqui sem capa recebem a deles.',
     ),
     (
       'Outra cópia do Biblio',

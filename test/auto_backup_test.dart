@@ -139,6 +139,37 @@ void main() {
     flow.dispose();
   });
 
+  test('livro de clube sem capa: a ficha basta para achá-la, com ou sem ISBN, e só na falta', () async {
+    Future<int> book(String title, String author, {String? isbn, String? publisher, int? year, String? cover, String edited = '[]'}) => db.into(db.books).insert(BooksCompanion.insert(
+        title: title, authors: Value('["$author"]'), isbn13: Value(isbn), publisher: Value(publisher), publishedYear: Value(year), coverFile: Value(cover), //
+        userEditedFields: Value(edited), metadataStatus: 'complete', createdAt: DateTime(2026), updatedAt: DateTime(2026)));
+    final noIsbn = await book('Memphis', 'Tara M. Stringfellow');
+    final unknown = await book('Mama', 'Terry McMillan', isbn: '9788501926616', publisher: 'TAG');
+    final other = await book('Honra', 'Thrity Umrigar', year: 1990);
+    final had = await book('Pesado', 'Kiese Laymon', cover: 'minha.jpg');
+    final without = await book('Sula', 'Toni Morrison', edited: '["coverUrl"]');
+    final asked = <String>[];
+    web = (r) async {
+      asked.add('${r.url}');
+      return http.Response.bytes(png, 200, headers: {'content-type': 'image/png'});
+    };
+    final flow = AddBookFlow(
+        repo: BookRepository(db), orchestrator: LookupOrchestrator([_Offline()], priority: const ['x']), covers: covers, autoRetry: const []);
+    final catchUp = CatchUp(db, covers, flow);
+    await catchUp.run();
+    await store.reload();
+    bool has(int id) => store.snap.book(id)!.coverFile != null;
+    expect((has(noIsbn), has(unknown), has(other), has(without)), (true, true, false, false));
+    expect(store.snap.book(had)!.coverFile, 'minha.jpg');
+    expect(asked, everyElement(contains('taglivros.com')));
+    expect(asked, hasLength(2));
+    // a pergunta é uma vez só por versão
+    await catchUp.run();
+    expect(asked, hasLength(2));
+    catchUp.dispose();
+    flow.dispose();
+  });
+
   test('sem internet, uma fila grande de consultas para nas primeiras', () async {
     for (final i in ['9788535914849', '9782070360024', '9783518188279', '9780140328721', '9788573261288', '9788525406958', '9788535902778', '9788532511010']) {
       if (parseManual(i) is IsbnAccepted) {

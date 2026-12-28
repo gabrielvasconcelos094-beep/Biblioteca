@@ -346,5 +346,24 @@
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    // Chegou uma versão nova. Ela entra na próxima abertura, ou agora, se a pessoa quiser:
+    // recarregar sem perguntar perderia o que ela estivesse escrevendo.
+    let fresh = false;
+    let had = !!navigator.serviceWorker.controller; // a primeira troca é só a instalação
+    const offer = () => {
+      if (!fresh || doc.visibilityState !== 'visible' || typing() || doc.querySelector('.folha')) return;
+      fresh = false;
+      const el = sheet(`<h1>Chegou uma versão nova</h1><p>Seus livros continuam aqui. Se estiver no meio de um cadastro ou de uma nota, salve antes.</p>
+        <button>Abrir a versão nova</button><button class="leve">Depois</button>`);
+      const [now, later] = el.querySelectorAll('button');
+      now.onclick = () => location.reload();
+      later.onclick = () => el.remove();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (had) { fresh = true; offer(); }
+      had = true;
+    });
+    doc.addEventListener('visibilitychange', offer);
+    doc.addEventListener('focusout', () => setTimeout(offer, 1500));
   }
 })();

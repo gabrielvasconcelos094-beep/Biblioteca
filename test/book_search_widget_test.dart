@@ -233,25 +233,25 @@ void main() {
     search = BookSearch(MockClient((r) async {
       if (r.url.host != 'books.google.com') return http.Response('{"docs":[]}', 200);
       final q = r.url.queryParameters['q'];
-      if (q == 'fausto') return feed([entry('Fausto e outros', '9788535914849', house: 'Editora X')]);
-      if (q == 'fausto inpublisher:editora') return slow.future;
+      if (q == 'werther') return feed([entry('Werther e outros', '9788535914849', house: 'Editora X')]);
+      if (q == 'werther inpublisher:editora') return slow.future;
       return feed(const []);
     }), google: GoogleBooksProvider(MockClient((_) async => http.Response('', 429))));
     List<String> shown() => [
-          for (final w in t.widgetList<Text>(find.textContaining(RegExp('^Fausto'))))
+          for (final w in t.widgetList<Text>(find.textContaining(RegExp('^Werther'))))
             if (w.maxLines == 2) w.data!,
         ];
-    await t.pumpWidget(app(const BookSearchPage(initial: 'fausto')));
+    await t.pumpWidget(app(const BookSearchPage(initial: 'werther')));
     await settle(t, 4);
-    expect(shown(), ['Fausto e outros']);
-    await t.drag(find.text('Fausto e outros'), const Offset(0, -20));
-    slow.complete(feed([entry('Fausto', '9788551306673', house: 'Autêntica')]));
+    expect(shown(), ['Werther e outros']);
+    await t.drag(find.text('Werther e outros'), const Offset(0, -20));
+    slow.complete(feed([entry('Werther', '9788551306673', house: 'Autêntica')]));
     await settle(t, 4);
-    expect(shown(), ['Fausto e outros', 'Fausto']);
+    expect(shown(), ['Werther e outros', 'Werther']);
     // Quem ainda não tocou na lista a vê na melhor ordem.
-    await t.pumpWidget(app(BookSearchPage(key: UniqueKey(), initial: 'fausto')));
+    await t.pumpWidget(app(BookSearchPage(key: UniqueKey(), initial: 'werther')));
     await settle(t, 6);
-    expect(shown(), ['Fausto', 'Fausto e outros']);
+    expect(shown(), ['Werther', 'Werther e outros']);
     await t.pumpWidget(const SizedBox());
     await settle(t, 2);
   });

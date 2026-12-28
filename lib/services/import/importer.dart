@@ -103,7 +103,7 @@ class LibraryImporter {
               rep.added.add(id);
               await _extras(id, b, rep, tagIds, collectionIds, loved);
             } else if (complete) {
-              final gained = await _complete(id, b, otherEdition: edition != null) | await _extras(id, b, rep, tagIds, collectionIds, loved);
+              final gained = await _complete(id, b, otherEdition: edition != null || _otherIsbn(b)) | await _extras(id, b, rep, tagIds, collectionIds, loved);
               if (gained && !rep.added.contains(id) && !rep.completed.contains(id)) rep.completed.add(id);
             }
           }
@@ -133,6 +133,12 @@ class LibraryImporter {
         });
     await store.reload();
     return rep;
+  }
+
+  /// O livro daqui que a pessoa apontou tem outro ISBN: é outra edição.
+  bool _otherIsbn(IncomingBook b) {
+    final had = b.here == null ? null : store.snap.book(b.here!)?.isbn13;
+    return had != null && had != b.isbn13;
   }
 
   Future<int> _insert(IncomingBook b, ({String print, String? digital}) have) {
@@ -395,6 +401,7 @@ class _Index {
   /// Mesmo título e autor só vale quando um dos dois não tem ISBN: edições
   /// diferentes têm códigos diferentes.
   int? find(IncomingBook b) {
+    if (b.here != null) return b.here;
     if (b.isbn13 != null && byIsbn[b.isbn13] != null) return byIsbn[b.isbn13];
     for (final (id, hasIsbn) in bySig[LibraryImporter._sig(b.title, b.authors)] ?? const <(int, bool)>[]) {
       if (b.isbn13 == null || !hasIsbn) return id;

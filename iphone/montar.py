@@ -240,7 +240,7 @@ class NotificationService {
     with A('lib/services/book_sources.dart') as f:
         f.troca('        K10plusProvider(client),\n', '')
     with A('packages/book_lookup/lib/src/book_search.dart') as f:
-        f.troca('      if (fallbacks && found.where(ranking.isAsked).length < _few) {\n        await ask(K10plusProvider.providerId, () => _k10plus(q.text), loose: true);\n      }\n', '')
+        f.troca('      if (fallbacks && found.where(ranking.isAsked).length - own.length < _few) {\n        await ask(K10plusProvider.providerId, () => _k10plus(q.text), loose: true);\n      }\n', '')
 
     with A('lib/data/cover_store.dart') as f:
         f.troca("import 'package:path/path.dart' as p;\n", "import 'package:path/path.dart' as p;\n\nimport '../services/app_http.dart';\n")
@@ -250,7 +250,7 @@ class NotificationService {
     with A('lib/features/add_book/book_search_page.dart') as f:
         # A miniatura é baixada pela tela, sem passar pelo AppHttpClient.
         f.troca("import 'add_book_sheet.dart';\n", "import 'add_book_sheet.dart';\nimport '../../services/app_http.dart';\n")
-        f.troca('NetworkImage(_urls[_at])', "NetworkImage('${AppHttpClient.route(Uri.parse(_urls[_at]))}')")
+        f.troca('NetworkImage(url)', "NetworkImage('${AppHttpClient.route(Uri.parse(url))}')")
     with A('lib/features/scanner/isbn_scanner.dart') as f:
         f.troca("import 'package:app_settings/app_settings.dart';\n", '')
         f.troca("import '../../services/device.dart';\n", "import '../../services/device.dart';\nimport '../../web/page.dart';\n")

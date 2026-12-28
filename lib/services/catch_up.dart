@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:book_lookup/book_lookup.dart' show BookSearch;
+import 'package:book_lookup/book_lookup.dart' show BookSearch, clubCovers;
 import 'package:flutter/foundation.dart';
 import 'package:isbn_core/isbn_core.dart';
 
@@ -22,7 +22,7 @@ class CatchUp extends ChangeNotifier {
 
   /// Muda quando as fontes passam a saber mais. Na primeira vez que uma versão do
   /// app abre com outro número, os livros a que falta algo são perguntados de novo.
-  static const _sourcesKey = 'lookup.sources', _sources = '3';
+  static const _sourcesKey = 'lookup.sources', _sources = '4';
 
   final AppDatabase db;
   final CoverStore covers;
@@ -104,10 +104,12 @@ class CatchUp extends ChangeNotifier {
   }
 
   /// Põe na fila, uma vez só, os livros com ISBN a que falta página, autor, idioma
-  /// ou capa. Só o que está em branco é preenchido.
+  /// ou capa. Os que não têm ISBN não são perguntados a ninguém, mas podem ser de um
+  /// clube do livro. Só o que está em branco é preenchido.
   Future<void> _askAgain() => db.transaction(() async {
         final v = await (db.select(db.appSettings)..where((s) => s.key.equals(_sourcesKey))).getSingleOrNull();
         if (v?.value == _sources) return;
+        final clubs = <int, String>{}, queued = (await _read(db)).keys.toSet();
         for (final b in await db.select(db.books).get()) {
           final own = BookRepository.decodeList(b.userEditedFields);
           final lacks = [
@@ -116,9 +118,14 @@ class CatchUp extends ChangeNotifier {
             if (!own.contains('languageCode') && b.languageCode == null) 'languageCode',
             if (b.coverFile == null && !BookRepository.coverEditedByUser(b)) 'cover',
           ];
+          if (b.isbn13 == null && lacks.contains('cover')) {
+            final c = clubCovers(title: b.title, authors: BookRepository.decodeList(b.authors), publisher: b.publisher, year: b.publishedYear);
+            if (c.sure.followedBy(c.likely).firstOrNull case final url?) clubs[b.id] = url;
+          }
           if (b.isbn13 == null || lacks.isEmpty || onlyIsbn(b)) continue;
           if (parseManual(b.isbn13!) case IsbnAccepted(:final isbn)) await _repo.addPending(isbn);
         }
+        await enqueue(db, clubs..removeWhere((id, _) => queued.contains(id)));
         await db.into(db.appSettings).insertOnConflictUpdate(AppSettingsCompanion.insert(key: _sourcesKey, value: _sources));
       });
 

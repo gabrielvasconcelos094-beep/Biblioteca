@@ -1,0 +1,101 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:isbn_core/isbn_core.dart';
+import 'package:path/path.dart' as p;
+
+import 'incoming.dart';
+
+/// Um livro oferecido por um pacote, com a capa junto.
+class PackBook {
+  /// De que parte do pacote é ("TAG").
+  final String group;
+  final String title;
+  final List<String> authors, translators;
+  final String? publisher, language, isbn13;
+  final int? year, pages;
+  final Uint8List? cover;
+
+  /// De onde baixar a capa que o arquivo não traz.
+  final String? coverUrl;
+  const PackBook({
+    required this.group,
+    required this.title,
+    this.authors = const [],
+    this.translators = const [],
+    this.publisher,
+    this.language,
+    this.isbn13,
+    this.year,
+    this.pages,
+    this.cover,
+    this.coverUrl,
+  });
+
+  /// [here]: o livro da biblioteca que é este.
+  IncomingBook incoming({int? here}) => IncomingBook(
+        title: title,
+        authors: authors,
+        translators: translators,
+        publisher: publisher,
+        language: language,
+        isbn13: isbn13,
+        year: year,
+        pages: pages,
+        cover: cover,
+        coverUrl: coverUrl,
+        here: here,
+      );
+}
+
+/// Livros prontos num arquivo, para a pessoa marcar quais tem: um zip com
+/// `pacote.json` e as capas. Não é a biblioteca de ninguém, e por isso nada dele
+/// entra sem ser escolhido.
+class BookPack {
+  final String name;
+  final List<PackBook> books;
+  const BookPack(this.name, this.books);
+
+  List<String> get groups => {for (final b in books) b.group}.toList();
+
+  static const entry = 'pacote.json', version = 1;
+
+  static BookPack read(Archive zip) {
+    const broken = FormatException('Este pacote de livros está danificado.');
+    try {
+      final files = {for (final f in zip.files) if (f.isFile) p.basename(f.name): f};
+      final j = jsonDecode(utf8.decode(files[entry]!.content)) as Map<String, dynamic>;
+      if ((j['versao'] as int) > version) {
+        throw const FormatException('Este pacote foi feito para uma versão mais nova do Biblio. Atualize o app e tente de novo.');
+      }
+      String? text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
+      List<String> list(Object? v) => [for (final x in v is List ? v : const []) ?text(x)];
+      final books = [
+        for (final b in (j['livros'] as List).cast<Map<String, dynamic>>())
+          if (text(b['titulo']) case final title?)
+            PackBook(
+              group: text(b['grupo']) ?? '',
+              title: title,
+              authors: list(b['autores']),
+              translators: list(b['traducao']),
+              publisher: text(b['editora']),
+              language: text(b['idioma']),
+              isbn13: switch (parseManual(text(b['isbn']) ?? '')) { IsbnAccepted(:final isbn) => isbn.value, _ => null },
+              year: b['ano'] as int?,
+              pages: b['paginas'] as int?,
+              // Uma cópia: `content` é um trecho do zip, e o navegador decodifica a
+              // memória inteira a que a lista aponta.
+              cover: switch (files[text(b['capa'])]) { final f? => Uint8List.fromList(f.content), _ => null },
+              coverUrl: text(b['endereco']),
+            ),
+      ];
+      if (books.isEmpty) throw const FormatException('Este pacote não tem nenhum livro.');
+      return BookPack(text(j['nome']) ?? 'Pacote de livros', books);
+    } on FormatException catch (e) {
+      throw e.source == null ? e : broken; // com `source`, é o erro do JSON
+    } on Object {
+      throw broken;
+    }
+  }
+}

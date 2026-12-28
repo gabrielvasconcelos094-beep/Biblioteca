@@ -33,13 +33,14 @@ const _houses = {
   'galera': 'galera', 'verus': 'verus', 'planeta': 'planeta', 'leya': 'leya', 'saraiva': 'saraiva', 'atica': 'ática', 'scipione': 'scipione', //
   'relogio d agua': 'água', 'cotovia': 'cotovia', 'fosforo': 'fósforo', 'bazar do tempo': 'bazar', 'mundareu': 'mundaréu', 'dublinense': 'dublinense', //
   'tag': 'tag', 'suma': 'suma', 'seguinte': 'seguinte', 'garnier': 'garnier', 'wish': 'wish', 'pipoca e nanquim': 'nanquim', 'sm': 'sm', //
+  'clube de literatura classica': 'clube de literatura clássica', 'clube literatura classica': 'clube de literatura clássica', //
 };
 
 /// Editoras com nome de palavra comum ou de gente: "o dia seguinte" e "borges o
 /// aleph" são títulos. Só valem como editora com "editora" escrito antes.
 const _alsoWords = {
   'record', 'aleph', 'galera', 'planeta', 'saraiva', 'arqueiro', 'cotovia', 'fosforo', 'mundareu', 'tag', 'suma', 'seguinte', 'wish', 'vozes', //
-  'objetiva', 'ubu', 'sm', 'bertrand', 'todavia',
+  'objetiva', 'ubu', 'sm', 'bertrand', 'todavia', 'clube',
 };
 
 /// O começo dos ISBNs das editoras que mais se procuram pelo nome: o Google

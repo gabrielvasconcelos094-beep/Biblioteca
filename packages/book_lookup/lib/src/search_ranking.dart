@@ -24,6 +24,9 @@ final class SearchRanking {
   final String _key;
   final bool _wantsAbout;
 
+  /// De onde vêm as edições dos clubes do livro: da tabela que o app traz.
+  static const clubs = 'clubes';
+
   SearchRanking(this.query, this.languages)
       : _key = nameKey(query.text),
         _wantsAbout = _about.hasMatch(foldText(query.text));
@@ -181,6 +184,8 @@ final class SearchRanking {
     return by >= 2 && by > books.where((r) => sameName(r.title, query.rest)).length;
   }
 
+  static bool _isTag(BookSearchResult r) => tokensOf(r.publisher ?? '').contains('tag');
+
   static List<BookSearchResult> _merged(Iterable<BookSearchResult> found) {
     final sorted = [for (final (i, r) in found.indexed) (i, _trust(r), r)]..sort((a, b) => a.$2 == b.$2 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
     final out = <BookSearchResult>[];
@@ -198,16 +203,18 @@ final class SearchRanking {
       if (r.publisher != null) continue;
       if (houseOf(r.isbn?.value) case final house?) out[i] = r.mergedWith(BookSearchResult(title: r.title, publisher: house));
     }
-    // Sem ISBN não dá para saber que edição é: só fica se acrescentar alguma coisa.
     String name(BookSearchResult r) => '${nameKey(r.title)}|${_writer(r)}';
+    // Sem ISBN não dá para saber que edição é: só fica se acrescentar alguma coisa às
+    // que as fontes trouxeram (a de um clube, sozinha, não toma o lugar de ninguém).
     final years = <String, Set<int?>>{};
-    final titles = {for (final r in out) nameKey(r.title)};
-    for (final r in out) {
+    final told = [for (final r in out) if (r.sources.length > 1 || !r.sources.contains(clubs)) r];
+    final titles = {for (final r in told) nameKey(r.title)};
+    for (final r in told) {
       (years[name(r)] ??= {}).add(r.year);
     }
     final loose = <String, int>{};
     for (final (_, _, r) in sorted) {
-      if (r.isbn != null) continue;
+      if (r.isbn != null || r.sources.contains(clubs)) continue;
       if (r.authors.isEmpty && titles.contains(nameKey(r.title))) continue;
       final n = name(r), seen = years[n];
       if (seen != null && (r.year == null || seen.contains(r.year))) continue;
@@ -219,6 +226,14 @@ final class SearchRanking {
         loose['$n|${r.year}'] = out.length;
         out.add(r);
       }
+    }
+    // A edição de um clube é uma só, com ou sem ISBN: junta-se à ficha dela, se outra
+    // fonte a tem.
+    for (final (_, _, r) in sorted) {
+      if (r.isbn != null || !r.sources.contains(clubs)) continue;
+      final house = foldText(r.publisher!), n = _work(r);
+      final i = out.indexWhere((o) => o.publisher != null && _work(o) == n && (foldText(o.publisher!) == house || _isTag(o) && _isTag(r)));
+      i < 0 ? out.add(r) : out[i] = out[i].mergedWith(r);
     }
     return out;
   }

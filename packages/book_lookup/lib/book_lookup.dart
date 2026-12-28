@@ -3,7 +3,7 @@ library;
 export 'src/author_roles.dart';
 export 'src/book_search.dart';
 export 'src/brasil_api_provider.dart';
-export 'src/club_covers.dart' show clubCovers;
+export 'src/club_covers.dart' show ClubEdition, clubCovers, clubEditions, sameAuthor, titleKey;
 export 'src/cover_candidates.dart';
 export 'src/credited.dart' show isAuthor, isForeignScript, isSuspectWithoutKey;
 export 'src/google_books_provider.dart';

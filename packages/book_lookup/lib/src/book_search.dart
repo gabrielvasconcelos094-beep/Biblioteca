@@ -64,7 +64,7 @@ final class BookSearchResult {
   });
 
   /// A edição, para reconhecê-la de uma resposta para outra.
-  String get key => isbn?.value ?? '${nameKey(title)}|${authors.isEmpty ? '' : nameKey(authors.first)}|${year ?? ''}';
+  String get key => isbn?.value ?? '${nameKey(title)}|${authors.isEmpty ? '' : nameKey(authors.first)}|${year ?? ''}${sources.contains(SearchRanking.clubs) ? '|$publisher' : ''}';
 
   /// Já dá para saber que edição é esta.
   bool get isDetailed => authors.isNotEmpty && publisher != null && pageCount != null;
@@ -207,8 +207,8 @@ final class BookSearch {
     String openLibraryUrl = 'https://openlibrary.org/search.json',
   }) : _openLibrary = Uri.parse(openLibraryUrl);
 
-  Future<List<BookSearchResult>> search(String query, {int max = 60, List<String> readIn = const ['pt'], String? only}) async =>
-      (await watch(query, max: max, readIn: readIn, only: only).last).results;
+  Future<List<BookSearchResult>> search(String query, {int max = 60, List<String> readIn = const ['pt'], String? only, bool clubs = false}) async =>
+      (await watch(query, max: max, readIn: readIn, only: only, clubs: clubs).last).results;
 
   /// Espera por mais respostas antes de mostrar as primeiras, para a lista já
   /// nascer quase na ordem.
@@ -221,8 +221,10 @@ final class BookSearch {
   static const _detailed = 16;
 
   /// [readIn]: idiomas de quem lê, do mais para o menos usado; o primeiro ganha
-  /// consultas só para ele. [only]: traz apenas edições neste idioma.
-  Stream<SearchSnapshot> watch(String query, {int max = 60, List<String> readIn = const ['pt'], String? only}) {
+  /// consultas só para ele. [only]: traz apenas edições neste idioma. [clubs]: mostra
+  /// também as edições dos clubes do livro; quem só quer saber de quem é uma obra não
+  /// deve pedi-las, porque a tabela conhece um livro de cada nome.
+  Stream<SearchSnapshot> watch(String query, {int max = 60, List<String> readIn = const ['pt'], String? only, bool clubs = false}) {
     if (query.trim().length < 2) return Stream.value(const SearchSnapshot([], done: true));
     final q = SearchQuery(query);
     final langs = {?only, ?q.language, ...readIn}.toList();
@@ -321,8 +323,10 @@ final class BookSearch {
     }
 
     Future<void> run() async {
+      final own = clubs ? _clubs(ranking, only) : const <BookSearchResult>[];
+      found.addAll(own);
       await Future.wait([askGoogle(), askOpenLibrary()]);
-      if (fallbacks && found.where(ranking.isAsked).length < _few) {
+      if (fallbacks && found.where(ranking.isAsked).length - own.length < _few) {
         await ask(K10plusProvider.providerId, () => _k10plus(q.text), loose: true);
       }
       await detail();
@@ -340,6 +344,25 @@ final class BookSearch {
       };
     return controller.stream;
   }
+
+  /// As edições dos clubes que têm tudo o que se escreveu.
+  static List<BookSearchResult> _clubs(SearchRanking ranking, String? only) => only != null && only != 'pt'
+      ? const []
+      : [
+          for (final e in clubEditions)
+            if (BookSearchResult(
+              title: e.title,
+              authors: [?e.author],
+              publisher: e.club,
+              year: e.year,
+              languageCode: 'pt',
+              isbn: e.isbn,
+              coverUrls: [e.cover],
+              sources: const {SearchRanking.clubs},
+            )
+                case final r when ranking.isAsked(r))
+              r,
+        ];
 
   /// As fichas inteiras de [isbns] e dos volumes [gids], conforme chegam. O que
   /// falhar fica de fora: é um complemento. [asked]: os volumes já pedidos.

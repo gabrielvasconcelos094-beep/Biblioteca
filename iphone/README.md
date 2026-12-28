@@ -110,3 +110,9 @@ Em 28/12/2026, na 1.29.0, com o site servido numa pasta e as fontes de verdade:
 - **O caso relatado**, no Chromium: "Ratos e homens", da Record, entra sem capa na 1.27.0; depois de atualizar, a capa chega sozinha ao livro que já estava lá.
 - **WebKitGTK**: a imagem do Google é recusada direto e aceita pelo wsrv.nl; o mesmo livro, pelo ISBN, já aparece com a capa.
 - **Clubes do livro**, no Chromium: um da TAG e um do Clube de Literatura Clássica, pelo ISBN, com a capa certa.
+
+Em 28/12/2026, na 1.30.0, com o site servido numa pasta e as fontes de verdade:
+
+- **WebKitGTK**: a edição do Clube na busca pelo nome, com a capa recortada na lista, na folha e na estante; o pacote com os 253 livros, da escolha à biblioteca.
+- **Chromium**: um livro da TAG sem ISBN e sem capa, cadastrado na 1.29.0, ganha a capa depois de atualizar. A versão nova entra ao reabrir, sem fechar o app antes, e o aviso de versão nova aparece e abre a seguinte.
+- **Pacote sem internet**, no Chromium com a rede cortada: um livro já cadastrado, sem ISBN e sem capa, vem marcado sozinho e recebe a capa do arquivo, sem ser duplicado.

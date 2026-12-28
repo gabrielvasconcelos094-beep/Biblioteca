@@ -64,6 +64,8 @@ import 'package:biblioteca/features/settings/backup_page.dart';
 import 'package:biblioteca/features/settings/data_sources_page.dart';
 import 'package:biblioteca/features/settings/export_page.dart';
 import 'package:biblioteca/features/settings/import_page.dart';
+import 'package:biblioteca/features/settings/pack_page.dart';
+import 'package:biblioteca/services/import/book_pack.dart';
 import 'package:biblioteca/features/settings/settings_page.dart';
 import 'package:biblioteca/features/settings/themes_page.dart';
 import 'package:biblioteca/features/timer/reading_timer_page.dart';
@@ -1335,6 +1337,10 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 12);
     await s.shot(t, 'importar_pronto');
   }),
+  TourScreen('pacote', (_) => PackPage(BookPack('Livros dos clubes', [
+        for (final (i, b) in sampleIncoming().books.indexed)
+          PackBook(group: i.isEven ? 'Clube' : 'TAG', title: b.title, authors: b.authors, publisher: b.publisher, language: b.language),
+      ])), scroll: const [400]),
   TourScreen('exportar', (_) => const ExportPage()),
   TourScreen('sortear', (_) => RandomDrawPage(random: math.Random(7)), then: (t, s) async {
     await t.tap(find.text('Sortear um livro'));
