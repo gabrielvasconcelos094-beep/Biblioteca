@@ -25,6 +25,10 @@ jobs:
           test -f site/index.html -a -f site/sw.js
       - uses: actions/upload-pages-artifact@v5
         with:
+          # Um nome por tentativa: repetir uma publicação que falhou não acha dois pacotes.
+          name: github-pages-${{ github.run_attempt }}
           path: site
       - id: site
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
