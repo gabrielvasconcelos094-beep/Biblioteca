@@ -42,6 +42,68 @@ class AiExchange extends StatefulWidget {
 
 class _AiExchangeState extends State<AiExchange> {
   int _part = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = widget.books, size = widget.perRequest;
+    final parts = (all.length / size).ceil();
+    final part = math.max(0, math.min(_part, parts - 1));
+    final books = all.skip(part * size).take(size).toList();
+    return AiSteps(
+      top: widget.choice,
+      about: books.isEmpty ? 'Nenhum livro para pedir agora.' : 'Um texto com as instruções prontas e ${widget.about}. Anexe na conversa com a IA, ou cole.',
+      fileName: widget.fileName,
+      subject: widget.subject,
+      text: books.isEmpty ? null : () => widget.request(books),
+      onAnswer: widget.onAnswer,
+      choice: parts < 2
+          ? null
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('São ${all.length} livros, em pedidos de até $size', style: TextStyle(color: context.pal.muted, fontSize: 13)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 4, children: [
+                for (var i = 0; i < parts; i++)
+                  ChoiceChip(
+                    label: Text('${i * size + 1} a ${math.min(all.length, (i + 1) * size)}'),
+                    selected: i == part,
+                    showCheckmark: false,
+                    onSelected: (_) => setState(() => _part = i),
+                  ),
+              ]),
+            ]),
+    );
+  }
+}
+
+/// Os dois passos: levar o pedido e trazer a resposta.
+class AiSteps extends StatefulWidget {
+  /// Acima do primeiro passo, e dentro dele.
+  final Widget? top, choice;
+
+  /// O que o pedido leva.
+  final String about;
+  final String fileName, subject;
+
+  /// O pedido; nulo = ainda não há o que pedir.
+  final String Function()? text;
+
+  /// Lê a resposta. Devolve o que deu errado, ou nulo.
+  final Future<String?> Function(String text) onAnswer;
+  const AiSteps({
+    super.key,
+    this.top,
+    this.choice,
+    required this.about,
+    required this.fileName,
+    required this.subject,
+    required this.text,
+    required this.onAnswer,
+  });
+  @override
+  State<AiSteps> createState() => _AiStepsState();
+}
+
+class _AiStepsState extends State<AiSteps> {
   String? _error;
 
   Future<void> _read(String text) async {
@@ -65,10 +127,7 @@ class _AiExchangeState extends State<AiExchange> {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final all = widget.books, size = widget.perRequest;
-    final parts = (all.length / size).ceil();
-    final part = math.max(0, math.min(_part, parts - 1));
-    final books = all.skip(part * size).take(size).toList();
+    final request = widget.text;
     Widget step(int n, String title, List<Widget> children) => SoftCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('$n. $title', style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
@@ -81,39 +140,22 @@ class _AiExchangeState extends State<AiExchange> {
           'Use a IA que você preferir. O Biblio prepara o pedido e lê a resposta, mas não se conecta a nenhuma: quem leva e traz é você. Nada é gravado sem a sua conferência.',
           style: TextStyle(color: p.text, height: 1.4)),
       const SizedBox(height: 16),
-      ?widget.choice,
+      ?widget.top,
       step(1, 'Leve o pedido', [
-        Text(books.isEmpty ? 'Nenhum livro para pedir agora.' : 'Um texto com as instruções prontas e ${widget.about}. Anexe na conversa com a IA, ou cole.',
-            style: TextStyle(color: p.muted, height: 1.4)),
-        if (parts > 1)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('São ${all.length} livros, em pedidos de até $size', style: TextStyle(color: p.muted, fontSize: 13)),
-              const SizedBox(height: 6),
-              Wrap(spacing: 8, runSpacing: 4, children: [
-                for (var i = 0; i < parts; i++)
-                  ChoiceChip(
-                    label: Text('${i * size + 1} a ${math.min(all.length, (i + 1) * size)}'),
-                    selected: i == part,
-                    showCheckmark: false,
-                    onSelected: (_) => setState(() => _part = i),
-                  ),
-              ]),
-            ]),
-          ),
+        Text(widget.about, style: TextStyle(color: p.muted, height: 1.4)),
+        if (widget.choice case final c?) Padding(padding: const EdgeInsets.only(top: 12), child: c),
         const SizedBox(height: 14),
         FilledButton.icon(
-          onPressed: books.isEmpty ? null : () async => shareFile(await fileToShare(widget.fileName, widget.request(books)), subject: widget.subject),
+          onPressed: request == null ? null : () async => shareFile(await fileToShare(widget.fileName, request()), subject: widget.subject),
           icon: const Icon(Icons.ios_share, size: 19),
           label: const Text('Compartilhar o arquivo'),
         ),
         const SizedBox(height: 4),
         TextButton(
-          onPressed: books.isEmpty
+          onPressed: request == null
               ? null
               : () async {
-                  await Clipboard.setData(ClipboardData(text: widget.request(books)));
+                  await Clipboard.setData(ClipboardData(text: request()));
                   if (context.mounted) toast(context, 'Pedido copiado. Cole na conversa com a IA.');
                 },
           child: const Text('Copiar o texto'),

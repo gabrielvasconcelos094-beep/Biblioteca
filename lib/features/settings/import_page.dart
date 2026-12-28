@@ -26,6 +26,7 @@ import '../stats/charts.dart';
 import 'backup_page.dart';
 import 'files.dart';
 import 'pack_page.dart';
+import 'pack_request_page.dart';
 
 /// Traz uma biblioteca pronta: escolhe o arquivo, reconhece de onde veio e abre
 /// a conferência.
@@ -86,8 +87,8 @@ class _ImportPageState extends State<ImportPage> {
     ),
     (
       'Pacote de livros',
-      'Um arquivo .zip com livros prontos e as capas deles, como o dos clubes do livro.',
-      'Você marca quais tem, e só esses entram. Os que já estão aqui sem capa recebem a deles.',
+      'Um arquivo .zip com livros prontos e as capas deles, como o dos clubes do livro, ou a lista que uma IA devolveu.',
+      'Você marca quais tem, e só esses entram. Os que já estão aqui incompletos recebem o que falta.',
     ),
     (
       'Outra cópia do Biblio',
@@ -124,6 +125,18 @@ class _ImportPageState extends State<ImportPage> {
               Expanded(child: Text(_error!, style: TextStyle(color: p.text, height: 1.4))),
             ]),
           ),
+        const SizedBox(height: 18),
+        SoftCard(
+          padding: EdgeInsets.zero,
+          child: ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+            leading: Icon(Icons.auto_awesome_outlined, color: p.primary),
+            title: const Text('Pedir livros a uma IA'),
+            subtitle: const Text('Diga o que procura, como “coleção da Pinard”. O pedido sai pronto, e a resposta vira um pacote para você escolher.'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PackRequestPage())),
+          ),
+        ),
         const SizedBox(height: 26),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),

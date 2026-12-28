@@ -29,6 +29,9 @@ class PackBook {
 
   /// De onde baixar a capa que o arquivo não traz.
   final String? coverUrl;
+
+  /// Quem fez a lista não tem certeza destes dados.
+  final bool unsure;
   const PackBook({
     required this.group,
     required this.title,
@@ -47,17 +50,40 @@ class PackBook {
     this.synopsis,
     this.cover,
     this.coverUrl,
+    this.unsure = false,
   });
 
-  /// [here]: o livro da biblioteca que é este; [sameEdition]: e é este exemplar, e não
-  /// outra edição da mesma obra.
-  IncomingBook incoming({int? here, bool? sameEdition}) => IncomingBook(
+  PackBook copyWith({required String group, required String? isbn13, required bool unsure}) => PackBook(
+        group: group,
         title: title,
         authors: authors,
         translators: translators,
         publisher: publisher,
         language: language,
         isbn13: isbn13,
+        otherIsbns: otherIsbns,
+        edition: edition,
+        year: year,
+        pages: pages,
+        originalLanguage: originalLanguage,
+        country: country,
+        written: written,
+        synopsis: synopsis,
+        cover: cover,
+        coverUrl: coverUrl,
+        unsure: unsure,
+      );
+
+  /// [here]: o livro da biblioteca que é este; [sameEdition]: e é este exemplar, e não
+  /// outra edição da mesma obra.
+  /// [wrongIsbn]: o código é de outro livro, e fica de fora.
+  IncomingBook incoming({int? here, bool? sameEdition, bool wrongIsbn = false}) => IncomingBook(
+        title: title,
+        authors: authors,
+        translators: translators,
+        publisher: publisher,
+        language: language,
+        isbn13: wrongIsbn ? null : isbn13,
         edition: edition,
         year: year,
         pages: pages,
@@ -78,7 +104,13 @@ class PackBook {
 class BookPack {
   final String name;
   final List<PackBook> books;
-  const BookPack(this.name, this.books);
+
+  /// Feito por uma IA: os códigos são conferidos antes de entrar.
+  final bool fromAi;
+
+  /// Livros que a lista diz ter e que não chegaram.
+  final int missing;
+  const BookPack(this.name, this.books, {this.fromAi = false, this.missing = 0});
 
   List<String> get groups => {for (final b in books) b.group}.toList();
 

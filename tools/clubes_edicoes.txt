@@ -1,46 +1,48 @@
 # As edições dos clubes: que edição é, ano, páginas, ISBN e tradução. Do catálogo do Clube, da loja
 # e do site da TAG e, nas caixas fora de venda, do Skoob e da Amazon. Vazio = nenhuma fonte diz.
 # (~) nas páginas: a contagem é da mesma tradução na edição de livraria da editora parceira.
+# ISBN: o do livro e, depois, outros da mesma edição (os volumes, um segundo registro). Conferidos no
+# registro da CBL, pelo título ou pelo número da caixa, ou em anúncio que diz que é a edição do clube.
 # Título [(autor)] | edição | ano | páginas | isbn | tradução, separada por ";"
 [Clube]
-Um Conto de Duas Cidades | Box #80, dezembro de 2026 | 2026 | 424 |  | Solange Pinheiro
-Um Conto de Natal | Edição Especial #05, novembro de 2026 | 2026 | 184 |  | Solange Pinheiro
-A Serpente Ouroboros | Box #79, novembro de 2026 | 2026 | 624 |  | Euclides Canditiano Ribeiro
-A Terra dos Viventes | Edição Especial #04, outubro de 2026 | 2026 | 1232 |  | 
-A Vida Nova | Box #78, outubro de 2026 | 2026 | 268 |  | Vasco Graça Moura
-O Mestre e Margarita | Box #77, setembro de 2026 | 2026 | 402 |  | Nina Guerra; Filipe Guerra
-Os Três Mosqueteiros | Box #76, agosto de 2026 | 2026 | 808 |  | Mário Vilela
-Chūshingura | Box #75, julho de 2026 | 2026 |  |  | Demétrius Carvalho
-O Jogador | Box #74, junho de 2026 | 2026 | 224 |  | Nina Guerra; Filipe Guerra
-Odisseia | Box #73, maio de 2026 | 2026 | 796 |  | Carlos Alberto Nunes
+Um Conto de Duas Cidades | Box #80, dezembro de 2026 | 2026 | 424 | 9786585968553 | Solange Pinheiro
+Um Conto de Natal | Edição Especial #05, novembro de 2026 | 2026 | 184 | 9786585968560 | Solange Pinheiro
+A Serpente Ouroboros | Box #79, novembro de 2026 | 2026 | 624 | 9786585968546 | Euclides Canditiano Ribeiro
+A Terra dos Viventes | Edição Especial #04, outubro de 2026 | 2026 | 1232 | 9786585968515 | 
+A Vida Nova | Box #78, outubro de 2026 | 2026 | 268 | 9786585968522 | Vasco Graça Moura
+O Mestre e Margarita | Box #77, setembro de 2026 | 2026 | 402 | 9786585968492 | Nina Guerra; Filipe Guerra
+Os Três Mosqueteiros | Box #76, agosto de 2026 | 2026 | 808 | 9786585968478 | Mário Vilela
+Chūshingura | Box #75, julho de 2026 | 2026 |  | 9786585968447 | Demétrius Carvalho
+O Jogador | Box #74, junho de 2026 | 2026 | 224 | 9786585968423 | Nina Guerra; Filipe Guerra
+Odisseia | Box #73, maio de 2026 | 2026 | 796 | 9786585968416 | Carlos Alberto Nunes
 A Morte de Arthur | Edição Especial #03, abril de 2026 | 2026 | 850 |  | Reinaldo Lopes; Tania Lopes
-As Aventuras de Tom Sawyer | Box #72, abril de 2026 | 2026 | 240 |  | Catarina Tolentino
-O Ateneu | Box #71, março de 2026 | 2026 | 284 |  | 
-Nós | Box #70, fevereiro de 2026 | 2026 | 194 |  | Astier Basílio
-A Montanha Mágica | Box #69, janeiro de 2026 | 2026 | 768 |  | Alexandre Mazak
-Orgulho e Preconceito | Box #68, dezembro de 2025 | 2025 | 344 |  | Eduardo Levy
-O Fantasma da Ópera | Box #67, novembro de 2025 | 2025 | 280 |  | Roberto Mallet
-Névoa | Box #66, outubro de 2025 | 2025 | 200 |  | Thaís Nicolini
-Almas Mortas | Box #65, setembro de 2025 | 2025 | 352 |  | Irineu Franco Perpétuo
-Amor de Perdição e Amor de Salvação | Box #64, agosto de 2025 | 2025 | 304 |  | 
-As Flores do Mal | Box #63, julho de 2025 | 2025 | 400 |  | Wladimir Saldanha
-Quincas Borba | Box #62, junho de 2025 | 2025 | 256 |  | 
-O Conde de Monte Cristo | Box #61, maio de 2025 | 2025 | 1184 |  | João Rosa
-Os Miseráveis | Edição Especial #02, maio de 2025, dois volumes | 2025 |  |  | Priscila Catão
-Martín Fierro | Box #60, abril de 2025, bilíngue | 2025 | 299 |  | Carlos Nejar
-Viagens de Gulliver | Box #59, março de 2025 | 2025 | 320 |  | Rodrigo Bravo
-Ivanhoe | Box #58, fevereiro de 2025 | 2025 | 496 |  | Régis Trentim da Costa
-O Idiota | Box #57, janeiro de 2025 | 2025 | 608 |  | Nina Guerra; Filipe Guerra
-Terra dos Homens | Box #56, dezembro de 2024, bilíngue | 2024 | 248 |  | Roberto Mallet
-Invenção de Orfeu | Box #55, novembro de 2024 | 2024 | 392 |  | 
-Obras Completas (Rimbaud) | Box #54, outubro de 2024, bilíngue | 2024 | 488 |  | Guilherme Gontijo Flores
-O Morro dos Ventos Uivantes | Box #53, setembro de 2024 | 2024 | 328 |  | Eduardo Levy
+As Aventuras de Tom Sawyer | Box #72, abril de 2026 | 2026 | 240 | 9786585968393 | Catarina Tolentino
+O Ateneu | Box #71, março de 2026 | 2026 | 284 | 9786585968379 | 
+Nós | Box #70, fevereiro de 2026 | 2026 | 194 | 9786585968348 | Astier Basílio
+A Montanha Mágica | Box #69, janeiro de 2026 | 2026 | 768 | 9786585968331 | Alexandre Mazak
+Orgulho e Preconceito | Box #68, dezembro de 2025 | 2025 | 344 | 9786585968317 | Eduardo Levy
+O Fantasma da Ópera | Box #67, novembro de 2025 | 2025 | 280 | 9786585968294 | Roberto Mallet
+Névoa | Box #66, outubro de 2025 | 2025 | 200 | 9786585968270 | Thaís Nicolini
+Almas Mortas | Box #65, setembro de 2025 | 2025 | 352 | 9786585968225 | Irineu Franco Perpétuo
+Amor de Perdição e Amor de Salvação | Box #64, agosto de 2025 | 2025 | 304 | 9786585968201 | 
+As Flores do Mal | Box #63, julho de 2025 | 2025 | 400 | 9786585968188 | Wladimir Saldanha
+Quincas Borba | Box #62, junho de 2025 | 2025 | 256 | 9786585968164 | 
+O Conde de Monte Cristo | Box #61, maio de 2025 | 2025 | 1184 | 9786585968126 | João Rosa
+Os Miseráveis | Edição Especial #02, maio de 2025, dois volumes | 2025 |  | 9786585968256 9786585968133 | Priscila Catão
+Martín Fierro | Box #60, abril de 2025, bilíngue | 2025 | 299 | 9786585968102 | Carlos Nejar
+Viagens de Gulliver | Box #59, março de 2025 | 2025 | 320 | 9786585968089 | Rodrigo Bravo
+Ivanhoe | Box #58, fevereiro de 2025 | 2025 | 496 | 9786585968065 | Régis Trentim da Costa
+O Idiota | Box #57, janeiro de 2025 | 2025 | 608 | 9786585968041 | Nina Guerra; Filipe Guerra
+Terra dos Homens | Box #56, dezembro de 2024, bilíngue | 2024 | 248 | 9786585968027 | Roberto Mallet
+Invenção de Orfeu | Box #55, novembro de 2024 | 2024 | 392 | 9786587036939 | 
+Obras Completas (Rimbaud) | Box #54, outubro de 2024, bilíngue | 2024 | 488 | 9786585968010 | Guilherme Gontijo Flores
+O Morro dos Ventos Uivantes | Box #53, setembro de 2024 | 2024 | 328 | 9786587036915 | Eduardo Levy
 As Ligações Perigosas | Box #52, agosto de 2024 | 2024 | 352 |  | Ana Beatriz Dinucci
 Quatro Dramas | Box #51, julho de 2024 | 2024 | 280 |  | Oleg Almeida
 Romeu e Julieta | Box #50, junho de 2024, bilíngue | 2024 | 304 |  | Geraldo Carneiro
-Moby Dick | Box #49, maio de 2024 | 2024 | 624 |  | Marcio Hack
-Fábulas | Box #48, abril de 2024, bilíngue | 2024 | 336 |  | Bernardo Brandão
-Contos do Grotesco e do Arabesco | Box #47, março de 2024 | 2024 | 328 |  | Olavo Cordeiro Soares
+Moby Dick | Box #49, maio de 2024 | 2024 | 624 | 9786587036908 | Marcio Hack
+Fábulas | Box #48, abril de 2024, bilíngue | 2024 | 336 | 9786587036885 | Bernardo Brandão
+Contos do Grotesco e do Arabesco | Box #47, março de 2024 | 2024 | 328 | 9786587036847 | Olavo Cordeiro Soares
 Saga de Njáll | Box #46, fevereiro de 2024 | 2024 | 368 |  | Théo de Borba Moosburger
 Romances Completos | Box #45, janeiro de 2024 | 2024 | 512 |  | 
 Pais e Filhos | Box #44, dezembro de 2023 | 2023 | 256 |  | Nina Guerra; Filipe Guerra
@@ -54,7 +56,7 @@ Os Irmãos Karamázov | Box #37, maio de 2023 | 2023 | 850 |  | Nina Guerra; Fil
 O Processo | Box #36, abril de 2023 | 2023 | 184 |  | Rafael D. de Souza
 Trilogia Rural | Box #35, março de 2023, bilíngue | 2023 | 338 |  | José Rubens Siqueira
 Ifigênia | Box #34, fevereiro de 2023, bilíngue | 2023 | 384 |  | Bruno Gripp
-Guerra e Paz | Edição Especial #01, janeiro de 2023, dois volumes | 2023 | 1518 |  | Nina Guerra; Filipe Guerra
+Guerra e Paz | Edição Especial #01, janeiro de 2023, dois volumes | 2023 | 1518 | 9786587036496 9786587036465 9786587036472 | Nina Guerra; Filipe Guerra
 Coração das Trevas | Box #33, janeiro de 2023, bilíngue | 2023 | 201 |  | Paulo B. Velloso
 Os Maias | Box #32, dezembro de 2022 | 2022 | 600 |  | 
 Obras Completas (Virgílio) | Box #31, novembro de 2022, bilíngue | 2022 | 584 |  | Manuel Odorico Mendes
@@ -85,60 +87,60 @@ Dom Casmurro | Box #07, novembro de 2020 | 2020 | 404 |  |
 Hamlet | Box #06, outubro de 2020, bilíngue | 2020 | 432 |  | Carlos Alberto Nunes
 O Retrato de Dorian Gray | Box #05, setembro de 2020, bilíngue | 2020 | 520 |  | João do Rio
 Paraíso Perdido | Box #04, agosto de 2020, bilíngue | 2020 | 832 |  | António José de Lima Leitão
-Trilogia Lima Barreto | Box #03, julho de 2020 | 2020 | 600 |  | 
+Trilogia Lima Barreto | Box #03, julho de 2020 | 2020 | 600 | 9786587036106 9786587036083 9786587036090 | 
 O Vermelho e o Negro | Box #02, junho de 2020 | 2020 | 652 |  | José Geraldo Vieira
 A Divina Comédia | Box #01, maio de 2020, bilíngue | 2020 | 706 |  | José Pedro Xavier Pinheiro
 [TAG]
 Quase todos os homens de Lagos são loucos | TAG Inéditos, dezembro de 2026 | 2026 |  |  | 
-A rua | TAG Curadoria, dezembro de 2026, com a Carambaia | 2026 | 352~ |  | Cecília Floresta
-O Retrato de casamento | TAG Inéditos, dezembro de 2026, com a Intrínseca | 2026 |  |  | 
+A rua | TAG Curadoria, dezembro de 2026, com a Carambaia | 2026 | 352~ | 9786554611152 | Cecília Floresta
+O Retrato de casamento | TAG Inéditos, dezembro de 2026, com a Intrínseca | 2026 |  | 9788551018651 | 
 A profecia de Dali | TAG Curadoria, dezembro de 2026 | 2026 | 144 | 9786588526637 | 
-A neta do Sr. Linh | TAG Curadoria, setembro de 2026 | 2026 | 148 |  | 
+A neta do Sr. Linh | TAG Curadoria, setembro de 2026 | 2026 | 148 | 9786555532609 | 
 A Ghostwriter | TAG Inéditos, setembro de 2026 | 2026 | 392 |  | Roberta Sartori
-Toda caixa-preta é laranja | TAG Curadoria, agosto de 2026 | 2026 | 363 |  | 
+Toda caixa-preta é laranja | TAG Curadoria, agosto de 2026 | 2026 | 363 | 9788535946604 | 
 Junie | TAG Inéditos, agosto de 2026 | 2026 | 410 | 9786588526613 | Isadora Sinay
-Os Armários vazios | TAG Curadoria, julho de 2026 | 2026 | 142 |  | 
-A Correspondente | TAG Inéditos, julho de 2026 | 2026 | 335 |  | Camila Carmocini
-Sinopse de amor e guerra | TAG Curadoria, junho de 2026 | 2026 | 160 |  | 
+Os Armários vazios | TAG Curadoria, julho de 2026 | 2026 | 142 | 9786560001893 | 
+A Correspondente | TAG Inéditos, julho de 2026 | 2026 | 335 | 9786555659894 | Camila Carmocini
+Sinopse de amor e guerra | TAG Curadoria, junho de 2026 | 2026 | 160 | 9786555532531 | 
 O gosto da liberdade | TAG Inéditos, junho de 2026 | 2026 | 443 | 9786588526590 | Lígia Azevedo
 O voo da guará vermelha | TAG Curadoria, maio de 2026 | 2026 | 160 |  | 
-Maior que o céu | TAG Inéditos, maio de 2026 | 2026 | 304 |  | Julia da Rosa Simões
-O que podemos saber | TAG Curadoria, abril de 2026 | 2026 | 384 |  | Jorio Dauster
-As mulheres-leão de Teerã | TAG Inéditos, abril de 2026 | 2026 | 350 |  | Lígia Azevedo
-O verão em que mamãe teve olhos verdes | TAG Curadoria, março de 2026, com a Mundaréu | 2026 | 240 |  | Fernando Klabin
-Um oceano de coisas não ditas | TAG Inéditos, março de 2026 | 2026 | 304 |  | Thaís Britto
+Maior que o céu | TAG Inéditos, maio de 2026 | 2026 | 304 | 9788582358634 | Julia da Rosa Simões
+O que podemos saber | TAG Curadoria, abril de 2026 | 2026 | 384 | 9788535946499 9788535944655 | Jorio Dauster
+As mulheres-leão de Teerã | TAG Inéditos, abril de 2026 | 2026 | 350 | 9786588526552 9786588526569 | Lígia Azevedo
+O verão em que mamãe teve olhos verdes | TAG Curadoria, março de 2026, com a Mundaréu | 2026 | 240 | 9786587955537 | Fernando Klabin
+Um oceano de coisas não ditas | TAG Inéditos, março de 2026 | 2026 | 304 | 9786559705917 | Thaís Britto
 Maria Altamira | TAG Curadoria, fevereiro de 2026, com a Instante | 2026 | 280~ |  | 
-No rastro da mentira | TAG Inéditos, fevereiro de 2026, com a Arqueiro | 2026 | 352~ |  | Roberta Clapp
-Venham e juntem-se a mim | TAG Curadoria, janeiro de 2026 | 2026 | 320 |  | Regina Lyra
-Os nomes | TAG Inéditos, janeiro de 2026 | 2026 | 308 |  | Juliana Romeiro
-Dakota Blues | TAG Curadoria, dezembro de 2025, com a Companhia das Letras | 2025 | 240~ |  | 
-Quando os pássaros voam para o sul | TAG Inéditos, dezembro de 2025, com a Record | 2025 | 336~ |  | Guilherme da Silva Braga
-Knulp | TAG Curadoria, novembro de 2025 | 2025 | 112 |  | Julia Bussius
-O menino que desenhava as sombras | TAG Inéditos, novembro de 2025, com a Record | 2025 | 322~ |  | Aline Leal
-Trópico da violência | TAG Curadoria, outubro de 2025 | 2025 | 176 |  | Lorena Figueiredo
+No rastro da mentira | TAG Inéditos, fevereiro de 2026, com a Arqueiro | 2026 | 400~ | 9786555659122 | Roberta Clapp
+Venham e juntem-se a mim | TAG Curadoria, janeiro de 2026 | 2026 | 320 | 9788520947326 | Regina Lyra
+Os nomes | TAG Inéditos, janeiro de 2026 | 2026 | 308 | 9788501925701 | Juliana Romeiro
+Dakota Blues | TAG Curadoria, dezembro de 2025, com a Companhia das Letras | 2025 | 240~ | 9788535943153 | 
+Quando os pássaros voam para o sul | TAG Inéditos, dezembro de 2025, com a Record | 2025 | 336~ | 9788501925725 | Guilherme da Silva Braga
+Knulp | TAG Curadoria, novembro de 2025 | 2025 | 112 | 9786556928807 | Julia Bussius
+O menino que desenhava as sombras | TAG Inéditos, novembro de 2025, com a Record | 2025 | 322~ | 9788501925695 | Aline Leal
+Trópico da violência | TAG Curadoria, outubro de 2025 | 2025 | 176 | 9786585778138 | Lorena Figueiredo
 Seis dias em Bombaim | TAG Inéditos, outubro de 2025, com a Verus | 2025 | 350 | 9786559244249 | Cecília Camargo Bartalotti
-A era da inocência | TAG Curadoria, setembro de 2025 | 2025 | 335 |  | Isadora Sinay
-Ecos da Floresta | TAG Inéditos, setembro de 2025 | 2025 | 490 |  | Ulisses Teixeira
-Do amor e outros demônios | TAG Curadoria, agosto de 2025 | 2025 | 176 |  | Moacir Werneck de Castro
+A era da inocência | TAG Curadoria, setembro de 2025 | 2025 | 335 | 9786588526491 9786588526545 | Isadora Sinay
+Ecos da Floresta | TAG Inéditos, setembro de 2025 | 2025 | 490 | 9786555116663 | Ulisses Teixeira
+Do amor e outros demônios | TAG Curadoria, agosto de 2025 | 2025 | 176 | 9788501924551 | Moacir Werneck de Castro
 Maya & Natasha | TAG Inéditos, agosto de 2025 | 2025 | 381 | 9786588526484 | Isadora Sinay
 O desabamento | TAG Curadoria, julho de 2025, com a Todavia | 2025 | 168 | 9786556928371 | Marília Scalzo
 O namorado | TAG Inéditos, julho de 2025, com a Record | 2025 | 352 | 9788501923776 | Irinêo Baptista Netto
 Corregidora | TAG Curadoria, junho de 2025, com a Instante | 2025 | 176 | 9786587342825 | Nina Rizzi
 Invasores del Norte | TAG Inéditos, junho de 2025 | 2025 | 350 | 9786588526460 | Isadora Sinay
-Se adaptar | TAG Curadoria, maio de 2025, com a Dublinense | 2025 | 143~ |  | Diego Grando
+Se adaptar | TAG Curadoria, maio de 2025, com a Dublinense | 2025 | 143~ | 9786555531886 | Diego Grando
 Um rio na escuridão | TAG Inéditos, maio de 2025 | 2025 | 182 | 9786588526453 | 
-O amante | TAG Curadoria, abril de 2025 | 2025 | 128 |  | 
+O amante | TAG Curadoria, abril de 2025 | 2025 | 128 | 9788542231526 | 
 A contagem dos sonhos | TAG Inéditos, abril de 2025, com a Companhia das Letras | 2025 | 424~ | 9788535940817 | Julia Romeu
-Mundos de uma noite só | TAG Curadoria, março de 2025 | 2025 | 200 |  | 
+Mundos de uma noite só | TAG Curadoria, março de 2025 | 2025 | 200 | 9788542231649 | 
 E se eu morrer amanhã? | TAG Inéditos, março de 2025, com a Dublinense | 2025 | 224 | 9786555531633 | 
-Nadando no escuro | TAG Curadoria, fevereiro de 2025 | 2025 | 240 |  | 
-Pactos mortais | TAG Inéditos, fevereiro de 2025 | 2025 | 336 |  | Laura Folgueira
-Proclamem nas montanhas | TAG Curadoria, janeiro de 2025 | 2025 | 288 |  | 
+Nadando no escuro | TAG Curadoria, fevereiro de 2025 | 2025 | 240 | 9786555665963 | 
+Pactos mortais | TAG Inéditos, fevereiro de 2025 | 2025 | 336 | 9786555116434 | Laura Folgueira
+Proclamem nas montanhas | TAG Curadoria, janeiro de 2025 | 2025 | 288 | 9788535939361 | 
 Como arruinar um casamento | TAG Inéditos, janeiro de 2025, com a Harlequin | 2025 | 352 | 9786559704453 | Laura Folgueira
-Os malaquias | TAG Curadoria, dezembro de 2024, com a Companhia das Letras | 2024 | 200~ |  | 
+Os malaquias | TAG Curadoria, dezembro de 2024, com a Companhia das Letras | 2024 | 200~ | 9788535939965 | 
 Uma bela vida | TAG Inéditos, dezembro de 2024, com a Gutenberg | 2024 | 272~ | 9788582357590 | Julia da Rosa Simões
 Este lado de Providence | TAG Curadoria, novembro de 2024 | 2024 | 397 | 9786588526422 | Lígia Azevedo
-Os descaminhos de June Farrow | TAG Inéditos, novembro de 2024, com a Harlequin | 2024 | 300~ |  | Isabella Pacheco
+Os descaminhos de June Farrow | TAG Inéditos, novembro de 2024, com a Harlequin | 2024 | 300~ | 9786559704293 | Isabella Pacheco
 Mau hábito | TAG Curadoria, outubro de 2024, com a Amarcord | 2024 | 288 | 9786585854092 | be rgb
 A voz das águas | TAG Inéditos, outubro de 2024, com a HarperCollins Brasil | 2024 | 272 | 9786555116069 | Gabriela Araujo
 A voz que ninguém escutou | TAG Curadoria, setembro de 2024, com a José Olympio | 2024 | 304 | 9786558471745 | 
@@ -155,17 +157,17 @@ Queria que você estivesse aqui | TAG Inéditos, maio de 2024, com a Verus | 202
 O coletivo de crochê de Copeton | TAG Inéditos, abril de 2024 | 2024 | 304 | 9786588526385 | Fábio Bonillo
 Na praia | TAG Curadoria, março de 2024, com a Companhia das Letras | 2024 | 144 | 9788535937152 | Bernardo Carvalho
 Anna O | TAG Inéditos, março de 2024, com a HarperCollins Brasil | 2024 | 350 | 9786560051249 | Raquel Nakasone
-O garoto do riquixá | TAG Curadoria, fevereiro de 2024 | 2024 | 336 |  | Márcia Schmaltz
+O garoto do riquixá | TAG Curadoria, fevereiro de 2024 | 2024 | 336 | 9786586068832 | Márcia Schmaltz
 As quatro vidas de Daiyu | TAG Inéditos, fevereiro de 2024, com a Vestígio | 2024 | 342 | 9786560020191 | Lígia Azevedo
 Meu pai e suas apostas | TAG Curadoria, janeiro de 2024 | 2024 | 192 | 9786588526378 | Petê Rissatti
 A noite vai te encontrar | TAG Inéditos, janeiro de 2024 | 2024 | 384 | 9786588526347 | Davi Boaventura
 Ela se chama Rodolfo | TAG Curadoria, dezembro de 2023, com a DBA | 2023 | 263 | 9786558260684 | 
 A outra princesa | TAG Inéditos, dezembro de 2023, com a Bertrand Brasil | 2023 | 383 | 9786558382393 | Felipe Ficher; Petê Rissatti
-Em algum lugar lá fora | TAG Curadoria, novembro de 2023 | 2023 | 256 |  | Rogerio W. Galindo
+Em algum lugar lá fora | TAG Curadoria, novembro de 2023 | 2023 | 256 | 9786587342535 | Rogerio W. Galindo
 Lugar errado, hora errada | TAG Inéditos, novembro de 2023, com a Record | 2023 | 350 | 9786555877472 | Juliana Romeiro
 A outra volta do parafuso | TAG Curadoria, outubro de 2023 | 2023 | 160 | 9786588526255 | Lígia Azevedo
 A conspiração do violino | TAG Inéditos, outubro de 2023 | 2023 | 351 | 9786588526279 | Giovana Bomentre
-Oração para desaparecer | TAG Curadoria, setembro de 2023 | 2023 | 208 |  | 
+Oração para desaparecer | TAG Curadoria, setembro de 2023 | 2023 | 208 | 9788535934618 | 
 As montanhas cantam | TAG Inéditos, setembro de 2023 | 2023 | 335 | 9786588526248 | Felipe Ficher; Petê Rissatti
 País sem chapéu | TAG Curadoria, agosto de 2023, com a Editora 34 | 2023 | 240 | 9788573264715 | Heloisa Moreira
 Hadley e Grace | TAG Inéditos, agosto de 2023, com a Principis | 2023 | 352 | 9786550970482 | Úrsula Massula
@@ -174,9 +176,9 @@ A bibliotecária dos livros queimados | TAG Inéditos, julho de 2023, com a Harp
 A mulher do século | TAG Curadoria, junho de 2023, com a Dublinense | 2023 | 352 | 9786555530964 | Davi Boaventura
 O que resta de nós | TAG Inéditos, junho de 2023, com a Gutenberg | 2023 | 272 | 9788582356968 | Julia da Rosa Simões
 Lar em chamas | TAG Curadoria, maio de 2023, com a Grua | 2023 | 288 | 9786588410080 | Lilian Jenkino
-Colheita de ossos | TAG Inéditos, maio de 2023 | 2023 | 320 |  | 
-Como ficar podre de rico na Ásia emergente | TAG Curadoria, abril de 2023, com a Companhia das Letras | 2023 | 176 |  | Sonia Moreira
-Criaturas extraordinariamente brilhantes | TAG Inéditos, abril de 2023, com a Alta Novel | 2023 | 400 |  | Giovanna Chinellato
+Colheita de ossos | TAG Inéditos, maio de 2023 | 2023 | 320 | 9786555663310 9786555663914 | 
+Como ficar podre de rico na Ásia emergente | TAG Curadoria, abril de 2023, com a Companhia das Letras | 2023 | 176 | 9786559215294 | Sonia Moreira
+Criaturas extraordinariamente brilhantes | TAG Inéditos, abril de 2023, com a Alta Novel | 2023 | 400 | 9786555209228 | Giovanna Chinellato
 Coisas Humanas | TAG Curadoria, março de 2023, com a Paris de Histórias | 2023 | 320 | 9786599602566 | Mauro Pinheiro
 Exílio | TAG Inéditos, março de 2023, com a HarperCollins Brasil | 2023 | 320 | 9786555114751 | Isabella Pacheco
 Migrações | TAG Curadoria, fevereiro de 2023, com a Alta Books | 2023 | 356 | 9788550807744 | Wendy Campos
@@ -191,17 +193,17 @@ Apocalipse Bebê | TAG Curadoria, outubro de 2022, com a Companhia das Letras | 
 Honra | TAG Inéditos, outubro de 2022, com a Globo Livros | 2022 | 368 | 9786559870561 | Carolina Caires Coelho
 A ilha das árvores perdidas | TAG Curadoria, setembro de 2022, com a HarperCollins Brasil | 2022 | 320 | 9786555114348 | Marina Vargas
 Alguém que você conhece | TAG Inéditos, setembro de 2022, com a Record | 2022 | 320 | 9786555875706 | Laura Folgueira
-Com armas sonolentas | TAG Curadoria, agosto de 2022, com a Companhia das Letras | 2022 | 272 |  | 
+Com armas sonolentas | TAG Curadoria, agosto de 2022, com a Companhia das Letras | 2022 | 272 | 9786559211777 | 
 Escritores e amantes | TAG Inéditos, agosto de 2022, com a Tordesilhas | 2022 | 301 | 9786555680652 | Diogo Henriques
 À beira-mar | TAG Curadoria, julho de 2022, com a Companhia das Letras | 2022 | 365 | 9786559211982 | Jorio Dauster
 Pheby | TAG Inéditos, julho de 2022, com a Dublinense | 2022 | 320 | 9786555530681 | Davi Boaventura
 K. | TAG Curadoria, junho de 2022, com a Companhia das Letras | 2022 | 200 | 9786559212187 | 
 Greenwich Park | TAG Inéditos, junho de 2022, com a Record | 2022 | 417 | 9786555875058 | Marina Vargas
-Casas vazias | TAG Curadoria, maio de 2022 | 2022 | 160 |  | Livia Deorsola
+Casas vazias | TAG Curadoria, maio de 2022 | 2022 | 160 | 9786555530605 | Livia Deorsola
 A pequena loja de venenos | TAG Inéditos, maio de 2022, com a HarperCollins Brasil | 2022 | 320 | 9786555113006 | Isabella Pacheco
 Indígenas de Férias | TAG Curadoria, abril de 2022, com a Dublinense | 2022 | 320 | 9786555530599 | Davi Boaventura
 O Beijo do Rio | TAG Inéditos, abril de 2022, com a HarperCollins Brasil | 2022 | 320 | 9786555112726 | 
-O parque das irmãs magníficas | TAG Curadoria, março de 2022, com a Tusquets | 2022 | 208 |  | Joca Reiners Terron
+O parque das irmãs magníficas | TAG Curadoria, março de 2022, com a Tusquets | 2022 | 208 | 9786555355857 | Joca Reiners Terron
 O livro dos anseios | TAG Inéditos, março de 2022, com a Paralela | 2022 | 488 | 9788584392087 | Lígia Azevedo
 Samarcanda | TAG Curadoria, fevereiro de 2022, com a Tabla | 2022 | 352 | 9786586824223 | Marília Scalzo
 Verônica e os pinguins | TAG Inéditos, fevereiro de 2022, com a Gutenberg | 2022 | 352 | 9786586553987 | Elisa Nazarian
@@ -221,25 +223,25 @@ Mapeador de ausências | TAG Curadoria, julho de 2021, com a Companhia das Letra
 A biblioteca da meia-noite | TAG Inéditos, julho de 2021, com a Bertrand Brasil | 2021 | 320 | 9786558380283 | Adriana Fidalgo
 Espelho partido | TAG Curadoria, junho de 2021, com a Planeta | 2021 | 320 | 9786555353310 | Luis Reyes Gil
 Somos todos adultos aqui | TAG Inéditos, junho de 2021, com a HarperCollins Brasil | 2021 | 350 | 9786555111392 | Camila Von Holdefer
-O pássaro secreto | TAG Curadoria, maio de 2021 | 2021 | 196 |  | 
+O pássaro secreto | TAG Curadoria, maio de 2021 | 2021 | 196 | 9788503013888 | 
 Gostaria que você estivesse aqui | TAG Inéditos, maio de 2021, com a HarperCollins Brasil | 2021 | 320 | 9786555111408 | 
-Nêmesis | TAG Curadoria, abril de 2021 | 2021 | 200 |  | Jorio Dauster
+Nêmesis | TAG Curadoria, abril de 2021 | 2021 | 200 | 9786559210275 | Jorio Dauster
 A garota que não se calou | TAG Inéditos, abril de 2021, com a Verus | 2021 | 352 | 9788576868613 | Nina Rizzi
 O céu da meia-noite | TAG Curadoria, março de 2021, com a Morro Branco | 2021 | 288 | 9786586015102 | Ana Guadalupe
 Eu não sei quem você é | TAG Inéditos, março de 2021, com a Dublinense | 2021 | 416 | 9786555530247 | Davi Boaventura
 Sula | TAG Curadoria, fevereiro de 2021, com a Companhia das Letras | 2021 | 176 | 9788535934281 | Débora Landsberg
-Longo e claro rio | TAG Inéditos, fevereiro de 2021 | 2021 | 416 |  | Fernanda Abreu
+Longo e claro rio | TAG Inéditos, fevereiro de 2021 | 2021 | 416 | 9786581339111 | Fernanda Abreu
 A mulher ruiva | TAG Curadoria, janeiro de 2021, com a Companhia das Letras | 2021 | 296 | 9788535934076 | Luciano Vieira Machado
 Frida Kahlo e as cores da vida | TAG Inéditos, janeiro de 2021, com a Tordesilhas | 2021 | 264 | 9786555680003 | Claudia Abeling
 Moisés negro | TAG Curadoria, dezembro de 2020, com a Malê | 2020 | 224 | 9786588526019 | 
 O mapa de sal e estrelas | TAG Inéditos, dezembro de 2020, com a Dublinense | 2020 | 368 | 9786555530056 | 
 O dia em que a poesia derrotou um ditador | TAG Curadoria, novembro de 2020, com a Record | 2020 | 224 | 9786555870985 | 
 O jardim de bronze | TAG Inéditos, novembro de 2020, com a Globo Livros | 2020 | 445 | 9786555670189 | 
-Minha vida de rata | TAG Curadoria, outubro de 2020 | 2020 | 475 |  | 
+Minha vida de rata | TAG Curadoria, outubro de 2020 | 2020 | 475 | 9786555110555 9786555110715 | 
 A vida secreta dos escritores | TAG Inéditos, outubro de 2020, com a L&PM | 2020 | 224 | 9788525439338 | 
 Tudo de bom vai acontecer | TAG Curadoria, setembro de 2020, com a Record | 2020 | 368 | 9786555870817 | 
 Cartada final | TAG Inéditos, setembro de 2020, com a Arqueiro | 2020 | 448 | 9786555650112 | 
-Afirma Pereira | TAG Curadoria, agosto de 2020, com a Estação Liberdade | 2020 | 160 |  | 
+Afirma Pereira | TAG Curadoria, agosto de 2020, com a Estação Liberdade | 2020 | 160 | 9786586068023 | 
 Querido Edward | TAG Inéditos, agosto de 2020, com a Paralela | 2020 | 304 | 9788584391714 | 
 Sul da fronteira, oeste do sol | TAG Curadoria, julho de 2020, com a Alfaguara | 2020 | 232 | 9788556521064 | 
 Carrossel Sombrio e outras histórias | TAG Inéditos, julho de 2020, com a HarperCollins Brasil | 2020 | 480 | 9786555110128 | 

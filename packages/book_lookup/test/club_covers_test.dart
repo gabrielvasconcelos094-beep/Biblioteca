@@ -55,9 +55,18 @@ void main() {
   });
 
   group('ficha completa', () {
+    test('o começo novo do Clube e os outros códigos da mesma edição', () {
+      expect(clubEditionByIsbn(isbn('9786585968041'))?.title, 'O Idiota');
+      final box = clubEditionByIsbn(isbn('9786587036472'))!;
+      expect((box.title, box.isbn?.value), ('Guerra e Paz', '9786587036496'));
+      expect(clubCovers(isbn: isbn('9786588526569')).sure, hasLength(1));
+      // O livreto da caixa tem o mesmo começo, e não é o livro.
+      expect(mergeMetadata(isbn('9786585968058'), const []), isNull);
+    });
+
     test('cada livro das tabelas tem a sua, com códigos válidos e sem repetição', () {
       expect(clubFacts.length, clubeTable.length + tagTable.length);
-      final codes = [for (final f in clubFacts) if (f.$4.isNotEmpty) f.$4];
+      final codes = [for (final f in clubFacts) if (f.$4.isNotEmpty) ...f.$4.split(' ')];
       expect(codes.every((c) => parseManual(c) is IsbnAccepted), isTrue);
       expect(codes.toSet().length, codes.length);
       expect(clubEditions.where((e) => e.edition.isEmpty || e.originalLanguage.isEmpty || e.country.isEmpty), isEmpty);
@@ -74,7 +83,7 @@ void main() {
       final own = clubEditions.firstWhere((e) => e.isbn?.value == '9786587036564');
       final m = mergeMetadata(own.isbn!, const [])!;
       expect((m.title, m.publisher, m.pageCount, m.edition), ('Frankenstein', own.club, own.pages, own.edition));
-      final partner = clubEditions.firstWhere((e) => e.isbn != null && e.club.contains('TAG') && !e.isbn!.value.startsWith('9786588526') && e.pages != null);
+      final partner = clubEditions.firstWhere((e) => e.isbn != null && e.club.contains('TAG') && !e.isbn!.value.startsWith('9786588526') && e.pages != null && e.title.length > 12);
       ProviderFound found(String title) => ProviderFound('x', BookMetadata(isbn13: partner.isbn!, title: title, authors: [?partner.author], publisher: 'Parceira', pageCount: 7), '');
       final p = mergeMetadata(partner.isbn!, [found(partner.title)])!;
       expect((p.publisher, p.pageCount, p.edition), ('Parceira', 7, partner.edition));

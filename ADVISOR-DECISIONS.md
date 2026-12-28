@@ -856,3 +856,16 @@ O pacote da 1.30.0 só levava a capa a quem já tinha os livros. Eram três caus
 | Num código do próprio clube a ficha dele manda; no da editora parceira, só completa | O registro do parceiro é o da edição da livraria |
 | Dado que nenhuma fonte dá fica em branco; páginas da edição da livraria só onde a da TAG não se achou | Um número errado é pior do que nenhum. Estes ficam marcados com `~` na tabela |
 | Sinopses do Clube escritas para o app; as da TAG, só no pacote | As da TAG são texto dela, e o repositório é público |
+
+## v1.32.0: pedir livros a uma IA, e o ISBN dos livros dos clubes (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| Uma caixa de texto livre, e não campos de autor, editora e coleção | É como a pessoa falaria, e quem interpreta é a IA |
+| A resposta abre a mesma tela do pacote, e nada vem marcado além do que já está aqui incompleto e sem dúvida da IA | Uma coleção inteira quase nunca é o que a pessoa tem |
+| Antes de gravar, cada ISBN é perguntado às fontes; o que é de outro título não entra | É o erro mais comum das IAs, e o pior: traria a capa e as páginas de outro livro |
+| Pela mesma razão, um código errado em qualquer ficha deixa de completar o livro, se título e autor forem outros | O livro ganhava dados alheios em silêncio |
+| O pedido traz "total", e o app avisa quando chegam menos livros | Listas longas são cortadas no meio sem aviso |
+| Na dúvida, em branco: o pedido manda deixar null, e o app tira o ano, a página e o código impossíveis | Um dado errado é pior do que um que falta |
+| Os ISBNs dos clubes aceitam mais de um código por livro (volumes, segundo registro) | Quem lê o código de qualquer volume da caixa chega ao livro |
+| O ISBN da edição da livraria não entra no lugar do da TAG | É outro exemplar |

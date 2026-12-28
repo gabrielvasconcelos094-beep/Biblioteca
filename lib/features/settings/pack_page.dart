@@ -1,4 +1,4 @@
-import 'package:book_lookup/book_lookup.dart' show clubCovers, sameAuthor, titleKey;
+import 'package:book_lookup/book_lookup.dart' show clubCovers, sameAuthor, titleKey, titlesAgree;
 import 'package:flutter/material.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +12,7 @@ import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
 import '../../services/import/book_pack.dart';
 import '../../services/import/incoming.dart';
+import '../add_book/add_book_flow.dart';
 import 'import_page.dart';
 
 /// Os livros de um pacote, para marcar os que se tem. Vêm marcados só os que já
@@ -33,7 +34,11 @@ class _PackPageState extends State<PackPage> {
     for (final e in _here.entries)
       if (_same(e.key, e.value) && _lacks(e.key, e.value)) e.key,
   };
-  late final Set<PackBook> _picked = {..._gaps};
+  late final Set<PackBook> _picked = {for (final b in _gaps) if (!b.unsure) b};
+  late final int _marked = _picked.length;
+
+  /// Conferindo os códigos: quantos já foram vistos.
+  int? _checked;
 
   /// Os incompletos primeiro; depois, na ordem do pacote.
   late final List<PackBook> _all = [..._gaps, for (final b in widget.pack.books) if (!_gaps.contains(b)) b];
@@ -49,6 +54,7 @@ class _PackPageState extends State<PackPage> {
     for (final b in widget.pack.books) {
       final same = [
         ?byIsbn[b.isbn13],
+        for (final i in b.otherIsbns) ?byIsbn[i],
         for (final r in byTitle[titleKey(b.title)] ?? const <BookRow>[])
           if (sameAuthor(BookRepository.decodeList(r.authors), b.authors.firstOrNull)) r,
       ].where((r) => !taken.contains(r.id));
@@ -60,7 +66,9 @@ class _PackPageState extends State<PackPage> {
   }
 
   /// O exemplar daqui é esta edição, e não outra da mesma obra?
-  static bool _same(PackBook b, BookRow r) {
+  bool _same(PackBook b, BookRow r) {
+    // A mesma editora faz mais de uma edição, e só os pacotes dos clubes têm uma de cada.
+    if (widget.pack.fromAi && r.isbn13 != null && b.isbn13 != null) return r.isbn13 == b.isbn13;
     if (r.publisher != null && r.publisher == b.publisher) return true;
     if (r.isbn13 case final i? when i == b.isbn13 || b.otherIsbns.contains(i)) return true;
     if (r.isbn13 == null && r.publisher == null) return true;
@@ -99,13 +107,54 @@ class _PackPageState extends State<PackPage> {
     super.dispose();
   }
 
+  /// Mais severo do que [titlesAgree], que deixa passar os títulos de palavras curtas.
+  static bool _sameName(String a, String b) {
+    final x = titleKey(a).split(' ').toSet(), y = titleKey(b).split(' ').toSet();
+    return titlesAgree(a, b) && (x.intersection(y).isNotEmpty || x.contains('') || y.contains(''));
+  }
+
   void _toggle(PackBook b) => setState(() => _picked.remove(b) || _picked.add(b));
 
-  Future<void> _go() => Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ImportReviewPage(IncomingLibrary(IncomingSource.pack, [
-            for (final b in _all)
-              if (_picked.contains(b)) b.incoming(here: _here[b]?.id, sameEdition: switch (_here[b]) { final r? => _same(b, r), _ => null }),
-          ]))));
+  Future<void> _go() async {
+    final books = [for (final b in _all) if (_picked.contains(b)) b];
+    final wrong = widget.pack.fromAi ? await _wrongIsbns(books) : const <PackBook>{};
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => ImportReviewPage(IncomingLibrary(IncomingSource.pack, [
+              for (final b in books)
+                b.incoming(here: _here[b]?.id, sameEdition: switch (_here[b]) { final r? => _same(b, r), _ => null }, wrongIsbn: wrong.contains(b)),
+            ], remarks: [
+              if (wrong.isNotEmpty)
+                '${wrong.length == 1 ? 'Um ISBN da lista é' : '${wrong.length} ISBNs da lista são'} de outro livro e ${wrong.length == 1 ? 'fica' : 'ficam'} de fora: '
+                    '${wrong.take(5).map((b) => b.title).join('; ')}${wrong.length > 5 ? '…' : '.'}',
+            ]))));
+  }
+
+  /// As IAs erram o ISBN com facilidade: antes de trazer, cada um é perguntado às fontes,
+  /// e o que é de outro título não entra. Sem internet, ou se demorar, segue sem isso.
+  Future<Set<PackBook>> _wrongIsbns(List<PackBook> books) async {
+    final flow = context.read<AddBookFlow>();
+    final todo = [for (final b in books) if (b.isbn13 != null) b], wrong = <PackBook>{};
+    if (todo.isEmpty) return wrong;
+    setState(() => _checked = 0);
+    final over = DateTime.now().add(const Duration(seconds: 30));
+    var offline = 0;
+    Future<void> worker() async {
+      while (mounted && todo.isNotEmpty && offline < 3 && DateTime.now().isBefore(over)) {
+        final b = todo.removeAt(0);
+        if (parseManual(b.isbn13!) case IsbnAccepted(:final isbn)) {
+          final r = await flow.find(isbn);
+          offline = r.failure == LookupFailure.network ? offline + 1 : 0;
+          if (r.metadata?.title case final t? when !_sameName(b.title, t)) wrong.add(b);
+        }
+        if (mounted) setState(() => _checked = _checked! + 1);
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < 4; i++) worker()]);
+    if (mounted) setState(() => _checked = null);
+    return wrong;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +175,9 @@ class _PackPageState extends State<PackPage> {
     final groups = widget.pack.groups;
     return Scaffold(
       appBar: ClothBar(title: Text(widget.pack.name)),
-      body: CustomScrollView(
+      body: AbsorbPointer(
+        absorbing: _checked != null,
+        child: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           SliverPadding(
@@ -137,13 +188,24 @@ class _PackPageState extends State<PackPage> {
               Text(
                 [
                   'Toque nas capas para marcar.',
-                  if (_gaps.isNotEmpty)
-                    _gaps.length == 1
+                  if (_marked > 0)
+                    _marked == 1
                         ? 'Um livro da sua biblioteca está incompleto e já vem marcado, para receber o que falta. O que você preencheu não muda.'
-                        : '${_gaps.length} livros da sua biblioteca estão incompletos e já vêm marcados, para receber o que falta. O que você preencheu não muda.',
+                        : '$_marked livros da sua biblioteca estão incompletos e já vêm marcados, para receber o que falta. O que você preencheu não muda.',
                 ].join(' '),
                 style: TextStyle(color: p.text, fontSize: 15.5, height: 1.45),
               ),
+              if (widget.pack.fromAi)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                      [
+                        'A lista veio de uma IA, que pode errar. Confira os dados do que trouxer.',
+                        if (widget.pack.missing > 0)
+                          '${widget.pack.missing == 1 ? 'Falta um livro que ela diz' : 'Faltam ${widget.pack.missing} livros que ela diz'} ter listado: peça a continuação e abra-a como fez com esta.',
+                      ].join(' '),
+                      style: TextStyle(color: p.muted, height: 1.4)),
+                ),
               const SizedBox(height: 14),
               TextField(
                 controller: _q,
@@ -190,20 +252,22 @@ class _PackPageState extends State<PackPage> {
                   key: ValueKey(b),
                   width: cell,
                   picked: _picked.contains(b),
-                  note: _gaps.contains(b) ? 'Aqui, incompleto' : (_here.containsKey(b) ? 'Já está aqui' : null),
+                  note: _gaps.contains(b) ? 'Aqui, incompleto' : (_here.containsKey(b) ? 'Já está aqui' : (b.unsure ? 'A IA tem dúvida' : null)),
                   onTap: () => _toggle(b),
                 );
               },
             ),
           ),
         ],
-      ),
+      )),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
           child: FilledButton(
-            onPressed: _picked.isEmpty ? null : _go,
-            child: Text(_picked.isEmpty ? 'Marque os seus' : 'Continuar com ${plural(_picked.length, 'livro', 'livros')}'),
+            onPressed: _picked.isEmpty || _checked != null ? null : _go,
+            child: Text(_checked != null
+                ? 'Conferindo os códigos: $_checked de ${_picked.where((b) => b.isbn13 != null).length}'
+                : _picked.isEmpty ? 'Marque os seus' : 'Continuar com ${plural(_picked.length, 'livro', 'livros')}'),
           ),
         ),
       ),

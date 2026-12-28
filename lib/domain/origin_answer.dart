@@ -81,15 +81,6 @@ class OriginAnswers {
   const OriginAnswers(this.found, {this.unknown = const [], this.blank = 0, this.complete = 0, this.total = 0});
 }
 
-int? _yearOf(Object? v) => switch (v) {
-      final num n when n.isFinite => n.round(),
-      final String t => switch (RegExp(r'^\s*(-?)\s*(\d{1,4})\s*(a\.? ?c\.?|b\.?c\.?(?:e\.?)?)?\s*(d\.? ?c\.?|a\.?d\.?)?\s*$', caseSensitive: false).firstMatch(t)) {
-          final m? => int.parse(m[2]!) * (m[1]!.isNotEmpty || m[3] != null ? -1 : 1),
-          _ => null,
-        },
-      _ => null,
-    };
-
 /// Lê a resposta e a compara com a biblioteca. Nada é gravado aqui. Com [review], o que
 /// já está preenchido também se compara.
 OriginAnswers readOriginAnswer(Snapshot s, String text, {DateTime? now, bool review = false}) {
@@ -116,7 +107,7 @@ OriginAnswers readOriginAnswer(Snapshot s, String text, {DateTime? now, bool rev
     final said = m['pais'], when = m['ano'];
     final askCountry = review || b.originCountry == null, askYear = review || b.originalYear == null;
     var country = askCountry && said is String ? countryFromName(said) : null;
-    var year = askYear ? _yearOf(when) : null;
+    var year = askYear ? looseYear(when) : null;
     if (askCountry && country == null && said is String && said.trim().isNotEmpty) doubts.add('País não reconhecido: $said');
     if (askYear && when != null && (year == null || year == 0 || year > today || year < -5000)) {
       doubts.add('Ano que não dá para usar: $when');

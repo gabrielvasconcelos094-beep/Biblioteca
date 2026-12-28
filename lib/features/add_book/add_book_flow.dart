@@ -4,6 +4,7 @@ import 'package:book_lookup/book_lookup.dart';
 import 'package:flutter/foundation.dart';
 import 'package:isbn_core/isbn_core.dart';
 
+import '../../domain/found_data.dart' show onlyIsbn;
 import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/cover_store.dart';
@@ -488,6 +489,11 @@ class AddBookFlow extends ChangeNotifier {
     }
     final isbn = parsed.isbn;
     final last = await _ask(isbn);
+    // Um código errado na ficha não traz os dados de outro livro para ela.
+    if (_isOther(book, last.metadata)) {
+      await repo.removePending(isbn13);
+      return null;
+    }
     final m = last.metadata;
     if (m != null) await repo.applyLateMetadata(book, m);
     if (book.coverFile == null && !BookRepository.coverEditedByUser(book)) {
@@ -500,6 +506,14 @@ class AddBookFlow extends ChangeNotifier {
     }
     await repo.removePending(isbn13);
     return LookupStatus.complete;
+  }
+
+  /// O que as fontes têm neste código é outro livro? Só com título e autor diferentes, e
+  /// numa edição brasileira: numa de fora, a ficha pode estar num idioma, e a fonte, noutro.
+  static bool _isOther(BookRow b, BookMetadata? m) {
+    final mine = BookRepository.decodeList(b.authors);
+    if (!RegExp('^978(85|65)').hasMatch(b.isbn13 ?? '') || onlyIsbn(b) || m?.title == null || m!.authors.isEmpty || mine.isEmpty) return false;
+    return !titlesAgree(b.title, m.title!) && !m.authors.any((a) => sameAuthor(mine, a));
   }
 
   /// Onde procurar a capa de um livro da biblioteca. O que a pessoa escreveu na ficha

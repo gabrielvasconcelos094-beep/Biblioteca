@@ -11,6 +11,7 @@ import 'book_pack.dart';
 import 'bookmory_reader.dart';
 import 'incoming.dart';
 import 'list_reader.dart';
+import 'pack_request.dart';
 import 'xlsx.dart';
 
 /// Descobre o que é o arquivo pelo CONTEÚDO (o nome não importa) e o lê: uma
@@ -57,6 +58,7 @@ Object openLibraryFileSync(Uint8List bytes, Directory tmp) {
     }
   }
   final text = decodeText(bytes);
+  if (isPackAnswer(text)) return readPackAnswer(text);
   if (text.trimLeft().startsWith('{')) return BackupService.openSync(bytes);
   if (starts(ascii.encode('%PDF')) || text.contains('\u0000')) {
     throw const FormatException('Este tipo de arquivo não traz uma lista de livros. Use CSV, Excel, o backup do Bookmory ou uma cópia de segurança do Biblio.');

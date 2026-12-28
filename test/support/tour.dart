@@ -65,6 +65,7 @@ import 'package:biblioteca/features/settings/data_sources_page.dart';
 import 'package:biblioteca/features/settings/export_page.dart';
 import 'package:biblioteca/features/settings/import_page.dart';
 import 'package:biblioteca/features/settings/pack_page.dart';
+import 'package:biblioteca/features/settings/pack_request_page.dart';
 import 'package:biblioteca/services/import/book_pack.dart';
 import 'package:biblioteca/features/settings/settings_page.dart';
 import 'package:biblioteca/features/settings/themes_page.dart';
@@ -1328,6 +1329,9 @@ final tourScreens = <TourScreen>[
     await s.autoBackup.markSent(addDays(now, -9));
   }, scroll: [500]),
   TourScreen('importar', (_) => const ImportPage(), then: (t, s) async {
+    await t.scrollUntilVisible(find.text('Goodreads'), 200, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.text('Goodreads'));
+    await t.pump();
     await t.tap(find.text('Goodreads'));
     await s.settle(t);
     await s.shot(t, 'importar_como');
@@ -1341,6 +1345,14 @@ final tourScreens = <TourScreen>[
         for (final (i, b) in sampleIncoming().books.indexed)
           PackBook(group: i.isEven ? 'Clube' : 'TAG', title: b.title, authors: b.authors, publisher: b.publisher, language: b.language),
       ])), scroll: const [400]),
+  TourScreen('pedir_livros', (_) => const PackRequestPage(), then: (t, s) async {
+    await t.enterText(find.byType(TextField), 'Livros do Thomas Mann da Companhia das Letras');
+    await s.settle(t);
+    await s.shot(t, 'pedir_livros_pronto');
+  }),
+  TourScreen('pacote_ia', (_) => PackPage(BookPack('Thomas Mann', [
+        for (final (i, b) in sampleIncoming().books.indexed) PackBook(group: '', title: b.title, authors: b.authors, unsure: i % 5 == 4),
+      ], fromAi: true, missing: 3))),
   TourScreen('exportar', (_) => const ExportPage()),
   TourScreen('sortear', (_) => RandomDrawPage(random: math.Random(7)), then: (t, s) async {
     await t.tap(find.text('Sortear um livro'));

@@ -117,6 +117,11 @@ Em 28/12/2026, na 1.30.0, com o site servido numa pasta e as fontes de verdade:
 - **Chromium**: um livro da TAG sem ISBN e sem capa, cadastrado na 1.29.0, ganha a capa depois de atualizar. A versão nova entra ao reabrir, sem fechar o app antes, e o aviso de versão nova aparece e abre a seguinte.
 - **Pacote sem internet**, no Chromium com a rede cortada: um livro já cadastrado, sem ISBN e sem capa, vem marcado sozinho e recebe a capa do arquivo, sem ser duplicado.
 
+Em 28/12/2026, na 1.32.0, no WebKitGTK, com o site servido numa pasta:
+
+- **ISBN que faltava**: com o pacote da 1.31.0 já importado, o novo marca sozinho só os 81 livros que ganharam código, e os completa sem duplicar nenhum.
+- **Pedir livros a uma IA**: um arquivo de resposta de teste, com um livro a menos do que dizia e um ISBN de outro livro. O app avisa das duas coisas, deixa o código de fora e traz os livros.
+
 Em 28/12/2026, na 1.31.0, no WebKitGTK, com o site servido numa pasta:
 
 - **O caso relatado**: o pacote antigo importado na 1.30.0, os 253 livros só com a capa. Depois de atualizar, o pacote novo reconhece os 253, eles vêm marcados e ficam completos, sem duplicar nenhum. A ficha mostra sinopse, idioma, país e ano da obra, editora, edição, páginas e ISBN.

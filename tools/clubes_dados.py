@@ -61,7 +61,8 @@ def fatos():
         x['traducao'] = [t.strip() for t in x['traducao'].split(';') if t.strip()]
         if b['grupo'] == 'Clube':
             x['idioma_original'] = FORA.get(k[1]) or PAIS[x['pais']]
-            x['isbn'] = '9786587036' + b['finais'][0] if len(b['finais']) == 1 else ''
+            x['isbn'] = x['isbn'] or ('9786587036' + b['finais'][0] if len(b['finais']) == 1 else '')
+        x['isbn'], *x['outros_isbn'] = x['isbn'].split() or ['']
         out.append(x)
     assert not ed and not ob, (list(ed), list(ob))
     return out
@@ -74,11 +75,11 @@ def main():
     with open(os.path.join(LIB, 'club_facts.dart'), 'w') as f:
         f.write('// Feito por tools/clubes_dados.py; não edite à mão.\n// ignore_for_file: lines_longer_than_80_chars\n\n'
                 '/// O que se sabe de cada livro dos clubes, na ordem de `clubeTable` e depois `tagTable`:\n'
-                '/// edição, ano dela, páginas, ISBN, tradução (separada por ";"), idioma original, país e\n'
+                '/// edição, ano dela, páginas, ISBN (e outros da mesma edição), tradução (separada por ";"), idioma original, país e\n'
                 '/// ano da obra, e a sinopse (só nos do Clube, escrita para o Biblio).\n'
                 'const clubFacts = <(String, int?, int?, String, String, String, String, int?, String)>[\n')
         for x in livros:
-            f.write(f"  ({s(x['edicao'])}, {n(x['ano'])}, {n(x['paginas'])}, {s(x['isbn'])}, {s(';'.join(x['traducao']))}, "
+            f.write(f"  ({s(x['edicao'])}, {n(x['ano'])}, {n(x['paginas'])}, {s(' '.join([x['isbn'], *x['outros_isbn']]))}, {s(';'.join(x['traducao']))}, "
                     f"{s(x['idioma_original'])}, {s(x['pais'])}, {n(x['ano_obra'])}, {s(x.get('sinopse'))}),\n")
         f.write('];\n')
     conta = lambda c: sum(bool(x.get(c)) for x in livros)

@@ -68,4 +68,14 @@ bool unsure(Object? trust) {
   return t.startsWith('m') || t.startsWith('b') || t == 'low';
 }
 
+/// Um ano, como número ou por extenso: 1899, "-430", "380 a.C.".
+int? looseYear(Object? v) => switch (v) {
+      final num n when n.isFinite => n.round(),
+      final String t => switch (RegExp(r'^\s*(-?)\s*(\d{1,4})\s*(a\.? ?c\.?|b\.?c\.?(?:e\.?)?)?\s*(d\.? ?c\.?|a\.?d\.?)?\s*$', caseSensitive: false).firstMatch(t)) {
+          final m? => int.parse(m[2]!) * (m[1]!.isNotEmpty || m[3] != null ? -1 : 1),
+          _ => null,
+        },
+      _ => null,
+    };
+
 const kFoundByTitle = 'Encontrado pelo título, não pelo número do pedido';

@@ -21,7 +21,7 @@ class _Found implements BookMetadataProvider {
   @override
   Future<ProviderResult> lookup(Isbn13 isbn) async {
     asked++;
-    return ProviderFound('fonte', BookMetadata(isbn13: isbn, title: 'Achado', authors: const ['Autora'], pageCount: 99, languageCode: 'pt'), '{}');
+    return ProviderFound('fonte', BookMetadata(isbn13: isbn, title: 'Achado', authors: const ['B'], pageCount: 99, languageCode: 'pt'), '{}');
   }
 
   @override

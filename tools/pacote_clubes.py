@@ -68,7 +68,7 @@ def main():
                 z.writestr('capas/' + nome, jpg)
             x = dict(grupo=b['grupo'], titulo=b['titulo'], autores=[b['autor']] if b['autor'] else [], editora=EDITORA[b['grupo']],
                      edicao=b['edicao'], ano=b['ano'], paginas=b['paginas'], isbn=b['isbn'],
-                     outros_isbn=['9786587036' + f for f in b.get('finais', [])] if not b['isbn'] else [],
+                     outros_isbn=b['outros_isbn'],
                      idioma='pt', traducao=b['traducao'], idioma_original=b['idioma_original'], pais=b['pais'], ano_obra=b['ano_obra'],
                      sinopse=b.get('sinopse') or da_tag.get(b['titulo']), capa=nome if jpg else None, endereco=None if jpg else b['url'])
             saida.append({k: v for k, v in x.items() if v})

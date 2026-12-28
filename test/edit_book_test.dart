@@ -261,12 +261,24 @@ void main() {
   });
 
   testWidgets('vários livros de uma vez: só pergunta pelos que têm ISBN e falta', (t) async {
-    final s = await Screens.open(t, sources: [_source()]);
-    final id = s.ids['Crime e Castigo']!;
+    final s = await Screens.open(t, sources: [
+      FakeSource('fonte', (id, i) async => ProviderFound(
+          id,
+          i.value == '9788535914849'
+              ? BookMetadata.from(id, i, title: 'Zoologia fantástica', authors: const ['Outra Pessoa'], pageCount: 77)
+              : BookMetadata.from(id, i, title: 'Crime e castigo', authors: const ['F. Dostoievski'], pageCount: 560),
+          '')),
+    ]);
+    final id = s.ids['Crime e Castigo']!, wrong = s.ids['Dom Casmurro']!;
     await t.runAsync(() async {
       await s.store.updateBook(id, const BooksCompanion(pageCount: Value(null), description: Value(null)));
+      // Código de outro livro na ficha.
+      await s.store.updateBook(wrong, const BooksCompanion(pageCount: Value(null), isbn13: Value('9788535914849')));
+      await s.store.reload();
+      await s.flow.completeNow((parseManual('9788535914849') as IsbnAccepted).isbn);
       await s.store.reload();
     });
+    expect(s.store.snap.book(wrong)!.pageCount, isNull, reason: 'as páginas são de outro livro');
     await s.show(t, Scaffold(bottomNavigationBar: BulkBar(ids: [id], total: 1, onAll: () {}, onClear: () {})));
     await t.ensureVisible(find.text('Buscar dados'));
     await t.pump();

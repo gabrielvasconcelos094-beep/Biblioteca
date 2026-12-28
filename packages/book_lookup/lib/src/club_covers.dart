@@ -17,7 +17,7 @@ import 'search_ranking.dart' show SearchRanking;
   final code = isbn?.value ?? '', house = tokensOf(publisher ?? '');
   final sure = <String>[], likely = <String>[];
 
-  if (code.startsWith(_clubePrefix)) {
+  if (code.startsWith(_clubePrefixes.first)) {
     final tail = code.substring(10);
     for (final e in clubeTable) {
       if (e.$4.split(' ').contains(tail)) return (sure: [_clubePhoto(e)], likely: const []);
@@ -26,12 +26,12 @@ import 'search_ranking.dart' show SearchRanking;
   // O ISBN da editora parceira, quando se sabe que é o da caixinha.
   if (code.isNotEmpty) {
     for (final e in clubEditions) {
-      if (e.isbn?.value == code) return (sure: [e.cover], likely: const []);
+      if (e.has(code)) return (sure: [e.cover], likely: const []);
     }
   }
   if (title == null || title.trim().isEmpty) return (sure: sure, likely: likely);
 
-  if (code.startsWith(_clubePrefix) || _has(house, const ['clube', 'literatura', 'classica'])) {
+  if (_clubePrefixes.any(code.startsWith) || _has(house, const ['clube', 'literatura', 'classica'])) {
     for (final e in clubeTable) {
       if (_title(title, e.$2) != _Match.none && _author(authors, e.$3)) sure.add(_clubePhoto(e));
     }
@@ -66,12 +66,14 @@ List<String> clubCoversByTitle(String title, String? author) {
 /// As edições dos clubes. Elas não estão nas outras fontes, ou estão sem capa: na busca
 /// pelo nome, saem daqui, e nem precisam de internet.
 ///
+/// [otherIsbns]: outros códigos da mesma edição, como os dos volumes de uma caixa.
 /// [country], [written]: país (duas letras) e ano da obra.
 typedef ClubEdition = ({
   String club,
   String title,
   String? author,
   Isbn13? isbn,
+  List<String> otherIsbns,
   int? year,
   String cover,
   String edition,
@@ -82,6 +84,10 @@ typedef ClubEdition = ({
   int? written,
   String? synopsis,
 });
+
+extension on ClubEdition {
+  bool has(String code) => isbn?.value == code || otherIsbns.contains(code);
+}
 
 const clubeName = 'Clube de Literatura Clássica', tagName = 'TAG - Experiências Literárias';
 
@@ -94,7 +100,8 @@ ClubEdition _edition(String club, String title, String author, String cover, (St
       club: club,
       title: title,
       author: author.isEmpty ? null : author,
-      isbn: switch (parseManual(f.$4)) { IsbnAccepted(:final isbn) => isbn, _ => null },
+      isbn: switch (parseManual(f.$4.split(' ').first)) { IsbnAccepted(:final isbn) => isbn, _ => null },
+      otherIsbns: f.$4.split(' ').sublist(1),
       year: f.$2,
       cover: cover,
       edition: f.$1,
@@ -107,7 +114,7 @@ ClubEdition _edition(String club, String title, String author, String cover, (St
     );
 
 /// O livro de clube que tem este código.
-ClubEdition? clubEditionByIsbn(Isbn13 isbn) => clubEditions.where((e) => e.isbn == isbn).firstOrNull;
+ClubEdition? clubEditionByIsbn(Isbn13 isbn) => clubEditions.where((e) => e.has(isbn.value)).firstOrNull;
 
 /// A ficha da edição de um clube, no formato das outras fontes.
 BookMetadata clubMetadata(ClubEdition e, Isbn13 isbn) => BookMetadata.from(
@@ -134,7 +141,7 @@ BookMetadata? withClub(Isbn13 isbn, BookMetadata? m) {
   final club = clubMetadata(e, isbn);
   if (m == null) return club;
   if (m.title case final t? when !titlesAgree(t, e.title)) return m;
-  return isbn.value.startsWith(_clubePrefix) || isbn.value.startsWith(_tagPrefix) ? club.filledFrom(m) : m.filledFrom(club);
+  return [..._clubePrefixes, _tagPrefix].any(isbn.value.startsWith) ? club.filledFrom(m) : m.filledFrom(club);
 }
 
 /// O título sem artigos, acentos nem pontuação: igual para "Os Trabalhadores do Mar" e
@@ -145,7 +152,7 @@ String titleKey(String title) => _words(title).where((w) => !_articles.contains(
 /// lados, não há o que contradizer.
 bool sameAuthor(List<String> authors, String? other) => _author(authors, other ?? '');
 
-const _clubePrefix = '9786587036', _tagPrefix = '9786588526';
+const _clubePrefixes = ['9786587036', '9786585968'], _tagPrefix = '9786588526';
 
 /// O Clube só publica a foto da caixa inteira. Os cantos da frente do livro vão no fim
 /// do endereço (`#cantos=`), e quem baixa recorta e endireita a capa.
