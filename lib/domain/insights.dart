@@ -12,8 +12,12 @@ class YearHeat {
   /// Dias em que um livro terminou: são dias de leitura mesmo sem página anotada,
   /// como em [activeDays] das estatísticas.
   final Map<DateTime, List<BookRow>> finished;
+
+  /// Os dias de leitura do ano, os mesmos de [activeDays] das estatísticas: também o
+  /// de quem só anotou uma porcentagem.
+  final Set<DateTime> days;
   final List<double> _cuts;
-  const YearHeat._(this.year, this.pages, this.seconds, this.finished, this._cuts);
+  const YearHeat._(this.year, this.pages, this.seconds, this.finished, this.days, this._cuts);
 
   factory YearHeat.of(Snapshot s, int year) {
     final r = DateRange.year(year);
@@ -23,7 +27,7 @@ class YearHeat {
         if (_effort(pages[d], secs[d]) case final e when e > 0) e,
     ]..sort();
     double cut(double q) => efforts.isEmpty ? 0 : efforts[((efforts.length - 1) * q).round()];
-    return YearHeat._(year, pages, secs, finishedByDay(s, r), [cut(.25), cut(.5), cut(.75)]);
+    return YearHeat._(year, pages, secs, finishedByDay(s, r), _daysIn(s, r), [cut(.25), cut(.5), cut(.75)]);
   }
 
   /// Dia só cronometrado, sem página anotada: o tempo entra como páginas a um
@@ -33,11 +37,11 @@ class YearHeat {
 
   int level(DateTime day) {
     final e = _effort(pages[day], seconds[day]);
-    if (e <= 0) return finished.containsKey(day) ? 1 : 0;
+    if (e <= 0) return days.contains(day) ? 1 : 0;
     return 1 + _cuts.where((c) => e > c).length;
   }
 
-  int get activeDays => {...pages.keys, ...seconds.keys, ...finished.keys}.where((d) => level(d) > 0).length;
+  int get activeDays => days.length;
 
   /// Maior sequência de dias seguidos com leitura, dentro do ano.
   int get longestStreak {
@@ -58,6 +62,8 @@ class YearHeat {
     return b;
   }
 }
+
+Set<DateTime> _daysIn(Snapshot s, DateRange r) => activeDays(s).where(r.contains).toSet();
 
 /// Leitura concluída no período. [at] = [kUnknownDate] quando não se sabe o dia.
 ///
@@ -145,12 +151,11 @@ List<AuthorStat> authorStats(Snapshot s, DateRange r) {
     });
 }
 
-/// Livros lidos no idioma em que foram escritos e em tradução. [unknown] = sem o
-/// idioma original anotado.
+/// Livros lidos no idioma em que foram escritos e em tradução, cada um uma vez.
+/// [unknown] = sem o idioma original anotado.
 ({int original, int translated, int unknown}) originalShare(Snapshot s, DateRange r, {String? language}) {
   var o = 0, t = 0, u = 0;
-  for (final f in finishedIn(s, r)) {
-    final b = f.book;
+  for (final b in finishedBooks(s, r).values) {
     if (language != null && b.languageCode != language) continue;
     if (s.translatorsOf(b).isNotEmpty || (b.originalLanguage != null && b.originalLanguage != b.languageCode)) {
       t++;
@@ -172,7 +177,7 @@ List<({String? code, double pagesPerHour, int pages})> speedByLanguage(Snapshot 
   return [
     for (final e in by.entries)
       if (measuredSpeed(e.value, minPages: 40) case final v?)
-        (code: e.key, pagesPerHour: v, pages: e.value.fold(0, (a, x) => a + (x.endPage > x.startPage ? x.endPage - x.startPage : 0))),
+        (code: e.key, pagesPerHour: v, pages: e.value.where(measurable).fold(0, (a, x) => a + x.endPage - x.startPage)),
   ]..sort((a, b) => b.pages.compareTo(a.pages));
 }
 
@@ -229,6 +234,18 @@ DateRange previousRange(DateRange r, DateTime now) {
   final start = back(a);
   // 31 de março comparado com fevereiro não pode entrar em março
   return DateRange(start, end.isAfter(a) ? a : end);
+}
+
+/// Páginas por dia nos últimos 90 dias. Quem começou a registrar há menos tempo divide
+/// pelos dias que tem, contando os sem leitura.
+double recentPace(Snapshot s, DateTime now) {
+  final r = DateRange(addDays(now, -89), addDays(now, 1));
+  final events = [for (final e in s.allEvents) if (!e.yearOnly && isKnownDate(e.at) && e.at.isBefore(r.end!)) e.at];
+  if (events.isEmpty) return 0;
+  final first = events.reduce((a, b) => a.isBefore(b) ? a : b);
+  final days = daysBetween(first.isAfter(r.start!) ? first : r.start!, now) + 1;
+  // Menos de duas semanas ainda não é um ritmo.
+  return totals(s, r).pages / (days < 14 ? 14 : days);
 }
 
 /// Altura aproximada de uma pilha com essas páginas, em centímetros (papel comum

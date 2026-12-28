@@ -52,18 +52,14 @@ class _YearShelfState extends State<YearShelf> {
       // Livro sem páginas conhecidas ainda merece uma lombada, fina.
       for (final f in plan.filled) _Piece(book: f.book, pages: math.max(f.pages + 0.0, plan.avgPages * .3), read: math.max(f.pages + 0.0, plan.avgPages * .3), done: f.at),
     ]..sort((a, b) => (a.done ?? plan.start).compareTo(b.done ?? plan.start));
-    var loose = (plan.slotRead - plan.filled.fold<int>(0, (a, f) => a + f.pages)).toDouble();
     return [
       ...done,
       for (final e in plan.entries)
         if (e.state == EntryState.gaveUp && e.read > 0) _Piece(book: e.book, pages: e.read + 0.0, read: e.read + 0.0, entry: e),
-      for (final e in plan.queue) _Piece(book: e.book, pages: e.planPages + 0.0, read: e.read + 0.0, entry: e),
-      for (var i = 0; i < plan.emptySlots; i++)
-        () {
-          final r = math.min(loose, plan.avgPages.toDouble());
-          loose -= r;
-          return _Piece(pages: plan.avgPages + 0.0, read: r);
-        }(),
+      for (final e in plan.queue.where((e) => e.state == EntryState.reading)) _Piece(book: e.book, pages: e.planPages + 0.0, read: e.read + 0.0, entry: e),
+      for (final x in plan.taken) _Piece(book: x.book, pages: math.max(x.pages + 0.0, plan.avgPages * .1), read: x.read + 0.0),
+      for (final e in plan.queue.where((e) => e.state != EntryState.reading)) _Piece(book: e.book, pages: e.planPages + 0.0, read: e.read + 0.0, entry: e),
+      for (var i = 0; i < plan.emptySlots; i++) _Piece(pages: plan.avgPages + 0.0, read: 0),
     ];
   }
 
@@ -72,8 +68,9 @@ class _YearShelfState extends State<YearShelf> {
     if (x.book == null) return 'Vaga para qualquer livro, contada com ${widget.plan.avgPages} páginas';
     if (e?.state == EntryState.gaveUp) return 'Largado na página ${e!.currentPage}';
     if (x.done != null || e?.state == EntryState.done) return x.done == null ? 'Lido' : 'Terminado ${onDay(x.done!, now: widget.plan.now)}';
-    if (e?.from == null) return plural(x.pages.round(), 'página', 'páginas');
-    final span = e!.state == EntryState.reading ? 'para terminar até ${dayMonth(e.until!)}' : spanOfDays(e.from!, e.until!);
+    if (e == null) return 'Em leitura, fora da lista: ${plural(x.pages.round(), 'página', 'páginas')} na meta';
+    if (e.from == null) return plural(x.pages.round(), 'página', 'páginas');
+    final span = e.state == EntryState.reading ? 'para terminar até ${dayMonth(e.until!)}' : spanOfDays(e.from!, e.until!);
     return e.state == EntryState.reading ? 'Na página ${e.currentPage} de ${e.pages}, $span' : '${plural(x.pages.round(), 'página', 'páginas')}, $span';
   }
 

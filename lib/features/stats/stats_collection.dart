@@ -71,7 +71,7 @@ List<Widget> collectionSection(BuildContext context, DateTime now, Holdings kind
   final pile = unreadPile(s, fallback: store.pagesPerHour, books: owned);
   final next = [for (final b in owned) if (s.isWaiting(b)) b];
   // ritmo dos últimos 90 dias: diz quando a pilha acabaria
-  final recent = totals(s, DateRange(addDays(now, -89), addDays(now, 1))).pages / 90;
+  final recent = recentPace(s, now);
   final months = recent <= 0 ? null : pile.pages / recent / 30.4;
 
   final decades = <int, int>{};

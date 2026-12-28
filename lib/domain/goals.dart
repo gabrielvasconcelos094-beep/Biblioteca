@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../core/text.dart';
+import '../data/app_database.dart';
 import 'favorites.dart';
 import 'snapshot.dart';
 import 'stats.dart';
@@ -301,12 +302,19 @@ class PacePlan {
 
   /// Dias em que se lê (sem os de descanso).
   final int readingDays;
-  const PacePlan(this.goal, this.avgPages, this.days, this.pagesPerHour, [int? readingDays]) : readingDays = readingDays ?? days;
+
+  /// As páginas que faltam, somadas livro a livro. Nulas = [goal] livros de
+  /// [avgPages] páginas.
+  final int? pages;
+
+  /// O que o plano pede por dia de leitura, contando o que já se leu hoje.
+  final int? perDay;
+  const PacePlan(this.goal, this.avgPages, this.days, this.pagesPerHour, [int? readingDays, this.pages, this.perDay]) : readingDays = readingDays ?? days;
 
   double get booksPerMonth => days >= 365 ? goal / 12 : goal * 365 / 12 / math.max(1, days);
   double get daysPerBook => days / goal;
-  int get totalPages => goal * avgPages;
-  int get pagesPerDay => (totalPages / math.max(1, readingDays)).ceil();
+  int get totalPages => pages ?? goal * avgPages;
+  int get pagesPerDay => perDay ?? (totalPages / math.max(1, readingDays)).ceil();
   int get minutesPerDay => (pagesPerDay / pagesPerHour * 60).ceil();
   int get totalHours => (totalPages / pagesPerHour).ceil();
 
@@ -326,29 +334,39 @@ class PacePlan {
   }
 }
 
-/// Média de páginas dos livros concluídos (padrão 250).
-int averagePages(Snapshot s) {
-  final ps = [
-    for (final b in s.books)
-      if (b.pageCount != null && b.pageCount! > 0 && s.readsOf(b.id).any((r) => r.status == 'done')) b.pageCount!,
-  ];
-  if (ps.isEmpty) return 250;
-  return (ps.reduce((a, b) => a + b) / ps.length).round();
+/// De onde vem o número de páginas de um livro que ainda não se conhece.
+enum AverageBasis {
+  /// A média dos livros já lidos.
+  read,
+
+  /// Nenhum lido tem o número: a média dos que estão cadastrados.
+  registered,
+
+  /// Nenhum livro cadastrado tem o número.
+  guess;
+
+  /// "a média dos livros que você já leu".
+  String get text => switch (this) {
+    read => 'a média dos livros que você já leu',
+    registered => 'a média dos livros que você cadastrou',
+    guess => 'um tamanho comum, porque nenhum livro seu tem o número de páginas',
+  };
 }
 
-/// Com o ano já correndo em [now], a conta é do que falta: os livros ainda por ler
-/// nos dias que restam.
-PacePlan planFor(Snapshot s, int goal, int year, int pagesPerHour, [ReadingDays days = const ReadingDays(), DateTime? now]) {
-  final running = now != null && now.year == year;
-  final from = running ? dayOf(now) : DateTime(year), end = DateTime(year + 1);
-  return PacePlan(
-    math.max(running ? goal - booksDoneInYear(s, year) : goal, 1),
-    averagePages(s),
-    daysBetween(from, end),
-    pagesPerHour <= 0 ? 40 : pagesPerHour,
-    days.count(from, end),
-  );
+/// Quantas páginas contar por um livro sem número de páginas, ou por uma vaga ainda
+/// sem livro. Só se chuta (250) quando não há nenhum livro de que tirar a média.
+({int pages, AverageBasis basis}) averageOf(Snapshot s) {
+  int? mean(Iterable<BookRow> books) {
+    final ps = [for (final b in books) if ((b.pageCount ?? 0) > 0) b.pageCount!];
+    return ps.isEmpty ? null : (ps.reduce((a, b) => a + b) / ps.length).round();
+  }
+
+  if (mean(s.books.where((b) => s.readsOf(b.id).any((r) => r.status == 'done'))) case final n?) return (pages: n, basis: AverageBasis.read);
+  if (mean(s.books) case final n?) return (pages: n, basis: AverageBasis.registered);
+  return (pages: 250, basis: AverageBasis.guess);
 }
+
+int averagePages(Snapshot s) => averageOf(s).pages;
 
 /// Ano cuja meta o app deve convidar a definir agora: em dezembro, o ano
 /// seguinte; em janeiro, o ano corrente — só se ainda não houver meta.

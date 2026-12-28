@@ -795,3 +795,21 @@ O que continua sem solução: algumas edições não aparecem pelo nome porque n
 | Na folha de filtros, "Na estante" fica só em Posse, onde se soma à situação ("Lido" e "Na estante") | A mesma opção duas vezes confundiria |
 | O botão de compartilhar a coleção sai dos três pontos para a barra | Pedido de quem usa |
 | Planilhas antigas, com "Na estante" na coluna da situação, continuam a ser lidas | Nada do que já foi exportado se perde |
+
+## v1.28.0: conferência de todas as contas (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| Criar ou ajustar a meta usa a conta do plano: a soma das páginas dos livros escolhidos. Antes multiplicava a meta pela média | Pedido de quem usa. As duas telas podiam dizer números diferentes para a mesma meta |
+| Livro em leitura fora da lista ocupa uma vaga com as páginas dele, e aparece no plano | Contava como um livro médio, fosse qual fosse o tamanho |
+| Antes de o ano começar, nenhum livro em leitura ocupa vaga do ano seguinte | Pode acabar até lá |
+| Média: dos lidos; sem eles, dos cadastrados; 250 só sem nenhum número de páginas. A tela diz qual | Um número de fábrica só quando não há outro |
+| O tempo das metas usa a velocidade medida pelo cronômetro; sem registro bastante, a das configurações | O app já media e não usava na meta |
+| Metas extras de páginas e horas sugerem o ano inteiro, e não só o que falta | São comparadas com o total do ano |
+| A curva do plano termina sempre nas páginas lidas que o resumo diz | Livro sem número de páginas ou lido além dele fazia os dois divergirem |
+| Dia de leitura registrado só em % conta no mapa e no calendário, como já contava na sequência | Três telas, três contagens |
+| Página atual nunca passa da última; zero páginas é não saber | Número corrigido para menos dava "320 de 300" |
+| Releitura não repete o livro em original e tradução nem na média de tamanho | São contas de livros, e não de leituras |
+| Velocidade por idioma mostra só as páginas que mediu | Mostrava também as de sessões descartadas da medida |
+| Ritmo recente divide pelos dias desde o primeiro registro, no mínimo 14 e no máximo 90 | Quem começou há um mês via um terço do ritmo |
+| Com livros do ano anterior sem data certa, compara com o ano inteiro | "Até esta data" os deixava de fora sem dizer |

@@ -14,16 +14,20 @@ class ReadingSpeed {
   int secondsFor(int pages) => (pages / pagesPerHour * 3600).round();
 }
 
+/// A sessão serve para medir a velocidade? A de velocidade absurda (cronômetro
+/// esquecido, livro folheado) não.
+bool measurable(SessionRow x) {
+  final n = x.endPage - x.startPage;
+  if (n <= 0 || x.seconds < 60) return false;
+  final v = n * 3600 / x.seconds;
+  return v >= 4 && v <= 400;
+}
+
 /// Páginas por hora medidas nas sessões, ou `null` com registro de menos.
-/// Sessão com velocidade absurda (cronômetro esquecido, livro folheado) não conta.
 double? measuredSpeed(Iterable<SessionRow> sessions, {int minPages = 25}) {
   var pages = 0, secs = 0;
-  for (final x in sessions) {
-    final n = x.endPage - x.startPage;
-    if (n <= 0 || x.seconds < 60) continue;
-    final v = n * 3600 / x.seconds;
-    if (v < 4 || v > 400) continue;
-    pages += n;
+  for (final x in sessions.where(measurable)) {
+    pages += x.endPage - x.startPage;
     secs += x.seconds;
   }
   return pages < minPages ? null : pages * 3600 / secs;
@@ -38,9 +42,13 @@ ReadingSpeed speedFor(Snapshot s, BookRow b, {required int fallback}) {
     final lang = measuredSpeed(s.sessions.where((x) => s.book(x.bookId)?.languageCode == b.languageCode), minPages: 60);
     if (lang != null) return ReadingSpeed(lang, SpeedBasis.language);
   }
+  return overallSpeed(s, fallback: fallback);
+}
+
+/// A velocidade geral da pessoa: a que o cronômetro mediu; sem ela, a das configurações.
+ReadingSpeed overallSpeed(Snapshot s, {required int fallback}) {
   final all = measuredSpeed(s.sessions, minPages: 60);
-  if (all != null) return ReadingSpeed(all, SpeedBasis.overall);
-  return ReadingSpeed(fallback.toDouble(), SpeedBasis.setting);
+  return all != null ? ReadingSpeed(all, SpeedBasis.overall) : ReadingSpeed(fallback.toDouble(), SpeedBasis.setting);
 }
 
 /// Páginas por dia nas últimas duas semanas (ou desde o começo, se mais novo).

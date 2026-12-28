@@ -60,13 +60,13 @@ void main() {
     for (final x in [PlanToday, PlanYear, ForecastCard]) {
       expect(find.byType(x, skipOffstage: false), findsNothing);
     }
-    final plan = buildPlan(s.store.snap, s.store.yearGoal(2030, now: now)!, now, pagesPerHour: s.store.pagesPerHour);
+    final plan = buildPlan(s.store.snap, s.store.yearGoal(2030, now: now)!, now, pagesPerHour: s.store.goalSpeed);
     expect(find.textContaining('${plan.neededPerDay} página', findRichText: true), findsWidgets);
     await t.tap(find.text('Ir aos 2 livros'));
     await s.settle(t, 8);
     expect(find.byType(BookCell), findsNWidgets(2));
     expect(find.text('Para ler em 2030'), findsOneWidget);
-    expect(find.textContaining('vaga livre'), findsOneWidget);
+    expect(find.textContaining('em leitura, ocupa uma vaga da meta'), findsOneWidget, reason: 'um livro da biblioteca de exemplo está aberto fora da lista');
     expect(find.text(s.store.snap.book(ids[3])!.title), findsWidgets);
 
     // Tocar numa situação volta aos livros.

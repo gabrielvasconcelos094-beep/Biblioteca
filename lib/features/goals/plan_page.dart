@@ -59,7 +59,7 @@ class ReadingPlanPage extends StatelessWidget {
         ),
       );
     }
-    final plan = buildPlan(store.snap, goal, t, pagesPerHour: store.pagesPerHour);
+    final plan = buildPlan(store.snap, goal, t, pagesPerHour: store.goalSpeed);
     return Scaffold(
       appBar: ClothBar(
         titleSpacing: Navigator.canPop(context) ? 0 : null,
@@ -70,7 +70,7 @@ class ReadingPlanPage extends StatelessWidget {
             icon: const Icon(Icons.picture_as_pdf_outlined),
             onPressed: () => sendReport(
               context,
-              goalReport(store.snap, goal, t, reader: store.readerName, pagesPerHour: store.pagesPerHour),
+              goalReport(store.snap, goal, t, reader: store.readerName, pagesPerHour: store.goalSpeed),
               about: 'Os livros com a bandeira do país, o andamento e um resumo de países, idiomas, autores e épocas.',
             ),
           ),
@@ -106,7 +106,7 @@ class ReadingPlanPage extends StatelessWidget {
             child: Text(
               'As páginas vêm do cronômetro e de cada página que você marca. '
               'Um livro marcado como lido sem páginas registradas entra inteiro no dia em que terminou.'
-              '${plan.estimatedCount > 0 ? ' ${plan.estimatedCount == 1 ? 'Um livro está' : '${plan.estimatedCount} livros estão'} sem número de páginas e ${plan.estimatedCount == 1 ? 'conta' : 'contam'} com a sua média, ${plan.avgPages}.' : ''}',
+              '${plan.estimatedCount > 0 ? ' ${plan.estimatedCount == 1 ? 'Um livro está' : '${plan.estimatedCount} livros estão'} sem número de páginas e ${plan.estimatedCount == 1 ? 'conta' : 'contam'} com ${plan.avgPages}, ${plan.avgBasis.text}.' : ''}',
               style: TextStyle(color: context.pal.muted, fontSize: 13, height: 1.4),
             ),
           ),
@@ -407,11 +407,19 @@ class _Route extends StatelessWidget {
               ),
             _QueueRow(plan: plan, e: e, next: identical(e, next)),
           ],
+          if (!plan.over)
+            for (final x in plan.taken)
+              _Note(
+                icon: Icons.auto_stories_outlined,
+                title: x.book.title,
+                text: 'Em leitura, fora da lista. Ocupa uma vaga: ${x.read >= x.pages ? 'só falta terminar' : '${x.pages - x.read == 1 ? 'falta' : 'faltam'} ${plural2(x.pages - x.read, 'página', 'páginas')}'}.',
+                onTap: () => _openBook(context, x.book.id),
+              ),
           if (plan.emptySlots > 0 && !plan.over)
             _Note(
               icon: Icons.add,
               title: plural(plan.emptySlots, 'vaga livre', 'vagas livres'),
-              text: 'Para qualquer livro, ${plan.emptySlots == 1 ? 'contada' : 'contadas'} com ${plan.avgPages} páginas${plan.emptySlots == 1 ? '' : ' cada'}.',
+              text: 'Para qualquer livro, ${plan.emptySlots == 1 ? 'contada' : 'contadas'} com ${plan.avgPages} páginas${plan.emptySlots == 1 ? '' : ' cada'}, ${plan.avgBasis.text}.',
               onTap: () => openPlanEditor(context, plan.year, now: now),
             ),
           for (final e in gone) _Note(icon: Icons.bookmark_remove_outlined, title: e.book.title, text: 'Largado. A vaga ficou livre.', onTap: () => _openBook(context, e.book.id)),

@@ -163,7 +163,7 @@ class _CurrentGoal extends StatelessWidget {
     final pace = goalPace(s, goal.year, goal.books, now);
     final m = totals(s, DateRange.year(goal.year));
     // O andamento vem do plano (páginas): livros "pulam" e dariam outro número.
-    final plan = buildPlan(s, goal, now, pagesPerHour: store.pagesPerHour);
+    final plan = buildPlan(s, goal, now, pagesPerHour: store.goalSpeed);
     final usePlan = plan.started && !plan.over && !pace.reached;
     return SoftCard(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
@@ -349,7 +349,7 @@ class _NextGoal extends StatelessWidget {
             year: goal.year,
             books: goal.books,
             reader: store.readerName,
-            lines: ticketLines(store, goal.bookIds, goal.books, goal.year, goal.days, extras),
+            lines: ticketLines(store, goal.bookIds, goal.books, goal.year, goal.days, extras, now: now),
             titles: [for (final id in goal.bookIds) ?store.snap.book(id)?.title],
             motto: goal.motto,
             stamped: goal.setAt != null,

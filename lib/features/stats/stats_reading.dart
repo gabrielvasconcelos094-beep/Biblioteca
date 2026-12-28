@@ -66,7 +66,8 @@ List<Widget> readingSection(BuildContext context, Period period, DateTime now) {
     if (period.kind == PeriodKind.month)
       StatCard(
         title: 'Dia a dia',
-        says: days == 0 ? null : '${number(t.pages / days)} páginas por dia de leitura, em média',
+        // Só as páginas de dia conhecido, que são as das barras.
+        says: perDay.isEmpty ? null : '${number(perDay.values.fold(0, (a, n) => a + n) / perDay.length)} páginas por dia de leitura, em média',
         child: Builder(builder: (_) {
           final n = DateTime(period.year, period.month + 1, 0).day;
           return Bars(
@@ -174,7 +175,12 @@ class _Summary extends StatelessWidget {
     if (!all) {
       final before = previousRange(period.range, now);
       final prev = totals(s, before);
-      if (prev.books > 0 || prev.pages > 0) {
+      // De quem só se sabe o ano não se sabe se foi antes desta data: aí vale dizer o
+      // ano inteiro, em vez de comparar com menos do que se leu.
+      final whole = DateRange.year(period.year - 1);
+      if (period.kind == PeriodKind.year && period.range.contains(now) && finishedIn(s, whole).any((f) => f.read.yearOnly)) {
+        versus = 'Em ${period.year - 1}, o ano inteiro teve ${plural(totals(s, whole).books, 'livro', 'livros')}.';
+      } else if (prev.books > 0 || prev.pages > 0) {
         final running = period.range.contains(now);
         final name = period.kind == PeriodKind.year ? '${period.year - 1}' : DateFormat.MMMM('pt_BR').format(DateTime(period.year, period.month - 1));
         final books = t.books - prev.books, pages = t.pages - prev.pages;
@@ -242,11 +248,12 @@ class _PilesCardState extends State<_PilesCard> {
     }
     // Não se inventa o mês de quem só sabe o ano.
     final loose = widget.done.where((f) => yearly ? !isKnownDate(f.at) : f.read.yearOnly).length;
+    final older = yearly ? widget.done.where((f) => isKnownDate(f.at) && f.at.year < int.parse(piles.first.name)).length : 0;
     final at = _at ?? piles.lastIndexWhere((x) => x.books.isNotEmpty);
     final x = piles[at.clamp(0, piles.length - 1)];
     return StatCard(
       title: yearly ? 'Pilhas de cada ano' : 'Pilhas do ano',
-      says: 'Cada fatia é um livro, da grossura das páginas dele${loose == 0 ? '' : '. ${loose == 1 ? '1 livro fica' : '$loose livros ficam'} de fora: ${yearly ? 'sem data de término' : 'só se sabe o ano'}'}',
+      says: 'Cada fatia é um livro, da grossura das páginas dele${loose == 0 ? '' : '. ${loose == 1 ? '1 livro fica' : '$loose livros ficam'} de fora: ${yearly ? 'sem data de término' : 'só se sabe o ano'}'}${older == 0 ? '' : '. Antes de ${piles.first.name}, ${plural(older, 'livro', 'livros')}'}',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         BookPiles(piles: piles, selected: at, onSelect: (i) => setState(() => _at = i)),
         const SizedBox(height: 14),
@@ -464,7 +471,8 @@ class _SizesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sized = [for (final f in done) if (f.book.pageCount != null) f.book]..sort((a, b) => a.pageCount!.compareTo(b.pageCount!));
+    // Relido no período, o livro conta uma vez: é do tamanho dele que se fala.
+    final sized = [for (final b in {for (final f in done) f.book.id: f.book}.values) if (b.pageCount != null) b]..sort((a, b) => a.pageCount!.compareTo(b.pageCount!));
     const edges = [100, 200, 300, 400, 600];
     final n = List.filled(edges.length + 1, 0.0);
     for (final b in sized) {

@@ -105,7 +105,8 @@ List<int> orderPlan(Snapshot s, List<int> ids, PlanOrder order) {
     for (final id in ids)
       if (s.book(id) != null) id,
   ];
-  int left(int id) => (s.book(id)!.pageCount ?? 0) > 0 ? s.book(id)!.pageCount! : averagePages(s);
+  final avg = averagePages(s);
+  int left(int id) => (s.book(id)!.pageCount ?? 0) > 0 ? s.book(id)!.pageCount! : avg;
   final head = [
     for (final id in live)
       if (going(id)) id,

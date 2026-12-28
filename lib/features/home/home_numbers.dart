@@ -36,7 +36,7 @@ class TodayCard extends StatelessWidget {
     final goal = store.dailyGoalMinutes;
     final pages = pagesToday(s, now);
     final yg = store.yearGoal(now.year, now: now);
-    final plan = yg == null ? null : buildPlan(s, yg, now, pagesPerHour: store.pagesPerHour);
+    final plan = yg == null ? null : buildPlan(s, yg, now, pagesPerHour: store.goalSpeed);
     final need = plan == null || !plan.started || plan.finished || plan.restToday || plan.outOfReach ? 0 : plan.neededPerDay;
     const names = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
     const full = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
@@ -144,7 +144,7 @@ class YearCard extends StatelessWidget {
     final year = now.year;
     final done = booksDoneInYear(s, year);
     final g = store.yearGoal(year, now: now);
-    final plan = g == null ? null : buildPlan(s, g, now, pagesPerHour: store.pagesPerHour);
+    final plan = g == null ? null : buildPlan(s, g, now, pagesPerHour: store.goalSpeed);
     final pace = g == null ? null : goalPace(s, year, g.books, now);
     final months = [for (var m = 1; m <= 12; m++) totals(s, DateRange.month(year, m)).books];
     final top = months.reduce(math.max);

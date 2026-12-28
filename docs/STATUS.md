@@ -1,4 +1,4 @@
-# Estado do projeto (v1.27.0)
+# Estado do projeto (v1.28.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -64,6 +64,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Guias da Biblioteca em ordem: Lido, Lendo, Quero ler, Metas, Pausado, Abandonado, Por começar (o que se tem e não tem marca nenhuma) e, por último, Na estante (tudo o que se tem em papel, lido ou não) | T |
 | "Quero ler" inclui os livros escolhidos para uma meta e ainda não começados; de "Por começar" dá para passar todos a "Quero ler" de uma vez, com desfazer | T |
 | Metas na Biblioteca, só para olhar: escolhe-se o ano e vêm o ritmo ideal por dia, o gráfico das páginas e todos os livros, com os que faltam em cima e os lidos embaixo, marcados; num ano que passou, o resultado, o gráfico e o que ficou sem ler. O resto está no plano completo | T, E |
+| Páginas por dia da meta somadas livro a livro, com o número de páginas dos escolhidos e dos que se está lendo; a média só entra na vaga sem livro e no livro sem número de páginas, e a tela diz de onde ela vem. A mesma conta na criação da meta, no plano e na ficha | T |
 | Previsão que abre nas páginas por dia que a meta pede hoje: sobem quando se lê devagar e descem quando se lê depressa | T, E |
 | Favoritos: o coração na página do livro, ou em vários de uma vez, enche a coleção Favoritos, que pode mudar de nome | T, E |
 | Coleções: um livro pode estar em várias; qualquer uma vira ranking, com a ordem dada arrastando, escolhendo o lugar ou pelas estrelas | T, E (no emulador, arrastando) |
@@ -178,6 +179,8 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Ajuda de uma IA:** a qualidade das respostas é da IA usada. O app confere formato, título, datas impossíveis e contradições com a biblioteca, não se o ano está certo.
 - **Histórico do Skoob:** depende do que a IA consegue ler nas capturas. O app percebe arquivo cortado, registros a menos e datas impossíveis, não uma palavra trocada. Convém comparar alguns registros com as telas.
 - **Emojis no emulador:** no Android 9 emulado, os emojis dos comentários saem em branco no app, embora o texto esteja guardado certo. Fora dele, a mesma tela com a mesma fonte os desenha. Num aparelho, ainda não foi conferido.
+- **1.28.0:** as contas foram conferidas por testes que as refazem por outro caminho, com meses de uso ao acaso (`test/calculations_test.dart`), e vistas em imagens geradas das telas. Nem emulador nem aparelho físico foram usados; o banco é o mesmo.
+- **Correção de página para trás:** desconta no mês em que foi feita, e um mês nunca fica negativo.
 - **1.27.0 no Android:** testes automáticos e assinatura do APK; o emulador não foi usado (a mudança é só de tela e o banco é o mesmo). As duas telas foram vistas na versão de iPhone, que usa o mesmo código.
 - **Emulador na 1.26.0:** atualização por cima da 1.25.1, com as fontes de verdade: aviso no Início, correção de dois autores trocados, páginas e capas completadas, busca e cadastro. Todo o resto do banco ficou idêntico.
 - **Emulador na 1.23.0:** o Android 9 emulado travou duas vezes no código de janelas do próprio sistema ao abrir ou fechar o teclado, com o app parado à espera. O fluxo do fim de leitura foi visto com o teclado emulado desligado; a digitação, só nos testes.

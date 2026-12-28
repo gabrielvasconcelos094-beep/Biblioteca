@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show Value;
 
@@ -83,7 +84,7 @@ class Snapshot {
   final Map<String, String> settings;
 
   Snapshot({
-    this.books = const [],
+    List<BookRow> books = const [],
     this.reads = const [],
     this.sessions = const [],
     this.marks = const [],
@@ -99,9 +100,11 @@ class Snapshot {
     this.shelves = const [],
     this.locations = const [],
     this.settings = const {},
-  })  : allTags = tags,
+  })  : // Zero páginas não é um tamanho: é não saber.
+        books = [for (final b in books) (b.pageCount ?? 1) > 0 ? b : b.copyWith(pageCount: const Value(null))],
+        allTags = tags,
         allCategories = categories {
-    for (final b in books) {
+    for (final b in this.books) {
       _byId[b.id] = b;
     }
     for (final r in reads) {
@@ -306,6 +309,8 @@ class Snapshot {
 
   int currentPage(BookRow b) => switch ((percentOf(b), b.pageCount)) {
         (final p?, final total?) => pageAt(p, total),
+        // O número de páginas pode ter sido corrigido para menos depois.
+        (_, final total?) => math.min(latestRead(b.id)?.currentPage ?? 0, total),
         _ => latestRead(b.id)?.currentPage ?? 0,
       };
 

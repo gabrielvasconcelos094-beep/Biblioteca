@@ -144,7 +144,7 @@ class _LibraryViewState extends State<LibraryView> {
     final s = store.snap;
     final now = widget.now ?? DateTime.now();
     final goal = _goal == null ? null : store.yearGoal(_goal!, now: now);
-    final plan = goal == null ? null : buildPlan(s, goal, now, pagesPerHour: store.pagesPerHour);
+    final plan = goal == null ? null : buildPlan(s, goal, now, pagesPerHour: store.goalSpeed);
     final ofGoal = plan == null ? const <LibrarySection>[] : goalSections(s, plan);
     // Num ano, cada livro tem a nota daquele ano, e não a que ganhou relido depois.
     final year = _goal ?? (_picked[Facet.readYear]?.length == 1 ? int.tryParse(_picked[Facet.readYear]!.single) : null);
@@ -387,10 +387,12 @@ class _LibraryViewState extends State<LibraryView> {
         ? (plan.over
               ? 'Esta meta não tinha livros escolhidos: valia qualquer um. Por isso não há como dizer quais ficaram sem ler.'
               : 'Sem livros escolhidos, a meta conta qualquer um que você terminar.')
-        : slots > 0
-        ? '${plural(slots, 'vaga livre', 'vagas livres')} na meta, para qualquer livro.'
-        : null;
-    if (text == null) return const SizedBox(height: 8);
+        : [
+            if (!plan.over && plan.taken.length == 1) '${plan.taken.single.book.title}, em leitura, ocupa uma vaga da meta.',
+            if (!plan.over && plan.taken.length > 1) '${plan.taken.length} livros em leitura fora da lista ocupam vagas da meta.',
+            if (slots > 0) '${plural(slots, 'vaga livre', 'vagas livres')} na meta, para qualquer livro.',
+          ].join(' ');
+    if (text.isEmpty) return const SizedBox(height: 8);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       child: Text(text, style: TextStyle(color: context.pal.muted, height: 1.4)),

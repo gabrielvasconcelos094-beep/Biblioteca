@@ -4,6 +4,7 @@ import '../data/library_store.dart';
 import '../domain/favorites.dart';
 import '../domain/goals.dart';
 import '../domain/home_cards.dart';
+import '../domain/reading_pace.dart' show overallSpeed;
 import '../domain/stats.dart' show booksDoneInYear;
 
 /// Preferências do usuário, guardadas na tabela `app_settings` (entram no
@@ -203,6 +204,10 @@ extension Prefs on LibraryStore {
 
   /// Velocidade de leitura (páginas por hora) usada na estimativa de tempo restante.
   int get pagesPerHour => int.tryParse(setting('pages_per_hour') ?? '') ?? 40;
+
+  /// A velocidade com que as metas viram tempo: a que o cronômetro mediu ou, sem
+  /// registro bastante, a das configurações.
+  int get goalSpeed => overallSpeed(snap, fallback: pagesPerHour).pagesPerHour.round();
   Future<void> setPagesPerHour(int v) => putSetting('pages_per_hour', '$v');
 
   bool get lockEnabled => (setting('lock_enabled') ?? '0') == '1';

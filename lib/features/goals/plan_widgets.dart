@@ -98,17 +98,19 @@ class _PlanListEditorState extends State<PlanListEditor> {
         if (s.book(id) != null) id,
     ];
     final books = math.max(widget.goalBooks, live.length);
-    final sum = summarizeSelection(s, live, books, year, store.pagesPerHour, widget.days, widget.now);
+    final sum = summarizeSelection(s, live, books, year, store.goalSpeed, widget.days, widget.now);
     final plan = buildPlan(
       s,
       YearGoal(year: year, books: books, bookIds: live, free: widget.free, days: widget.days),
       widget.now,
-      pagesPerHour: store.pagesPerHour,
+      pagesPerHour: store.goalSpeed,
     );
     // Com o ano correndo valem os números do plano: o que já se leu ocupa vaga e
     // não se cobra de novo.
     final running = widget.now.year == year;
     final free = plan.emptySlots;
+    // Os que se está lendo também são sugestões: na lista, trocam a vaga pelo lugar.
+    final open = free + plan.taken.length;
     final perDay = running ? plan.neededPerDay : sum.perDay, pages = running ? plan.remainingPages : sum.pages;
     final ideas = planIdeas(s, year: year, chosen: live, now: widget.now, lang: widget.lang);
     final behind = [
@@ -159,11 +161,19 @@ class _PlanListEditorState extends State<PlanListEditor> {
               ),
               const SizedBox(height: 14),
               YearShelf(plan, onDark: true, markers: false),
+              if (plan.taken.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    '${plan.taken.length == 1 ? '${plan.taken.single.book.title}, que você está lendo, ocupa uma vaga' : '${plan.taken.length} livros que você está lendo ocupam vagas'} com as páginas que ${plan.taken.length == 1 ? 'tem' : 'têm'}.',
+                    style: small,
+                  ),
+                ),
               if (free > 0)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    '${plural(free, 'vaga livre', 'vagas livres')} para o que aparecer pelo caminho, ${free == 1 ? 'contada' : 'contadas'} com ${plan.avgPages} páginas${free == 1 ? '' : ' cada'}.',
+                    '${plural(free, 'vaga livre', 'vagas livres')} para o que aparecer pelo caminho, ${free == 1 ? 'contada' : 'contadas'} com ${plan.avgPages} páginas${free == 1 ? '' : ' cada'}, ${plan.avgBasis.text}.',
                     style: small,
                   ),
                 ),
@@ -171,7 +181,7 @@ class _PlanListEditorState extends State<PlanListEditor> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    '${sum.estimated == 1 ? '1 livro está sem número de páginas e conta' : '${sum.estimated} livros estão sem número de páginas e contam'} com a sua média, ${plan.avgPages}.',
+                    '${sum.estimated == 1 ? '1 livro está sem número de páginas e conta' : '${sum.estimated} livros estão sem número de páginas e contam'} com ${plan.avgPages}, ${plan.avgBasis.text}.',
                     style: small,
                   ),
                 ),
@@ -279,14 +289,14 @@ class _PlanListEditorState extends State<PlanListEditor> {
                   onPressed: () => setState(() => _more = true),
                   child: const Text('Mais sugestões'),
                 ),
-              if (free > 1 && ideas.length > 1)
+              if (open > 1 && ideas.length > 1)
                 TextButton(
                   style: TextButton.styleFrom(foregroundColor: Colors.white),
                   onPressed: () {
-                    final add = [for (final x in ideas.take(free)) x.book.id];
+                    final add = [for (final x in ideas.take(open)) x.book.id];
                     _replace([...live, ...add], '${plural(add.length, 'livro entrou', 'livros entraram')} na lista.');
                   },
-                  child: Text(ideas.length < free ? 'Pôr todas na lista' : 'Completar as $free vagas'),
+                  child: Text(ideas.length < open ? 'Pôr todas na lista' : 'Completar as $open vagas'),
                 ),
             ],
           ),
@@ -569,7 +579,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
     final store = context.watch<LibraryStore>();
     final s = store.snap;
     final list = planCandidates(s, includeRead: _f == _Filter.read).where((b) => _match(s, b)).toList();
-    final sum = summarizeSelection(s, _sel, _sel.length, widget.year, store.pagesPerHour, store.yearGoal(widget.year)?.days ?? const ReadingDays(), DateTime.now());
+    final sum = summarizeSelection(s, _sel, _sel.length, widget.year, store.goalSpeed, store.yearGoal(widget.year)?.days ?? const ReadingDays(), DateTime.now());
     Widget chip(String label, _Filter f) => Padding(
       padding: const EdgeInsets.only(right: 8),
       child: _Pill(label: label, on: _f == f, onTap: () => setState(() => _f = f)),

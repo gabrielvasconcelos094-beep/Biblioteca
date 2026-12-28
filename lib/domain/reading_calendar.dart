@@ -92,11 +92,12 @@ class DayRecord {
   bool get isEmpty => pages == 0 && seconds == 0 && finished.isEmpty;
 }
 
-/// Os dias de [r] em que houve alguma coisa.
+/// Os dias de leitura de [r], os mesmos de [activeDays]: o que só tem uma porcentagem
+/// anotada também está aqui, sem páginas.
 Map<DateTime, DayRecord> dayRecords(Snapshot s, DateRange r) {
   final pages = pagesPerDay(s, r), secs = secondsPerDay(s, r), done = finishedByDay(s, r);
   return {
-    for (final d in {...pages.keys, ...secs.keys, ...done.keys}) d: DayRecord(pages[d] ?? 0, secs[d] ?? 0, done[d] ?? const []),
+    for (final d in {...pages.keys, ...secs.keys, ...done.keys, ...activeDays(s).where(r.contains)}) d: DayRecord(pages[d] ?? 0, secs[d] ?? 0, done[d] ?? const []),
   };
 }
 
@@ -112,6 +113,8 @@ int fullDay(Map<DateTime, DayRecord> days) {
 /// Intensidade do dia, de 0 a 1. Sem páginas, o tempo conta por elas.
 double dayHeat(DayRecord? d, int full, {double pagesPerHour = 40}) {
   if (d == null) return 0;
+  // Leu-se, e não se sabe quanto: o tom mais claro.
+  if (d.isEmpty) return .12;
   final n = d.pages > 0 ? d.pages : d.seconds / 3600 * pagesPerHour;
   return n <= 0 ? 0 : (n / full).clamp(.12, 1).toDouble();
 }

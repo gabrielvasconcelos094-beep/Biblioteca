@@ -710,7 +710,7 @@ class _PlanMembership extends StatelessWidget {
       if (!inList && (status == BookStatus.done || status == BookStatus.gaveUp) && y == now.year) continue;
       String sub;
       if (inList) {
-        final plan = buildPlan(store.snap, g, now, pagesPerHour: store.pagesPerHour);
+        final plan = buildPlan(store.snap, g, now, pagesPerHour: store.goalSpeed);
         final e = plan.entries.where((x) => x.book.id == book.id).firstOrNull;
         final pos = g.bookIds.indexOf(book.id) + 1;
         sub = e == null
