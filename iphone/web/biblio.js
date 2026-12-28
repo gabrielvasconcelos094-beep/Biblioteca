@@ -208,6 +208,31 @@
     return !!w;
   };
 
+  // ── perguntas ao Google ───────────────────────────────────────────────────
+  // "Que livro é este ISBN?" o Google só responde a outro site como um script. Ele
+  // roda numa moldura isolada, sem acesso à página nem aos livros guardados, e de lá
+  // só volta um texto. Nulo = sem resposta.
+  function askScript(url) {
+    return new Promise((done) => {
+      const f = doc.createElement('iframe');
+      f.setAttribute('sandbox', 'allow-scripts');
+      f.setAttribute('aria-hidden', 'true');
+      f.style.display = 'none';
+      const end = (text) => {
+        clearTimeout(late);
+        window.removeEventListener('message', heard);
+        f.remove();
+        done(text);
+      };
+      const heard = (e) => { if (e.source === f.contentWindow) end(typeof e.data === 'string' ? e.data : null); };
+      const late = setTimeout(() => end(null), 10000);
+      window.addEventListener('message', heard);
+      const src = url.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+      f.srcdoc = `<meta name="referrer" content="no-referrer"><script>const say = (d) => parent.postMessage(d, '*'); function biblioOuve(d) { say(JSON.stringify(d)); }</script><script src="${src}" onload="say(null)" onerror="say(null)"></script>`;
+      doc.body.append(f);
+    });
+  }
+
   // ── tela acesa e bipe ─────────────────────────────────────────────────────
   let awake = false, lock = null;
   async function keepOn(on) {
@@ -317,7 +342,7 @@
     }
   }
 
-  window.biblio = Object.assign(api, { sheet, apple, installed, modern, version: '{{VERSAO}}', ready, own, persist, reload, insets, share, pick, openUrl, keepOn, beep, barcodes, read, cameraStuck });
+  window.biblio = Object.assign(api, { sheet, apple, installed, modern, version: '{{VERSAO}}', ready, own, persist, reload, insets, share, pick, openUrl, askScript, keepOn, beep, barcodes, read, cameraStuck });
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

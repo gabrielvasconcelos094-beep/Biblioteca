@@ -19,6 +19,7 @@ extension type _Page._(JSObject _) implements JSObject {
   external JSPromise<JSBoolean> share(JSArray<_Item> files, String text, String title);
   external JSPromise<JSUint8Array?> pick();
   external bool openUrl(String url);
+  external JSPromise<JSString?> askScript(String url);
   external void keepOn(bool on);
   external void beep();
   external JSPromise<JSArray<JSString>> barcodes(String url);
@@ -69,6 +70,10 @@ abstract final class WebPage {
   static Future<Uint8List?> pick() async => (await _page.pick().toDart)?.toDart;
 
   static bool openUrl(String url) => _page.openUrl(url);
+
+  /// O que um endereço que só responde como script disse, em JSON. O endereço deve
+  /// chamar a função `biblioOuve`. Nulo = não respondeu.
+  static Future<String?> askScript(Uri url) async => (await _page.askScript('$url').toDart)?.toDart;
   static void keepOn(bool on) => _page.keepOn(on);
   static void beep() => _page.beep();
 

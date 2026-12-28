@@ -240,7 +240,7 @@ class NotificationService {
     with A('lib/services/book_sources.dart') as f:
         f.troca('        K10plusProvider(client),\n', '')
     with A('packages/book_lookup/lib/src/book_search.dart') as f:
-        f.troca('      if (fallbacks && out.length < _few) await run(K10plusProvider.providerId, () => _k10plus(q));\n', '')
+        f.troca('      if (fallbacks && found.where(ranking.isAsked).length < _few) {\n        await ask(K10plusProvider.providerId, () => _k10plus(q.text), loose: true);\n      }\n', '')
 
     # ── leitor ─────────────────────────────────────────────────────────────
     with A('lib/features/add_book/book_search_page.dart') as f:

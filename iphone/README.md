@@ -45,7 +45,7 @@ No Android, faça uma cópia de segurança e mande o arquivo para o iPhone. No i
 | Sem lembretes, widget, atalhos do ícone, vibração, digital ou rosto | O Safari não oferece isso a um site sem servidor. O bloqueio é por senha |
 | Sem lanterna nem zoom no leitor | O Safari não garante esse controle. Há o botão "Fotografar", com a câmera do próprio iPhone |
 | "Salvar" e "Compartilhar" viraram "Enviar ou guardar" | A folha de compartilhar do iPhone faz as duas coisas |
-| Sem as capas do Google e sem o catálogo K10plus | Eles não respondem a outro site. O acervo do Google responde; a capa vem da Open Library ou da Amazon, ou se põe à mão |
+| Sem as capas do Google e sem o catálogo K10plus | Eles não respondem a outro site. O acervo do Google responde; que livro é um ISBN, ele só diz como script, que roda numa moldura isolada, sem acesso aos livros. A capa vem da Open Library ou da Amazon, ou se põe à mão |
 | Um cartão no Início lembra de guardar uma cópia fora | Apagar o ícone apaga a biblioteca |
 | Só uma janela por vez | Duas gravando no mesmo banco poderiam estragá-lo |
 
@@ -74,6 +74,11 @@ Em 27/12/2026, na 1.25.1, no Chromium, com o site servido numa pasta:
 
 - **Atualização** por cima da 1.23.0, com uma cópia do Android restaurada antes: a versão nova entra ao fechar e abrir de novo, com livros, leituras, horas e notas iguais.
 - **Telas novas**: Acervo na barra, "Ver suas estantes" abrindo as estantes e o botão Feed no Início. Reabrir sem internet.
+
+Em 28/12/2026, na 1.26.0, com o site servido numa pasta e as fontes de verdade:
+
+- **Chromium**: atualização por cima da 1.25.1, com o banco comparado antes e depois. Só mudaram os campos vazios que as fontes completaram e os dois autores corrigidos; leituras, notas, metas, estantes e tags ficaram iguais. O aviso do autor errado, a correção, a busca pelo título, o cadastro e abrir sem internet.
+- **WebKitGTK**: busca com a editora ("fausto 34"), a ficha completa e a moldura isolada, que não alcança a página.
 
 **Não foi conferido:** nada num iPhone de verdade. O que mais depende disso é a câmera ao vivo, a folha de compartilhar, o teclado sobre os campos, o ajuste do toque e o desempenho.
 
