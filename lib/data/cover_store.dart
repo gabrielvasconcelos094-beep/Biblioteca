@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -30,6 +31,8 @@ class CoverImageData {
     if (host.contains('google')) return 'Google Books';
     if (host.contains('openlibrary')) return 'Open Library';
     if (host.contains('amazon')) return 'Amazon';
+    if (host.contains('literaturaclassica')) return 'Clube de Literatura Clássica';
+    if (host.contains('taglivros')) return 'TAG';
     if (host.contains('brasilapi') || host.contains('cbl')) return 'BrasilAPI';
     return host.isEmpty ? 'Link' : host.replaceFirst('www.', '');
   }
@@ -150,11 +153,21 @@ class CoverStore {
       final type = (res.headers['content-type'] ?? '').toLowerCase();
       // Alguns servidores mandam octet-stream; aí decide o cabeçalho do arquivo.
       if (type.isNotEmpty && !type.startsWith('image/') && !type.contains('octet-stream')) return null;
+      if (_corners(uri.fragment) case final q?) return await compute(_straighten, (res.bodyBytes, q, url));
       return inspect(res.bodyBytes, source: url, strictRatio: strictRatio);
     } on Object {
       onUnreachable?.call();
       return null;
     }
+  }
+
+  /// `#cantos=` no fim do endereço: a imagem é uma foto do livro, e a capa são estes
+  /// quatro cantos dela, em milésimos (alto à esquerda, alto à direita, baixo à direita,
+  /// baixo à esquerda).
+  static List<double>? _corners(String fragment) {
+    if (!fragment.startsWith('cantos=')) return null;
+    final v = [for (final n in fragment.substring(7).split(',')) ?int.tryParse(n)];
+    return v.length == 8 ? [for (final n in v) n / 1000] : null;
   }
 
   /// Primeira capa válida na ORDEM da lista. As URLs são consultadas em
@@ -260,4 +273,18 @@ CoverImageData? _prepare((Uint8List, RectFraction?, int) a) {
   if (im.width < CoverStore.minSide || im.height < CoverStore.minSide) return null;
   final out = Uint8List.fromList(img.encodeJpg(im, quality: 86));
   return CoverImageData(out, im.width, im.height, 'jpg');
+}
+
+/// Recorta a frente do livro de uma foto em perspectiva e a deixa reta, em 2:3.
+CoverImageData? _straighten((Uint8List, List<double>, String) a) {
+  final (raw, q, source) = a;
+  final photo = img.decodeImage(raw);
+  if (photo == null) return null;
+  img.Point at(int i) => img.Point(q[i * 2] * photo.width, q[i * 2 + 1] * photo.height);
+  final tall = math.max(at(3).y - at(0).y, at(2).y - at(1).y).round();
+  if (tall < CoverStore.minSide * 2) return null;
+  final flat = img.copyRectify(photo,
+      topLeft: at(0), topRight: at(1), bottomRight: at(2), bottomLeft: at(3),
+      interpolation: img.Interpolation.cubic, toImage: img.Image(width: (tall * 2 / 3).round(), height: tall));
+  return CoverImageData(Uint8List.fromList(img.encodeJpg(flat, quality: 90)), flat.width, flat.height, 'jpg', source: source);
 }

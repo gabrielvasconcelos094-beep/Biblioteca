@@ -22,7 +22,7 @@ Para publicar uma versão, copie o zip gerado para `iphone/site/Biblio-iPhone.zi
 
 O endereço não pode mudar: a biblioteca de cada pessoa fica presa a ele. Por isso o repositório não pode trocar de nome, de dono, nem virar particular (na conta gratuita, o Pages exige repositório público). Não publique outro site com banco de mesmo nome nesta conta: todas as páginas de `gabrielvasconcelos094-beep.github.io` dividem o mesmo espaço no navegador.
 
-O mesmo zip serve em qualquer hospedagem de arquivos, na raiz ou numa pasta. Só no Netlify (`_redirects`) as capas do Google também aparecem.
+O mesmo zip serve em qualquer hospedagem de arquivos, na raiz ou numa pasta. No Netlify, as capas do Google passam pelo próprio endereço do Biblio (`_redirects`); fora dele, pelo wsrv.nl.
 
 O endereço é público: quem o tiver abre o Biblio, vazio, inclusive a página "Sobre o Biblio". Os livros de cada pessoa ficam só no aparelho dela.
 
@@ -45,7 +45,8 @@ No Android, faça uma cópia de segurança e mande o arquivo para o iPhone. No i
 | Sem lembretes, widget, atalhos do ícone, vibração, digital ou rosto | O Safari não oferece isso a um site sem servidor. O bloqueio é por senha |
 | Sem lanterna nem zoom no leitor | O Safari não garante esse controle. Há o botão "Fotografar", com a câmera do próprio iPhone |
 | "Salvar" e "Compartilhar" viraram "Enviar ou guardar" | A folha de compartilhar do iPhone faz as duas coisas |
-| Sem as capas do Google e sem o catálogo K10plus | Eles não respondem a outro site. O acervo do Google responde; que livro é um ISBN, ele só diz como script, que roda numa moldura isolada, sem acesso aos livros. A capa vem da Open Library ou da Amazon, ou se põe à mão |
+| As capas do Google e dos clubes do livro passam pelo wsrv.nl | O navegador só deixa um site usar a imagem de outro com autorização, e eles não a dão. O [wsrv.nl](https://wsrv.nl) é público, gratuito e de código aberto: busca a imagem e a entrega com a autorização. Recebe só o endereço da capa, e nada da biblioteca. Vale também para um link colado que o navegador recuse. Se ele sair do ar, a capa vem da Open Library ou da Amazon, ou se põe à mão; as já guardadas ficam |
+| Sem o catálogo K10plus | Ele não responde a outro site. O acervo do Google responde; que livro é um ISBN, ele só diz como script, que roda numa moldura isolada, sem acesso aos livros |
 | Um cartão no Início lembra de guardar uma cópia fora | Apagar o ícone apaga a biblioteca |
 | Só uma janela por vez | Duas gravando no mesmo banco poderiam estragá-lo |
 
@@ -103,3 +104,9 @@ O ajuste contorna o defeito. O que o resolve é um ícone novo, e a biblioteca �
 4. Só depois de ver os livros no ícone novo, apagar o antigo.
 
 Ao mudar só a parte do iPhone, aumente `REVISAO` em `montar.py`.
+
+Em 28/12/2026, na 1.29.0, com o site servido numa pasta e as fontes de verdade:
+
+- **O caso relatado**, no Chromium: "Ratos e homens", da Record, entra sem capa na 1.27.0; depois de atualizar, a capa chega sozinha ao livro que já estava lá.
+- **WebKitGTK**: a imagem do Google é recusada direto e aceita pelo wsrv.nl; o mesmo livro, pelo ISBN, já aparece com a capa.
+- **Clubes do livro**, no Chromium: um da TAG e um do Clube de Literatura Clássica, pelo ISBN, com a capa certa.

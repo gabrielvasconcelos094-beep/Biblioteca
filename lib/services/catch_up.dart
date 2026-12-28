@@ -22,7 +22,7 @@ class CatchUp extends ChangeNotifier {
 
   /// Muda quando as fontes passam a saber mais. Na primeira vez que uma versão do
   /// app abre com outro número, os livros a que falta algo são perguntados de novo.
-  static const _sourcesKey = 'lookup.sources', _sources = '2';
+  static const _sourcesKey = 'lookup.sources', _sources = '3';
 
   final AppDatabase db;
   final CoverStore covers;

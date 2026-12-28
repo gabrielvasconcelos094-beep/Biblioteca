@@ -1,4 +1,4 @@
-# Estado do projeto (v1.28.0)
+# Estado do projeto (v1.29.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -28,6 +28,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Livros com ISBN a que faltam páginas, autor, idioma ou capa são perguntados de novo, uma vez, quando o app passa a ter fontes melhores; só o que está em branco é preenchido | T |
 | Oito fontes de dados, na ordem do país do ISBN; o livro entra só com o ISBN se nenhuma responder e se completa depois | T, R |
 | Capas de várias fontes, conferidas antes de gravar; capa de outra edição, foto com recorte, galeria ou link | T, R (15 de 15 livros da amostra tinham capa) |
+| Capas dos livros do Clube de Literatura Clássica (85) e da TAG (168, desde novembro de 2019), tiradas do catálogo público de cada clube. No Clube só há a foto da caixa: o app recorta a frente do livro e a endireita | T, R (as 253 imagens baixadas em 28/12/2026; as 85 do Clube vistas uma a uma) |
 | Ao adicionar: entrar na meta de um ano, dizer em que ano terminou de ler, e, se quiser, país de origem e ano em que a obra foi escrita (à mão, sem busca automática) | T |
 | Ter o livro e lê-lo são coisas separadas: na estante, no Kindle, nos dois ou em nenhum, com qualquer situação de leitura; no cadastro, na ficha, na edição e em vários livros de uma vez | T, E (no emulador, a ficha) |
 | Quando leu: hoje, outro dia, só o ano, início e término (um ou os dois) ou não lembro, sem inventar o que não se sabe | T, E (no emulador, hoje e só o início) |
@@ -179,6 +180,9 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Ajuda de uma IA:** a qualidade das respostas é da IA usada. O app confere formato, título, datas impossíveis e contradições com a biblioteca, não se o ano está certo.
 - **Histórico do Skoob:** depende do que a IA consegue ler nas capturas. O app percebe arquivo cortado, registros a menos e datas impossíveis, não uma palavra trocada. Convém comparar alguns registros com as telas.
 - **Emojis no emulador:** no Android 9 emulado, os emojis dos comentários saem em branco no app, embora o texto esteja guardado certo. Fora dele, a mesma tela com a mesma fonte os desenha. Num aparelho, ainda não foi conferido.
+- **Capas dos clubes:** a tabela (`tools/clubes.py`) vai até a caixa de dezembro de 2026. Livro de caixa nova só ganha a capa depois de uma atualização do app. Nas capas do Clube, um objeto da foto ainda cobre um pedaço em poucas delas (Invenção de Orfeu, Moby Dick, Obras Completas de Rimbaud). Os livretos que acompanham as caixas não têm foto própria.
+- **TAG com o ISBN da editora parceira:** nenhuma ficha diz que o exemplar é da TAG. Se outra fonte tiver capa, vale ela, e a da TAG fica em "Outras edições". Só entra sozinha quando nenhuma fonte tem capa e o título, o autor e o ano combinam.
+- **1.29.0 no Android:** testes automáticos e assinatura do APK. As capas foram vistas na versão de iPhone, que usa o mesmo código, num navegador. Nem emulador nem aparelho físico foram usados.
 - **1.28.0:** as contas foram conferidas por testes que as refazem por outro caminho, com meses de uso ao acaso (`test/calculations_test.dart`), e vistas em imagens geradas das telas. Nem emulador nem aparelho físico foram usados; o banco é o mesmo.
 - **Correção de página para trás:** desconta no mês em que foi feita, e um mês nunca fica negativo.
 - **1.27.0 no Android:** testes automáticos e assinatura do APK; o emulador não foi usado (a mudança é só de tela e o banco é o mesmo). As duas telas foram vistas na versão de iPhone, que usa o mesmo código.

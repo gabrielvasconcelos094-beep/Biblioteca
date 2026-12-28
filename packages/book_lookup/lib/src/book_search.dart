@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:isbn_core/isbn_core.dart';
 
+import 'club_covers.dart';
 import 'cover_candidates.dart';
 import 'credited.dart';
 import 'google_books_provider.dart';
@@ -402,7 +403,7 @@ final class BookSearch {
         ];
       }),
     ]);
-    final out = <List<String>>[];
+    final out = <List<String>>[for (final u in clubCoversByTitle(t, a)) [u]];
     final seen = <String>{};
     for (var i = 0; i < 20 && out.length < max; i++) {
       for (final list in found) {

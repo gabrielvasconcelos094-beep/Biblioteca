@@ -14,17 +14,35 @@ class AppHttpClient extends http.BaseClient {
   final http.Client _inner;
   AppHttpClient([http.Client? inner]) : _inner = inner ?? http.Client();
 
-  /// As capas do Google não autorizam ninguém. No Netlify elas passam pelo endereço
-  /// do próprio Biblio (web/_redirects); onde não há esse desvio, o app segue para a
-  /// capa da Open Library ou da Amazon.
-  static final bool _relay = Uri.base.host.endsWith('.netlify.app');
+  /// Estes servidores mandam a imagem, mas não deixam outro site usá-la, e muitos livros
+  /// brasileiros só têm capa neles. No Netlify, as do Google passam pelo endereço do
+  /// próprio Biblio (web/_redirects). Fora dele, passam pelo wsrv.nl, um serviço público e
+  /// de código aberto que busca a imagem e a entrega com a autorização. Ele recebe só o
+  /// endereço da capa. Se ele não responder, o app segue para a próxima fonte.
+  static final bool _netlify = Uri.base.host.endsWith('.netlify.app');
+  static const _closed = ['books.google.com', 'www.google.com', 'books.googleusercontent.com', 'literaturaclassica.com.br', 'taglivros.com', 'midia.taglivros.com'];
+  static const _relayHost = 'wsrv.nl';
 
   static bool _feed(Uri u) => u.host == 'books.google.com' && (u.path == '/books/feeds/volumes' || u.path.startsWith('/books/feeds/volumes/'));
   static bool _links(Uri u) => u.host == 'books.google.com' && u.queryParameters['jscmd'] == 'viewapi';
 
-  static Uri route(Uri u) => _relay && u.host == 'books.google.com' && !_feed(u) && !_links(u)
-      ? Uri.base.resolve('/_fontes/${u.host}${u.path}').replace(query: u.hasQuery ? u.query : null)
-      : u;
+  static Uri route(Uri u) {
+    if (!_closed.contains(u.host) || _feed(u) || _links(u)) return u;
+    return _netlify && u.host == 'books.google.com' ? Uri.base.resolve('/_fontes/${u.host}${u.path}').replace(query: u.hasQuery ? u.query : null) : _relay(u);
+  }
+
+  static Uri _relay(Uri u) => Uri.https(_relayHost, '/', {'url': '${u.removeFragment()}'});
+
+  /// Baixa uma capa. Endereço colado, arquivo importado ou servidor que manda para outro:
+  /// se o navegador não deixar ler dali, tenta uma vez pelo mesmo desvio.
+  static Future<http.Response> image(http.Client client, Uri u) async {
+    try {
+      return await client.get(u);
+    } on http.ClientException {
+      if (route(u) != u) rethrow; // já foi pelo desvio
+      return client.get(_relay(u));
+    }
+  }
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {

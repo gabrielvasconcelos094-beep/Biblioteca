@@ -143,6 +143,29 @@ void main() {
     });
   });
 
+  test('foto do clube: só a frente do livro, reta, com a proporção de uma capa', () async {
+    // Fundo cinza; o livro é um quadrilátero torto, vermelho em cima e azul embaixo.
+    final photo = img.Image(width: 800, height: 800)..clear(img.ColorRgb8(90, 90, 90));
+    for (var x = 200; x <= 520; x++) {
+      final t = (x - 200) / 320, top = (100 - 40 * t).round(), bottom = (700 - 60 * t).round();
+      for (var y = top; y <= bottom; y++) {
+        photo.setPixelRgb(x, y, y < (top + bottom) / 2 ? 220 : 10, 10, y < (top + bottom) / 2 ? 10 : 220);
+      }
+    }
+    final store = CoverStore(Directory.systemTemp, MockClient((r) async => image(Uint8List.fromList(img.encodePng(photo)), 'image/png')));
+    const base = 'https://literaturaclassica.com.br/images/catalogo/box-99.webp';
+    final c = (await store.fetch('$base#cantos=250,125,650,75,650,800,250,875'))!;
+    expect(c.width / c.height, closeTo(2 / 3, .01));
+    expect((c.ext, c.sourceLabel), ('jpg', 'Clube de Literatura Clássica'));
+    final flat = img.decodeJpg(c.bytes)!;
+    for (final x in [6, flat.width ~/ 2, flat.width - 7]) {
+      expect(flat.getPixel(x, 8).r, greaterThan(180), reason: 'nada do fundo em cima');
+      expect(flat.getPixel(x, flat.height - 9).b, greaterThan(180), reason: 'nem embaixo');
+    }
+    // Sem os cantos, ou com eles incompletos, a imagem é a que veio.
+    expect((await store.fetch('$base#cantos=1,2,3'))!.width, 800);
+  });
+
   group('fluxo de cadastro', () {
     late AppDatabase db;
     late BookRepository repo;

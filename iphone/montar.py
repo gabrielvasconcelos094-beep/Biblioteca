@@ -242,6 +242,10 @@ class NotificationService {
     with A('packages/book_lookup/lib/src/book_search.dart') as f:
         f.troca('      if (fallbacks && found.where(ranking.isAsked).length < _few) {\n        await ask(K10plusProvider.providerId, () => _k10plus(q.text), loose: true);\n      }\n', '')
 
+    with A('lib/data/cover_store.dart') as f:
+        f.troca("import 'package:path/path.dart' as p;\n", "import 'package:path/path.dart' as p;\n\nimport '../services/app_http.dart';\n")
+        f.troca('await _client.get(safe).timeout(fetchTimeout)', 'await AppHttpClient.image(_client, safe).timeout(fetchTimeout)')
+
     # ── leitor ─────────────────────────────────────────────────────────────
     with A('lib/features/add_book/book_search_page.dart') as f:
         # A miniatura é baixada pela tela, sem passar pelo AppHttpClient.

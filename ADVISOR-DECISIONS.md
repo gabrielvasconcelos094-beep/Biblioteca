@@ -813,3 +813,16 @@ O que continua sem solução: algumas edições não aparecem pelo nome porque n
 | Velocidade por idioma mostra só as páginas que mediu | Mostrava também as de sessões descartadas da medida |
 | Ritmo recente divide pelos dias desde o primeiro registro, no mínimo 14 e no máximo 90 | Quem começou há um mês via um terço do ritmo |
 | Com livros do ano anterior sem data certa, compara com o ano inteiro | "Até esta data" os deixava de fora sem dizer |
+
+## v1.29.0: capas que faltavam no iPhone, e as da TAG e do Clube (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| No iPhone, as capas do Google passam pelo wsrv.nl | Num teste com 49 livros, 17 só tinham capa no Google, que não deixa outro site usar a imagem. No Android isso não existe |
+| Um serviço público, e não um servidor próprio | O site é só de arquivos e gratuito. O serviço recebe o endereço da capa e mais nada, e é a primeira opção só onde o caminho direto é impossível |
+| Qualquer capa que o navegador recuse tenta uma vez o mesmo desvio | Link colado, arquivo importado e a Open Library, que às vezes manda para outro servidor |
+| Os livros já cadastrados sem capa são perguntados de novo, uma vez | Quem usa não precisa refazer nada. Capa tirada à mão continua tirada |
+| No repositório ficam só título, autor e endereço das capas dos clubes | As imagens são deles; o app as busca no site de cada um, como faz com as outras fontes |
+| Do Clube, o app recorta e endireita a frente do livro na foto da caixa | É a única imagem que existe. Os cantos foram achados pela transparência da foto e conferidos um a um |
+| Pelo ISBN sempre que possível; pela editora, só com título e autor iguais | Os livretos das caixas têm o mesmo prefixo, e um deles também se chama "Ifigênia" |
+| TAG com ISBN da editora parceira: capa por último, e só com o ano da caixinha | Pode ser a edição da livraria. A outra capa fica a um toque, em "Outras edições" |
