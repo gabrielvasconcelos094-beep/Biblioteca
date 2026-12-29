@@ -14,13 +14,23 @@ class ReadingSpeed {
   int secondsFor(int pages) => (pages / pagesPerHour * 3600).round();
 }
 
+/// Mais do que isto por hora (duas páginas por minuto) não é ler um livro: é folhear,
+/// ou ter ligado o cronômetro só para acertar a página. Adultos leem em silêncio cerca
+/// de 180 a 260 palavras por minuto (Trauzettel-Klosinski e Dietz, 2012; Brysbaert,
+/// 2019) e uma página tem perto de 280: de 40 a 55 páginas por hora. Quem lê muito
+/// bem chega a 400 palavras por minuto, umas 85.
+const kFastestReading = 120;
+
+/// Tempo cronometrado abaixo do qual não se diz a velocidade de ninguém.
+const kLeastTimed = 1800;
+
 /// A sessão serve para medir a velocidade? A de velocidade absurda (cronômetro
 /// esquecido, livro folheado) não.
 bool measurable(SessionRow x) {
   final n = x.endPage - x.startPage;
   if (n <= 0 || x.seconds < 60) return false;
   final v = n * 3600 / x.seconds;
-  return v >= 4 && v <= 400;
+  return v >= 4 && v <= kFastestReading;
 }
 
 /// Páginas por hora medidas nas sessões, ou `null` com registro de menos.
@@ -30,7 +40,7 @@ double? measuredSpeed(Iterable<SessionRow> sessions, {int minPages = 25}) {
     pages += x.endPage - x.startPage;
     secs += x.seconds;
   }
-  return pages < minPages ? null : pages * 3600 / secs;
+  return pages < minPages || secs < kLeastTimed ? null : pages * 3600 / secs;
 }
 
 /// Velocidade esperada para um livro: a dele; senão a do idioma; senão a geral;

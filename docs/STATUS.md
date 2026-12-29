@@ -1,4 +1,4 @@
-# Estado do projeto (v1.33.0)
+# Estado do projeto (v1.33.1)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -196,6 +196,8 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Organizar com IA:** a IA que não pesquisa na internet inventa páginas, tradução e editora. O app não tem como saber: confere o formato, os números impossíveis, volume repetido, país que contradiz os outros livros de quem escreveu e a dúvida que a própria IA declara.
 - **Capas pelo título:** as fontes nem sempre dizem a editora de cada capa. Sem ela, a capa conta como de outra edição.
 - **Dois exemplares com o mesmo ISBN:** as fontes descrevem uma edição por código. Tradução e capa do segundo precisam ser conferidas por quem cadastra. Uma cópia de segurança com dois deles, aberta na 1.32 ou anterior, deixa o segundo sem o ISBN.
+- **Tempo de leitura:** sai do cronômetro, com pelo menos meia hora medida, e as sessões acima de 120 páginas por hora não contam para a velocidade (contam para o resto). Quem lê quadrinhos ou livros infantis mais depressa do que isso verá um tempo maior do que o real. Sem medida, vale o número das configurações, 40 por hora.
+- **1.33.1 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.33.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.32.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.31.0 no Android:** testes automáticos e assinatura do APK. O pacote foi visto na versão de iPhone, que usa o mesmo código, em navegadores. Nem emulador nem aparelho físico foram usados.

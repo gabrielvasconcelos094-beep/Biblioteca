@@ -149,7 +149,7 @@ class _ForecastCardState extends State<ForecastCard> {
           _Step(icon: Icons.add, tooltip: 'Uma página a mais', onTap: v < _max ? () => _set(v + 1) : null),
         ]),
         const SizedBox(height: 4),
-        Text('Cerca de ${Fmt.span(minutes * 60)} de leitura${plan.days.everyDay ? '' : ' em cada dia de leitura'}.', style: TextStyle(color: p.muted)),
+        Text('Cerca de ${Fmt.span(minutes * 60)} de leitura${plan.days.everyDay ? '' : ' em cada dia de leitura'}, a ${plan.pagesPerHour} páginas por hora.', style: TextStyle(color: p.muted)),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(trackHeight: 5, overlayShape: const RoundSliderOverlayShape(overlayRadius: 20)),
           child: Slider(

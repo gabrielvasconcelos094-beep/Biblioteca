@@ -168,6 +168,13 @@ void main() {
       final all = speedFor(s, s.book(4)!, fallback: 25);
       expect((all.pagesPerHour.toStringAsFixed(1), all.basis), ('33.3', SpeedBasis.overall));
       expect(speedFor(Snapshot(books: [book(1, 'Um')]), book(1, 'Um'), fallback: 25).basis, SpeedBasis.setting);
+      // Acertar a página com o cronômetro ligado não é ler 190 páginas por hora.
+      final odd = Snapshot(books: [book(1, 'Um')], reads: [read(1, 1, 'reading', DateTime(2026, 6, 1))], sessions: [
+        for (var i = 0; i < 4; i++) session(i + 1, 1, 1, DateTime(2026, 6, 1 + i), 1200, i * 63, i * 63 + 63),
+      ]);
+      expect((overallSpeed(odd, fallback: 40).pagesPerHour, overallSpeed(odd, fallback: 40).basis), (40, SpeedBasis.setting));
+      final brief = Snapshot(books: [book(1, 'Um')], reads: [read(1, 1, 'reading', DateTime(2026, 6, 1))], sessions: [session(1, 1, 1, DateTime(2026, 6, 1), 1750, 0, 58)]);
+      expect(speedFor(brief, book(1, 'Um'), fallback: 40).basis, SpeedBasis.setting, reason: 'menos de meia hora');
       expect(own.secondsFor(20), 1800);
     });
 

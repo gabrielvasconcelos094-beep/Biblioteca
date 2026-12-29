@@ -885,3 +885,12 @@ O pacote da 1.30.0 só levava a capa a quem já tinha os livros. Eram três caus
 | O livro que a IA diz não ter série não é perguntado de novo | A lista do que falta nunca acabaria |
 | As capas quem procura é o app; não há dois tipos de pedido | As IAs de conversa devolvem texto, e uma escolha a mais só atrapalharia |
 | Sem ninguém olhando, só entra capa da mesma editora; na escolha, a de outra edição entra com aviso | Quem escolhe vê a capa antes |
+
+## v1.33.1: tempo de leitura plausível (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| Sessão acima de 120 páginas por hora não mede velocidade (o limite era 400) | Poucas sessões de acerto de página faziam o plano dizer 41 páginas em 13 min |
+| Ao menos 30 min cronometrados antes de trocar o número das configurações pelo medido | Uma sessão curta diz pouco |
+| O padrão continua 40 por hora | 184 palavras por minuto na média de 17 idiomas (IReST, 2012), 238 a 260 em inglês (Brysbaert, 2019), cerca de 280 palavras por página: de 40 a 55 |
+| A Previsão diz a quantas páginas por hora fez a conta | Um número estranho se percebe, e se corrige, na hora |

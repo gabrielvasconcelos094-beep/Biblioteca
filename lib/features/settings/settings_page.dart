@@ -335,7 +335,7 @@ class TimerSettings extends StatelessWidget {
       ),
       ListTile(
         title: const Text('Velocidade de leitura'),
-        subtitle: Text('${store.pagesPerHour} páginas por hora (usada na estimativa de tempo restante)'),
+        subtitle: Text('${store.pagesPerHour} páginas por hora. Vale enquanto o cronômetro não tiver medido a sua; a maioria dos adultos lê de 40 a 55.'),
         trailing: const Icon(Icons.edit),
         onTap: () async {
           final v = await askNumber(context, 'Páginas por hora', initial: store.pagesPerHour);
