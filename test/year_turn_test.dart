@@ -29,8 +29,8 @@ void main() {
     await s.show(t, const Scaffold(body: LibraryPage()));
     Future<void> tap(String name) async {
       final f = name == 'Metas'
-          ? find.byKey(const ValueKey('metas'))
-          : find.byWidgetPredicate((w) => w is FilterChip && w.label is CountLabel && (w.label as CountLabel).name == name);
+          ? find.byKey(const ValueKey('metas'), skipOffstage: false)
+          : find.byWidgetPredicate((w) => w is FilterChip && w.label is CountLabel && (w.label as CountLabel).name == name, skipOffstage: false);
       await t.ensureVisible(f);
       await s.settle(t, 2);
       await t.tap(f);

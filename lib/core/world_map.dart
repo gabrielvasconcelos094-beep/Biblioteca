@@ -87,6 +87,17 @@ class WorldMapView extends StatefulWidget {
   /// Intensidade de um país: 1 livro já se vê bem; o que mais tem é cor cheia.
   static double strength(int n, int most, [double least = .42]) => most <= 1 ? 1 : least + (1 - least) * (n - 1) / (most - 1);
 
+  /// O recorte do mundo que se mostra: sem as beiradas de mar, se nenhum país fica nelas.
+  static Rect windowOf(WorldMap m, Iterable<String> codes) =>
+      codes.every((c) => m.countries[c] == null || core.contains(m.countries[c]!.center)) ? core : Offset.zero & m.size;
+
+  /// O mesmo desenho fora da tela (o PDF), com [size] na proporção de [windowOf].
+  static void paint(Canvas canvas, Size size, WorldMap m,
+          {required Map<String, int> counts, Set<String> fresh = const {}, required Color land, required Color lit, required Color edge, required Color freshColor}) =>
+      _MapPainter(m,
+              counts: counts, selected: null, window: windowOf(m, counts.keys), land: land, lit: lit, edge: edge, ring: lit, fresh: fresh, freshColor: freshColor, reveal: 1, least: .42)
+          .paint(canvas, size);
+
   @override
   State<WorldMapView> createState() => _WorldMapViewState();
 }
@@ -104,12 +115,7 @@ class _WorldMapViewState extends State<WorldMapView> {
     }
   }
 
-  /// O recorte do mundo que se mostra.
-  Rect _window(WorldMap m) {
-    final whole = Offset.zero & m.size;
-    bool inside(String c) => m.countries[c] == null || WorldMapView.core.contains(m.countries[c]!.center);
-    return widget.whole || !widget.counts.keys.every(inside) ? whole : WorldMapView.core;
-  }
+  Rect _window(WorldMap m) => widget.whole ? Offset.zero & m.size : WorldMapView.windowOf(m, widget.counts.keys);
 
   String? _near(WorldMap m, Offset at, double scale) {
     // Primeiro os que têm livro: são os que se querem tocar, até os pequenos.

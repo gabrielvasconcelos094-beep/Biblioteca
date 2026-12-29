@@ -69,6 +69,25 @@ void main() {
     await s.settle(t, 6);
     expect(next(), [free[3]]);
     expect(nextBooks(s.store, now).year, 2027);
+    // Mas o cartão da meta de 2026 é só dela, mesmo com todos lidos.
+    void only(List<int> front) {
+      final tags = [for (final w in t.widgetList<CoverFlight>(find.descendant(of: find.byType(GoalStrip), matching: find.byType(CoverFlight, skipOffstage: false), skipOffstage: false))) w.tag];
+      expect([for (final x in tags) if (x case ('próximo', final int id)) id], front);
+      expect(tags, isNot(contains(('próximo', free[3]))));
+    }
+
+    only([free[2], free[0]]);
+    await t.runAsync(() async {
+      for (final id in [free[2], free[0]]) {
+        await s.store.setStatus(id, BookStatus.done, now: DateTime(2026, 12, 22));
+      }
+    });
+    await s.settle(t, 6);
+    only([]);
+    final all = goalSections(s.store.snap, buildPlan(s.store.snap, s.store.yearGoal(2026, now: now)!, now)).expand((x) => x.books).length;
+    expect(find.text('Lidos na meta'), findsOneWidget);
+    expect(find.text('Ver os $all'), findsOneWidget);
+    expect(find.textContaining('2027'), findsNothing);
     await s.close(t);
   });
 

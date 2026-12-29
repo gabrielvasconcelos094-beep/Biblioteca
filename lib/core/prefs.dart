@@ -4,6 +4,7 @@ import '../data/library_store.dart';
 import '../domain/favorites.dart';
 import '../domain/goals.dart';
 import '../domain/home_cards.dart';
+import '../domain/library_query.dart' show libraryTabs;
 import '../domain/reading_pace.dart' show overallSpeed;
 import '../domain/stats.dart' show booksDoneInYear;
 
@@ -228,6 +229,13 @@ extension Prefs on LibraryStore {
 
   /// Nulo volta à ordem de fábrica.
   Future<void> setHomeCardOrder(List<String>? v) => v == null ? removeSetting('home_order') : putSetting('home_order', v.join(','));
+
+  /// As guias de cima da biblioteca, na ordem que a pessoa escolheu.
+  List<String> get libraryTabOrder => libraryTabs(setting('library_tabs'));
+  bool get libraryTabsMoved => setting('library_tabs') != null;
+
+  /// Nulo volta à ordem de fábrica.
+  Future<void> setLibraryTabOrder(List<String>? v) => v == null ? removeSetting('library_tabs') : putSetting('library_tabs', v.join(','));
 
   /// Velocidade de leitura (páginas por hora) usada na estimativa de tempo restante.
   int get pagesPerHour => int.tryParse(setting('pages_per_hour') ?? '') ?? 40;

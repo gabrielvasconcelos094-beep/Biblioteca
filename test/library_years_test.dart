@@ -75,8 +75,8 @@ void main() {
       await s.store.reload();
     });
     await s.settle(t, 3);
-    final done = find.byWidgetPredicate((w) => w is FilterChip && w.label is CountLabel && (w.label as CountLabel).name == 'Lido');
-    await t.scrollUntilVisible(done, 120, scrollable: find.ancestor(of: find.byKey(const ValueKey('metas')), matching: find.byType(Scrollable)).first);
+    final done = find.byWidgetPredicate((w) => w is FilterChip && w.label is CountLabel && (w.label as CountLabel).name == 'Lido', skipOffstage: false);
+    await t.scrollUntilVisible(done, 120, scrollable: find.ancestor(of: find.byKey(const ValueKey('metas'), skipOffstage: false), matching: find.byType(Scrollable)).first);
     await s.settle(t, 2);
     await t.tap(done);
     await s.settle(t, 3);
@@ -89,10 +89,10 @@ void main() {
     await s.close(t);
   });
 
-  Finder status(String name) => find.byWidgetPredicate((w) => w is FilterChip && w.label is CountLabel && (w.label as CountLabel).name == name);
+  Finder status(String name) => find.byWidgetPredicate((w) => w is FilterChip && w.label is CountLabel && (w.label as CountLabel).name == name, skipOffstage: false);
   bool picked(WidgetTester t, String name) => t.widget<FilterChip>(status(name)).selected;
 
-  testWidgets('com um ano marcado as situações continuam, com os mesmos números; tocar numa que não é Lido solta o ano', (t) async {
+  testWidgets('com um ano marcado as situações continuam, com os mesmos números; tocar numa que não é Lido solta o ano e os recolhe', (t) async {
     final (s, _) = await open(t);
     List<String> all() => [
           for (final w in t.widgetList<FilterChip>(find.byType(FilterChip)))
@@ -105,12 +105,13 @@ void main() {
 
     await t.tap(status('Lendo'));
     await s.settle(t, 3);
-    expect((on(t, 2012), picked(t, 'Lendo')), (false, true));
-    expect(year(2012), findsOneWidget, reason: 'os anos também continuam à vista');
+    expect(picked(t, 'Lendo'), isTrue);
+    expect(year(2012), findsNothing, reason: 'só o que se leu tem ano');
 
-    // E o contrário: escolher um ano solta a situação que não tem ano.
-    await t.tap(year(2012));
+    // Voltando a todos, os anos voltam, e o de antes ficou solto.
+    await t.tap(status('Lendo'));
     await s.settle(t, 3);
+    await tapYear(t, s, 2012);
     expect((on(t, 2012), picked(t, 'Lendo')), (true, false));
     expect(find.byType(BookCell), findsOneWidget);
 

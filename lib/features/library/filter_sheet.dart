@@ -145,6 +145,9 @@ Future<void> showArrangeSheet(
 
   /// Falso onde a ordem já está dada (os livros de uma meta).
   bool canSort = true,
+
+  /// Com as guias da biblioteca, que mudam de lugar.
+  bool tabs = false,
 }) =>
     showSheet<void>(
       context: context,
@@ -194,6 +197,20 @@ Future<void> showArrangeSheet(
                     onSort(x, x == now ? !desc : x.descFirst);
                     set(() {});
                   },
+                ),
+            ],
+            if (tabs) ...[
+              const SizedBox(height: 14),
+              Text('Para mudar a ordem das guias (Lido, Lendo…), segure uma delas e arraste.', style: TextStyle(color: p.muted, height: 1.4)),
+              if (store.libraryTabsMoved)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                    icon: const Icon(Icons.restart_alt, size: 20),
+                    label: const Text('Voltar as guias à ordem original'),
+                    onPressed: () => store.setLibraryTabOrder(null),
+                  ),
                 ),
             ],
           ]),

@@ -102,9 +102,9 @@ void main() {
     expect(parseIdList(s.store.setting(goalKey('list', 2030))), ids.take(4));
 
     await s.show(t, Scaffold(body: LibraryPage(now: now)));
-    await t.ensureVisible(find.byKey(const ValueKey('metas')));
+    await t.ensureVisible(find.byKey(const ValueKey('metas'), skipOffstage: false));
     await s.settle(t, 2);
-    await t.tap(find.byKey(const ValueKey('metas')));
+    await t.tap(find.byKey(const ValueKey('metas'), skipOffstage: false));
     await s.settle(t, 4);
     expect(find.text('Meta de 2030 por terminar'), findsOneWidget);
     expect(find.textContaining('4 livros escolhidos'), findsOneWidget);

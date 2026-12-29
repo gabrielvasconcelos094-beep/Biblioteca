@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:provider/provider.dart';
 
 import '../../core/heart.dart';
@@ -60,6 +61,9 @@ class _LibraryViewState extends State<LibraryView> {
 
   /// O ano da meta aberta; nulo fora da guia das metas.
   int? _goal;
+
+  /// Na estante: nulo mostra todos; senão, só os lidos ou só os não lidos.
+  bool? _shelfRead;
   final _header = GlobalKey(), _books = GlobalKey();
 
   /// Série abre na ordem dela; mudar a ordem ali não muda a da biblioteca.
@@ -90,6 +94,7 @@ class _LibraryViewState extends State<LibraryView> {
 
   /// Escolher uma situação ou um ano de leitura sai das metas.
   void _toggle(Facet f, String key) {
+    if (f == Facet.status) _shelfRead = null;
     if (_goal != null && (f == Facet.status || f == Facet.readYear)) return _open(null, () => LibraryQuery.togglePicked(_picked, f, key));
     setState(() => LibraryQuery.togglePicked(_picked, f, key));
   }
@@ -162,8 +167,11 @@ class _LibraryViewState extends State<LibraryView> {
         text: _q.text, picked: _picked, sort: sort, desc: desc, authorLastFirst: store.authorLastFirst, ownedFirst: widget.filter.isWhole && _goal == null);
     // Nas metas a ordem já está dada: a da lista, e a dos dias em que se leu.
     final fits = _goal == null ? const <int>{} : {for (final b in query.run(s, base)) b.id};
+    // "Na estante" já é um recorte só: abre em todos, e dali só os lidos ou os não lidos.
+    final tab = (_picked[Facet.status] ?? const {}).join();
+    final onShelf = _goal == null && tab == kShelfKey ? query.run(s, base) : null;
     final sections = _goal == null
-        ? query.sections(s, base)
+        ? _unbroken(query.sections(s, onShelf == null || _shelfRead == null ? base : [for (final b in base) if (s.wasRead(b) == _shelfRead) b]), sort, tab)
         : [
             for (final x in ofGoal)
               if ([for (final b in x.books) if (fits.contains(b.id)) b] case final l when l.isNotEmpty) LibrarySection(x.title, l),
@@ -173,8 +181,8 @@ class _LibraryViewState extends State<LibraryView> {
     _sel.removeWhere((id) => s.book(id) == null);
     final view = store.libraryView;
     // Os anos em que se leu, logo abaixo da situação. Com eles à mão, a lista em
-    // ordem de leitura dispensa os títulos grandes.
-    final years = _goal == null && (widget.filter.isWhole || widget.filter.status == BookStatus.done) ? query.options(Facet.readYear, s, base) : const <FacetOption>[];
+    // ordem de leitura dispensa os títulos grandes. As outras situações não têm ano.
+    final years = _goal == null && (tab.isEmpty || tab == BookStatus.done.name) && (widget.filter.isWhole || widget.filter.status == BookStatus.done) ? query.options(Facet.readYear, s, base) : const <FacetOption>[];
     final byYear = years.length > 1 || (_picked[Facet.readYear]?.isNotEmpty ?? false);
 
     return PopScope(
@@ -194,7 +202,7 @@ class _LibraryViewState extends State<LibraryView> {
               child: ColoredBox(
                 color: context.pal.background,
                 child: _sel.isEmpty
-                    ? _controls(s, base, query, view, shown.length, byYear ? years : const [], now)
+                    ? _controls(s, base, query, view, shown.length, byYear ? years : const [], onShelf, now)
                     : BulkBar(
                         ids: [for (final id in shown) if (_sel.contains(id)) id, for (final id in _sel) if (!shown.contains(id)) id],
                         total: shown.length,
@@ -217,9 +225,11 @@ class _LibraryViewState extends State<LibraryView> {
             else
               for (final (i, x) in sections.indexed)
                 SliverMainAxisGroup(slivers: [
-                  if (_goal == null && sort == LibrarySort.read) ...[
+                  if (x.title.isEmpty)
+                    const SliverToBoxAdapter(child: SizedBox.shrink())
+                  else if (_goal == null && sort == LibrarySort.read) ...[
                     if (i > 0 || !byYear || (sections.length > 1 && x.title != 'Em andamento')) SliverToBoxAdapter(child: _Divide(x.title)),
-                  ] else if (x.title.isNotEmpty)
+                  ] else
                     SliverToBoxAdapter(child: _SectionHead(x.title, x.books.length)),
                   switch (view) {
                     'list' => _list(x.books, year),
@@ -234,7 +244,11 @@ class _LibraryViewState extends State<LibraryView> {
     );
   }
 
-  Widget _controls(Snapshot s, List<BookRow> base, LibraryQuery query, String view, int count, List<FacetOption> years, DateTime now) {
+  /// Fora de "Lido", a ordem de leitura não parte a lista em anos: é uma fila só.
+  static List<LibrarySection> _unbroken(List<LibrarySection> l, LibrarySort sort, String tab) =>
+      sort != LibrarySort.read || tab.isEmpty || tab == BookStatus.done.name || l.isEmpty ? l : [LibrarySection('', [for (final x in l) ...x.books])];
+
+  Widget _controls(Snapshot s, List<BookRow> base, LibraryQuery query, String view, int count, List<FacetOption> years, List<BookRow>? onShelf, DateTime now) {
     final p = context.pal;
     // Nas metas, as situações são as da biblioteca toda: tocar numa volta a ela.
     final chips = widget.filter.status != null
@@ -257,10 +271,10 @@ class _LibraryViewState extends State<LibraryView> {
         : [for (final t in classesNamed(s, _q.text)) if (has.containsKey(t.id) && !(_picked[Facet.classes]?.contains('${t.id}') ?? false)) t].take(4).toList();
     // O que já se vê marcado nas duas faixas não conta de novo no botão.
     final extra = query.activeCount - (_picked[Facet.status]?.length ?? 0) - (years.isEmpty ? 0 : _picked[Facet.readYear]?.length ?? 0);
-    final first = chips.where((o) => const {'done', 'reading', 'wishlist'}.contains(o.key)).length;
-    Widget status(FacetOption o) => Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: Builder(builder: (chip) => FilterChip(
+    final store = context.read<LibraryStore>();
+    final byKey = {for (final o in chips) o.key: o};
+    final tabs = [for (final id in store.libraryTabOrder) if (id == kGoalsTab ? hasGoals : byKey.containsKey(id)) id];
+    Widget status(FacetOption o) => Builder(builder: (chip) => FilterChip(
             label: CountLabel(o.label, o.count),
             selected: _picked[Facet.status]?.contains(o.key) ?? false,
             showCheckmark: false,
@@ -268,7 +282,22 @@ class _LibraryViewState extends State<LibraryView> {
               _whole(chip);
               _toggle(Facet.status, o.key);
             },
-          )),
+          ));
+    Widget goalsTab() => Builder(builder: (chip) => FilterChip(
+          key: const ValueKey('metas'),
+          avatar: Icon(Icons.flag_outlined, size: 17, color: p.accent),
+          label: const Text('Metas'),
+          selected: _goal != null,
+          showCheckmark: false,
+          onSelected: (_) {
+            _whole(chip);
+            _open(_goal == null ? goalYearToOpen(goals, now.year) : null);
+          },
+        ));
+    Widget tab(int i) => Padding(
+          key: ValueKey('guia ${tabs[i]}'),
+          padding: const EdgeInsets.only(right: 8),
+          child: Center(child: tabs[i] == kGoalsTab ? goalsTab() : status(byKey[tabs[i]]!)),
         );
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
@@ -303,7 +332,7 @@ class _LibraryViewState extends State<LibraryView> {
           IconButton(
             tooltip: 'Ordem e aparência',
             onPressed: () => showArrangeSheet(context,
-                sort: () => _sort(context.read<LibraryStore>()), onSort: _setSort, inSeries: widget.filter.series != null, canSort: _goal == null),
+                sort: () => _sort(context.read<LibraryStore>()), onSort: _setSort, inSeries: widget.filter.series != null, canSort: _goal == null, tabs: widget.goals),
             icon: Icon(switch (view) { 'list' => Icons.view_agenda_outlined, 'spines' => Icons.shelves, _ => Icons.grid_view }),
           ),
         ]),
@@ -313,7 +342,8 @@ class _LibraryViewState extends State<LibraryView> {
       if (hasGoals || chips.length > 1 || (chips.isNotEmpty && years.isNotEmpty) || active.isNotEmpty || named.isNotEmpty)
         SizedBox(
           height: 46,
-          child: SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
+          child: CustomScrollView(scrollDirection: Axis.horizontal, cacheExtent: 4000, slivers: [
+            SliverPadding(padding: const EdgeInsets.only(left: 16), sliver: SliverToBoxAdapter(child: Row(children: [
             for (final (f, o) in active)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
@@ -337,27 +367,26 @@ class _LibraryViewState extends State<LibraryView> {
                   },
                 ),
               ),
-            // Lido, Lendo, Quero ler, a meta; depois o que foi interrompido, o que está por
-            // começar e, por fim, tudo o que se tem na estante.
-            for (final o in chips.take(first)) status(o),
-            if (hasGoals)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Builder(builder: (chip) => FilterChip(
-                  key: const ValueKey('metas'),
-                  avatar: Icon(Icons.flag_outlined, size: 17, color: p.accent),
-                  label: const Text('Metas'),
-                  tooltip: 'A meta de cada ano',
-                  selected: _goal != null,
-                  showCheckmark: false,
-                  onSelected: (_) {
-                    _whole(chip);
-                    _open(_goal == null ? goalYearToOpen(goals, now.year) : null);
-                  },
-                )),
+            ]))),
+            // Segurar uma guia e arrastar muda a ordem delas, que fica guardada.
+            SliverPadding(
+              padding: const EdgeInsets.only(right: 8),
+              sliver: SliverReorderableList(
+                itemCount: tabs.length,
+                itemBuilder: (_, i) => widget.goals ? ReorderableDelayedDragStartListener(key: ValueKey('guia ${tabs[i]}'), index: i, child: tab(i)) : tab(i),
+                proxyDecorator: (child, _, grow) => ScaleTransition(
+                  scale: Tween(begin: 1.0, end: 1.06).animate(grow),
+                  child: Material(type: MaterialType.transparency, child: child),
+                ),
+                onReorderStart: (_) => HapticFeedback.selectionClick(),
+                onReorder: (from, gap) {
+                  // O vão é contado ainda com ela no lugar antigo.
+                  final to = gap > from ? gap - 1 : gap;
+                  if (from != to) store.setLibraryTabOrder(moveTab(store.libraryTabOrder, tabs, from, to));
+                },
               ),
-            for (final o in chips.skip(first)) status(o),
-          ])),
+            ),
+          ]),
         ),
       if (_goal case final year?)
         _YearStrip(
@@ -372,6 +401,17 @@ class _LibraryViewState extends State<LibraryView> {
         ),
       if (years.isNotEmpty)
         _YearStrip(years, title: 'Lido em', name: 'ano', picked: _picked[Facet.readYear] ?? const {}, onToggle: (k) => _toggle(Facet.readYear, k)),
+      if (onShelf != null)
+        _YearStrip(
+          [
+            FacetOption('all', 'Todos', onShelf.length),
+            FacetOption('read', 'Lidos', onShelf.where(s.wasRead).length),
+            FacetOption('unread', 'Não lidos', onShelf.where((b) => !s.wasRead(b)).length),
+          ],
+          name: 'estante',
+          picked: {_shelfRead == null ? 'all' : (_shelfRead! ? 'read' : 'unread')},
+          onToggle: (k) => setState(() => _shelfRead = switch (k) { 'read' => true, 'unread' => false, _ => null }),
+        ),
       if (_q.text.trim().isNotEmpty || query.activeCount > 0)
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
@@ -510,10 +550,11 @@ class _YearStrip extends StatelessWidget {
   final List<FacetOption> years;
 
   /// Antes dos anos ("Lido em"), e o começo da chave de cada um.
-  final String title, name;
+  final String? title;
+  final String name;
   final Set<String> picked;
   final ValueChanged<String> onToggle;
-  const _YearStrip(this.years, {required this.title, required this.name, required this.picked, required this.onToggle});
+  const _YearStrip(this.years, {this.title, required this.name, required this.picked, required this.onToggle});
 
   @override
   Widget build(BuildContext context) {
@@ -523,7 +564,7 @@ class _YearStrip extends StatelessWidget {
     return SizedBox(
       height: 44,
       child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-        Center(
+        if (title case final title?) Center(
           child: Padding(
             padding: const EdgeInsets.only(right: 10, left: 2),
             child: Text(title, style: TextStyle(color: p.muted, fontSize: 13)),

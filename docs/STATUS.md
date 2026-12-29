@@ -1,4 +1,4 @@
-# Estado do projeto (v1.36.0)
+# Estado do projeto (v1.37.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -88,7 +88,9 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Fim de ano com a meta longe: em vez de centenas de páginas por dia, quantos dias há e com quantos livros o ano fecha | T |
 | O número da meta é uma base: escolher mais livros do que ele o aumenta, e tirar o devolve ao que se tinha dito. A meta por terminar fica guardada a cada toque, e "Salvar e continuar depois" está em cada passo. Os livros escolhidos aparecem em Metas mesmo antes de selar | T |
 | Lista da meta sem ordem: os livros do ano, na ordem que der | T |
-| Meta em PDF: livros com a bandeira do país, andamento e resumo por país, continente, idioma, autor e época | T, E |
+| Meta em PDF: mapa dos países (os novos em outra cor), estatísticas em barras e linha dos séculos, livros em duas colunas; escolhe-se o que vai | T |
+| Guias da biblioteca na ordem que a pessoa quiser (segurar e arrastar), com Pretendo reler e Nunca mais no fim | T |
+| Na estante: Todos, Lidos ou Não lidos, sem quebra por ano | T |
 | Calendário, 43 medalhas | T, E |
 | Retrospectiva: até 27 quadros que passam sozinhos, em imagens de 1080 por 1920 para enviar ou guardar; a palavra "livro" em cerca de 100 idiomas | T |
 | Quadros da retrospectiva feitos com as classificações: a estante do ano, as correntes literárias, o fio de um tema, a conversa entre dois livros distantes, os jeitos de narrar, as portas novas e a ficha do ano. Cada um só aparece quando há livros classificados que o sustentem | T, E (no emulador, as correntes e a ficha) |
@@ -151,7 +153,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Mudar o nome de um autor ou de uma tag em todos os livros de uma vez, com cópia de segurança antes e desfazer; um nome que já existe junta os dois | T |
 | Exportar os livros em planilha (em português), com as datas de todas as leituras, os favoritos e o lugar em cada ranking, e as notas em texto, para enviar ou guardar em Downloads | T, E |
 | Lembrete diário na hora marcada, aviso de devolução na véspera, aviso de revisão | T, E |
-| Próximos livros: os da meta do ano, na ordem dela; depois os da meta do ano seguinte; sem nenhum, os das estantes por ler | T, E |
+| Próximos livros: os da meta do ano, na ordem dela; depois os da meta do ano seguinte; sem nenhum, os das estantes por ler. No cartão da meta, só os dela | T |
 | Início: escolher os quadros que aparecem e arrastá-los para a ordem que quiser | T, E |
 | Histórico do Skoob: ferramenta nas opções de desenvolvedor (sete toques na versão), do arquivo feito por uma IA à ficha de cada livro, com conferência, sem repetir e sem contar como leitura. Protocolo, formato e viabilidade em [`skoob/`](skoob/LEIA-ME.md) | T, E (a extração de capturas reais por uma IA, não) |
 | Rever com uma IA as tags, os países e os anos já preenchidos, por ano de leitura: com as opções de desenvolvedor ligadas, em Números (Temas e Origens). A IA responde sem ver o que há hoje, e nada é trocado sem a pessoa marcar; antes da primeira troca fica uma cópia de segurança | T |
@@ -208,6 +210,7 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Pausa:** não há mais como pausar um livro. Os pausados antes, ou importados assim, seguem na guia Pausado, com "Continuar lendo".
 - **1.35.1 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.36.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
+- **1.37.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.34.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.33.1 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.33.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.

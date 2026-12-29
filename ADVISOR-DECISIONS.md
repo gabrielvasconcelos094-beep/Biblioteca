@@ -938,3 +938,16 @@ O pacote da 1.30.0 só levava a capa a quem já tinha os livros. Eram três caus
 | Pôr na meta aparece junto de "Pretendo reler", para este ano e os quatro seguintes, mesmo sem meta feita | É ali que se decide reler; o livro espera a meta ser criada |
 | Lista das obras da Editora 34 e da Homero da Nova Fronteira dentro do app | As fontes abertas quase não as têm. É a lista oficial da editora para livrarias, com ISBN |
 | Edição brasileira sobe mais só para quem lê em português; as estrangeiras continuam | Calibrar não é filtrar |
+
+## v1.37.0: só os livros da meta, guias que mudam de lugar, PDF novo (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| O cartão da meta mostra só os livros dela, mesmo com todos lidos; os da meta seguinte ficam na dela | Pedido de quem usa: somava as duas metas na mesma fileira e no mesmo número |
+| O livro aberto entra na frente da fileira | Sem ele, faltava um livro da meta à vista |
+| "Pretendo reler" só sai quando a pessoa desmarca; começar a releitura não o tira mais | Pedido de quem usa |
+| A ordem das guias se muda na própria faixa, segurando; a original volta em "Ordem e aparência" | Não pede tela nova |
+| Os anos só aparecem em "Lido" e sem situação escolhida; nas outras a lista não se parte por ano | Só o que se leu tem ano |
+| No PDF, "Idiomas originais" virou "Traduções", só com os livros lidos em outro idioma que não o da obra | Duas listas de idiomas lado a lado se confundiam. Livro sem idioma na ficha aparece como tal, e o idioma nunca se deduz do país |
+| Livros em duas colunas no PDF, e toda quantidade por extenso ("2 livros") | Comparado em folha: metade das páginas e leitura mais fácil. "Século XVIII 2" confundia |
+| No PDF, o mesmo autor com e sem acento conta uma vez | É a mesma pessoa; a ficha não muda |

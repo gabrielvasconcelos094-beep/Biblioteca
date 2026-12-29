@@ -4,6 +4,7 @@ import '../data/app_database.dart';
 import 'days.dart';
 import 'found_data.dart' show formatLabel;
 import 'possession.dart';
+import 'reread.dart';
 import 'snapshot.dart';
 
 /// Recorte fixo de uma lista (tela aberta a partir de um autor, série, tag…).
@@ -118,6 +119,39 @@ class FacetOption {
 /// que não exclui as outras: um livro lido e guardado conta nas duas.
 const kShelfKey = 'shelf';
 
+/// A guia das metas não é situação, mas tem o seu lugar entre elas.
+const kGoalsTab = 'goals';
+
+/// As guias de cima da biblioteca, na ordem de fábrica.
+const kLibraryTabs = ['done', 'reading', 'wishlist', kGoalsTab, 'paused', 'gaveUp', 'notStarted', kShelfKey, 'again', 'never'];
+
+/// A ordem guardada ("reading,done,…"), completa: uma guia que ela não conhece entra
+/// logo depois da que vem antes dela de fábrica.
+List<String> libraryTabs(String? saved) {
+  final out = <String>[for (final id in {...?saved?.split(',')}) if (kLibraryTabs.contains(id)) id];
+  String? before;
+  for (final id in kLibraryTabs) {
+    if (!out.contains(id)) out.insert(before == null ? 0 : out.indexOf(before) + 1, id);
+    before = id;
+  }
+  return out;
+}
+
+/// [order] com a guia que estava em [from] levada para [to], contando só as que estão
+/// à vista ([seen]); as escondidas ficam ao lado das vizinhas que tinham.
+List<String> moveTab(List<String> order, List<String> seen, int from, int to) {
+  final id = seen[from], rest = [...seen]..removeAt(from);
+  final out = [...order]..remove(id);
+  out.insert(to == 0 ? out.indexOf(rest.first) : out.indexOf(rest[to - 1]) + 1, id);
+  return out;
+}
+
+String _tabLabel(String key) => switch (key) {
+      kShelfKey => 'Na estante',
+      'again' || 'never' => Reread.values.byName(key).label,
+      _ => statusLabel(BookStatus.values.byName(key)),
+    };
+
 /// Opções em que o livro se encaixa num critério: chave e rótulo.
 Iterable<(String, String)> facetValues(Facet f, Snapshot s, BookRow b) sync* {
   switch (f) {
@@ -126,6 +160,7 @@ Iterable<(String, String)> facetValues(Facet f, Snapshot s, BookRow b) sync* {
       // Não se tem, nem se leu, nem se marcou: não há situação a oferecer.
       if (st != BookStatus.notStarted || atHand(b)) yield (st.name, statusLabel(st));
       if (hasPrint(b)) yield (kShelfKey, 'Na estante');
+      if (rereadOf(s, b) case final r?) yield (r.name, r.label);
     case Facet.language:
       yield (b.languageCode ?? '', b.languageCode == null ? 'Sem idioma' : languageLabel(b.languageCode));
     case Facet.readYear:
@@ -316,13 +351,12 @@ class LibraryQuery {
         }
       }
       // Nenhum livro mais nela: o nome da situação continua o de sempre.
-      label[k] ??= f != Facet.status ? k : k == kShelfKey ? 'Na estante' : statusLabel(BookStatus.values.byName(k));
+      label[k] ??= f != Facet.status ? k : _tabLabel(k);
     }
     final keys = n.keys.toList();
     switch (f) {
       case Facet.status:
-        const order = ['done', 'reading', 'wishlist', 'paused', 'gaveUp', 'notStarted', kShelfKey];
-        keys.sort((a, b) => order.indexOf(a).compareTo(order.indexOf(b)));
+        keys.sort((a, b) => kLibraryTabs.indexOf(a).compareTo(kLibraryTabs.indexOf(b)));
       case Facet.readYear || Facet.rating:
         keys.sort((a, b) => a.isEmpty ? 1 : (b.isEmpty ? -1 : b.compareTo(a)));
       default:

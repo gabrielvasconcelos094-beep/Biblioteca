@@ -67,7 +67,7 @@ void main() {
     await s.settle(t, 10);
     var [first, second] = s.store.snap.readsOf(id);
     expect((first.startedAt, first.status, second.status, startKnown(second)), (DateTime(2020, 1, 2), 'done', 'reading', false));
-    expect(rereadOf(s.store.snap, s.store.snap.book(id)!), isNull, reason: 'a vontade se cumpriu');
+    expect(rereadOf(s.store.snap, s.store.snap.book(id)!), Reread.again, reason: 'fica marcado até a pessoa desmarcar');
     expect(find.text('2ª leitura deste livro.'), findsOneWidget);
     expect(find.text('Informar o início'), findsOneWidget);
     await t.scrollUntilVisible(find.text('Leituras'), 200, scrollable: find.byType(Scrollable).first);

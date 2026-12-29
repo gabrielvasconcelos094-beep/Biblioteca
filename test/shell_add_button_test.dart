@@ -22,7 +22,7 @@ void main() {
     await s.settle(t, 5);
     expect(add, findsOneWidget);
 
-    final metas = find.byKey(const ValueKey('metas'));
+    final metas = find.byKey(const ValueKey('metas'), skipOffstage: false);
     await t.ensureVisible(metas);
     await s.settle(t, 2);
     await t.tap(metas);

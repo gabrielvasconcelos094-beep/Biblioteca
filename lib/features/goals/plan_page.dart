@@ -90,11 +90,10 @@ class _ReadingPlanPageState extends State<ReadingPlanPage> {
             (
               Icons.picture_as_pdf_outlined,
               'Meta em PDF',
-              'Os livros e um resumo, para guardar ou enviar',
+              'O mapa, as estatísticas e os livros: você escolhe o que vai',
               () => sendReport(
                 context,
                 goalReport(store.snap, goal, t, reader: store.readerName, pagesPerHour: store.goalSpeed),
-                about: 'Os livros com a bandeira do país, o andamento e um resumo de países, idiomas, autores e épocas.',
               ),
             ),
           ]),

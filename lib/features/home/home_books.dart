@@ -12,6 +12,7 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/days.dart';
 import '../../domain/goal_books.dart';
+import '../../domain/possession.dart' show atHand;
 import '../../domain/reading_pace.dart';
 import '../../domain/reading_plan.dart';
 import '../../domain/snapshot.dart';
@@ -330,17 +331,18 @@ class GoalStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = context.watch<LibraryStore>();
     final s = store.snap, p = context.pal;
-    final next = nextBooks(store, now);
-    // Acabados os do ano, os próximos já são os da meta seguinte.
-    final books = next.year == null ? const <BookRow>[] : next.books;
-    final read = goalRead(s, plan);
+    final read = goalRead(s, plan), done = {for (final b in read) b.id};
+    // Só os desta meta: o que está aberto e, depois, os que esperam, com os que não
+    // estão à mão por último. Os da meta seguinte ficam na dela.
+    final open = [for (final e in plan.entries) if (e.state == EntryState.reading && !done.contains(e.book.id)) e.book];
+    final waiting = [for (final e in plan.entries) if (e.state == EntryState.upcoming && !done.contains(e.book.id)) e.book];
+    final books = [...open, ...waiting.where(atHand), ...waiting.where((b) => !atHand(b))];
     if (books.isEmpty && read.isEmpty) return const SizedBox.shrink();
-    final all = {for (final x in goalSections(s, plan)) for (final b in x.books) b.id, for (final b in books) b.id};
+    final all = {for (final x in goalSections(s, plan)) for (final b in x.books) b.id};
     final text = MediaQuery.textScalerOf(context).scale(12.5);
-    final draw = books.length > 1;
+    final draw = waiting.length > 1;
 
     Widget item(BookRow b, {bool done = false}) {
-      // Um livro lido neste ano pode estar na meta seguinte, para reler: duas vezes aqui.
       final tag = done ? 'lido' : 'próximo';
       void open() => _open(context, BookDetailPage(bookId: b.id, flight: (tag, b.id)));
       return Semantics(
@@ -381,7 +383,7 @@ class GoalStrip extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(_side, 12, 6, 0),
         child: Row(children: [
           Expanded(
-            child: Text(books.isEmpty ? 'Lidos na meta' : 'Próximos livros',
+            child: Text(books.isEmpty ? 'Lidos na meta' : (waiting.isEmpty ? 'Em leitura' : 'Próximos livros'),
                 style: context.display(TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: p.text))),
           ),
           TextButton(
@@ -391,14 +393,11 @@ class GoalStrip extends StatelessWidget {
           ),
         ]),
       ),
-      if (books.isNotEmpty && (read.isNotEmpty || next.year != plan.year))
+      if (books.isNotEmpty && read.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(_side, 0, _side, 4),
           child: Text(
-            [
-              if (next.year != plan.year) 'Da sua meta de ${next.year}.',
-              if (read.isNotEmpty) read.length == 1 ? 'O já lido está à esquerda.' : 'Os ${read.length} já lidos estão à esquerda.',
-            ].join(' '),
+            read.length == 1 ? 'O já lido está à esquerda.' : 'Os ${read.length} já lidos estão à esquerda.',
             style: TextStyle(color: p.muted, height: 1.25, fontSize: 13),
           ),
         ),

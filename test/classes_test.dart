@@ -341,7 +341,7 @@ void main() {
       expect(text, contains('67%'));
       expect(text, contains('Romance (2)'));
       expect(text, isNot(contains('tema')));
-      expect(makeup(store.snap, store.snap.books), contains(('Gêneros e formas', 'Romance 2, Ensaio 1')));
+      expect(makeup(store.snap, store.snap.books).firstWhere((g) => g.title == 'Gêneros e formas').rows, [('Romance', 2), ('Ensaio', 1)]);
     });
 
     test('as ideias vêm do país e dos outros livros do autor, e nada é gravado', () async {

@@ -593,9 +593,9 @@ final tourScreens = <TourScreen>[
 
       final y = DateTime.now().year;
       await s.shot(t, 'biblioteca_guias_$theme');
-      await t.dragUntilVisible(find.byKey(const ValueKey('metas')), find.byWidgetPredicate((w) => w is FilterChip).first, const Offset(-60, 0));
+      await t.dragUntilVisible(find.byKey(const ValueKey('metas'), skipOffstage: false), find.byWidgetPredicate((w) => w is FilterChip).first, const Offset(-60, 0));
       await s.settle(t, 2);
-      await go(find.byKey(const ValueKey('metas')));
+      await go(find.byKey(const ValueKey('metas'), skipOffstage: false));
       await s.shot(t, 'biblioteca_metas_$theme');
       await go(find.byKey(ValueKey('meta ${y + 1}')));
       await s.shot(t, 'biblioteca_metas_${theme}_proxima');
@@ -1024,9 +1024,9 @@ final tourScreens = <TourScreen>[
       await s.store.reload();
     }, then: (t, s) async {
       if (name == 'metas_fim_biblioteca') {
-        await t.ensureVisible(find.byKey(const ValueKey('metas')));
+        await t.ensureVisible(find.byKey(const ValueKey('metas'), skipOffstage: false));
         await s.settle(t, 2);
-        await t.tap(find.byKey(const ValueKey('metas')));
+        await t.tap(find.byKey(const ValueKey('metas'), skipOffstage: false));
       } else {
         await t.drag(find.byType(ListView).first, const Offset(0, -600));
       }
@@ -1058,6 +1058,36 @@ final tourScreens = <TourScreen>[
   }),
   TourScreen('calendario_ano', (_) => CalendarYearPage(year: DateTime.now().year), scroll: [500]),
   TourScreen('calendario_imagem', (_) => CalendarSharePage(month: DateTime(DateTime.now().year, DateTime.now().month))),
+  TourScreen('meta_pdf', (_) => ReadingPlanPage(year: DateTime.now().year), then: (t, s) async {
+    await _reach(t, find.text('Meta em PDF'));
+    await t.tap(find.text('Meta em PDF'));
+    await s.settle(t, 5);
+    await s.shot(t, 'meta_pdf_escolha');
+  }),
+  TourScreen('biblioteca_estante', (_) => const Scaffold(body: LibraryPage()), before: (s) async {
+    final read = [for (final b in s.store.snap.books) if (s.store.snap.wasRead(b)) b.id];
+    await s.store.setReread(read[0], Reread.again);
+    await s.store.setReread(read[1], Reread.never);
+    await s.store.setLibrarySort('read:desc');
+    await s.store.reload();
+  }, then: (t, s) async {
+    Finder tab(String id) => find.byKey(ValueKey('guia $id'), skipOffstage: false);
+    await t.ensureVisible(tab('shelf').first);
+    await s.settle(t, 2);
+    await t.tap(find.descendant(of: tab('shelf').first, matching: find.byType(FilterChip)));
+    await s.settle(t, 4);
+    await s.shot(t, 'biblioteca_estante_todos');
+    final g = await t.startGesture(t.getCenter(tab('shelf').first));
+    await t.pump(const Duration(milliseconds: 700));
+    await g.moveBy(const Offset(30, 0));
+    await t.pump(const Duration(milliseconds: 300));
+    await s.shot(t, 'biblioteca_estante_arrastando');
+    await g.up();
+    await s.settle(t, 5);
+    await t.tap(find.byTooltip('Ordem e aparência'));
+    await s.settle(t, 5);
+    await s.shot(t, 'biblioteca_estante_ordem');
+  }),
   TourScreen('metas', (_) => const GoalsPage(), scroll: [700]),
   TourScreen('retrospectiva_folha', (_) => RewindPage(year: DateTime.now().year, now: DateTime(DateTime.now().year, 12, 20)), then: (t, s) async {
     await t.pump(const Duration(seconds: 3));

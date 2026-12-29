@@ -65,7 +65,7 @@ void main() {
           final plan = buildPlan(s, goal, now);
           expect([for (final x in goalSections(s, plan)) for (final b in x.books) b.rating], [rating], reason: '$year, lista $list');
           expect(goalBooks(s, plan).single.rating, rating);
-          expect(goalReport(s, goal, now).facts.firstWhere((f) => f.$1.contains('ota')).$2, startsWith(rating.toInt().toString()));
+          expect(goalReport(s, goal, now).summary.firstWhere((x) => x.contains('nota média')), contains('é ${rating.toInt()}'));
         }
       }
     });

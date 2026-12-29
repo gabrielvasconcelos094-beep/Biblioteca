@@ -23,10 +23,55 @@ class Report {
   final List<String> opening;
   final String? motto;
 
-  /// "Países": "Brasil 5, França 3".
-  final List<(String, String)> facts;
+  /// De onde vêm os livros; nulo = nenhum tem país.
+  final ReportMap? map;
+
+  /// O retrato em frases, e depois assunto por assunto.
+  final List<String> summary;
+  final List<ReportGroup> groups;
   final List<ReportSection> sections;
-  const Report({required this.title, required this.file, this.big = '', this.opening = const [], this.motto, this.facts = const [], required this.sections});
+  const Report(
+      {required this.title, required this.file, this.big = '', this.opening = const [], this.motto, this.map, this.summary = const [], this.groups = const [], required this.sections});
+
+  /// Só as partes escolhidas; o alto da folha fica sempre.
+  Report only({bool map = true, bool numbers = true, bool books = true}) => Report(
+        title: title,
+        file: file,
+        big: big,
+        opening: opening,
+        motto: motto,
+        map: map ? this.map : null,
+        summary: numbers ? summary : const [],
+        groups: numbers ? groups : const [],
+        sections: books ? sections : const [],
+      );
+}
+
+class ReportMap {
+  /// Quantos livros de cada país, do que tem mais ao que tem menos.
+  final Map<String, int> counts;
+
+  /// Os de que nada se tinha lido antes de [year].
+  final Set<String> fresh;
+  final int? year;
+
+  /// Livros sem o país na ficha.
+  final int missing;
+  const ReportMap(this.counts, {this.fresh = const {}, this.year, this.missing = 0});
+}
+
+/// Um assunto e quantos livros há de cada coisa: "Romance", 12.
+class ReportGroup {
+  final String title;
+  final String? note;
+  final List<(String, int)> rows;
+
+  /// Quantas linhas ficaram de fora.
+  final int more;
+
+  /// Os séculos, na ordem do tempo e na largura toda da folha.
+  final bool timeline;
+  const ReportGroup(this.title, this.rows, {this.note, this.more = 0, this.timeline = false});
 }
 
 class ReportSection {
@@ -69,11 +114,14 @@ ReportBook _row(Snapshot s, BookRow b, {String mark = '', int? place, List<Strin
       ].join(', ')),
     );
 
-/// Do que são feitos estes livros: países, continentes, idiomas, autores, épocas.
-List<(String, String)> makeup(Snapshot s, List<BookRow> books) {
+/// Do que são feitos estes livros, assunto por assunto. O idioma é sempre o do
+/// exemplar, aquele em que se lê; o da obra só aparece como tradução ("do alemão"), e
+/// nunca se deduz do país. [read]: os livros já foram lidos, e não "vão ser".
+List<ReportGroup> makeup(Snapshot s, List<BookRow> books, {bool read = true, String? languageNote}) {
   final o = originsOfBooks(books);
-  String most(List<(String, int)> l, [int max = 8]) =>
-      [for (final (k, n) in l.take(max)) '$k $n', if (l.length > max) 'e mais ${l.length - max}'].join(', ');
+  ReportGroup? group(String title, List<(String, int)> l, {String? note, int max = 7}) => l.isEmpty
+      ? null
+      : ReportGroup(title, l.length <= max + 1 ? l : l.take(max).toList(), note: note, more: l.length <= max + 1 ? 0 : l.length - max);
   List<(String, int)> tally(Iterable<String> Function(BookRow) of) {
     final n = <String, int>{};
     for (final b in books) {
@@ -85,32 +133,72 @@ List<(String, String)> makeup(Snapshot s, List<BookRow> books) {
   }
 
   final pic = classPicture(s, books);
-  final languages = tally((b) => [if (b.languageCode != null) languageLabel(b.languageCode)]);
-  final originals = tally((b) => [if (b.originalLanguage != null) languageLabel(b.originalLanguage)]);
-  final authors = tally(s.authorsOf);
-  final repeated = [for (final a in authors) if (a.$2 > 1) a];
+  final languages = tally((b) => [?b.languageCode]);
+  final silent = books.where((b) => b.languageCode == null).length;
+  final translated = tally((b) => [if (b.languageCode != null && b.originalLanguage != null && b.originalLanguage != b.languageCode) b.originalLanguage!]);
   final centuries = <int, int>{};
   for (final b in o.dated) {
     final c = centuryOf(b.originalYear!);
     centuries[c] = (centuries[c] ?? 0) + 1;
   }
   return [
-    if (o.countries.isNotEmpty) ('Países', most([for (final c in o.countries) (c.name, c.books.length)])),
-    if (o.countries.isNotEmpty) ('Continentes', most([for (final c in o.continents) (c.name, c.books.length)])),
-    if (languages.isNotEmpty) ('Idiomas', most(languages)),
-    if (originals.isNotEmpty) ('Idiomas originais', most(originals)),
-    if (authors.isNotEmpty)
-      ('Autores', repeated.isEmpty ? (authors.length == 1 ? authors.single.$1 : '${authors.length} autores diferentes') : '${authors.length}; mais de um livro de ${most(repeated, 4)}'),
-    for (final (code, name) in const [(kDimForm, 'Gêneros e formas'), (kDimMovement, 'Movimentos'), (kDimTradition, 'Tradições'), (kDimTheme, 'Temas')])
-      if (s.dimensions.where((d) => d.code == code).firstOrNull case final d?)
-        if (pic.of(d) case final l when l.isNotEmpty) (name, most([for (final t in l) (t.tag.name, t.books.length)])),
-    if (centuries.isNotEmpty) ('Épocas', most([for (final c in centuries.keys.toList()..sort()) (centuryLabel(c), centuries[c]!)], 12)),
+    if (centuries.isNotEmpty)
+      ReportGroup('Quando foram escritos', [for (final c in centuries.keys.toList()..sort()) (centuryLabel(c), centuries[c]!)],
+          timeline: true, note: o.withoutYear == 0 ? null : '${plural(o.withoutYear, 'livro', 'livros')} sem o ano da obra.'),
+    ?group(read ? 'Idiomas em que foram lidos' : 'Idiomas em que vão ser lidos',
+        [for (final (c, n) in languages) (languageLabel(c), n), if (languages.isNotEmpty && silent > 0) ('Sem idioma na ficha', silent)], note: languageNote),
+    ?group('Traduções', [for (final (c, n) in translated) ('Do ${languageLabel(c).toLowerCase()}', n)], note: 'Livros lidos em outro idioma que não o da obra.'),
+    for (final (code, name) in const [(kDimForm, 'Gêneros e formas'), (kDimTheme, 'Temas'), (kDimMovement, 'Movimentos'), (kDimTradition, 'Tradições')])
+      if (s.dimensions.where((d) => d.code == code).firstOrNull case final d?) ?group(name, [for (final t in pic.of(d)) (t.tag.name, t.books.length)]),
+    ?group('Autores com mais de um livro', [for (final a in _authors(s, books)) if (a.$2 > 1) a]),
+    if (o.continents.length > 1) ?group('Continentes', [for (final c in o.continents) (c.name, c.books.length)]),
   ];
+}
+
+/// Os autores e quantos livros têm: "André" e "Andre" são a mesma pessoa.
+List<(String, int)> _authors(Snapshot s, List<BookRow> books) {
+  final n = <String, int>{}, name = <String, String>{};
+  for (final b in books) {
+    for (final e in {for (final a in s.authorsOf(b)) fold(a): a}.entries) {
+      n[e.key] = (n[e.key] ?? 0) + 1;
+      final was = name[e.key];
+      // A grafia com acento é a mais completa.
+      if (was == null || (was == e.key || !was.runes.any((r) => r > 127)) && e.value.runes.any((r) => r > 127)) name[e.key] = e.value;
+    }
+  }
+  return [for (final e in n.entries) (name[e.key]!, e.value)]..sort((a, b) => a.$2 != b.$2 ? b.$2.compareTo(a.$2) : a.$1.compareTo(b.$1));
+}
+
+/// "55 livros de 54 autores e 18 países, em 5 continentes."
+String _whole(Snapshot s, List<BookRow> books) {
+  final o = originsOfBooks(books), authors = _authors(s, books).length;
+  final from = [if (authors > 0) plural(authors, 'autor', 'autores'), if (o.countries.isNotEmpty) plural(o.countries.length, 'país', 'países')];
+  return '${plural(books.length, 'livro', 'livros')}${from.isEmpty ? '' : ' de ${from.join(' e ')}'}'
+      '${o.continents.length > 1 ? ', em ${o.continents.length} continentes' : ''}.';
+}
+
+String? _pages(List<BookRow> books) {
+  final known = [for (final b in books) ?b.pageCount], n = books.length - known.length;
+  if (known.isEmpty) return null;
+  final all = Fmt.number(known.fold(0, (a, b) => a + b));
+  return books.length == 1 ? 'São $all páginas.' : 'Juntos, têm $all páginas${n == 0 ? '' : ', sem contar ${n == 1 ? 'um que não diz' : '$n que não dizem'} quantas'}.';
+}
+
+/// O mapa destes livros; nulo se de nenhum se sabe o país. [year]: com os países de que
+/// nada se tinha lido antes dele em outra cor.
+ReportMap? _mapOf(Snapshot s, List<BookRow> books, {int? year}) {
+  final o = originsOfBooks(books);
+  if (o.countries.isEmpty) return null;
+  return ReportMap({for (final c in o.countries) c.code: c.books.length},
+      fresh: year == null ? const {} : newCountries(s, books, year), year: year, missing: o.withoutCountry);
 }
 
 const _months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 String _nota(BookRow b) => b.rating == null ? '' : 'Nota ${_dec(b.rating!)}';
+
+String _done(int n) => n == 0 ? 'nenhum lido ainda' : plural(n, 'lido', 'lidos');
+String _list(List<String> l) => l.length < 2 ? l.join() : '${l.take(l.length - 1).join(', ')} e ${l.last}';
 
 /// Os livros de uma meta: os escolhidos e os outros que se leram no ano.
 List<BookRow> goalBooks(Snapshot s, YearPlan plan) {
@@ -140,7 +228,8 @@ Report goalReport(Snapshot s, YearGoal goal, DateTime now, {String reader = '', 
           EntryState.done => when(yearOnly.contains(e.book.id) ? null : e.finishedAt),
           EntryState.reading => plan.over ? 'Não terminado' : 'Lendo',
           EntryState.gaveUp => 'Abandonado',
-          EntryState.upcoming => plan.over ? 'Não lido' : 'A ler',
+          // Antes de o ano começar são todos "a ler": dizê-lo em cada um só faz barulho.
+          EntryState.upcoming => plan.over ? 'Não lido' : (now.year < year ? '' : 'A ler'),
         },
         more: [if (e.state == EntryState.done) if (then(e.book).rating case final v?) 'nota ${_dec(v)}'],
       ),
@@ -164,12 +253,23 @@ Report goalReport(Snapshot s, YearGoal goal, DateTime now, {String reader = '', 
       if (reader.trim().isNotEmpty) reader.trim(),
       now.year < year ? 'Meta de ${plural(goal.books, 'livro', 'livros')}' : '$done de ${plural(goal.books, 'livro lido', 'livros lidos')}${done >= goal.books ? ', meta alcançada' : ''}',
     ],
-    facts: [
-      if (goal.pages != null) ('Páginas', '${Fmt.number(totals(s, DateRange.year(year)).pages)} de ${Fmt.number(goal.pages!)}'),
-      for (final e in goal.langs.entries) ('Em ${languageLabel(e.key).toLowerCase()}', '${booksInLanguage(s, year, e.key)} de ${e.value}'),
-      if (mean != null) ('Nota média', _dec(mean)),
-      ...makeup(s, all),
-    ],
+    map: _mapOf(s, all, year: year),
+    summary: all.isEmpty
+        ? const []
+        : [
+            _whole(s, all),
+            ?_pages(all),
+            if (goal.pages != null) 'A meta é ler ${Fmt.number(goal.pages!)} páginas no ano${now.year < year ? '' : ', e ${Fmt.number(totals(s, DateRange.year(year)).pages)} já foram lidas'}.',
+            if (mean != null) 'A nota média dos lidos é ${_dec(mean)}.',
+          ],
+    groups: makeup(
+      s,
+      all,
+      read: plan.over,
+      languageNote: goal.langs.isEmpty
+          ? null
+          : 'A meta pede ${_list([for (final e in goal.langs.entries) '${e.value} em ${languageLabel(e.key).toLowerCase()}${now.year < year ? '' : ' (${_done(booksInLanguage(s, year, e.key))})'}'])}.',
+    ),
     sections: [
       if (list.isNotEmpty) ReportSection(goal.free ? 'Livros escolhidos' : 'Livros escolhidos, em ordem', list),
       if (others.isNotEmpty)
@@ -205,7 +305,9 @@ Report catalogReport(Snapshot s, {String reader = ''}) {
     big: '${books.length}',
     file: 'biblio-catalogo.pdf',
     opening: [if (reader.trim().isNotEmpty) reader.trim(), books.length == 1 ? 'livro na biblioteca' : 'livros na biblioteca'],
-    facts: makeup(s, books),
+    map: _mapOf(s, books),
+    summary: books.isEmpty ? const [] : [_whole(s, books), ?_pages(books)],
+    groups: makeup(s, books, read: false),
     sections: [for (final e in by.entries) ReportSection(e.key, e.value)],
   );
 }
@@ -225,13 +327,14 @@ Report yearReport(Snapshot s, int year, {String reader = ''}) {
     big: '$year',
     file: 'biblio-leituras-$year.pdf',
     opening: [if (reader.trim().isNotEmpty) reader.trim(), plural(t.books, 'livro lido', 'livros lidos')],
-    facts: [
-      if (t.pages > 0) ('Páginas', Fmt.number(t.pages)),
-      if (days > 0) ('Dias com leitura', '$days'),
-      if (t.seconds >= 60) ('No cronômetro', Fmt.span(t.seconds)),
-      if (mean != null) ('Nota média', '${_dec(mean)}, em ${plural(rated, 'livro avaliado', 'livros avaliados')}'),
-      ...makeup(s, books),
+    map: _mapOf(s, books, year: year),
+    summary: [
+      if (books.isNotEmpty) _whole(s, books),
+      if (t.pages > 0) 'Foram ${plural(t.pages, 'página lida', 'páginas lidas')}${days > 0 ? ', em ${plural(days, 'dia', 'dias')} com leitura' : ''}.',
+      if (t.seconds >= 60) 'O cronômetro marcou ${Fmt.span(t.seconds)}.',
+      if (mean != null) 'A nota média é ${_dec(mean)}, em ${plural(rated, 'livro avaliado', 'livros avaliados')}.',
     ],
+    groups: makeup(s, books),
     sections: [
       for (var m = 1; m <= 12; m++)
         if ([for (final f in done) if (!f.read.yearOnly && f.at.month == m) f] case final l when l.isNotEmpty)

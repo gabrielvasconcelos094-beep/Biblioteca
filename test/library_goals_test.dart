@@ -6,6 +6,7 @@ import 'package:biblioteca/domain/goals.dart';
 import 'package:biblioteca/domain/library_query.dart';
 import 'package:biblioteca/domain/possession.dart';
 import 'package:biblioteca/domain/reading_plan.dart';
+import 'package:biblioteca/domain/reread.dart';
 import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/features/goals/goal_cards.dart';
 import 'package:biblioteca/features/goals/plan_chart.dart';
@@ -21,8 +22,8 @@ import 'support/screens.dart';
 void main() {
   final now = DateTime(2030, 3, 10, 12);
   Finder year(int y) => find.byKey(ValueKey('meta $y'));
-  final metas = find.byKey(const ValueKey('metas'));
-  Finder status(String name) => find.byWidgetPredicate((w) => w is FilterChip && w.label is CountLabel && (w.label as CountLabel).name == name);
+  final metas = find.byKey(const ValueKey('metas'), skipOffstage: false);
+  Finder status(String name) => find.byWidgetPredicate((w) => w is FilterChip && w.label is CountLabel && (w.label as CountLabel).name == name, skipOffstage: false);
 
   /// 2029: três livros escolhidos, um lido, um largado no meio, um nem aberto; e
   /// outro lido fora da lista. 2030: dois por ler.
@@ -141,13 +142,19 @@ void main() {
     await s.close(t);
   });
 
-  testWidgets('as guias em ordem: Lido, Lendo, Quero ler, Metas e, por último, Na estante', (t) async {
+  testWidgets('as guias em ordem: Lido, Lendo, Quero ler, Metas e, no fim, Na estante, Pretendo reler e Nunca mais', (t) async {
     final (s, _) = await open(t, goals: false);
+    final done = [for (final b in s.store.snap.books) if (s.store.snap.wasRead(b)) b.id];
+    await t.runAsync(() async {
+      await s.store.setReread(done[0], Reread.again);
+      await s.store.setReread(done[1], Reread.never);
+    });
+    await s.settle(t, 4);
     final names = [
       for (final o in const LibraryQuery(ownedFirst: true).options(Facet.status, s.store.snap, s.store.snap.books)) o.label,
     ];
     expect(names.take(3), ['Lido', 'Lendo', 'Quero ler']);
-    expect(names.last, 'Na estante');
+    expect(names.skip(names.length - 3), ['Na estante', 'Pretendo reler', 'Nunca mais']);
     expect(names, isNot(contains('Não iniciado')));
     double x(Finder f) => t.getTopLeft(f).dx;
     expect(x(status('Lido')), lessThan(x(status('Lendo'))));
@@ -171,6 +178,28 @@ void main() {
     LibraryQuery.togglePicked(picked, Facet.readYear, '2026');
     expect(picked[Facet.status] ?? const <String>{}, isEmpty, reason: 'o ano solta a guia');
 
+    // Sem anos: Todos de saída, e dali só os lidos ou só os não lidos.
+    expect(find.byWidgetPredicate((w) => w is FilterChip && '${w.key}'.contains('ano '), skipOffstage: false), findsNothing);
+    Finder part(String k) => find.byKey(ValueKey('estante $k'), skipOffstage: false);
+    expect(t.widget<FilterChip>(part('all')).selected, isTrue);
+    for (final (k, want) in [('read', own.where(snap.wasRead).length), ('unread', own.where((b) => !snap.wasRead(b)).length), ('all', own.length)]) {
+      await t.ensureVisible(part(k));
+      await s.settle(t, 2);
+      await t.tap(part(k));
+      await s.settle(t, 3);
+      expect(find.text(want == 1 ? '1 livro' : '$want livros'), findsOneWidget, reason: k);
+    }
+
+    // As de releitura, no fim, trazem só o que se marcou.
+    for (final (name, id) in [('Pretendo reler', done[0]), ('Nunca mais', done[1])]) {
+      await t.ensureVisible(status(name));
+      await s.settle(t, 2);
+      await t.tap(status(name));
+      await s.settle(t, 4);
+      expect(find.text('1 livro'), findsOneWidget);
+      expect(find.text(snap.book(id)!.title), findsWidgets);
+    }
+
     // "Por começar" passa tudo para "Quero ler" de uma vez, e dá para voltar atrás.
     await t.ensureVisible(status('Por começar'));
     await s.settle(t, 2);
@@ -188,5 +217,60 @@ void main() {
     expect(loose(), before);
     expect(t.takeException(), isNull);
     await s.close(t);
+  });
+
+  testWidgets('na ordem de leitura, Na estante é uma fila só: os anos não a partem', (t) async {
+    final (s, _) = await open(t);
+    await t.runAsync(() => s.store.setLibrarySort('read:desc'));
+    await s.settle(t, 3);
+    final years = find.textContaining(RegExp(r'^(20\d\d|Ainda não lidos)$'));
+    await t.ensureVisible(status('Na estante'));
+    await s.settle(t, 2);
+    await t.tap(status('Na estante'));
+    await s.settle(t, 4);
+    for (var i = 0; i < 6; i++) {
+      expect(years, findsNothing);
+      await t.drag(find.byType(CustomScrollView).first, const Offset(0, -400));
+      await s.settle(t, 2);
+    }
+    await s.close(t);
+  });
+
+  testWidgets('segurar uma guia e arrastar muda a ordem, que fica; dá para voltar à original', (t) async {
+    final (s, _) = await open(t);
+    double x(String n) => t.getTopLeft(status(n)).dx;
+    await t.ensureVisible(status('Lido'));
+    await s.settle(t, 2);
+    final g = await t.startGesture(t.getCenter(status('Lido')));
+    await t.pump(const Duration(milliseconds: 700));
+    final way = t.getCenter(status('Lendo')).dx - t.getCenter(status('Lido')).dx + 40;
+    for (var i = 0; i < 10; i++) {
+      await g.moveBy(Offset(way / 10, 0));
+      await t.pump(const Duration(milliseconds: 40));
+    }
+    await g.up();
+    await s.settle(t, 8);
+    expect(s.store.libraryTabOrder.take(3), ['reading', 'done', 'wishlist']);
+    expect(x('Lendo'), lessThan(x('Lido')));
+    expect(t.widget<FilterChip>(status('Lido')).selected, isFalse, reason: 'arrastar não escolhe');
+    await t.tap(find.byTooltip('Ordem e aparência'));
+    await s.settle(t, 5);
+    final back = find.text('Voltar as guias à ordem original');
+    await t.ensureVisible(back);
+    await t.tap(back);
+    await s.settle(t, 5);
+    expect(s.store.libraryTabOrder, kLibraryTabs);
+    await s.close(t);
+  });
+
+  test('a ordem das guias: a guardada, com as novas no lugar delas; mover conta só as que se veem', () {
+    expect(libraryTabs(null), kLibraryTabs);
+    expect(libraryTabs('reading,done,sumiu').take(4), ['reading', 'wishlist', 'goals', 'paused']);
+    expect(libraryTabs('reading,done,sumiu').toSet(), kLibraryTabs.toSet());
+    // 'paused' está escondida entre as metas e "Abandonado".
+    const seen = ['done', 'reading', 'goals', 'gaveUp'];
+    expect(moveTab(kLibraryTabs, seen, 3, 0).take(3), ['gaveUp', 'done', 'reading']);
+    expect(moveTab(kLibraryTabs, seen, 0, 3).where(seen.contains), ['reading', 'goals', 'gaveUp', 'done']);
+    expect(moveTab(kLibraryTabs, seen, 0, 3).length, kLibraryTabs.length);
   });
 }

@@ -11,7 +11,6 @@ import '../../data/library_store.dart';
 import '../../domain/book_history.dart';
 import '../../domain/days.dart';
 import '../../domain/possession.dart';
-import '../../domain/reread.dart';
 import '../../domain/snapshot.dart';
 import '../stats/charts.dart' show decimal;
 import 'book_sections.dart';
@@ -241,12 +240,8 @@ Future<void> readAgain(BuildContext context, int bookId) async {
   );
   if (pick == null || !page.mounted) return;
   if (pick.finished) return markAsRead(page, bookId);
-  // A vontade de reler se cumpriu: ao terminar, pergunta-se de novo.
-  final wanted = rereadOf(s, book) == Reread.again;
-  final undo = await store.undoable(bookId, () async {
-    await store.startReread(bookId, startedAt: pick.start);
-    if (wanted) await store.setReread(bookId, null);
-  });
+  // "Pretendo reler" fica até a pessoa desmarcar: começar de novo não a tira.
+  final undo = await store.undoable(bookId, () => store.startReread(bookId, startedAt: pick.start));
   await store.reload();
-  undoSnack(messenger, '${nthRead(number)} começada.${wanted ? ' O livro saiu de “Pretendo reler”.' : ''}', undo);
+  undoSnack(messenger, '${nthRead(number)} começada.', undo);
 }

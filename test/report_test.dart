@@ -7,10 +7,14 @@ import 'package:biblioteca/data/app_database.dart';
 import 'package:biblioteca/data/book_repository.dart';
 import 'package:biblioteca/domain/goals.dart';
 import 'package:biblioteca/domain/report.dart';
+import 'package:biblioteca/domain/snapshot.dart';
+import 'package:biblioteca/features/settings/report_sheet.dart';
 import 'package:biblioteca/services/report_pdf.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'domain_rules_test.dart' show book, read;
 import 'support/screens.dart';
 
 /// Confere a estrutura: cada objeto está onde a tabela diz, e quantas folhas há.
@@ -46,6 +50,12 @@ void main() {
         'leituras': yearReport(snap, now.year),
         'proxima': goalReport(snap, YearGoal(year: now.year + 1, books: 5, motto: 'Ler devagar'), now),
       };
+      if (visual) {
+        final all = [for (final b in snap.books) b.id].take(55).toList();
+        final g = YearGoal(year: now.year + 1, books: all.length, bookIds: all, langs: const {'en': 6, 'de': 8});
+        made['cheia'] = goalReport(snap, g, now, reader: 'Ana');
+        made['cheia_lista'] = made['cheia']!.only(numbers: false);
+      }
       for (final e in made.entries) {
         final pdf = await reportPdf(e.value);
         final n = _pages(pdf);
@@ -58,6 +68,65 @@ void main() {
       expect(c.sections.last.title, 'Sem autor');
       expect(made['proxima']!.sections.single.title, 'Faltam escolher 5 livros');
     });
+    await s.close(t);
+  });
+
+  test('os idiomas da meta são os dos exemplares: a obra alemã lida em português conta em português', () {
+    BookRow b(int id, {String? lang, String? of, String? from, int? year, String author = 'A'}) =>
+        book(id, 'L$id').copyWith(languageCode: Value(lang), originalLanguage: Value(of), originCountry: Value(from), originalYear: Value(year), authors: '["$author $id"]');
+    final books = [
+      b(1, lang: 'de', of: 'de', from: 'DE', year: 1901),
+      b(2, lang: 'de', of: 'de', from: 'AT', year: 1910),
+      b(3, lang: 'pt', of: 'de', from: 'DE', year: 1774),
+      b(4, lang: 'pt', from: 'DE'),
+      b(5, lang: 'pt', of: 'pt', from: 'BR', year: 1890),
+      b(6, from: 'JP'),
+      b(7, lang: 'pt', of: 'pt', from: 'BR', year: 2001),
+    ];
+    final s = Snapshot(books: books, reads: [read(1, 7, 'done', DateTime(2025, 3), to: DateTime(2025, 3, 9), page: 100)]);
+    final r = goalReport(s, YearGoal(year: 2027, books: 6, bookIds: const [1, 2, 3, 4, 5, 6], langs: const {'de': 3}), DateTime(2026, 12, 29));
+    ReportGroup g(String t) => r.groups.firstWhere((x) => x.title == t);
+    expect(g('Idiomas em que vão ser lidos').rows, [('Português', 3), ('Alemão', 2), ('Sem idioma na ficha', 1)]);
+    expect(g('Idiomas em que vão ser lidos').note, 'A meta pede 3 em alemão.');
+    expect(g('Traduções').rows, [('Do alemão', 1)], reason: 'o livro alemão sem idioma original não vira tradução por palpite');
+    expect(r.groups.where((x) => x.title.contains('riginais')), isEmpty);
+    expect(g('Quando foram escritos').rows, [('Século XVIII', 1), ('Século XIX', 1), ('Século XX', 2)]);
+    expect(r.map!.counts, {'DE': 3, 'BR': 1, 'AT': 1, 'JP': 1});
+    expect(r.map!.fresh, {'DE', 'AT', 'JP'});
+    expect(r.summary.first, startsWith('6 livros de 6 autores e 4 países'));
+
+    final list = r.only(numbers: false);
+    expect((list.map != null, list.summary.isEmpty, list.groups.isEmpty, list.sections.length), (true, true, true, r.sections.length));
+    expect(r.only(map: false, books: false).sections, isEmpty);
+  });
+
+  test('o mesmo autor com e sem acento é um só no documento', () {
+    BookRow b(int id, String author) => book(id, 'L$id').copyWith(authors: '["$author"]');
+    final books = [b(1, 'Zoé Lima'), b(2, 'Zoe Lima'), b(3, 'Outra Pessoa')];
+    final r = catalogReport(Snapshot(books: [for (final x in books) x.copyWith(acquisition: 'owned')], reads: const []));
+    expect(r.summary.first, startsWith('3 livros de 2 autores'));
+    expect(r.groups.firstWhere((x) => x.title == 'Autores com mais de um livro').rows, [('Zoé Lima', 2)]);
+  });
+
+  testWidgets('antes de gerar, escolhe-se o que vai; nada marcado não gera folha vazia', (t) async {
+    final s = await Screens.open(t);
+    final now = DateTime.now();
+    final r = goalReport(s.store.snap, s.store.yearGoal(now.year)!, now);
+    await s.show(t, Builder(builder: (c) => TextButton(onPressed: () => sendReport(c, r), child: const Text('abrir'))));
+    await t.tap(find.text('abrir'));
+    await s.settle(t, 5);
+    bool on(String x) => t.widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, x)).value!;
+    for (final x in ['Mapa', 'Estatísticas', 'Lista dos livros']) {
+      expect(on(x), isTrue);
+      await t.tap(find.text(x));
+      await s.settle(t, 2);
+      expect(on(x), isFalse);
+    }
+    expect(t.widget<ButtonStyleButton>(find.ancestor(of: find.text('Enviar'), matching: find.bySubtype<ButtonStyleButton>())).onPressed, isNull);
+    await t.tap(find.text('Mapa'));
+    await s.settle(t, 2);
+    expect(t.widget<ButtonStyleButton>(find.ancestor(of: find.text('Enviar'), matching: find.bySubtype<ButtonStyleButton>())).onPressed, isNotNull);
+    expect(t.takeException(), isNull);
     await s.close(t);
   });
 }
