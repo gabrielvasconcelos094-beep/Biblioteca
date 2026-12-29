@@ -1391,6 +1391,21 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 3);
     await s.shot(t, 'sortear_escolhido');
   }),
+  TourScreen('ritmo', (s) => BookDetailPage(bookId: s.ids['Crime e Castigo']!), then: (t, s) async {
+    final open = find.text('Meu ritmo').first;
+    await Scrollable.ensureVisible(t.element(open), alignment: .5);
+    await t.pump();
+    await t.tap(open);
+    await s.settle(t, 5);
+    await s.shot(t, 'ritmo_folha');
+    await t.tap(find.text('Pelo Kindle'));
+    await t.pump();
+    await t.enterText(find.widgetWithText(TextField, 'Estou em %'), '45');
+    await t.enterText(find.widgetWithText(TextField, 'Faltam horas'), '7');
+    await t.enterText(find.widgetWithText(TextField, 'e minutos'), '20');
+    await s.settle(t, 3);
+    await s.shot(t, 'ritmo_kindle');
+  }),
   TourScreen('cronometro', (s) => ReadingTimerPage(bookId: s.ids['Crime e Castigo']!)),
   TourScreen('editar', (s) => BookEditPage(bookId: s.ids['Crime e Castigo']!), scroll: [700], then: (t, s) async {
     await _reach(t, find.widgetWithText(ChoiceChip, 'Kindle'));

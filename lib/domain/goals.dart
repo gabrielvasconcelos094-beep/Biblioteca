@@ -409,7 +409,7 @@ class PacePlan {
   final int goal;
   final int avgPages;
   final int days;
-  final int pagesPerHour;
+  final num pagesPerHour;
 
   /// Dias em que se lê (sem os de descanso).
   final int readingDays;

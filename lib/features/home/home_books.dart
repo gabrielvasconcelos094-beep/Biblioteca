@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../books/pace_sheet.dart';
 import '../../core/book_tint.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
@@ -20,8 +21,6 @@ import '../notes/note_edit_page.dart';
 import '../organize/collection_page.dart';
 import '../organize/index_page.dart' show FannedCovers;
 import '../organize/organize_pages.dart';
-import '../timer/reading_timer_page.dart';
-import '../timer/timer_state.dart';
 
 void _open(BuildContext c, Widget page) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => page));
 
@@ -137,16 +136,13 @@ class _ReadingCard extends StatelessWidget {
     final p = context.pal;
     final b = book;
     final page = s.currentPage(b);
-    final total = b.pageCount;
-    final speed = speedFor(s, b, fallback: store.pagesPerHour);
-    final running = store.timer?.bookId == b.id;
     final accent = p.accent;
     final r = s.latestRead(b.id);
     final day = r == null || !startKnown(r) ? null : daysBetween(r.startedAt, now) + 1;
-    final left = total == null ? null : total - page;
+    final left = Paces(s).left(b);
     final knows = s.knowsProgress(b);
     final info = left != null && left > 0 && store.showRemainingTime
-        ? 'Falta ${shortTime(speed.secondsFor(left))}'
+        ? 'Falta ${Fmt.about(left)}'
         : (day == null ? null : (day <= 1 ? 'Começado hoje' : 'Dia $day de leitura'));
 
     Widget action(IconData i, String label, VoidCallback go) => Expanded(
@@ -224,24 +220,14 @@ class _ReadingCard extends StatelessWidget {
         DecoratedBox(
           decoration: BoxDecoration(border: Border(top: BorderSide(color: p.hairline))),
           child: Row(children: [
-            action(running ? Icons.timer : Icons.timer_outlined, running ? 'Lendo agora' : 'Ler agora',
-                () => _open(context, ReadingTimerPage(bookId: b.id, autostart: true))),
             action(Icons.bookmark_outline, 'Progresso', () => showPageSheet(context, b.id)),
+            action(Icons.hourglass_bottom, 'Ritmo', () => showPaceSheet(context, bookId: b.id)),
             action(Icons.edit_note, 'Nota', () => _open(context, NoteEditPage(bookId: b.id, page: page))),
           ]),
         ),
       ]),
     );
   }
-}
-
-/// "cerca de 7 h", "uns 40 min".
-String shortTime(int seconds) {
-  final m = (seconds / 60).round();
-  if (m < 55) return 'uns ${m < 10 ? (m < 1 ? 1 : m) : (m / 5).round() * 5} min';
-  final h = m / 60;
-  final v = h < 9.75 ? (h * 2).round() / 2 : h.roundToDouble();
-  return 'cerca de ${v % 1 == 0 ? '${v.toInt()}' : '${v.toInt()},5'} h';
 }
 
 /// Nada em leitura: escolher o próximo é a única coisa a fazer aqui.

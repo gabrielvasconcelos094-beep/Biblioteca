@@ -5,6 +5,7 @@ import 'goals.dart';
 import 'possession.dart';
 import 'reading_events.dart';
 import 'reread.dart';
+import 'reading_pace.dart';
 import 'snapshot.dart';
 import 'stats.dart';
 import '../core/text.dart';
@@ -113,7 +114,8 @@ class YearPlan {
   final List<PlanEntry> entries;
   final int avgPages;
   final AverageBasis avgBasis;
-  final int pagesPerHour;
+  /// A velocidade média do que falta ler, livro a livro.
+  final double pagesPerHour;
 
   /// Vagas livres (meta maior que a lista) e quantas já foram preenchidas por
   /// livros concluídos fora da lista.
@@ -439,7 +441,7 @@ List<BookRow> goalWaiting(Snapshot s, YearGoal goal) {
 }
 
 /// Monta o plano do [year]. [now] é "hoje".
-YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 40}) {
+YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {num? pagesPerHour}) {
   final year = goal.year;
   final (start, end) = _spanOf(goal);
   final (pages: avg, basis: avgBasis) = averageOf(s);
@@ -605,7 +607,7 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
     entries: entries,
     avgPages: avg,
     avgBasis: avgBasis,
-    pagesPerHour: pagesPerHour <= 0 ? 40 : pagesPerHour,
+    pagesPerHour: pagesPerHour != null && pagesPerHour > 0 ? pagesPerHour.toDouble() : _speedOf(s, entries, taken, (slots - filled.length - taken.length) * avg),
     freeSlots: slots,
     filled: filled,
     taken: taken,
@@ -621,6 +623,28 @@ YearPlan buildPlan(Snapshot s, YearGoal goal, DateTime now, {int pagesPerHour = 
   );
   plan._reschedule();
   return plan;
+}
+
+/// Páginas por hora de tudo o que falta: cada livro no seu tempo, e a vaga sem livro no
+/// tempo geral da pessoa.
+double _speedOf(Snapshot s, List<PlanEntry> entries, List<SlotReading> taken, int emptyPages) {
+  final paces = Paces(s);
+  var pages = 0;
+  var hours = 0.0;
+  void add(int n, double speed) {
+    if (n <= 0) return;
+    pages += n;
+    hours += n / speed;
+  }
+
+  for (final e in entries) {
+    add(e.planPages - e.read, paces.of(e.book, pages: e.pages).pagesPerHour);
+  }
+  for (final x in taken) {
+    add(x.pages - x.read, paces.of(x.book, pages: x.pages).pagesPerHour);
+  }
+  add(emptyPages, paces.general.pagesPerHour);
+  return pages == 0 ? paces.general.pagesPerHour : pages / hours;
 }
 
 /// Livros que fazem sentido escolher para o plano de [year]: não lidos, quero
@@ -651,7 +675,7 @@ List<BookRow> planCandidates(Snapshot s, {bool includeRead = false}) {
 /// O que a meta pede no dia a dia, com as páginas dos livros já escolhidos ([ids]) e
 /// dos que se está lendo; só a vaga sem livro entra com a média. Com o ano já correndo
 /// em [now], a conta é do que falta, nos dias que restam.
-PacePlan planFor(Snapshot s, int goal, int year, int pagesPerHour, [ReadingDays days = const ReadingDays(), DateTime? now, List<int> ids = const []]) {
+PacePlan planFor(Snapshot s, int goal, int year, num? pagesPerHour, [ReadingDays days = const ReadingDays(), DateTime? now, List<int> ids = const []]) {
   final at = now ?? _eve(year);
   final plan = buildPlan(s, YearGoal(year: year, books: goal, bookIds: ids, days: days), at, pagesPerHour: pagesPerHour);
   final from = plan.started ? dayOf(at) : plan.start;
@@ -689,7 +713,7 @@ class SelectionSummary {
 
 /// As mesmas contas do plano ([buildPlan]) para uma lista ainda não gravada. Com o ano
 /// já correndo em [now], conta só o que falta ler, de hoje em diante.
-SelectionSummary summarizeSelection(Snapshot s, List<int> ids, int goalBooks, int year, int pagesPerHour, [ReadingDays when = const ReadingDays(), DateTime? now]) {
+SelectionSummary summarizeSelection(Snapshot s, List<int> ids, int goalBooks, int year, num? pagesPerHour, [ReadingDays when = const ReadingDays(), DateTime? now]) {
   final live = [for (final id in ids) if (s.book(id) != null) id];
   final plan = buildPlan(s, YearGoal(year: year, books: goalBooks, bookIds: live, days: when), now ?? _eve(year), pagesPerHour: pagesPerHour);
   final prev = totals(s, DateRange.year(year - 1)).pages;

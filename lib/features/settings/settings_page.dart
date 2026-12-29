@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../books/pace_sheet.dart';
+import '../../domain/reading_pace.dart';
 import '../../core/cloth.dart';
 import '../../core/language_field.dart';
 import '../../core/languages.dart';
@@ -334,13 +336,10 @@ class TimerSettings extends StatelessWidget {
         onChanged: store.setKeepScreenOnTimer,
       ),
       ListTile(
-        title: const Text('Velocidade de leitura'),
-        subtitle: Text('${store.pagesPerHour} páginas por hora. Vale enquanto o cronômetro não tiver medido a sua; a maioria dos adultos lê de 40 a 55.'),
+        title: const Text('Meu ritmo de leitura'),
+        subtitle: Text('${Fmt.perPage(Paces(store.snap).general.secondsPerPage)} por página. É de onde sai o tempo que falta nos livros e na meta.'),
         trailing: const Icon(Icons.edit),
-        onTap: () async {
-          final v = await askNumber(context, 'Páginas por hora', initial: store.pagesPerHour);
-          if (v != null && v > 0) await store.setPagesPerHour(v);
-        },
+        onTap: () => showPaceSheet(context),
       ),
     ]);
   }

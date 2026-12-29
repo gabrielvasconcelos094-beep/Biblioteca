@@ -144,7 +144,7 @@ class _LibraryViewState extends State<LibraryView> {
     final s = store.snap;
     final now = widget.now ?? DateTime.now();
     final goal = _goal == null ? null : store.yearGoal(_goal!, now: now);
-    final plan = goal == null ? null : buildPlan(s, goal, now, pagesPerHour: store.goalSpeed);
+    final plan = goal == null ? null : buildPlan(s, goal, now);
     // Uma meta ainda por selar também mostra os livros que já tem.
     final kept = _goal == null || plan != null ? const <BookRow>[] : [for (final id in parseIdList(store.setting(goalKey('list', _goal!)))) ?s.book(id)];
     final ofGoal = plan != null

@@ -59,7 +59,7 @@ class ReadingPlanPage extends StatelessWidget {
         ),
       );
     }
-    final plan = buildPlan(store.snap, goal, t, pagesPerHour: store.goalSpeed);
+    final plan = buildPlan(store.snap, goal, t);
     return Scaffold(
       appBar: ClothBar(
         titleSpacing: Navigator.canPop(context) ? 0 : null,
@@ -70,7 +70,7 @@ class ReadingPlanPage extends StatelessWidget {
             icon: const Icon(Icons.picture_as_pdf_outlined),
             onPressed: () => sendReport(
               context,
-              goalReport(store.snap, goal, t, reader: store.readerName, pagesPerHour: store.goalSpeed),
+              goalReport(store.snap, goal, t, reader: store.readerName),
               about: 'Os livros com a bandeira do país, o andamento e um resumo de países, idiomas, autores e épocas.',
             ),
           ),
@@ -134,7 +134,7 @@ class PlanToday extends StatelessWidget {
     final book = plan.current?.book ?? (reading.isEmpty ? null : lastRead(s, reading));
 
     String time(int pages, [BookRow? b]) {
-      final secs = b == null ? (pages / plan.pagesPerHour * 3600).round() : speedFor(s, b, fallback: plan.pagesPerHour).secondsFor(pages);
+      final secs = b == null ? (pages / plan.pagesPerHour * 3600).round() : speedFor(s, b).secondsFor(pages);
       return 'cerca de ${Fmt.span(secs).replaceAll(' ', '\u00A0')}';
     }
 

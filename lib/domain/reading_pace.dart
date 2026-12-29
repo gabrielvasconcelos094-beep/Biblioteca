@@ -3,7 +3,15 @@ import 'days.dart';
 import 'snapshot.dart';
 
 /// De onde saiu a velocidade de leitura usada numa estimativa.
-enum SpeedBasis { book, language, overall, setting }
+enum SpeedBasis {
+  book,
+
+  /// Dita pela pessoa para os livros em geral.
+  stated,
+  language,
+  overall,
+  setting,
+}
 
 class ReadingSpeed {
   final double pagesPerHour;
@@ -12,6 +20,7 @@ class ReadingSpeed {
 
   /// Segundos para ler [pages] páginas.
   int secondsFor(int pages) => (pages / pagesPerHour * 3600).round();
+  double get secondsPerPage => 3600 / pagesPerHour;
 }
 
 /// Mais do que isto por hora (duas páginas por minuto) não é ler um livro: é folhear,
@@ -43,23 +52,82 @@ double? measuredSpeed(Iterable<SessionRow> sessions, {int minPages = 25}) {
   return pages < minPages || secs < kLeastTimed ? null : pages * 3600 / secs;
 }
 
-/// Velocidade esperada para um livro: a dele; senão a do idioma; senão a geral;
-/// senão a das configurações. Ler em alemão não anda como ler em português.
-ReadingSpeed speedFor(Snapshot s, BookRow b, {required int fallback}) {
-  final own = measuredSpeed(s.sessionsOf(b.id));
-  if (own != null) return ReadingSpeed(own, SpeedBasis.book);
-  if (b.languageCode != null) {
-    final lang = measuredSpeed(s.sessions.where((x) => s.book(x.bookId)?.languageCode == b.languageCode), minPages: 60);
-    if (lang != null) return ReadingSpeed(lang, SpeedBasis.language);
+/// Sem nada medido nem dito: 1 min 30 s por página.
+const kTypicalSpeed = 40;
+
+/// Segundos por página que a pessoa disse valer para os livros em geral.
+const kPageSecondsKey = 'page_seconds';
+
+/// O mesmo, do jeito que se dizia até a 1.33.
+const kPagesPerHourKey = 'pages_per_hour';
+
+/// As velocidades de leitura de uma biblioteca, da mais certa para a mais vaga: a do
+/// próprio livro (dita, depois cronometrada); a que a pessoa disse ser a sua; a do
+/// idioma, porque ler em alemão não anda como ler em português; a geral; e, sem
+/// nada disso, [fallback].
+class Paces {
+  final Snapshot s;
+  final int fallback;
+  Paces(this.s, {this.fallback = kTypicalSpeed});
+
+  final _byLanguage = <String, double?>{};
+
+  /// A que a pessoa disse ser a sua.
+  static double? stated(Map<String, String> settings) {
+    final page = double.tryParse(settings[kPageSecondsKey] ?? '');
+    if (page != null && page > 0) return 3600 / page;
+    final hour = double.tryParse(settings[kPagesPerHourKey] ?? '');
+    return hour != null && hour > 0 ? hour : null;
   }
-  return overallSpeed(s, fallback: fallback);
+
+  /// A dita para este livro. [pages]: o tamanho a usar quando ele não tem número de páginas.
+  static double? told(BookRow b, {int? pages}) {
+    if (b.pageSeconds case final x? when x > 0) return 3600 / x;
+    final n = b.pageCount ?? pages;
+    if (b.wholeSeconds case final x? when x > 0 && n != null && n > 0) return n * 3600 / x;
+    return null;
+  }
+
+  /// Dos livros com tempo dito, a média do tempo por página; sem nenhum, o cronômetro.
+  double? _group(bool Function(BookRow b) of) {
+    final times = [for (final b in s.books) if (of(b)) if (told(b) case final v?) 3600 / v];
+    if (times.isNotEmpty) return 3600 / (times.reduce((a, b) => a + b) / times.length);
+    return measuredSpeed(s.sessions.where((x) => switch (s.book(x.bookId)) { final b? => of(b), _ => false }), minPages: 60);
+  }
+
+  late final ReadingSpeed general = () {
+    if (stated(s.settings) case final v?) return ReadingSpeed(v, SpeedBasis.stated);
+    if (_group((_) => true) case final v?) return ReadingSpeed(v, SpeedBasis.overall);
+    return ReadingSpeed(fallback.toDouble(), SpeedBasis.setting);
+  }();
+
+  ReadingSpeed of(BookRow b, {int? pages}) {
+    final own = told(b, pages: pages) ?? measuredSpeed(s.sessionsOf(b.id));
+    if (own != null) return ReadingSpeed(own, SpeedBasis.book);
+    if (general.basis == SpeedBasis.stated) return general;
+    if (b.languageCode case final code?) {
+      if (_byLanguage.putIfAbsent(code, () => _group((x) => x.languageCode == code)) case final v?) return ReadingSpeed(v, SpeedBasis.language);
+    }
+    return general;
+  }
+
+  /// Segundos para ler o livro todo; nulo se não há de onde tirar.
+  int? whole(BookRow b) => b.wholeSeconds ?? (b.pageCount == null ? null : of(b).secondsFor(b.pageCount!));
+
+  /// Segundos que faltam para terminar.
+  int? left(BookRow b) {
+    if (b.wholeSeconds case final x?) return (x * (1 - s.progress(b))).round();
+    final n = b.pageCount;
+    return n == null ? null : of(b).secondsFor(n - s.currentPage(b));
+  }
 }
 
-/// A velocidade geral da pessoa: a que o cronômetro mediu; sem ela, a das configurações.
-ReadingSpeed overallSpeed(Snapshot s, {required int fallback}) {
-  final all = measuredSpeed(s.sessions, minPages: 60);
-  return all != null ? ReadingSpeed(all, SpeedBasis.overall) : ReadingSpeed(fallback.toDouble(), SpeedBasis.setting);
-}
+/// O livro todo, sabendo que em [percent]% ainda faltam [left] segundos (o que o Kindle mostra).
+int wholeFromLeft(int left, int percent) => (left * 100 / (100 - percent.clamp(0, 99))).round();
+
+ReadingSpeed speedFor(Snapshot s, BookRow b, {int fallback = kTypicalSpeed}) => Paces(s, fallback: fallback).of(b);
+
+ReadingSpeed overallSpeed(Snapshot s, {int fallback = kTypicalSpeed}) => Paces(s, fallback: fallback).general;
 
 /// Páginas por dia nas últimas duas semanas (ou desde o começo, se mais novo).
 double recentPagesPerDay(Snapshot s, BookRow b, DateTime now) {

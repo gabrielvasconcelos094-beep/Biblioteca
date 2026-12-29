@@ -184,7 +184,7 @@ void main() {
             translators: const Value('["Trad"]'), format: const Value('hardcover'), seriesName: const Value('Série'), seriesIndex: const Value(1.5),
             originCountry: const Value('AT'), originalYear: const Value(-300), rating: const Value(4.5), acquisition: const Value('purchased'), price: const Value(39.9),
             acquiredAt: Value(DateTime(2020, 2, 3)), dueAt: Value(DateTime(2020, 3, 3)), digital: const Value('kindle'), digitalBought: const Value(true),
-            digitalPrice: const Value(9.9), digitalAt: Value(DateTime(2021)), //
+            digitalPrice: const Value(9.9), digitalAt: Value(DateTime(2021)), pageSeconds: const Value(95.5), wholeSeconds: const Value(18000), //
           ),
           edited: {'title', 'price'});
       await store.addPastRead(a, startedAt: DateTime(2020, 5, 1), finishedAt: DateTime(2020, 5, 1, 12));

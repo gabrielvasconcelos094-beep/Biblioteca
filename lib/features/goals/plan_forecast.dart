@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../books/pace_sheet.dart';
 import '../../core/book_tint.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
@@ -149,7 +150,13 @@ class _ForecastCardState extends State<ForecastCard> {
           _Step(icon: Icons.add, tooltip: 'Uma página a mais', onTap: v < _max ? () => _set(v + 1) : null),
         ]),
         const SizedBox(height: 4),
-        Text('Cerca de ${Fmt.span(minutes * 60)} de leitura${plan.days.everyDay ? '' : ' em cada dia de leitura'}, a ${plan.pagesPerHour} páginas por hora.', style: TextStyle(color: p.muted)),
+        Row(children: [
+          Expanded(
+            child: Text('Cerca de ${Fmt.span(minutes * 60)} de leitura${plan.days.everyDay ? '' : ' em cada dia de leitura'}, a ${Fmt.perPage(3600 / plan.pagesPerHour)} por página.',
+                style: TextStyle(color: p.muted, height: 1.35)),
+          ),
+          TextButton(onPressed: () => showPaceSheet(context), child: const Text('Meu ritmo')),
+        ]),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(trackHeight: 5, overlayShape: const RoundSliderOverlayShape(overlayRadius: 20)),
           child: Slider(

@@ -1,4 +1,4 @@
-# Estado do projeto (v1.33.1)
+# Estado do projeto (v1.34.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -98,6 +98,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Na guia Origens, a relação de todos os livros sem país ou ano, preenchida ali mesmo, com o país dos outros livros de quem escreveu como sugestão | T, E |
 | País e ano com a ajuda de uma IA à escolha: o app faz o pedido e lê a resposta, que se confere antes de gravar | T, E (o envio a uma IA de verdade, não) |
 | Organizar com IA (Perfil, Dados): reúne o que se faz com uma IA e completa as fichas num pedido só, com o que se escolher: série e volume, tradução, páginas, editora, país e ano, idioma original e títulos que trazem a série no nome. A conferência é dado por dado; o que troca alguma coisa ou é duvidoso vem desmarcado, e dá para corrigir e desfazer | T (o envio a uma IA de verdade, não) |
+| Meu ritmo: quanto a pessoa leva para ler, em geral ou em cada livro, cronometrando uma ou mais páginas, dizendo o tempo ou copiando do Kindle a porcentagem e o tempo que falta. Dele saem o tempo que falta em cada livro e o da meta, somado livro a livro | T |
 | Diário de leitura de cada livro: progresso em páginas ou em %, como a pessoa registrou, com comentário opcional | T, E |
 | Gostômetro: em cada registro do diário, se quiser, uma de cinco carinhas; com duas ou mais, a curva do gosto do começo ao fim do livro, uma por leitura | T, E |
 | Continente de cada país, identificado pelo app; ranking por continente; no mapa, autores, nota média e anos de cada país | T |
@@ -196,7 +197,8 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Organizar com IA:** a IA que não pesquisa na internet inventa páginas, tradução e editora. O app não tem como saber: confere o formato, os números impossíveis, volume repetido, país que contradiz os outros livros de quem escreveu e a dúvida que a própria IA declara.
 - **Capas pelo título:** as fontes nem sempre dizem a editora de cada capa. Sem ela, a capa conta como de outra edição.
 - **Dois exemplares com o mesmo ISBN:** as fontes descrevem uma edição por código. Tradução e capa do segundo precisam ser conferidas por quem cadastra. Uma cópia de segurança com dois deles, aberta na 1.32 ou anterior, deixa o segundo sem o ISBN.
-- **Tempo de leitura:** sai do cronômetro, com pelo menos meia hora medida, e as sessões acima de 120 páginas por hora não contam para a velocidade (contam para o resto). Quem lê quadrinhos ou livros infantis mais depressa do que isso verá um tempo maior do que o real. Sem medida, vale o número das configurações, 40 por hora.
+- **Tempo de leitura:** vale, nesta ordem, o que se disse do livro, o cronômetro nele, o que se disse em geral, o idioma e a média dos registros. O tempo pelo Kindle é copiado à mão: o app não fala com a Amazon. O do cronômetro sai com pelo menos meia hora medida, e as sessões acima de 120 páginas por hora não contam para a velocidade (contam para o resto). Quem lê quadrinhos ou livros infantis mais depressa do que isso verá um tempo maior do que o real. Sem medida, vale o número das configurações, 40 por hora.
+- **1.34.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.33.1 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.33.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.32.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.

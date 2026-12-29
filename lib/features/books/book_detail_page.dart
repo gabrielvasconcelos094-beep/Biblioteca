@@ -39,6 +39,7 @@ import 'diary.dart';
 import 'finish_date.dart';
 import 'finish_sheet.dart';
 import 'loan_sheet.dart';
+import 'pace_sheet.dart';
 import 'page_sheet.dart';
 import 'reads.dart';
 import 'possession_chips.dart';
@@ -514,8 +515,7 @@ class _NowPanel extends StatelessWidget {
       ],
     );
 
-    final speed = speedFor(s, book, fallback: store.pagesPerHour);
-    String about(int pages) => _roughly(speed.secondsFor(pages));
+    final paces = Paces(s), speed = paces.of(book);
     final r = s.latestRead(id);
     final page = s.currentPage(book);
     final total = book.pageCount;
@@ -557,13 +557,13 @@ class _NowPanel extends StatelessWidget {
             ),
           if (again != null) line('${nthRead(again)} deste livro.'),
           if (percent != null && total != null) line('Perto da página $page de $total.'),
-          if (left != null && left > 0 && store.showRemainingTime)
+          if (paces.left(book) case final secs? when secs > 0 && store.showRemainingTime)
             line(
-              '${remaining(left, 'página', 'páginas')}, ${about(left)}${switch (speed.basis) {
+              '${left == null ? 'Falta' : '${remaining(left, 'página', 'páginas')},'} ${Fmt.about(secs)}${switch (speed.basis) {
                 SpeedBasis.book => ' no seu ritmo neste livro',
                 SpeedBasis.language => ' no seu ritmo em ${languageLabel(book.languageCode).toLowerCase()}',
-                SpeedBasis.overall => ' no seu ritmo',
-                SpeedBasis.setting => ' a ${speed.pagesPerHour.round()} páginas por hora',
+                SpeedBasis.overall || SpeedBasis.stated => ' no seu ritmo',
+                SpeedBasis.setting => ' a ${Fmt.perPage(speed.secondsPerPage)} por página',
               }}.',
             ),
           if (paused)
@@ -582,10 +582,14 @@ class _NowPanel extends StatelessWidget {
               if (paused)
                 main(Icons.play_arrow, 'Retomar', () => set(BookStatus.reading, 'Leitura retomada.'))
               else
-                main(Icons.timer_outlined, 'Ler agora', readNow),
-              second('Atualizar progresso', () => showPageSheet(context, id)),
+                main(Icons.bookmark_outline, 'Atualizar progresso', () => showPageSheet(context, id)),
+              if (paused)
+                second('Atualizar progresso', () => showPageSheet(context, id))
+              else
+                second('Meu ritmo', () => showPaceSheet(context, bookId: id)),
             ],
             [
+              if (paused) small('Meu ritmo', () => showPaceSheet(context, bookId: id)) else small('Cronômetro', readNow),
               if (!paused) small('Pausar', () => set(BookStatus.paused, 'Leitura em pausa.')),
               small('Terminei', () => finishBook(context, id)),
               if (r != null) small(startKnown(r) ? 'Mudar o início' : 'Informar o início', () => editReadDates(context, r)),
@@ -601,9 +605,9 @@ class _NowPanel extends StatelessWidget {
           title(wanted ? 'Quero ler' : atHand(book) ? 'Por começar' : 'Ainda não começou'),
           if (!atHand(book)) line(wanted ? 'Você ainda não tem este livro.' : 'Você não tem este livro.'),
           if (lists.isNotEmpty) line('Está na lista de leitura de ${lists.join(' e de ')}.'),
-          if (total != null)
+          if (paces.whole(book) case final secs?)
             line(
-              '${thousands(total)} páginas, ${about(total)} de leitura${speed.basis == SpeedBasis.language ? ' no seu ritmo em ${languageLabel(book.languageCode).toLowerCase()}' : ''}.',
+              '${total == null ? 'Leva' : '${thousands(total)} páginas,'} ${Fmt.about(secs)} de leitura${speed.basis == SpeedBasis.language ? ' no seu ritmo em ${languageLabel(book.languageCode).toLowerCase()}' : ''}.',
             ),
           actions(
             [
@@ -611,6 +615,7 @@ class _NowPanel extends StatelessWidget {
               second('Já li', () => markAsRead(context, id)),
             ],
             [
+              small('Meu ritmo', () => showPaceSheet(context, bookId: id)),
               if (book.wishlist)
                 small('Tirar de “Quero ler”', () => set(BookStatus.notStarted, lists.isEmpty ? 'Saiu de “Quero ler”.' : 'Marca tirada. O livro segue em “Quero ler” por estar numa meta.'))
               else if (!wanted)
@@ -679,14 +684,6 @@ class _NowPanel extends StatelessWidget {
     );
   }
 
-  /// "cerca de 7 h", "cerca de 40 min".
-  static String _roughly(int seconds) {
-    final m = (seconds / 60).round();
-    if (m < 55) return 'cerca de ${m < 10 ? m : (m / 5).round() * 5} min';
-    final h = m / 60;
-    return h < 9.75 ? 'cerca de ${_num((h * 2).round() / 2)} h' : 'cerca de ${h.round()} h';
-  }
-
   static String _day(DateTime d, DateTime now) {
     const m = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
     final gap = daysBetween(now, d);
@@ -725,7 +722,7 @@ class _PlanMembership extends StatelessWidget {
       if (!inList && (status == BookStatus.done || status == BookStatus.gaveUp) && y == now.year) continue;
       String sub;
       if (inList) {
-        final plan = buildPlan(store.snap, g, now, pagesPerHour: store.goalSpeed);
+        final plan = buildPlan(store.snap, g, now);
         final e = plan.entries.where((x) => x.book.id == book.id).firstOrNull;
         final pos = g.bookIds.indexOf(book.id) + 1;
         sub = e == null

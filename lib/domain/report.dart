@@ -122,7 +122,7 @@ List<BookRow> goalBooks(Snapshot s, YearPlan plan) {
 }
 
 /// Uma meta de leitura: a lista escolhida, o que mais se leu no ano e do que tudo é feito.
-Report goalReport(Snapshot s, YearGoal goal, DateTime now, {String reader = '', int pagesPerHour = 40}) {
+Report goalReport(Snapshot s, YearGoal goal, DateTime now, {String reader = '', num? pagesPerHour}) {
   final plan = buildPlan(s, goal, now, pagesPerHour: pagesPerHour);
   final year = goal.year;
   String when(DateTime? d) => d == null ? 'Lido' : 'Lido em ${_months[d.month - 1]}';

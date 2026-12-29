@@ -894,3 +894,14 @@ O pacote da 1.30.0 só levava a capa a quem já tinha os livros. Eram três caus
 | Ao menos 30 min cronometrados antes de trocar o número das configurações pelo medido | Uma sessão curta diz pouco |
 | O padrão continua 40 por hora | 184 palavras por minuto na média de 17 idiomas (IReST, 2012), 238 a 260 em inglês (Brysbaert, 2019), cerca de 280 palavras por página: de 40 a 55 |
 | A Previsão diz a quantas páginas por hora fez a conta | Um número estranho se percebe, e se corrige, na hora |
+
+## v1.34.0: meu ritmo (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| O tempo dito para um livro vale mais do que tudo; o geral, mais do que o do idioma e o dos registros | Quem sabe é a pessoa, e o que ela diz tem de aparecer na conta |
+| O do Kindle fica guardado como o tempo do livro inteiro | Funciona sem o número de páginas, e continua certo se ele for corrigido |
+| A porcentagem dita junto vai ao progresso, com a caixa marcada e à vista | São os mesmos dados; ninguém quer digitar duas vezes, nem ser surpreendido |
+| A meta usa a velocidade média do que falta, livro a livro | Um livro de 3 min por página pesa mais do que um de 1 min |
+| "Ler agora" sai do Início e dá lugar a "Ritmo"; o cronômetro de sessão fica na página do livro | Pedido de quem usa; o histórico de quem o usou continua |
+| Os minutos do dia só aparecem no Início para quem usou o cronômetro nos últimos 30 dias | Sem ele, eram sempre zero |

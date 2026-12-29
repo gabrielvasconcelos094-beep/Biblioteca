@@ -207,8 +207,7 @@ class UnreadPile {
 /// Só os de [books], quando vem; se não, a biblioteca inteira.
 UnreadPile unreadPile(Snapshot s, {required int fallback, Iterable<BookRow>? books}) {
   final out = UnreadPile();
-  // a velocidade só depende do idioma para um livro ainda sem sessões
-  final speeds = <String?, ReadingSpeed>{};
+  final paces = Paces(s, fallback: fallback);
   for (final b in books ?? s.books) {
     if (!s.isWaiting(b)) continue;
     out.books++;
@@ -219,7 +218,7 @@ UnreadPile unreadPile(Snapshot s, {required int fallback, Iterable<BookRow>? boo
       continue;
     }
     out.pages += n;
-    out.seconds += (speeds[b.languageCode] ??= speedFor(s, b, fallback: fallback)).secondsFor(n);
+    out.seconds += paces.whole(b)!;
   }
   return out;
 }

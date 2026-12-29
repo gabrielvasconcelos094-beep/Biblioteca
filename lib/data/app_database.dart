@@ -103,6 +103,12 @@ class Books extends Table {
   /// [coverColor]. Trocar a capa não mexe nela.
   IntColumn get spineColor => integer().nullable()();
 
+  // ---- v16 ----
+  /// Quanto a pessoa leva neste livro, dito por ela: segundos por página ou, pelo que
+  /// falta no Kindle, o livro inteiro. Só um dos dois tem valor.
+  RealColumn get pageSeconds => real().nullable()();
+  IntColumn get wholeSeconds => integer().nullable()();
+
   // ---- v14 ----
   /// Que edição é esta, por extenso: "Bilíngue", "2ª edição", "Caixa 80".
   TextColumn get edition => text().nullable()();
@@ -443,7 +449,7 @@ class AppDatabase extends _$AppDatabase {
         } on Object {/* sem a cópia, a migração continua sendo tudo ou nada */}
       };
 
-  static const currentVersion = 15;
+  static const currentVersion = 16;
 
   @override
   int get schemaVersion => currentVersion;
@@ -567,6 +573,10 @@ class AppDatabase extends _$AppDatabase {
           if (from < 15) {
             await customStatement('DROP INDEX IF EXISTS idx_books_isbn13');
             await _createIsbnIndex();
+          }
+          if (from < 16) {
+            await _add(m, books, books.pageSeconds);
+            await _add(m, books, books.wholeSeconds);
           }
           await customStatement('PRAGMA user_version = $to');
         }),

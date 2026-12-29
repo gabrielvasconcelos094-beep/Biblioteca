@@ -92,7 +92,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
     _lang = existing?.langCode ?? draft?.lang ?? _suggestLanguage();
     _langBooks = existing?.langBooks ?? draft?.langBooks ?? (_books ~/ 4).clamp(1, _books);
     _daily = draft?.daily ?? store.dailyGoalMinutes; // quem a desligou não a vê voltar sozinha
-    final sum = summarizeSelection(s, _list, _books, widget.year, store.goalSpeed, _days, _now);
+    final sum = summarizeSelection(s, _list, _books, widget.year, null, _days, _now);
     _pagesOn = existing?.pages != null || (draft?.pagesOn ?? false);
     _pages = existing?.pages ?? draft?.pages ?? _round(sum.yearPages, 500);
     _hoursOn = existing?.hours != null || (draft?.hoursOn ?? false);
@@ -488,7 +488,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
         const SizedBox(height: 20),
         // Só os lidos, na ordem em que terminaram.
         YearShelf(
-          buildPlan(s, YearGoal(year: prev, books: r.totals.books), _now, pagesPerHour: store.goalSpeed),
+          buildPlan(s, YearGoal(year: prev, books: r.totals.books), _now),
           onDark: true,
           markers: false,
         ),
@@ -590,8 +590,8 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
 
   Widget _number() {
     final store = context.read<LibraryStore>();
-    final plan = planFor(store.snap, _books, widget.year, store.goalSpeed, _days, _now, _list);
-    final shelf = buildPlan(store.snap, YearGoal(year: widget.year, books: _books, bookIds: _list, days: _days), _now, pagesPerHour: store.goalSpeed);
+    final plan = planFor(store.snap, _books, widget.year, null, _days, _now, _list);
+    final shelf = buildPlan(store.snap, YearGoal(year: widget.year, books: _books, bookIds: _list, days: _days), _now);
     final max = (_books * 1.5).clamp(60, 500).toDouble();
     // Abaixo dos livros já escolhidos não há o que marcar: a meta é, no mínimo, a lista.
     final least = math.max(1, _inList);
@@ -684,7 +684,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
   /// ainda não têm livro, da média.
   String _basis(YearPlan plan) {
     final known = plan.queue.length + plan.taken.length, empty = plan.emptySlots;
-    final speed = 'O tempo é a ${plan.pagesPerHour} páginas por hora.';
+    final speed = 'O tempo é a ${Fmt.perPage(3600 / plan.pagesPerHour)} por página.';
     final mean = '${plan.avgPages} páginas${empty == 1 && known > 0 ? '' : ' cada'}, ${plan.avgBasis.text}';
     if (known == 0) return empty == 0 ? speed : 'Sem livros escolhidos ainda, cada um conta com ${plan.avgPages} páginas, ${plan.avgBasis.text}. $speed';
     final real = 'A conta soma as páginas ${known == 1 ? 'do livro que já está' : 'dos $known livros que já estão'} na meta';
@@ -726,7 +726,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
       bottom: _next(_primary(_list.isEmpty ? 'Continuar sem lista' : 'Continuar', () {
         // As metas extras acompanham o plano enquanto estão desligadas.
         final store = context.read<LibraryStore>();
-        final sum = summarizeSelection(store.snap, _list, _books, widget.year, store.goalSpeed, _days, _now);
+        final sum = summarizeSelection(store.snap, _list, _books, widget.year, null, _days, _now);
         setState(() {
           if (!_pagesOn) _pages = _round(sum.yearPages, 500);
           if (!_hoursOn) _hours = _round(_yearHours(store, sum), 10);
@@ -739,7 +739,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
 
   Widget _extras() {
     final store = context.read<LibraryStore>();
-    final plan = planFor(store.snap, _books, widget.year, store.goalSpeed, _days, _now, _list);
+    final plan = planFor(store.snap, _books, widget.year, null, _days, _now, _list);
     return _scroll([
       Text('Quer ir além dos livros?', style: _h1),
       const SizedBox(height: 8),
@@ -854,7 +854,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
   Widget _celebration() {
     if (!_sealed) return const SizedBox.shrink();
     final store = context.read<LibraryStore>();
-    final plan = planFor(store.snap, _books, widget.year, store.goalSpeed, _days, _now, _list);
+    final plan = planFor(store.snap, _books, widget.year, null, _days, _now, _list);
     return _scroll(
       [
         const SizedBox(height: 4),
