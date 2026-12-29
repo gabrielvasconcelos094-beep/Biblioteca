@@ -36,7 +36,7 @@ class PlanListEditor extends StatefulWidget {
   final ReadingDays days;
 
   /// Idioma da meta extra, para as sugestões.
-  final String? lang;
+  final Set<String> langs;
   final ValueChanged<List<int>> onChanged;
 
   /// Lista sem ordem, e quem muda isso.
@@ -49,7 +49,7 @@ class PlanListEditor extends StatefulWidget {
     required this.goalBooks,
     required this.now,
     this.days = const ReadingDays(),
-    this.lang,
+    this.langs = const {},
     required this.onChanged,
     required this.free,
     required this.onFree,
@@ -112,7 +112,7 @@ class _PlanListEditorState extends State<PlanListEditor> {
     // Os que se está lendo também são sugestões: na lista, trocam a vaga pelo lugar.
     final open = free + plan.taken.length;
     final perDay = running ? plan.neededPerDay : sum.perDay, pages = running ? plan.remainingPages : sum.pages;
-    final ideas = planIdeas(s, year: year, chosen: live, now: widget.now, lang: widget.lang);
+    final ideas = planIdeas(s, year: year, chosen: live, now: widget.now, langs: widget.langs);
     final behind = [
       for (final b in leftBehind(s, year, now: widget.now))
         if (!live.contains(b.id)) b.id,
@@ -798,7 +798,7 @@ class _PlanEditPageState extends State<PlanEditPage> {
   late int _books;
   late ReadingDays _days;
   late bool _free;
-  String? _lang;
+  Set<String> _langs = const {};
   bool _dirty = false;
 
   @override
@@ -808,7 +808,7 @@ class _PlanEditPageState extends State<PlanEditPage> {
     _ids = [...?g?.bookIds];
     _books = g?.books ?? 12;
     _days = g?.days ?? const ReadingDays();
-    _lang = g?.langCode;
+    _langs = {...?g?.langs.keys};
     _free = g?.free ?? false;
   }
 
@@ -858,7 +858,7 @@ class _PlanEditPageState extends State<PlanEditPage> {
                     goalBooks: _books,
                     now: widget.now ?? DateTime.now(),
                     days: _days,
-                    lang: _lang,
+                    langs: _langs,
                     free: _free,
                     onFree: (v) => setState(() {
                       _free = v;
@@ -916,6 +916,45 @@ Future<void> togglePlanBook(BuildContext context, int year, int bookId) async {
     await store.addToYearGoalList(year, bookId);
     if (context.mounted) toast(context, 'Adicionado à meta de $year.');
   }
+}
+
+/// Em que metas o livro está, deste ano a daqui a quatro: liga e desliga cada uma. Serve
+/// também para o ano que ainda não tem meta, que o guarda para quando ela for feita.
+Future<void> showGoalYears(BuildContext context, int bookId, {DateTime? now}) {
+  final today = now ?? DateTime.now();
+  return showSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (_) => Consumer<LibraryStore>(
+      builder: (context, store, _) {
+        final s = store.snap, b = s.book(bookId);
+        if (b == null) return const SizedBox.shrink();
+        final inYears = plannedYears(s.settings, bookId);
+        final readNow = s.readsOf(bookId).any((r) => r.status == 'done' && r.finishedAt?.year == today.year);
+        return SafeArea(
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 12), children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(s.wasRead(b) ? 'Reler na meta de que ano?' : 'Na meta de que ano?',
+                  style: context.display(TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: context.pal.text))),
+            ),
+            for (var y = today.year; y < today.year + 5; y++)
+              // Lido neste ano, já contou nele.
+              if (inYears.contains(y) || y > today.year || !readNow)
+                SwitchListTile(
+                  title: Text('$y', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(switch (store.yearGoal(y, now: today)) {
+                    final g? => 'Meta de ${plural(g.books, 'livro', 'livros')}',
+                    _ => 'Ainda sem meta: fica guardado para quando você criar',
+                  }),
+                  value: inYears.contains(y),
+                  onChanged: (_) => togglePlanBook(context, y, bookId),
+                ),
+          ]),
+        );
+      },
+    ),
+  );
 }
 
 class _Pill extends StatelessWidget {

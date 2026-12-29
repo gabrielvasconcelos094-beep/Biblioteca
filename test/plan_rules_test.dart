@@ -177,13 +177,13 @@ void main() {
       await store.reload();
 
       final now = DateTime(2026, 12, 19);
-      final ideas = planIdeas(store.snap, year: 2027, chosen: const [], now: now, lang: 'de');
+      final ideas = planIdeas(store.snap, year: 2027, chosen: const [], now: now, langs: {'de'});
       final why = {for (final x in ideas) x.book.id: x.why};
       expect(ideas.map((x) => x.book.id).take(5), [going, left, v2, german, same]);
       expect(why[going], 'Já começado, faltam 180 páginas');
       expect(why[left], 'Ficou da lista de 2026');
       expect(why[v2], 'O próximo de Saga');
-      expect(why[german], 'No idioma da meta extra');
+      expect(why[german], 'Em idioma da meta extra');
       expect(why[same], 'De Três, como Amado');
       expect(why.keys, isNot(contains(v1)), reason: 'lido não volta');
       // Escolhido sai das sugestões.

@@ -23,7 +23,10 @@ enum RecordTopic {
   original('Idioma original', {'originalLanguage'}),
 
   /// Não falta em livro nenhum: arruma os que trazem a série ou o volume no nome.
-  title('Títulos com a série no nome', {'title'});
+  title('Títulos com a série no nome', {'title'}),
+
+  /// Só falta em quem está sem autor ou com o nome escrito de um jeito estranho.
+  authors('Autores', {'authors'});
 
   final String label;
 
@@ -35,7 +38,8 @@ enum RecordTopic {
 /// Livros por pedido: respostas longas demais a IA corta no meio.
 const kRecordsPerRequest = 60;
 
-/// Livros que uma IA já disse que não têm série, ou que não são tradução. Não faltam mais.
+/// Livros já conferidos em cada assunto: os que não têm série, os que não são tradução, e os
+/// que a pessoa deu por prontos mesmo com algo em branco. Não faltam mais.
 const kNoneKey = 'ai.none';
 
 Map<RecordTopic, Set<int>> saidNone(Snapshot s) {
@@ -60,6 +64,13 @@ bool untidyTitle(BookRow b) {
       t.length > 5 && t.contains(' ') && t == t.toUpperCase() && RegExp('[A-Z]{4}').hasMatch(t);
 }
 
+/// Sem autor, ou com o nome gritado, sem maiúsculas ou com vários numa linha só.
+bool untidyAuthors(BookRow b) {
+  final l = BookRepository.decodeList(b.authors);
+  return l.isEmpty ||
+      l.any((a) => a.contains(RegExp(r'[,;/&()\[\]\d]')) || a.length > 4 && a == a.toUpperCase() && a.contains(RegExp('[A-Z]{4}')) || a == a.toLowerCase());
+}
+
 /// Falta na ficha alguma coisa de [t]? O que a pessoa deixou em branco de propósito, ou
 /// que se soube que não existe, não falta.
 bool lacks(BookRow b, RecordTopic t, {Map<RecordTopic, Set<int>> none = const {}}) {
@@ -77,22 +88,35 @@ bool lacks(BookRow b, RecordTopic t, {Map<RecordTopic, Set<int>> none = const {}
     RecordTopic.origin => b.originCountry == null || b.originalYear == null,
     RecordTopic.original => gap('originalLanguage', b.originalLanguage),
     RecordTopic.title => untidyTitle(b),
+    RecordTopic.authors => !edited.contains('authors') && untidyAuthors(b),
   };
 }
 
-/// Quantos livros têm alguma coisa de [t] a completar.
-int countLacking(Snapshot s, RecordTopic t) {
+/// Quantos livros têm alguma coisa de [t] a completar; com [only], entre esses.
+int countLacking(Snapshot s, RecordTopic t, {Set<int>? only}) {
   final none = saidNone(s);
-  return s.books.where((b) => lacks(b, t, none: none)).length;
+  return s.books.where((b) => (only?.contains(b.id) ?? true) && lacks(b, t, none: none)).length;
+}
+
+/// O que falta em [b] de cada assunto, contando ou não o que já se deu por conferido.
+Set<RecordTopic> gapsOf(BookRow b, Iterable<RecordTopic> topics, {Map<RecordTopic, Set<int>> none = const {}}) => {for (final t in topics) if (lacks(b, t, none: none)) t};
+
+/// Os livros que só não são pedidos porque foram dados por conferidos.
+List<BookRow> settledBooks(Snapshot s, Set<RecordTopic> topics, {Set<int>? only}) {
+  final none = saidNone(s);
+  return [
+    for (final b in booksToOrganize(s, topics, all: true, only: only))
+      if (topics.any((t) => (none[t]?.contains(b.id) ?? false) && lacks(b, t))) b,
+  ];
 }
 
 /// Os livros a que falta alguma coisa de [topics] ou, com [all], todos os que têm título.
 /// Os do mesmo autor ficam juntos: ajuda a IA a ver as séries.
-List<BookRow> booksToOrganize(Snapshot s, Set<RecordTopic> topics, {bool all = false}) {
+List<BookRow> booksToOrganize(Snapshot s, Set<RecordTopic> topics, {bool all = false, Set<int>? only}) {
   final none = saidNone(s);
   final l = [
     for (final b in s.books)
-      if (!onlyIsbn(b) && (all || topics.any((t) => lacks(b, t, none: none)))) (fold(s.authorsOf(b).join(', ')), fold(b.title), b),
+      if ((only?.contains(b.id) ?? true) && !onlyIsbn(b) && (all || topics.any((t) => lacks(b, t, none: none)))) (fold(s.authorsOf(b).join(', ')), fold(b.title), b),
   ]..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
   return [for (final (_, _, b) in l) b];
 }
@@ -113,6 +137,7 @@ String recordRequest(Snapshot s, List<BookRow> books, Set<RecordTopic> topics, {
           if (b.publishedYear != null) 'ano_da_edicao': b.publishedYear,
         },
         if (on(RecordTopic.title)) 'titulo_certo': null,
+        if (on(RecordTopic.authors)) 'autores_certos': null,
         if (on(RecordTopic.series)) ...{
           'serie': now(b.seriesName),
           'volume': now(b.seriesIndex == null ? null : (b.seriesIndex! % 1 == 0 ? b.seriesIndex!.toInt() : b.seriesIndex)),
@@ -133,6 +158,8 @@ String recordRequest(Snapshot s, List<BookRow> books, Set<RecordTopic> topics, {
     ],
     if (on(RecordTopic.title))
       '"titulo_certo": só o título deste livro, como se escreve em português, sem o nome da série, sem o número do volume e sem dados da edição. Exemplo: de "Em Busca do Tempo Perdido - Vol. 1: No Caminho de Swann" fica "No Caminho de Swann". Se o título já está certo, repita-o igual.',
+    if (on(RecordTopic.authors))
+      '"autores_certos": lista com quem escreveu a obra, um nome por item, como o nome costuma aparecer nos livros publicados no Brasil: "Fiódor Dostoiévski", e não "DOSTOIEVSKI, Fiodor". Sem tradutores, organizadores ou ilustradores. Se já está certo, repita igual.',
     if (on(RecordTopic.translators)) '"traducao": lista com quem traduziu esta edição. Se a edição está no idioma em que a obra foi escrita, escreva "nenhuma".',
     if (on(RecordTopic.pages)) '"paginas": o número de páginas desta edição, só o número.',
     if (on(RecordTopic.publisher)) ...[
@@ -201,7 +228,10 @@ class RecordAnswers {
   /// Livros sem série, ou que não são tradução, segundo a resposta.
   final Map<RecordTopic, Set<int>> none;
   final int blank, complete, total;
-  const RecordAnswers(this.found, {this.unknown = const [], this.none = const {}, this.blank = 0, this.complete = 0, this.total = 0});
+
+  /// O que foi perguntado de cada livro reconhecido, com ou sem resposta.
+  final Map<RecordTopic, Set<int>> asked;
+  const RecordAnswers(this.found, {this.asked = const {}, this.unknown = const [], this.none = const {}, this.blank = 0, this.complete = 0, this.total = 0});
 }
 
 /// A ficha com [values] por cima do que [b] tem hoje.
@@ -211,7 +241,7 @@ BookDraft draftOf(BookRow b, Map<String, Object?> values) {
     isbn13: b.isbn13,
     title: v('title', b.title)!,
     subtitle: b.subtitle,
-    authors: BookRepository.decodeList(b.authors),
+    authors: v('authors', BookRepository.decodeList(b.authors))!,
     publisher: v('publisher', b.publisher),
     publishedYear: v('publishedYear', b.publishedYear),
     pageCount: v('pageCount', b.pageCount),
@@ -253,12 +283,18 @@ String? _said(Object? v) {
 /// Lê a resposta e a compara com a biblioteca. Nada é gravado aqui. Sem [review], só
 /// interessa o que preenche um espaço em branco, além dos títulos arrumados.
 RecordAnswers readRecordAnswer(Snapshot s, String text, {DateTime? now, bool review = false}) {
-  const asked = ['serie', 'volume', 'titulo_certo', 'traducao', 'paginas', 'editora', 'ano_da_edicao', 'pais', 'ano', 'idioma_original'];
-  final items = [for (final m in looseObjects(text)) if ((m['id'] ?? m['titulo'] ?? m['title']) != null && asked.any(m.containsKey)) m];
+  const topics = {
+    'serie': RecordTopic.series, 'titulo_certo': RecordTopic.title, 'autores_certos': RecordTopic.authors, 'traducao': RecordTopic.translators, //
+    'paginas': RecordTopic.pages, 'pais': RecordTopic.origin, 'ano': RecordTopic.origin, 'idioma_original': RecordTopic.original,
+    // Fora da pergunta, a editora também vai no pedido, só para situar a edição.
+    'ano_da_edicao': RecordTopic.publisher,
+  };
+  const others = ['volume', 'editora'];
+  final items = [for (final m in looseObjects(text)) if ((m['id'] ?? m['titulo'] ?? m['title']) != null && (topics.keys.any(m.containsKey) || others.any(m.containsKey))) m];
   final today = (now ?? DateTime.now()).year;
   final found = <int, RecordAnswer>{};
   final unknown = <String>[];
-  final none = <RecordTopic, Set<int>>{};
+  final none = <RecordTopic, Set<int>>{}, asked = <RecordTopic, Set<int>>{};
   // O mesmo nome para todos os volumes: o que já existe aqui ou, se é nova, o primeiro que veio.
   final names = {for (final n in s.series.keys) fold(n): n};
   var blank = 0, complete = 0;
@@ -271,6 +307,9 @@ RecordAnswers readRecordAnswer(Snapshot s, String text, {DateTime? now, bool rev
     }
     final b = hit.book;
     if (found.containsKey(b.id)) continue;
+    for (final e in topics.entries) {
+      if (m.containsKey(e.key)) (asked[e.value] ??= {}).add(b.id);
+    }
     final values = <String, Object?>{};
     final odd = <String, List<String>>{};
     void doubt(String key, String why) => (odd[key] ??= []).add(why);
@@ -297,6 +336,16 @@ RecordAnswers readRecordAnswer(Snapshot s, String text, {DateTime? now, bool rev
         values['title'] = t;
       }
       if (!fold('${b.title} ${b.subtitle ?? ''}').contains(fold(t))) doubt('title', 'Não é uma parte do título de hoje');
+    }
+    final right = m['autores_certos'];
+    if ([for (final x in right is List ? right : (_said(right) ?? '').split(RegExp(r'\s*[;&]\s*'))) ?_said(x)] case final l when l.isNotEmpty) {
+      if (l.join('|') == s.authorsOf(b).join('|')) {
+        said = true;
+      } else {
+        values['authors'] = l;
+        final mine = {for (final a in s.authorsOf(b)) ...fold(a).split(RegExp(r'[^a-z]+')).where((w) => w.length > 2)};
+        if (mine.isNotEmpty && !l.any((a) => fold(a).split(RegExp(r'[^a-z]+')).any(mine.contains))) doubt('authors', 'Não se parece com o autor de hoje');
+      }
     }
     final who = m['traducao'];
     final people = [for (final x in who is List ? who : (_said(who) ?? '').split(RegExp(r'\s*[;&]\s*|\s*,\s*'))) ?_said(x)];
@@ -346,7 +395,7 @@ RecordAnswers readRecordAnswer(Snapshot s, String text, {DateTime? now, bool rev
       for (final f in foundFields(b, draftOf(b, values)))
         if (values.containsKey(f.key))
           if (RecordChange(f, fills: f.fills || f.key == 'seriesName' && b.seriesIndex == null && values['seriesName'] == b.seriesName, doubts: odd[f.key] ?? const []) case final c
-              when review || f.key == 'title' || c.fills && !edited.contains(f.key))
+              when review || f.key == 'title' || f.key == 'authors' && untidyAuthors(b) || c.fills && !edited.contains(f.key))
             c,
       // Só as maiúsculas mudam, e a comparação acima não as vê.
       if (values['title'] case final String t when fold(t) == fold(b.title)) RecordChange(FoundField('title', 'Título', b.title, t), fills: false),
@@ -361,7 +410,7 @@ RecordAnswers readRecordAnswer(Snapshot s, String text, {DateTime? now, bool rev
       if (unread) 'Uma parte da resposta não deu para usar',
     ]);
   }
-  return RecordAnswers(_checkVolumes(s, found.values.toList()), unknown: unknown, none: none, blank: blank, complete: complete, total: items.length);
+  return RecordAnswers(_checkVolumes(s, found.values.toList()), unknown: unknown, none: none, asked: asked, blank: blank, complete: complete, total: items.length);
 }
 
 /// Dois livros diferentes no mesmo volume da mesma série: um dos dois está errado. E põe
@@ -409,6 +458,7 @@ Map<String, Object?>? typedValue(String key, String text, {String volume = ''}) 
   final n = int.tryParse(t);
   return switch (key) {
     'seriesName' => volume.trim().isNotEmpty && looseVolume(volume) == null ? null : {'seriesName': t, 'seriesIndex': looseVolume(volume)},
+    'authors' => {'authors': [for (final x in t.split(RegExp(r'[,;]'))) if (x.trim().isNotEmpty) x.trim()]},
     'translators' => {'translators': [for (final x in t.split(RegExp(r'[,;]'))) if (x.trim().isNotEmpty) x.trim()]},
     'pageCount' => n != null && n > 0 && n <= 20000 ? {key: n} : null,
     'publishedYear' => n != null && n >= 1450 && n <= DateTime.now().year + 2 ? {key: n} : null,

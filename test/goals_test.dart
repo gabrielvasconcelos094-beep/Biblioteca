@@ -60,11 +60,11 @@ void main() {
   group('metas por ano', () {
     test('definir 2027 não muda a meta de 2026', () async {
       await store.saveYearGoal(const YearGoal(year: 2026, books: 20));
-      await store.saveYearGoal(YearGoal(year: 2027, books: 30, pages: 9000, langCode: 'en', langBooks: 5, motto: 'mais clássicos', setAt: dec19));
+      await store.saveYearGoal(YearGoal(year: 2027, books: 30, pages: 9000, langs: const {'en': 5, 'fr': 2}, motto: 'mais clássicos', setAt: dec19));
       await store.reload();
       expect(store.yearGoal(2026, now: dec19)!.books, 20);
       final g = store.yearGoal(2027, now: dec19)!;
-      expect([g.books, g.pages, g.langCode, g.langBooks, g.motto, g.setAt], [30, 9000, 'en', 5, 'mais clássicos', dec19]);
+      expect([g.books, g.pages, '${g.langs}', g.motto, g.setAt], [30, 9000, '{en: 5, fr: 2}', 'mais clássicos', dec19]);
       expect(goalYears(store.snap.settings, now: dec19), [2027, 2026]);
     });
 
@@ -290,7 +290,7 @@ void main() {
       await t.runAsync(() => store.reload());
       final goal = store.yearGoal(2027, now: dec19)!;
       expect(goal.books, 16);
-      expect(goal.langBooks, 4);
+      expect(goal.langs.values, [4]);
       expect(goal.motto, 'ler mais clássicos');
       expect(goal.setAt, dec19);
       expect(goal.days.week, {1, 2, 3, 4, 5});
@@ -316,8 +316,7 @@ void main() {
             books: 16,
             pages: 4000,
             hours: 90,
-            langCode: 'en',
-            langBooks: 3,
+            langs: const {'en': 3},
             motto: 'clássicos',
             setAt: DateTime(2026, 12, 2, 9),
             days: const ReadingDays({1, 3, 5}),
@@ -351,8 +350,7 @@ void main() {
       expect(goal.books, 16);
       expect(goal.pages, 4000);
       expect(goal.hours, 90);
-      expect(goal.langCode, 'en');
-      expect(goal.langBooks, 3);
+      expect(goal.langs, {'en': 3});
       expect(goal.motto, 'clássicos');
       expect(goal.bookIds, listBefore, reason: 'a lista sobrevive à edição');
       expect(goal.setAt, DateTime(2026, 12, 2, 9), reason: 'ajustar não recomeça o plano nem apaga o atraso');
@@ -384,6 +382,8 @@ void main() {
       expect(find.text('2 páginas', findRichText: true), findsOneWidget, reason: 'o que falta ler hoje');
       expect(find.text('Da página 120 à 122'), findsOneWidget);
       expect(find.text('0 de 2 livros e 120 de 730 páginas.'), findsOneWidget);
+      await t.tap(find.text('Livros'));
+      await t.pump(const Duration(milliseconds: 500));
       final list = find.byType(Scrollable).first;
       await t.scrollUntilVisible(find.text('Na página 120 de 365, para terminar até 1º de julho'), 300, scrollable: list);
       await t.scrollUntilVisible(find.text('365 páginas, de 1º de julho a 31 de dezembro'), 100, scrollable: list);
@@ -408,6 +408,8 @@ void main() {
       expect(find.textContaining('Para fechar o ano em 31 de dezembro, cerca de'), findsOneWidget);
       expect(find.textContaining('ficar no ritmo'), findsNothing);
       expect(find.text('Até a página 3'), findsOneWidget);
+      await t.tap(find.text('Andamento'));
+      await t.pump(const Duration(milliseconds: 500));
       await t.scrollUntilVisible(find.text('Zerar o atraso em 2 semanas: 11'), 200, scrollable: find.byType(Scrollable).first);
       expect(t.takeException(), isNull);
       await t.pumpWidget(app(GoalsPage(key: UniqueKey(), now: mar1)));
@@ -433,6 +435,8 @@ void main() {
         await store.reload();
       });
       await t.pumpWidget(app(ReadingPlanPage(year: 2027, now: mar1)));
+      await t.pump(const Duration(milliseconds: 500));
+      await t.tap(find.text('Andamento'));
       await t.pump(const Duration(milliseconds: 500));
       final page = find.byType(Scrollable).first;
       // 1510 páginas a 3 por dia: 918 até dezembro → Um (310) e Dois (400) cabem

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../core/text.dart' show fold;
 import '../domain/collections.dart';
 import '../domain/days.dart';
+import '../domain/name_answer.dart' show NameFix, NameKind;
 import '../domain/reading_events.dart' show pageAt;
 import '../domain/reread.dart';
 import '../domain/review.dart';
@@ -1193,6 +1194,32 @@ class LibraryStore extends ChangeNotifier {
       }
     });
     return () => _backToNames(changed);
+  }
+
+  /// Vários nomes de uma vez, de quem assina ou de editoras, numa gravação só. Um nome
+  /// trocado aqui não é trocado de novo por outra linha da mesma lista.
+  Future<Undo> renameNames(List<NameFix> fixes) async {
+    final people = {for (final f in fixes) if (f.kind == NameKind.person) f.from: f.to};
+    final houses = {for (final f in fixes) if (f.kind == NameKind.publisher) f.from: f.to};
+    List<String> swap(List<String> l) => {for (final a in l) people[a] ?? a}.toList();
+    final hit = [
+      for (final b in _snap.books)
+        if (houses.containsKey(b.publisher) || [..._snap.authorsOf(b), ..._snap.translatorsOf(b)].any(people.containsKey)) b.id,
+    ];
+    return undoableAll(hit, () => db.transaction(() async {
+          for (final b in await (db.select(db.books)..where((x) => x.id.isIn(hit))).get()) {
+            final writers = BookRepository.decodeList(b.authors), helpers = BookRepository.decodeList(b.translators);
+            final a = writers.any(people.containsKey), t = helpers.any(people.containsKey), h = houses[b.publisher];
+            await (db.update(db.books)..where((x) => x.id.equals(b.id))).write(BooksCompanion(
+              authors: a ? Value(jsonEncode(swap(writers))) : const Value.absent(),
+              translators: t ? Value(jsonEncode(swap(helpers))) : const Value.absent(),
+              publisher: h == null ? const Value.absent() : Value(h),
+              userEditedFields: Value(jsonEncode(
+                  {...BookRepository.decodeList(b.userEditedFields), if (a) 'authors', if (t) 'translators', if (h != null) 'publisher'}.toList()..sort())),
+              updatedAt: Value(DateTime.now()),
+            ));
+          }
+        }));
   }
 
   /// O livro fica nestas coleções, e só nelas. Nas em que já estava, no mesmo lugar.

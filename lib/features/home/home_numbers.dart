@@ -13,8 +13,8 @@ import '../../domain/goals.dart';
 import '../../domain/reading_plan.dart';
 import '../../domain/stats.dart';
 import '../books/calendar_page.dart';
-import '../goals/goals_page.dart';
 import '../goals/plan_page.dart';
+import 'home_books.dart';
 
 void _open(BuildContext c, Widget page) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => page));
 
@@ -132,7 +132,11 @@ class _Meter extends StatelessWidget {
   }
 }
 
-/// O ano: quantos livros, a meta, se o ritmo dá e os meses em barrinhas.
+/// A meta de que o Início fala: a deste ano ou, sem ela, a do ano que vem.
+YearGoal? homeGoal(LibraryStore store, DateTime now) => store.yearGoal(now.year, now: now) ?? store.yearGoal(now.year + 1, now: now);
+
+/// A meta do ano: quantos livros, se o ritmo dá, os meses em barrinhas e os livros dela.
+/// Sem meta, não aparece.
 class YearCard extends StatelessWidget {
   final DateTime now;
   const YearCard({super.key, required this.now});
@@ -142,11 +146,12 @@ class YearCard extends StatelessWidget {
     final store = context.watch<LibraryStore>();
     final s = store.snap;
     final p = context.pal;
-    final year = now.year;
+    final g = homeGoal(store, now);
+    if (g == null) return const SizedBox.shrink();
+    final year = g.year;
     final done = booksDoneInYear(s, year);
-    final g = store.yearGoal(year, now: now);
-    final plan = g == null ? null : buildPlan(s, g, now, pagesPerHour: store.goalSpeed);
-    final pace = g == null ? null : goalPace(s, year, g.books, now);
+    final plan = buildPlan(s, g, now, pagesPerHour: store.goalSpeed);
+    final pace = goalPace(s, year, g.books, now);
     final months = [for (var m = 1; m <= 12; m++) totals(s, DateRange.month(year, m)).books];
     final top = months.reduce(math.max);
     final accent = p.mark;
@@ -154,93 +159,89 @@ class YearCard extends StatelessWidget {
     final passed = daysBetween(DateTime(year), now) + 1;
 
     return SoftCard(
-      onTap: () => g == null ? _open(context, const GoalsPage()) : openReadingPlan(context, year),
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      onTap: () => openReadingPlan(context, year),
+      padding: const EdgeInsets.symmetric(vertical: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Text(g == null ? 'Seu $year' : 'Meta de $year',
-                style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
-          ),
-          if (g != null) Text('${(done / g.books * 100).round()}%', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
-        ]),
-        const SizedBox(height: 8),
-        Text.rich(TextSpan(children: [
-          TextSpan(text: '$done', style: context.display(TextStyle(fontSize: 32, fontWeight: FontWeight.w600, color: p.text, height: 1.05))),
-          TextSpan(
-              text: g == null ? ' ${done == 1 ? 'livro lido' : 'livros lidos'}' : ' de ${plural(g.books, 'livro', 'livros')}',
-              style: TextStyle(color: p.muted, fontSize: 16)),
-        ])),
-        if (g != null) ...[
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 14,
-            child: LayoutBuilder(
-              builder: (_, box) => Stack(alignment: Alignment.centerLeft, children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(5),
-                  child: LinearProgressIndicator(
-                    value: (done / g.books).clamp(0.0, 1.0),
-                    minHeight: 9,
-                    backgroundColor: p.muted.withValues(alpha: .2),
-                    color: done >= g.books ? BibliotecaColors.ok : accent,
-                  ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(
+                child: Text('Meta de $year',
+                    style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
+              ),
+              Text('${(done / g.books * 100).round()}%', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+            ]),
+            const SizedBox(height: 8),
+            Text.rich(TextSpan(children: [
+              TextSpan(text: '$done', style: context.display(TextStyle(fontSize: 32, fontWeight: FontWeight.w600, color: p.text, height: 1.05))),
+              TextSpan(
+                  text: ' de ${plural(g.books, 'livro', 'livros')}',
+                  style: TextStyle(color: p.muted, fontSize: 16)),
+            ])),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 14,
+                child: LayoutBuilder(
+                  builder: (_, box) => Stack(alignment: Alignment.centerLeft, children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(5),
+                      child: LinearProgressIndicator(
+                        value: (done / g.books).clamp(0.0, 1.0),
+                        minHeight: 9,
+                        backgroundColor: p.muted.withValues(alpha: .2),
+                        color: done >= g.books ? BibliotecaColors.ok : accent,
+                      ),
+                    ),
+                    // Onde o ano está: a barra devia ter chegado até aqui.
+                    if (done < g.books && plan.started)
+                      Positioned(
+                        left: (passed / yearDays).clamp(0.0, 1.0) * (box.maxWidth - 3),
+                        child: Tooltip(message: 'Hoje', child: Container(width: 3, height: 14, color: p.text)),
+                      ),
+                  ]),
                 ),
-                // Onde o ano está: a barra devia ter chegado até aqui.
-                if (done < g.books)
-                  Positioned(
-                    left: (passed / yearDays).clamp(0.0, 1.0) * (box.maxWidth - 3),
-                    child: Tooltip(message: 'Hoje', child: Container(width: 3, height: 14, color: p.text)),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                [
+                  if (!plan.started) plan.statusLabel else if (!plan.finished) ...[if (!plan.outOfReach) plan.statusLabel, plan.todayShort] else pace.label,
+                ].map((x) => x.endsWith('.') ? x : '$x.').join(' '),
+                style: TextStyle(color: p.text, height: 1.35),
+              ),
+            if (plan.started) const SizedBox(height: 14),
+            if (plan.started) SizedBox(
+              height: 46,
+              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                for (var m = 1; m <= 12; m++)
+                  Expanded(
+                    child: Semantics(
+                      label: '${DateFormat.MMMM('pt_BR').format(DateTime(year, m))}: ${plural(months[m - 1], 'livro', 'livros')}',
+                      excludeSemantics: true,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                          Container(
+                            height: months[m - 1] == 0 ? 2 : 6 + 22 * months[m - 1] / top,
+                            decoration: BoxDecoration(
+                              color: months[m - 1] == 0 ? p.hairline : (m == now.month ? accent : accent.withValues(alpha: .5)),
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text('JFMAMJJASOND'[m - 1],
+                              textScaler: TextScaler.noScaling,
+                              style: TextStyle(
+                                  fontSize: 10.5, height: 1, color: m == now.month ? p.text : p.muted, fontWeight: m == now.month ? FontWeight.w700 : FontWeight.w400)),
+                        ]),
+                      ),
+                    ),
                   ),
               ]),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            [
-              if (plan != null && plan.started && !plan.finished) ...[if (!plan.outOfReach) plan.statusLabel, plan.todayShort] else ?pace?.label,
-            ].map((x) => x.endsWith('.') ? x : '$x.').join(' '),
-            style: TextStyle(color: p.text, height: 1.35),
-          ),
-        ],
-        const SizedBox(height: 14),
-        SizedBox(
-          height: 46,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            for (var m = 1; m <= 12; m++)
-              Expanded(
-                child: Semantics(
-                  label: '${DateFormat.MMMM('pt_BR').format(DateTime(year, m))}: ${plural(months[m - 1], 'livro', 'livros')}',
-                  excludeSemantics: true,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      Container(
-                        height: months[m - 1] == 0 ? 2 : 6 + 22 * months[m - 1] / top,
-                        decoration: BoxDecoration(
-                          color: months[m - 1] == 0 ? p.hairline : (m == now.month ? accent : accent.withValues(alpha: .5)),
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text('JFMAMJJASOND'[m - 1],
-                          textScaler: TextScaler.noScaling,
-                          style: TextStyle(
-                              fontSize: 10.5, height: 1, color: m == now.month ? p.text : p.muted, fontWeight: m == now.month ? FontWeight.w700 : FontWeight.w400)),
-                    ]),
-                  ),
-                ),
-              ),
           ]),
         ),
-        if (g == null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                onPressed: () => openGoalCeremony(context, year),
-                child: Text(store.goalDraft(year, now: now) == null ? 'Definir a meta de $year' : 'Continuar a meta de $year')),
-          ),
+        GoalStrip(plan: plan, now: now),
       ]),
     );
   }

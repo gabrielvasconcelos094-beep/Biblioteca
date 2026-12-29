@@ -229,13 +229,7 @@ class _CurrentGoal extends StatelessWidget {
           ],
           if (goal.pages != null) _bar(context, 'Páginas', m.pages, goal.pages!),
           if (goal.hours != null) _bar(context, 'Horas de leitura', m.seconds ~/ 3600, goal.hours!),
-          if (goal.langCode != null && goal.langBooks != null)
-            _bar(
-              context,
-              'Em ${languageLabel(goal.langCode).toLowerCase()}',
-              booksInLanguage(s, goal.year, goal.langCode!),
-              goal.langBooks!,
-            ),
+          for (final e in goal.langs.entries) _bar(context, 'Em ${languageLabel(e.key).toLowerCase()}', booksInLanguage(s, goal.year, e.key), e.value),
           if ((goal.motto ?? '').isNotEmpty) ...[
             const SizedBox(height: 14),
             Text(
@@ -351,8 +345,7 @@ class _NextGoal extends StatelessWidget {
     final extras = ticketExtras(
       pages: goal.pages,
       hours: goal.hours,
-      langLabel: goal.langCode == null ? null : languageLabel(goal.langCode),
-      langBooks: goal.langBooks,
+      langs: goal.langs,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

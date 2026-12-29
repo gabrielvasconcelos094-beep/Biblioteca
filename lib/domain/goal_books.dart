@@ -11,6 +11,23 @@ import 'stats.dart';
 ///
 /// "Lido" é tudo o que se terminou no ano, da lista ou não: é assim que a meta conta.
 List<LibrarySection> goalSections(Snapshot s, YearPlan plan) {
+  final read = goalRead(s, plan), ids = {for (final b in read) b.id};
+  final queue = plan.queue.where((e) => !ids.contains(e.book.id));
+  List<BookRow> of(EntryState x) => [for (final e in queue) if (e.state == x) e.book];
+  return [
+    if (plan.over) ...[
+      LibrarySection('Ficaram pela metade', of(EntryState.reading)),
+      LibrarySection('Ficaram sem ler', of(EntryState.upcoming)),
+    ] else ...[
+      LibrarySection('Para ler em ${plan.year}', [for (final e in queue) e.book]),
+    ],
+    LibrarySection('Abandonados', [for (final e in plan.entries) if (e.state == EntryState.gaveUp && !ids.contains(e.book.id)) e.book]),
+    LibrarySection('Lidos em ${plan.year}', read),
+  ].where((x) => x.books.isNotEmpty).toList();
+}
+
+/// O que já se leu no ano da meta, do último ao primeiro; por fim, os sem dia certo.
+List<BookRow> goalRead(Snapshot s, YearPlan plan) {
   // A nota é a que o livro teve naquele ano, e não a de uma releitura depois dele.
   final books = finishedBooks(s, DateRange.year(plan.year));
   final at = <int, (BookRow, DateTime?)>{
@@ -25,20 +42,7 @@ List<LibrarySection> goalSections(Snapshot s, YearPlan plan) {
   }
   final done = at.values.toList()
     ..sort((a, b) => a.$2 == null || b.$2 == null ? (a.$2 == null ? (b.$2 == null ? 0 : 1) : -1) : b.$2!.compareTo(a.$2!));
-  final queue = plan.queue.where((e) => !at.containsKey(e.book.id));
-  List<BookRow> of(EntryState x) => [for (final e in queue) if (e.state == x) e.book];
-  final read = LibrarySection('Lidos em ${plan.year}', [for (final d in done) d.$1]);
-  final gone = LibrarySection('Abandonados', [for (final e in plan.entries) if (e.state == EntryState.gaveUp && !at.containsKey(e.book.id)) e.book]);
-  return [
-    if (plan.over) ...[
-      LibrarySection('Ficaram pela metade', of(EntryState.reading)),
-      LibrarySection('Ficaram sem ler', of(EntryState.upcoming)),
-    ] else ...[
-      LibrarySection('Para ler em ${plan.year}', [for (final e in queue) e.book]),
-    ],
-    gone,
-    read,
-  ].where((x) => x.books.isNotEmpty).toList();
+  return [for (final d in done) d.$1];
 }
 
 /// O ano que a guia das metas abre: o de agora, se tem meta; senão o próximo; senão

@@ -120,6 +120,19 @@ class Origins {
 /// Origens dos livros lidos no período (releitura não conta duas vezes).
 Origins originsOf(Snapshot s, DateRange r) => originsOfBooks([...finishedBooks(s, r).values]);
 
+/// Os países de [books] de que nada tinha sido lido até o ano [year]: os que a meta dele
+/// abre. Leitura sem data conhecida também conta como de antes.
+Set<String> newCountries(Snapshot s, Iterable<BookRow> books, int year) {
+  final first = DateTime(year);
+  final known = {
+    for (final r in s.reads)
+      if (r.status == 'done' && (r.finishedAt == null || r.finishedAt!.isBefore(first))) ?s.book(r.bookId)?.originCountry,
+  };
+  // Sem nada lido antes, tudo seria novo, e a cor não diria nada.
+  if (known.isEmpty) return {};
+  return {for (final b in books) ?b.originCountry}.difference(known);
+}
+
 Origins originsOfBooks(List<BookRow> books) {
   final by = <String, List<BookRow>>{};
   for (final b in books) {

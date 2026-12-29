@@ -10,7 +10,7 @@ import 'stats.dart';
 /// Metas anuais, uma por ano, guardadas em `app_settings` (entram no backup).
 ///
 /// Chaves: `goal_yearly_<tipo>_<ano>` — tipos `books`, `pages`, `hours`,
-/// `lang` ("pt:5"), `motto`, `set_at` (ISO), `list` (ids dos livros escolhidos,
+/// `lang` ("en:5" ou "en:5,fr:2"), `motto`, `set_at` (ISO), `list` (ids dos livros escolhidos,
 /// em ordem: "45,12,78"), `days` (dias da semana de leitura: "1,2,3", 1 é
 /// segunda), `free` ("1": a lista não tem ordem) e `congrats` (comemoração já
 /// feita), `base` (o número que a pessoa marcou, quando a lista passou dele) e
@@ -69,6 +69,15 @@ class ReadingDays {
   }
 }
 
+/// "en:5,fr:2": cinco livros em inglês e dois em francês.
+String writeLangs(Map<String, int> l) => [for (final e in l.entries) if (e.value > 0) '${e.key}:${e.value}'].join(',');
+
+Map<String, int> readLangs(String? s) => {
+  for (final x in (s ?? '').split(','))
+    if (x.split(':') case [final code, final n] when code.isNotEmpty)
+      if ((int.tryParse(n) ?? 0) > 0) code: int.parse(n),
+};
+
 class YearGoal {
   final int year;
 
@@ -80,8 +89,9 @@ class YearGoal {
   final int? base;
   final int? pages;
   final int? hours;
-  final String? langCode;
-  final int? langBooks;
+
+  /// Quantos livros em cada idioma, na ordem em que foram escolhidos.
+  final Map<String, int> langs;
   final String? motto;
   final DateTime? setAt;
 
@@ -101,8 +111,7 @@ class YearGoal {
     this.base,
     this.pages,
     this.hours,
-    this.langCode,
-    this.langBooks,
+    this.langs = const {},
     this.motto,
     this.setAt,
     this.bookIds = const [],
@@ -123,8 +132,7 @@ class YearGoal {
     base: base == null ? (books == null ? this.base : null) : (base > 0 ? base : null),
     pages: pages,
     hours: hours,
-    langCode: langCode,
-    langBooks: langBooks,
+    langs: langs,
     motto: motto,
     setAt: setAt ?? this.setAt,
     bookIds: bookIds ?? this.bookIds,
@@ -138,7 +146,7 @@ class YearGoal {
     goalKey('base', year): (base ?? books) < books ? '$base' : null,
     goalKey('pages', year): (pages ?? 0) > 0 ? '$pages' : null,
     goalKey('hours', year): (hours ?? 0) > 0 ? '$hours' : null,
-    goalKey('lang', year): langCode != null && (langBooks ?? 0) > 0 ? '$langCode:$langBooks' : null,
+    goalKey('lang', year): langs.isEmpty ? null : writeLangs(langs),
     goalKey('motto', year): (motto ?? '').trim().isEmpty ? null : motto!.trim(),
     goalKey('set_at', year): setAt?.toIso8601String(),
     goalKey('list', year): bookIds.isEmpty ? null : bookIds.join(','),
@@ -165,15 +173,13 @@ YearGoal? readGoal(Map<String, String> st, int year, {DateTime? now}) {
     return v == null || v <= 0 ? null : v;
   }
 
-  final lang = st[goalKey('lang', year)]?.split(':');
   return YearGoal(
     year: year,
     books: books,
     base: switch (n('base')) { final b? when b < books => b, _ => null },
     pages: n('pages'),
     hours: n('hours'),
-    langCode: lang != null && lang.length == 2 && lang[0].isNotEmpty ? lang[0] : null,
-    langBooks: lang != null && lang.length == 2 ? int.tryParse(lang[1]) : null,
+    langs: readLangs(st[goalKey('lang', year)]),
     motto: st[goalKey('motto', year)],
     setAt: DateTime.tryParse(st[goalKey('set_at', year)] ?? ''),
     bookIds: parseIdList(st[goalKey('list', year)]),
@@ -196,9 +202,10 @@ class GoalDraft {
 
   /// O número marcado, sem contar a lista.
   final int books;
-  final int pages, hours, langBooks;
+  final int pages, hours;
+  final Map<String, int> langs;
   final bool pagesOn, hoursOn, langOn, free;
-  final String lang, motto;
+  final String motto;
   final ReadingDays days;
   const GoalDraft({
     required this.year,
@@ -206,12 +213,11 @@ class GoalDraft {
     required this.books,
     required this.pages,
     required this.hours,
-    required this.langBooks,
+    required this.langs,
     required this.pagesOn,
     required this.hoursOn,
     required this.langOn,
     required this.free,
-    required this.lang,
     required this.motto,
     required this.days,
   });
@@ -221,12 +227,11 @@ class GoalDraft {
     'books': books,
     'pages': pages,
     'hours': hours,
-    'langBooks': langBooks,
+    'langs': writeLangs(langs),
     'pagesOn': pagesOn,
     'hoursOn': hoursOn,
     'langOn': langOn,
     'free': free,
-    'lang': lang,
     'motto': motto,
     'days': days.week.toList()..sort(),
   });
@@ -245,12 +250,12 @@ GoalDraft? readDraft(Map<String, String> st, int year, {DateTime? now}) {
       books: n('books', 1),
       pages: n('pages', 500),
       hours: n('hours', 10),
-      langBooks: n('langBooks', 1),
+      // Até a 1.35 era um idioma só, em dois campos.
+      langs: m['langs'] is String ? readLangs(m['langs'] as String) : {m['lang'] as String? ?? 'en': n('langBooks', 1)},
       pagesOn: m['pagesOn'] == true,
       hoursOn: m['hoursOn'] == true,
       langOn: m['langOn'] == true,
       free: m['free'] == true,
-      lang: m['lang'] as String? ?? 'en',
       motto: m['motto'] as String? ?? '',
       days: ReadingDays({
         for (final d in m['days'] as List? ?? const [])

@@ -690,7 +690,7 @@ class _NowPanel extends StatelessWidget {
     final gap = daysBetween(now, d);
     if (gap < 1) return 'hoje';
     if (gap == 1) return 'amanhã';
-    return '${d.day} de ${m[d.month - 1]}${d.year == now.year || gap < 90 ? '' : ' de ${d.year}'}';
+    return '${d.day == 1 ? '1º' : d.day} de ${m[d.month - 1]}${d.year == now.year || gap < 90 ? '' : ' de ${d.year}'}';
   }
 }
 

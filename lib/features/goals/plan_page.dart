@@ -17,6 +17,7 @@ import '../../domain/possession.dart';
 import '../../domain/reading_pace.dart';
 import '../../domain/reading_plan.dart';
 import '../../domain/report.dart';
+import '../organize/ai_records_page.dart' show AiRecordsPage;
 import '../settings/report_sheet.dart';
 import '../../domain/snapshot.dart';
 import '../books/book_detail_page.dart';
@@ -38,17 +39,28 @@ Future<void> openReadingPlan(BuildContext context, int year, {DateTime? now}) =>
 void _openBook(BuildContext context, int id) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: id)));
 
-/// O plano de leitura de um ano: o que ler hoje, o ano numa prateleira, até onde
-/// o ritmo leva e a ordem dos livros com datas que acompanham a leitura.
-class ReadingPlanPage extends StatelessWidget {
+/// As partes do plano, uma de cada vez.
+enum PlanPart { today, books, progress, portrait }
+
+/// O plano de leitura de um ano em quatro partes: o que ler hoje, os livros com as suas
+/// datas, como vai o ano e do que a meta é feita.
+class ReadingPlanPage extends StatefulWidget {
   final int year;
   final DateTime? now;
-  const ReadingPlanPage({super.key, required this.year, this.now});
+  final PlanPart start;
+  const ReadingPlanPage({super.key, required this.year, this.now, this.start = PlanPart.today});
+  @override
+  State<ReadingPlanPage> createState() => _ReadingPlanPageState();
+}
+
+class _ReadingPlanPageState extends State<ReadingPlanPage> {
+  late PlanPart _part = widget.start;
+  int get year => widget.year;
 
   @override
   Widget build(BuildContext context) {
     final store = context.watch<LibraryStore>();
-    final t = now ?? DateTime.now();
+    final now = widget.now, t = now ?? DateTime.now();
     final goal = store.yearGoal(year, now: t);
     if (goal == null) {
       return Scaffold(
@@ -59,58 +71,119 @@ class ReadingPlanPage extends StatelessWidget {
       );
     }
     final plan = buildPlan(store.snap, goal, t, pagesPerHour: store.goalSpeed);
-    return Scaffold(
-      appBar: ClothBar(
-        titleSpacing: Navigator.canPop(context) ? 0 : null,
-        title: FittedBox(fit: BoxFit.scaleDown, child: Text('Plano de $year')),
-        actions: [
-          IconButton(
-            tooltip: 'Meta em PDF',
-            icon: const Icon(Icons.picture_as_pdf_outlined),
-            onPressed: () => sendReport(
-              context,
-              goalReport(store.snap, goal, t, reader: store.readerName, pagesPerHour: store.goalSpeed),
-              about: 'Os livros com a bandeira do país, o andamento e um resumo de países, idiomas, autores e épocas.',
-            ),
-          ),
-          if (!plan.over) ...[
-            IconButton(
-              tooltip: 'Editar a lista',
-              icon: const Icon(Icons.playlist_play),
-              onPressed: () => openPlanEditor(context, year, now: now),
-            ),
-            IconButton(
-              tooltip: 'Ajustar a meta',
-              icon: const Icon(Icons.tune),
-              onPressed: () => openGoalCeremony(context, year, editing: true),
-            ),
-          ],
-        ],
-      ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 14, 16, 32 + MediaQuery.paddingOf(context).bottom),
-        children: [
+    final books = goalBooks(store.snap, plan);
+    void tidy() => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => AiRecordsPage(scope: (ids: {for (final b in books) b.id}, title: 'Arrumar a meta de $year'))));
+    final parts = <Widget>[
+      ...switch (_part) {
+        PlanPart.today => [
           PlanToday(plan),
           const SizedBox(height: 14),
           PlanYear(plan),
-          if (!plan.over && plan.remainingPages > 0) ...[const SizedBox(height: 14), ForecastCard(plan)],
-          if (plan.started) ...[const SizedBox(height: 14), PlanChart(plan)],
-          const SizedBox(height: 22),
-          _Route(plan: plan, now: now),
           const SizedBox(height: 14),
+          _Tools([
+            if (!plan.over) ...[
+              (Icons.tune, 'Ajustar a meta', 'Quantos livros, os dias de leitura e os idiomas', () => openGoalCeremony(context, year, editing: true)),
+              (Icons.playlist_play, 'Editar a lista', 'Pôr, tirar e mudar a ordem dos livros', () => openPlanEditor(context, year, now: now)),
+            ],
+            if (books.isNotEmpty) (Icons.auto_awesome_outlined, 'Arrumar com IA', 'Títulos, autores, séries, países e anos dos livros da meta', tidy),
+            (
+              Icons.picture_as_pdf_outlined,
+              'Meta em PDF',
+              'Os livros e um resumo, para guardar ou enviar',
+              () => sendReport(
+                context,
+                goalReport(store.snap, goal, t, reader: store.readerName, pagesPerHour: store.goalSpeed),
+                about: 'Os livros com a bandeira do país, o andamento e um resumo de países, idiomas, autores e épocas.',
+              ),
+            ),
+          ]),
+        ],
+        PlanPart.books => [_Route(plan: plan, now: now, onTidy: books.isEmpty ? null : tidy)],
+        PlanPart.progress => [
+          if (!plan.over && plan.remainingPages > 0) ...[ForecastCard(plan), const SizedBox(height: 14)],
+          if (plan.started) ...[PlanChart(plan), const SizedBox(height: 14)],
           _Months(plan),
-          GoalPortrait(goalBooks(store.snap, plan)),
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 16, 6, 0),
             child: Text(
-              'As páginas vêm do cronômetro e de cada página que você marca. '
+              'As páginas vêm de cada página que você marca. '
               'Um livro marcado como lido sem páginas registradas entra inteiro no dia em que terminou.'
               '${plan.estimatedCount > 0 ? ' ${plan.estimatedCount == 1 ? 'Um livro está' : '${plan.estimatedCount} livros estão'} sem número de páginas e ${plan.estimatedCount == 1 ? 'conta' : 'contam'} com ${plan.avgPages}, ${plan.avgBasis.text}.' : ''}',
               style: TextStyle(color: context.pal.muted, fontSize: 13, height: 1.4),
             ),
           ),
         ],
+        PlanPart.portrait => [
+          GoalPortrait(books, year: year),
+          if (books.every((b) => b.originCountry == null))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 14, 6, 0),
+              child: Text(
+                books.isEmpty
+                    ? 'Quando a meta tiver livros, aparecem aqui os gêneros, os temas e o mapa deles.'
+                    : 'O mapa aparece quando os livros da meta têm o país preenchido. “Arrumar com IA”, em Livros, preenche todos de uma vez.',
+                style: TextStyle(color: context.pal.muted, height: 1.4),
+              ),
+            ),
+        ],
+      },
+    ];
+    return Scaffold(
+      appBar: ClothBar(
+        titleSpacing: Navigator.canPop(context) ? 0 : null,
+        title: FittedBox(fit: BoxFit.scaleDown, child: Text('Plano de $year')),
       ),
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: SegmentedButton<PlanPart>(
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: [
+              for (final (v, name) in [
+                (PlanPart.today, plan.over ? 'Resumo' : 'Hoje'),
+                (PlanPart.books, 'Livros'),
+                (PlanPart.progress, 'Andamento'),
+                (PlanPart.portrait, 'Retrato'),
+              ])
+                ButtonSegment(value: v, label: FittedBox(fit: BoxFit.scaleDown, child: Text(name, maxLines: 1))),
+            ],
+            selected: {_part},
+            onSelectionChanged: (v) => setState(() => _part = v.single),
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            key: ValueKey(_part),
+            padding: EdgeInsets.fromLTRB(16, 10, 16, 32 + MediaQuery.paddingOf(context).bottom),
+            children: parts,
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// O que se pode fazer com o plano, cada coisa com o nome e para que serve.
+class _Tools extends StatelessWidget {
+  final List<(IconData, String, String, VoidCallback)> items;
+  const _Tools(this.items);
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return SoftCard(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(children: [
+        for (final (icon, name, about, onTap) in items)
+          ListTile(
+            leading: Icon(icon, color: p.primary),
+            title: Text(name, style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
+            subtitle: Text(about, style: TextStyle(color: p.muted, height: 1.3)),
+            trailing: Icon(Icons.chevron_right, color: p.muted),
+            onTap: onTap,
+          ),
+      ]),
     );
   }
 }
@@ -186,7 +259,7 @@ class PlanToday extends StatelessWidget {
     } else if (plan.outOfReach) {
       act = true;
       body = [
-        ...closingLines(context, plan, more: 'A previsão, logo abaixo, mostra com quantos livros dá para fechar.'),
+        ...closingLines(context, plan, more: 'A previsão, em Andamento, mostra com quantos livros dá para fechar.'),
         if (plan.pagesToday > 0) line('Hoje, ${plural(plan.pagesToday, 'página lida', 'páginas lidas')}.', strong: true),
       ];
     } else if (plan.todayLeft > 0) {
@@ -214,8 +287,8 @@ class PlanToday extends StatelessWidget {
         const SizedBox(height: 14),
         for (final x in steps.take(3)) _StepRow(x.entry, _pages(x)),
         if (steps.length > 3) line('E mais ${plural(steps.length - 3, 'livro', 'livros')}.'),
-        if (plan.short && times >= 3) line('É $times vezes o seu ritmo. A previsão, logo abaixo, mostra outro jeito de fechar o ano.'),
-        if (steps.isEmpty) line(plan.queue.isEmpty ? 'Sem lista, vale qualquer livro.' : 'Comece qualquer um da lista, logo abaixo.'),
+        if (plan.short && times >= 3) line('É $times vezes o seu ritmo. A previsão, em Andamento, mostra outro jeito de fechar o ano.'),
+        if (steps.isEmpty) line(plan.queue.isEmpty ? 'Sem lista, vale qualquer livro.' : 'Comece qualquer um da lista, em Livros.'),
       ];
     } else {
       act = true;
@@ -344,7 +417,8 @@ String plural2(int n, String one, String many) => '${fmtN(n)} ${n == 1 ? one : m
 class _Route extends StatelessWidget {
   final YearPlan plan;
   final DateTime? now;
-  const _Route({required this.plan, this.now});
+  final VoidCallback? onTidy;
+  const _Route({required this.plan, this.now, this.onTidy});
 
   @override
   Widget build(BuildContext context) {
@@ -365,14 +439,14 @@ class _Route extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsets.only(left: 4, bottom: 6),
-        child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text('A lista', style: context.display(TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: p.text))),
+        child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
           if (!plan.over)
             TextButton.icon(
               onPressed: () => openPlanEditor(context, plan.year, now: now),
               icon: const Icon(Icons.edit_outlined, size: 18),
               label: Text(plan.entries.isEmpty ? 'Escolher os livros' : 'Editar a lista'),
             ),
+          if (onTidy != null) TextButton.icon(onPressed: onTidy, icon: const Icon(Icons.auto_awesome_outlined, size: 18), label: const Text('Arrumar com IA')),
         ]),
       ),
       SoftCard(

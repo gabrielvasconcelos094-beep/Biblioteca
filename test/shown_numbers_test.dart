@@ -24,6 +24,8 @@ void main() {
     final s = await Screens.open(t);
     await s.show(t, ReadingPlanPage(year: DateTime.now().year));
     final behind = numbers(t, RegExp(r'([\d.]+) páginas (?:atrás do|à frente do) plano')).first;
+    await t.tap(find.text('Andamento'));
+    await s.settle(t, 3);
     await t.scrollUntilVisible(find.text('Páginas ao longo do ano'), 300, scrollable: find.byType(Scrollable).first);
     final [read, due, ...] = numbers(t, RegExp(r'Hoje: ([\d.]+) lidas, ([\d.]+) no plano'));
     expect((due - read).abs(), closeTo(behind, 1)); // cada um arredonda o seu

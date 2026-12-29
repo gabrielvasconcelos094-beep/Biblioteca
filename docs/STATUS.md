@@ -1,4 +1,4 @@
-# Estado do projeto (v1.35.1)
+# Estado do projeto (v1.36.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -27,6 +27,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Autor que uma fonte errou (o caso "Raphael Montes" da Open Library): não entra mais no cadastro, e os livros que já estavam errados são mostrados com o nome certo para corrigir de uma vez, com desfazer | T, R |
 | Livros com ISBN a que faltam páginas, autor, idioma ou capa são perguntados de novo, uma vez, quando o app passa a ter fontes melhores; só o que está em branco é preenchido | T |
 | Oito fontes de dados, na ordem do país do ISBN; o livro entra só com o ISBN se nenhuma responder e se completa depois | T, R |
+| Editoras brasileiras: 121 pares de título e editora, de 40 casas, procurados só pelo título: 100 entre os cinco primeiros, 7 até o décimo segundo e 6 ausentes (antes, 22 ausentes). As obras da Editora 34 e a Homero da Nova Fronteira vêm de listas dentro do app | T, R |
 | Capas de várias fontes, conferidas antes de gravar; capa de outra edição, foto com recorte, galeria ou link | T, R (15 de 15 livros da amostra tinham capa) |
 | Capas dos livros do Clube de Literatura Clássica (85) e da TAG (168, desde novembro de 2019), tiradas do catálogo público de cada clube. No Clube só há a foto da caixa: o app recorta a frente do livro e a endireita | T, R (as 253 imagens baixadas em 28/12/2026; as 85 do Clube vistas uma a uma) |
 | As edições dos clubes aparecem na busca pelo nome, com capa, mesmo sem internet ("mosqueteiros clube", "memphis tag"). Livro já cadastrado sem capa a recebe pela ficha (título, autor e editora), com ou sem ISBN | T; na versão de iPhone, com as imagens de verdade |
@@ -73,6 +74,10 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | "Quero ler" inclui os livros escolhidos para uma meta e ainda não começados; de "Por começar" dá para passar todos a "Quero ler" de uma vez, com desfazer | T |
 | Metas na Biblioteca, só para olhar: escolhe-se o ano e vêm o ritmo ideal por dia, o gráfico das páginas e todos os livros, com os que faltam em cima e os lidos embaixo, marcados; num ano que passou, o resultado, o gráfico e o que ficou sem ler. O resto está no plano completo | T, E |
 | Páginas por dia da meta somadas livro a livro, com o número de páginas dos escolhidos e dos que se está lendo; a média só entra na vaga sem livro e no livro sem número de páginas, e a tela diz de onde ela vem. A mesma conta na criação da meta, no plano e na ficha | T |
+| A meta e os livros dela num cartão só do Início: os por ler na frente, os lidos arrastando para a direita; sem meta, some | T |
+| Plano do ano em quatro partes: Hoje, Livros, Andamento e Retrato (classificações e mapa só dos livros da meta, com os países novos em outra cor) | T |
+| Meta extra de livros em mais de um idioma, cada um com o seu número | T |
+| De "Pretendo reler", pôr o livro na meta deste ano ou dos quatro seguintes | T |
 | Previsão que abre nas páginas por dia que a meta pede hoje: sobem quando se lê devagar e descem quando se lê depressa | T, E |
 | Favoritos: o coração na página do livro, ou em vários de uma vez, enche a coleção Favoritos, que pode mudar de nome | T, E |
 | Coleções: um livro pode estar em várias; qualquer uma vira ranking, com a ordem dada arrastando, escolhendo o lugar ou pelas estrelas | T, E (no emulador, arrastando) |
@@ -97,6 +102,9 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Na guia Origens, a relação de todos os livros sem país ou ano, preenchida ali mesmo, com o país dos outros livros de quem escreveu como sugestão | T, E |
 | País e ano com a ajuda de uma IA à escolha: o app faz o pedido e lê a resposta, que se confere antes de gravar | T, E (o envio a uma IA de verdade, não) |
 | Organizar com IA (Perfil, Dados): reúne o que se faz com uma IA e completa as fichas num pedido só, com o que se escolher: série e volume, tradução, páginas, editora, país e ano, idioma original e títulos que trazem a série no nome. A conferência é dado por dado; o que troca alguma coisa ou é duvidoso vem desmarcado, e dá para corrigir e desfazer | T (o envio a uma IA de verdade, não) |
+| Fichas conferidas não voltam ao pedido, mesmo com algo em branco: ao conferir a resposta, ou à mão em "Ver os livros"; dá para pedir de novo | T |
+| Autores e editoras com IA: o mesmo nome escrito de dois jeitos passa a ser um só, com conferência, cópia de segurança e desfazer | T |
+| Arrumar com IA só os livros de uma meta, aberto pelo plano dela | T |
 | Previsão do dia em que se termina o livro em leitura, pelas páginas por dia registradas: os dias recentes pesam mais, os parados contam e, no começo, os últimos livros terminados ajudam | T |
 | Diário de leitura de cada livro: progresso em páginas ou em %, como a pessoa registrou, com comentário opcional | T, E |
 | Gostômetro: em cada registro do diário, se quiser, uma de cinco carinhas; com duas ou mais, a curva do gosto do começo ao fim do livro, uma por leitura | T, E |
@@ -199,6 +207,7 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Tempo de leitura:** o app não tem cronômetro. As estimativas em horas usam as horas já registradas (também as importadas), se houver ao menos meia hora delas e até 120 páginas por hora; sem elas, 40 páginas por hora, número que se muda em Configurações > Início. A previsão do dia do término não usa horas: sai das páginas por dia. Livros com muitas figuras fogem dessas contas.
 - **Pausa:** não há mais como pausar um livro. Os pausados antes, ou importados assim, seguem na guia Pausado, com "Continuar lendo".
 - **1.35.1 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
+- **1.36.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.34.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.33.1 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.33.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.

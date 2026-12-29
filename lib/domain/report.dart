@@ -166,8 +166,7 @@ Report goalReport(Snapshot s, YearGoal goal, DateTime now, {String reader = '', 
     ],
     facts: [
       if (goal.pages != null) ('Páginas', '${Fmt.number(totals(s, DateRange.year(year)).pages)} de ${Fmt.number(goal.pages!)}'),
-      if (goal.langCode != null && goal.langBooks != null)
-        ('Em ${languageLabel(goal.langCode).toLowerCase()}', '${booksInLanguage(s, year, goal.langCode!)} de ${goal.langBooks}'),
+      for (final e in goal.langs.entries) ('Em ${languageLabel(e.key).toLowerCase()}', '${booksInLanguage(s, year, e.key)} de ${e.value}'),
       if (mean != null) ('Nota média', _dec(mean)),
       ...makeup(s, all),
     ],

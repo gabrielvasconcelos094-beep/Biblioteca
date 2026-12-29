@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/app_logo.dart';
+import '../../core/languages.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
@@ -610,10 +611,10 @@ class _Stamp extends StatelessWidget {
 }
 
 /// Extras em forma curta para caber numa linha da ficha.
-String ticketExtras({int? pages, int? hours, String? langLabel, int? langBooks}) => [
+String ticketExtras({int? pages, int? hours, Map<String, int> langs = const {}}) => [
   if (pages != null) '${NumberFormat.decimalPattern('pt_BR').format(pages)} páginas',
   if (hours != null) '$hours horas',
-  if (langLabel != null && langBooks != null) '$langBooks em ${langLabel.toLowerCase()}',
+  for (final e in langs.entries) '${e.value} em ${languageLabel(e.key).toLowerCase()}',
 ].join(', ');
 
 /// O ritmo e os extras da ficha.

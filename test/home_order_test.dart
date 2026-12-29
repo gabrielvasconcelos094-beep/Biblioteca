@@ -36,7 +36,7 @@ void main() {
     await g.up();
     await t.pump(const Duration(milliseconds: 400));
     await s.settle(t, 14);
-    expect(s.store.homeCardOrder.take(3), ['yearly', 'streak', 'later']);
+    expect(s.store.homeCardOrder.take(3), ['yearly', 'streak', 'quote']);
     expect(find.text('Voltar à ordem original', skipOffstage: false), findsOneWidget);
 
     await s.show(t, const Scaffold(body: HomePage()));

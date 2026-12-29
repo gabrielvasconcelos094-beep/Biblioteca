@@ -15,7 +15,7 @@ typedef PlanIdea = ({BookRow book, String why});
 /// biblioteca: o que está começado, o que ficou do ano anterior, o próximo de
 /// uma série, o idioma da meta extra, autores bem avaliados, o que espera há
 /// mais tempo e, no fim, livros curtos.
-List<PlanIdea> planIdeas(Snapshot s, {required int year, required List<int> chosen, required DateTime now, String? lang, int limit = 12}) {
+List<PlanIdea> planIdeas(Snapshot s, {required int year, required List<int> chosen, required DateTime now, Set<String> langs = const {}, int limit = 12}) {
   final behind = {for (final b in leftBehind(s, year, now: now)) b.id};
   final next = {
     for (final v in seriesViews(s))
@@ -38,7 +38,7 @@ List<PlanIdea> planIdeas(Snapshot s, {required int year, required List<int> chos
     }
     if (behind.contains(b.id)) return (90, 'Ficou da lista de ${year - 1}');
     if (next[b.id] case final name?) return (80, 'O próximo de $name');
-    if (lang != null && b.languageCode == lang) return (60, 'No idioma da meta extra');
+    if (langs.contains(b.languageCode)) return (60, 'Em idioma da meta extra');
     for (final a in s.authorsOf(b)) {
       if (loved[a] case final x? when x.id != b.id) return (40 + x.rating!, 'De $a, como ${x.title}');
     }

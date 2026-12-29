@@ -15,6 +15,7 @@ import '../classes/class_picker.dart' show openPage;
 import '../classes/explore_page.dart';
 import '../organize/index_page.dart' show FannedCovers;
 import 'charts.dart';
+import 'stats_origins.dart' show WorldCard;
 import 'stats_page.dart';
 
 /// Números > Temas: do que são feitos os livros, e o que combina com o quê.
@@ -128,7 +129,11 @@ class RankingCard extends StatefulWidget {
   final ClassPicture picture;
   final String title;
   final String? says;
-  const RankingCard(this.picture, {super.key, required this.title, this.says});
+
+  /// Tocar mostra só os livros deste conjunto (os "da meta de 2026"), e não a página da
+  /// classificação na biblioteca inteira.
+  final String? only;
+  const RankingCard(this.picture, {super.key, required this.title, this.says, this.only});
   @override
   State<RankingCard> createState() => _RankingCardState();
 }
@@ -157,7 +162,7 @@ class _RankingCardState extends State<RankingCard> {
             label: t.tag.name,
             value: plural(t.books.length, 'livro', 'livros'),
             fraction: t.books.length / list.first.books.length,
-            onTap: () => openPage(context, ClassPage(ids: {t.tag.id})),
+            onTap: () => widget.only == null ? openPage(context, ClassPage(ids: {t.tag.id})) : _open(context, t.books, '${t.tag.name}, ${widget.only}'),
           ),
         if (list.length > shown.length || _all)
           TextButton(onPressed: () => setState(() => _all = !_all), child: Text(_all ? 'Mostrar menos' : 'Ver as ${list.length}')),
@@ -397,15 +402,28 @@ class _BestCardState extends State<BestCard> {
 /// Do que é feita uma meta: as mesmas classificações, sobre os livros dela.
 class GoalPortrait extends StatelessWidget {
   final List<BookRow> books;
-  const GoalPortrait(this.books, {super.key});
+  final int year;
+  const GoalPortrait(this.books, {super.key, required this.year});
   @override
   Widget build(BuildContext context) {
     final s = context.watch<LibraryStore>().snap;
     final pic = classPicture(s, books);
-    if (pic.classified.isEmpty) return const SizedBox.shrink();
-    final n = pic.classified.length;
-    return RankingCard(pic,
-        title: 'Do que é feita esta meta',
-        says: [?portrait(pic), if (n < books.length) '$n de ${books.length} livros classificados.'].join(' ').trim());
+    final o = originsOfBooks(books), n = pic.classified.length;
+    final fresh = newCountries(s, books, year);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (n > 0)
+        RankingCard(pic,
+            title: 'Do que é feita esta meta',
+            only: 'na meta de $year',
+            says: [?portrait(pic), if (n < books.length) '$n de ${books.length} livros classificados.', 'Toque para ver os livros da meta.'].join(' ').trim()),
+      if (o.countries.isNotEmpty)
+        WorldCard(
+          o,
+          title: 'O mapa desta meta',
+          about: (l) => plural(l.length, 'livro na meta', 'livros na meta'),
+          fresh: fresh,
+          freshText: fresh.length == 1 ? 'Um país novo: você nunca tinha lido nada dele antes de $year.' : '${fresh.length} países novos: você nunca tinha lido nada deles antes de $year.',
+        ),
+    ]);
   }
 }

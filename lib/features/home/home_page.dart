@@ -73,8 +73,7 @@ class _HomePageState extends State<HomePage> {
           if (!hidden.contains(id))
             ?switch (id) {
               'streak' => TodayCard(now: now),
-              'yearly' => YearCard(now: now),
-              'later' => NextBooks(now: now),
+              'yearly' => homeGoal(store, now) == null ? null : YearCard(now: now),
               'quote' => noteOfTheDay(s, now) == null ? null : DayNoteCard(now: now),
               'calendar' => MonthCard(now: now),
               'feed' => FeedCard(now: now),

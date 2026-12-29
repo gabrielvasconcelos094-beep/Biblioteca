@@ -8,6 +8,7 @@ import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/classes.dart' show withoutClasses;
+import '../../domain/name_answer.dart';
 import '../../domain/origins.dart' show withoutOrigin;
 import '../../domain/record_answer.dart';
 import '../classes/ai_classes_page.dart';
@@ -15,6 +16,7 @@ import '../classes/class_picker.dart' show openPage;
 import '../settings/ai_review.dart' show originsRewritten;
 import '../settings/pack_request_page.dart';
 import '../stats/ai_origins_page.dart';
+import 'ai_names_page.dart';
 import 'ai_records_page.dart';
 
 /// Tudo o que se pode fazer com a ajuda de uma IA, num lugar só. Cada coisa continua
@@ -71,6 +73,8 @@ class AiHubPage extends StatelessWidget {
         const SizedBox(height: 18),
         line(Icons.fact_check_outlined, 'Completar as fichas', 'Série e volume, tradução, páginas, editora e idioma original, num pedido só. Arruma também os títulos que trazem a série no nome.',
             gaps == 0 ? 'Tudo verificado' : plural(gaps, 'livro para verificar', 'livros para verificar'), () => openPage(context, const AiRecordsPage())),
+        line(Icons.people_outline, 'Autores e editoras', 'O mesmo nome escrito de dois jeitos, ou com erro, passa a ser um só em todos os livros.',
+            '${plural(nameCounts(s, NameKind.person).length, 'autor', 'autores')} e ${plural(nameCounts(s, NameKind.publisher).length, 'editora', 'editoras')}', () => openPage(context, const AiNamesPage())),
         line(Icons.public, 'Países e anos', 'De onde é cada obra e quando foi escrita, para o mapa e a linha do tempo.',
             origin == 0 ? 'Todos preenchidos' : plural(origin, 'livro sem país ou ano', 'livros sem país ou ano'), () => _origins(context)),
         line(Icons.category_outlined, 'Temas e gêneros', 'Gêneros, movimentos, temas e estilos, com o seu vocabulário.',

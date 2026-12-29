@@ -2,6 +2,9 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:biblioteca/features/organize/record_books_page.dart';
+import 'package:biblioteca/features/organize/ai_names_page.dart';
+import 'package:biblioteca/domain/name_answer.dart';
 import 'package:biblioteca/domain/suspect_authors.dart';
 import 'package:biblioteca/features/stats/holdings_page.dart';
 import 'package:biblioteca/features/settings/developer_page.dart';
@@ -788,8 +791,8 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 4);
     await s.shot(t, 'explorar_combinar');
   }),
-  TourScreen('meta_temas', (_) => ReadingPlanPage(year: DateTime.now().year), then: (t, s) async {
-    await _reach(t, find.text('Do que é feita esta meta'));
+  TourScreen('meta_temas', (_) => ReadingPlanPage(year: DateTime.now().year, start: PlanPart.portrait), then: (t, s) async {
+    await _reach(t, find.text('O mapa desta meta'));
     await s.shot(t, 'meta_temas_2');
   }),
   TourScreen('biblioteca_classe', (_) => const Scaffold(body: LibraryPage()), then: (t, s) async {
@@ -841,6 +844,19 @@ final tourScreens = <TourScreen>[
   TourScreen('ia', (_) => const AiOriginsPage()),
   TourScreen('organizar_ia', (_) => const AiHubPage(), scroll: [500]),
   TourScreen('organizar_fichas', (_) => const AiRecordsPage(), scroll: [500]),
+  TourScreen('organizar_meta', (s) => AiRecordsPage(scope: (ids: {...s.store.yearGoal(DateTime.now().year)!.bookIds}, title: 'Arrumar a meta de ${DateTime.now().year}'))),
+  TourScreen('organizar_livros', (_) => RecordBooksPage(topics: RecordTopic.values.toSet())),
+  TourScreen('organizar_nomes', (_) => const AiNamesPage()),
+  TourScreen('organizar_nomes_conferir', (s) => CheckNamesPage([
+        for (final (i, e) in nameCounts(s.store.snap, NameKind.person).entries.take(3).indexed)
+          NameFix(NameKind.person, e.key, i < 2 ? 'Nome Inventado da Autora' : 'Outro Nome', e.value, doubts: [if (i == 2) 'Os nomes não se parecem']),
+        for (final e in nameCounts(s.store.snap, NameKind.publisher).entries.take(1)) NameFix(NameKind.publisher, e.key, 'Editora Inventada', e.value),
+      ])),
+  TourScreen('reler_meta', (s) => Scaffold(body: Center(child: RereadChoice(s.store.snap.books.first.id))), before: (s) => s.store.setReread(s.store.snap.books.first.id, Reread.again), then: (t, s) async {
+    await t.tap(find.byIcon(Icons.flag_outlined));
+    await s.settle(t, 4);
+    await s.shot(t, 'reler_meta_2');
+  }),
   TourScreen('organizar_conferir', (s) => CheckRecordsPage(answers: _aiRecords(s)), scroll: [500, 600], then: (t, s) async {
     await t.tap(find.byTooltip('Corrigir').first);
     await s.settle(t, 3);
@@ -1190,8 +1206,10 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 3);
     await s.shot(t, 'foto_texto_2');
   }),
-  TourScreen('plano', (_) => ReadingPlanPage(year: DateTime.now().year), scroll: [640, 640, 700]),
-  TourScreen('plano_escuro', (_) => ReadingPlanPage(year: DateTime.now().year), theme: 'night', scroll: [640, 640, 700]),
+  TourScreen('plano', (_) => ReadingPlanPage(year: DateTime.now().year), scroll: [640]),
+  TourScreen('plano_livros', (_) => ReadingPlanPage(year: DateTime.now().year, start: PlanPart.books), scroll: [640]),
+  TourScreen('plano_andamento', (_) => ReadingPlanPage(year: DateTime.now().year, start: PlanPart.progress), scroll: [640]),
+  TourScreen('plano_escuro', (_) => ReadingPlanPage(year: DateTime.now().year), theme: 'night', scroll: [640]),
   // Um dia de descanso, com as páginas da semana em dia.
   TourScreen('plano_descanso', (_) => ReadingPlanPage(year: 2027, now: DateTime(2027, 1, 3, 10)), before: (s) async {
     final ids = [for (final t in ['Grande Sertão: Veredas', 'Der Prozess', 'Pride and Prejudice', 'Cem Anos de Solidão']) ?s.ids[t]];
@@ -1206,7 +1224,7 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 2);
     await s.shot(t, 'lista_em_ordem');
   }),
-  TourScreen('plano_sem_ordem', (_) => ReadingPlanPage(year: DateTime.now().year), before: (s) => _freeList(s), scroll: const [900]),
+  TourScreen('plano_sem_ordem', (_) => ReadingPlanPage(year: DateTime.now().year, start: PlanPart.books), before: (s) => _freeList(s), scroll: const [900]),
   TourScreen('metas_seguinte', (_) => const GoalsPage(), before: (s) async {
     final y = DateTime.now().year + 1;
     final ids = [for (final t in ['Grande Sertão: Veredas', 'Der Prozess', 'Pride and Prejudice', 'Cem Anos de Solidão', 'Ensaio sobre a Cegueira', 'Les Fleurs du mal']) ?s.ids[t]];
@@ -1256,6 +1274,24 @@ final tourScreens = <TourScreen>[
     await t.tap(find.text('Continuar'));
     await s.settle(t, 5);
     await s.shot(t, 'meta_4');
+    // Mais de um idioma na meta.
+    await _reach(t, find.text('Livros em outro idioma'));
+    await t.tap(find.text('Livros em outro idioma'));
+    await s.settle(t, 3);
+    if (find.text('Mais um idioma').evaluate().isEmpty) {
+      await _reachIn(t, find.byType(Switch).last);
+      await t.tap(find.byType(Switch).last);
+      await s.settle(t, 3);
+    }
+    await _reach(t, find.text('Mais um idioma'));
+    await t.tap(find.text('Mais um idioma'));
+    await s.settle(t, 4);
+    await t.enterText(find.byType(TextField).last, 'italian');
+    await s.settle(t, 3);
+    await t.tap(find.text('Italiano').last);
+    await s.settle(t, 4);
+    expect(find.text('Italiano'), findsOneWidget);
+    await s.shot(t, 'meta_4_idiomas');
     await t.tap(find.text('Continuar'));
     await s.settle(t, 5);
     await s.shot(t, 'meta_5');

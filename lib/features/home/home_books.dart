@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,7 +11,9 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/days.dart';
+import '../../domain/goal_books.dart';
 import '../../domain/reading_pace.dart';
+import '../../domain/reading_plan.dart';
 import '../../domain/snapshot.dart';
 import '../add_book/add_book_launcher.dart';
 import '../books/book_detail_page.dart';
@@ -312,74 +316,145 @@ class _PickNext extends StatelessWidget {
   }
 }
 
-/// "Próximos livros": capas de verdade, na ordem da lista da meta.
-class NextBooks extends StatelessWidget {
+/// Os livros da meta numa fileira só: abre nos que esperam a vez, na ordem da lista, e
+/// arrastando para o outro lado vêm os já lidos, a começar pelo último.
+class GoalStrip extends StatelessWidget {
+  final YearPlan plan;
   final DateTime now;
-  const NextBooks({super.key, required this.now});
+  const GoalStrip({super.key, required this.plan, required this.now});
+
+  static const _cover = 84.0, _gap = 14.0, _side = 18.0;
+  static const _here = ValueKey('por ler');
+
   @override
   Widget build(BuildContext context) {
     final store = context.watch<LibraryStore>();
-    final p = context.pal;
-    final (:books, :year) = nextBooks(store, now);
-    if (books.isEmpty) return const SizedBox.shrink();
-    final ids = {for (final b in books) b.id};
+    final s = store.snap, p = context.pal;
+    final next = nextBooks(store, now);
+    // Acabados os do ano, os próximos já são os da meta seguinte.
+    final books = next.year == null ? const <BookRow>[] : next.books;
+    final read = goalRead(s, plan);
+    if (books.isEmpty && read.isEmpty) return const SizedBox.shrink();
+    final all = {for (final x in goalSections(s, plan)) for (final b in x.books) b.id, for (final b in books) b.id};
     final text = MediaQuery.textScalerOf(context).scale(12.5);
+    final draw = books.length > 1;
+
+    Widget item(BookRow b, {bool done = false}) {
+      // Um livro lido neste ano pode estar na meta seguinte, para reler: duas vezes aqui.
+      final tag = done ? 'lido' : 'próximo';
+      void open() => _open(context, BookDetailPage(bookId: b.id, flight: (tag, b.id)));
+      return Semantics(
+        button: true,
+        label: done ? '${b.title}, já lido' : b.title,
+        excludeSemantics: true,
+        onTap: open,
+        child: InkWell(
+          onTap: open,
+          child: SizedBox(
+            width: _cover,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Stack(children: [
+                DecoratedBox(
+                  decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 3))]),
+                  child: CoverFlight(tag: (tag, b.id), child: CoverImage(b, width: _cover, radius: 6)),
+                ),
+                if (done)
+                  Positioned(
+                    right: 5,
+                    top: 5,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: p.card, shape: BoxShape.circle),
+                      child: const Icon(Icons.check_circle, size: 22, color: BibliotecaColors.ok),
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 7),
+              Text(b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, height: 1.2, color: p.text)),
+            ]),
+          ),
+        ),
+      );
+    }
+
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      HomeTitle('Próximos livros',
-          action: books.length > 5 ? 'Ver os ${books.length}' : null,
-          onAction: () => _open(context, BookListPage(filter: BookFilter(only: ids), title: year == null ? 'Para ler' : 'Por ler na meta de $year'))),
-      if (year != null)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(_side, 12, 6, 0),
+        child: Row(children: [
+          Expanded(
+            child: Text(books.isEmpty ? 'Lidos na meta' : 'Próximos livros',
+                style: context.display(TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: p.text))),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+            onPressed: () => _open(context, BookListPage(filter: BookFilter(only: all), title: 'Livros da meta')),
+            child: Text(all.length == 1 ? 'Ver o livro' : 'Ver os ${all.length}'),
+          ),
+        ]),
+      ),
+      if (books.isNotEmpty && (read.isNotEmpty || next.year != plan.year))
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-          child: Text('Da sua meta de $year', style: TextStyle(color: p.muted, height: 1.2)),
+          padding: const EdgeInsets.fromLTRB(_side, 0, _side, 4),
+          child: Text(
+            [
+              if (next.year != plan.year) 'Da sua meta de ${next.year}.',
+              if (read.isNotEmpty) read.length == 1 ? 'O já lido está à esquerda.' : 'Os ${read.length} já lidos estão à esquerda.',
+            ].join(' '),
+            style: TextStyle(color: p.muted, height: 1.25, fontSize: 13),
+          ),
         ),
       SizedBox(
-        height: 84 * 1.46 + 12 + text * 2.6,
-        child: ListView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, children: [
-          for (final b in books.take(12))
-            Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: Semantics(
-                button: true,
-                label: b.title,
-                excludeSemantics: true,
-                onTap: () => _open(context, BookDetailPage(bookId: b.id, flight: ('próximo', b.id))),
-                child: InkWell(
-                  onTap: () => _open(context, BookDetailPage(bookId: b.id, flight: ('próximo', b.id))),
-                  child: SizedBox(
-                    width: 84,
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      DecoratedBox(
-                        decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 3))]),
-                        child: CoverFlight(tag: ('próximo', b.id), child: CoverImage(b, width: 84, radius: 6)),
-                      ),
-                      const SizedBox(height: 7),
-                      Text(b.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12.5, height: 1.2, color: p.text)),
-                    ]),
+        height: _cover * 1.46 + 18 + text * 2.6,
+        child: LayoutBuilder(builder: (_, box) {
+          const step = _cover + _gap;
+          final w = box.maxWidth;
+          final ahead = books.length * step + (draw ? step : 0) + _side - _gap, behind = read.length * step + _side - _gap;
+          // Uma ponta do último lido fica à vista; com poucos por ler, vêm mais lidos.
+          final start = read.isEmpty ? _side : math.min(math.max(w - ahead, _side + 24), behind + _gap);
+          return CustomScrollView(
+            scrollDirection: Axis.horizontal,
+            center: _here,
+            anchor: (start / w).clamp(0.0, 1.0),
+            slivers: [
+              if (read.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(_side, 6, 0, 0),
+                  sliver: SliverList.builder(
+                    itemCount: read.length,
+                    itemBuilder: (_, i) => Padding(padding: const EdgeInsets.only(right: _gap), child: item(read[i], done: true)),
+                  ),
+                ),
+              SliverPadding(
+                key: _here,
+                padding: const EdgeInsets.fromLTRB(0, 6, _side - _gap, 0),
+                sliver: SliverList.builder(
+                  itemCount: books.length + (draw ? 1 : 0),
+                  itemBuilder: (_, i) => Padding(
+                    padding: const EdgeInsets.only(right: _gap),
+                    child: i < books.length
+                        ? item(books[i])
+                        : Align(
+                            alignment: Alignment.topCenter,
+                            child: InkWell(
+                              onTap: () => _open(context, const RandomDrawPage(goalFirst: true)),
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                width: _cover,
+                                height: _cover * 1.46,
+                                decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: p.muted.withValues(alpha: .6))),
+                                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                  Icon(Icons.casino_outlined, color: p.text, size: 30),
+                                  const SizedBox(height: 6),
+                                  Text('Sortear', style: TextStyle(color: p.text, fontSize: 13)),
+                                ]),
+                              ),
+                            ),
+                          ),
                   ),
                 ),
               ),
-            ),
-          if (books.length > 1)
-            InkWell(
-              onTap: () => _open(context, const RandomDrawPage(goalFirst: true)),
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                width: 84,
-                height: 84 * 1.46,
-                margin: EdgeInsets.only(bottom: 12 + text * 2.6),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: p.muted.withValues(alpha: .6))),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(Icons.casino_outlined, color: p.text, size: 30),
-                  const SizedBox(height: 6),
-                  Text('Sortear', style: TextStyle(color: p.text, fontSize: 13)),
-                ]),
-              ),
-            ),
-        ]),
+            ],
+          );
+        }),
       ),
     ]);
   }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -66,6 +67,10 @@ class WorldMapView extends StatefulWidget {
   /// Cores da terra, dos acesos e do contorno (as do tema, se nulas).
   final Color? land, lit, edge;
 
+  /// Países que se destacam dos outros acesos, numa cor só deles.
+  final Set<String> fresh;
+  final Color? freshColor;
+
   /// Quanto já apareceu dos acesos, de 0 a 1 (retrospectiva).
   final double reveal;
 
@@ -74,7 +79,7 @@ class WorldMapView extends StatefulWidget {
 
   /// O mapa inteiro, com o Pacífico vazio dos lados (para a tela que aproxima).
   final bool whole;
-  const WorldMapView({super.key, required this.counts, this.selected, this.onSelect, this.land, this.lit, this.edge, this.reveal = 1, this.least = .42, this.whole = false});
+  const WorldMapView({super.key, required this.counts, this.selected, this.onSelect, this.land, this.lit, this.edge, this.fresh = const {}, this.freshColor, this.reveal = 1, this.least = .42, this.whole = false});
 
   /// Das Aleutas à Nova Zelândia: o mapa sem as beiradas de mar.
   static const core = Rect.fromLTRB(500, 0, 3700, 1729);
@@ -129,7 +134,7 @@ class _WorldMapViewState extends State<WorldMapView> {
     final m = _map;
     final win = m == null ? WorldMapView.core : _window(m);
     final ratio = win.width / win.height;
-    final said = [for (final e in widget.counts.entries) '${countryName(e.key)}, ${e.value}'];
+    final said = [for (final e in widget.counts.entries) '${countryName(e.key)}, ${e.value}${widget.fresh.contains(e.key) ? ', país novo' : ''}'];
     return AspectRatio(
       aspectRatio: ratio,
       child: m == null
@@ -150,6 +155,8 @@ class _WorldMapViewState extends State<WorldMapView> {
                     lit: widget.lit ?? p.mark,
                     edge: widget.edge ?? p.card,
                     ring: p.text,
+                    fresh: widget.fresh,
+                    freshColor: widget.freshColor ?? p.mark,
                     reveal: widget.reveal,
                     least: widget.least,
                   ),
@@ -171,10 +178,11 @@ class _MapPainter extends CustomPainter {
   final Map<String, int> counts;
   final String? selected;
   final Rect window;
-  final Color land, lit, edge, ring;
+  final Set<String> fresh;
+  final Color land, lit, edge, ring, freshColor;
   final double reveal, least;
   _MapPainter(this.map,
-      {required this.counts, required this.selected, required this.window, required this.land, required this.lit, required this.edge, required this.ring, required this.reveal, required this.least});
+      {required this.counts, required this.selected, required this.window, required this.land, required this.lit, required this.edge, required this.ring, required this.fresh, required this.freshColor, required this.reveal, required this.least});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -201,7 +209,8 @@ class _MapPainter extends CustomPainter {
       final k = map.countries[c]!;
       final t = ((reveal * (order.length + 2) - i) / 3).clamp(0.0, 1.0);
       if (t == 0) continue;
-      final color = Color.lerp(land, lit, WorldMapView.strength(counts[c]!, most, least) * t)!;
+      // Um país novo é cor cheia: importa que é novo, e não quantos livros tem.
+      final color = fresh.contains(c) ? Color.lerp(land, freshColor, t)! : Color.lerp(land, lit, WorldMapView.strength(counts[c]!, most, least) * t)!;
       canvas
         ..drawPath(k.path, Paint()..color = color)
         ..drawPath(k.path, line);
@@ -230,5 +239,5 @@ class _MapPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MapPainter o) =>
-      o.counts != counts || o.selected != selected || o.window != window || o.land != land || o.lit != lit || o.edge != edge || o.reveal != reveal;
+      o.counts != counts || o.selected != selected || o.window != window || o.land != land || o.lit != lit || o.edge != edge || o.freshColor != freshColor || !setEquals(o.fresh, fresh) || o.reveal != reveal;
 }

@@ -53,8 +53,8 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
   int get _books => math.max(_base, _inList);
   late List<GoalSuggestion> _suggestions;
   bool _pagesOn = false, _hoursOn = false, _langOn = false;
-  int _pages = 0, _hours = 0, _langBooks = 1;
-  String _lang = 'en';
+  int _pages = 0, _hours = 0;
+  late Map<String, int> _langs;
   late final TextEditingController _motto;
   late final TextEditingController _name;
   bool _sealed = false;
@@ -87,9 +87,9 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
     _base = existing?.base ?? existing?.books ?? draft?.books ?? defaultGoal(_suggestions);
     // Livros levados do ano anterior esperam aqui, mesmo antes de haver meta.
     _list = existing?.bookIds.toList() ?? parseIdList(s.settings[goalKey('list', widget.year)]);
-    _langOn = existing?.langCode != null || (draft?.langOn ?? false);
-    _lang = existing?.langCode ?? draft?.lang ?? _suggestLanguage();
-    _langBooks = existing?.langBooks ?? draft?.langBooks ?? (_books ~/ 4).clamp(1, _books);
+    _langOn = (existing?.langs.isNotEmpty ?? false) || (draft?.langOn ?? false);
+    _langs = {...?existing?.langs, if (existing == null) ...?draft?.langs};
+    if (_langs.isEmpty) _langs = {_suggestLanguage(): (_books ~/ 4).clamp(1, _books)};
     final sum = summarizeSelection(s, _list, _books, widget.year, store.goalSpeed, _days, _now);
     _pagesOn = existing?.pages != null || (draft?.pagesOn ?? false);
     _pages = existing?.pages ?? draft?.pages ?? _round(sum.yearPages, 500);
@@ -144,12 +144,11 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
       books: _base,
       pages: _pages,
       hours: _hours,
-      langBooks: _langBooks,
+      langs: {..._langs},
       pagesOn: _pagesOn,
       hoursOn: _hoursOn,
       langOn: _langOn,
       free: _free,
-      lang: _lang,
       motto: _motto.text,
       days: _days,
     );
@@ -239,8 +238,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
         free: _free,
         pages: _pagesOn ? _pages : null,
         hours: _hoursOn ? _hours : null,
-        langCode: _langOn ? _lang : null,
-        langBooks: _langOn ? _langBooks : null,
+        langs: _langOn ? {..._langs} : const {},
         motto: _motto.text,
         // Ajustar a meta não recomeça o plano: o atraso de verdade continua lá.
         setAt: _existing == null ? _now : _existing!.setAt,
@@ -707,7 +705,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
           goalBooks: _books,
           now: _now,
           days: _days,
-          lang: _langOn ? _lang : null,
+          langs: _langOn ? {..._langs.keys} : const {},
           free: _free,
           onFree: (v) => _set(() => _free = v),
           onChanged: (l) {
@@ -723,7 +721,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
         setState(() {
           if (!_pagesOn) _pages = _round(sum.yearPages, 500);
           if (!_hoursOn) _hours = _round(_yearHours(store, sum), 10);
-          if (!_langOn) _langBooks = (_books ~/ 4).clamp(1, _books);
+          if (!_langOn && _langs.length == 1) _langs = {_langs.keys.single: (_books ~/ 4).clamp(1, _books)};
         });
         _go(3);
       }, quiet: _list.isEmpty)),
@@ -761,21 +759,40 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
         title: 'Livros em outro idioma',
         on: _langOn,
         onToggle: (v) => _set(() => _langOn = v),
-        value: '$_langBooks em ${languageLabel(_lang).toLowerCase()}',
-        onMinus: _langBooks > 1 ? () => _set(() => _langBooks--) : null,
-        onPlus: _langBooks < _books ? () => _set(() => _langBooks++) : null,
-        extra: TextButton.icon(
-          onPressed: () async {
-            final r = await pickLanguage(context, current: _lang, title: 'Ler mais em qual idioma?', none: null);
-            if (r?.$1 case final l? when mounted) _set(() => _lang = l);
-          },
-          style: TextButton.styleFrom(foregroundColor: Colors.white),
-          icon: const Icon(Icons.expand_more),
-          iconAlignment: IconAlignment.end,
-          label: Text(languageLabel(_lang)),
-        ),
+        extra: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final e in _langs.entries)
+            _LangRow(
+              key: ValueKey(e.key),
+              code: e.key,
+              books: e.value,
+              onPick: () => _pickLang(e.key),
+              onMinus: e.value > 1 ? () => _set(() => _langs[e.key] = e.value - 1) : null,
+              onPlus: _langs.values.fold(0, (a, n) => a + n) < _books ? () => _set(() => _langs[e.key] = e.value + 1) : null,
+              onRemove: _langs.length > 1 ? () => _set(() => _langs.remove(e.key)) : null,
+            ),
+          TextButton.icon(
+            onPressed: () => _pickLang(null),
+            style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 8)),
+            icon: const Icon(Icons.add),
+            label: const Text('Mais um idioma'),
+          ),
+        ]),
       ),
     ], bottom: _next(_primary('Continuar', () => _go(4))));
+  }
+
+  /// Troca o idioma [old] por outro, no mesmo lugar; sem ele, acrescenta um.
+  Future<void> _pickLang(String? old) async {
+    final r = await pickLanguage(context, current: old, title: old == null ? 'Mais um idioma' : 'Ler mais em qual idioma?', none: null);
+    final code = r?.$1;
+    if (code == null || code == old || !mounted) return;
+    if (_langs.containsKey(code)) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text('${languageLabel(code)} já está na meta.')));
+      return;
+    }
+    _set(() => _langs = {for (final e in _langs.entries) e.key == old ? code : e.key: e.value, if (old == null) code: 1});
   }
 
   Widget _ticket({bool stamped = false}) {
@@ -783,8 +800,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
     final extras = ticketExtras(
       pages: _pagesOn ? _pages : null,
       hours: _hoursOn ? _hours : null,
-      langLabel: _langOn ? languageLabel(_lang) : null,
-      langBooks: _langOn ? _langBooks : null,
+      langs: _langOn ? _langs : const {},
     );
     return GoalTicket(
       year: widget.year,
@@ -939,7 +955,9 @@ class _ExtraTile extends StatelessWidget {
   final String title;
   final bool on;
   final ValueChanged<bool>? onToggle;
-  final String value;
+
+  /// O número, entre o menos e o mais; nulo quando [extra] cuida disso.
+  final String? value;
   final VoidCallback? onMinus, onPlus;
   final Widget? extra;
   const _ExtraTile({
@@ -947,7 +965,7 @@ class _ExtraTile extends StatelessWidget {
     required this.title,
     required this.on,
     this.onToggle,
-    required this.value,
+    this.value,
     this.onMinus,
     this.onPlus,
     this.extra,
@@ -996,7 +1014,7 @@ class _ExtraTile extends StatelessWidget {
           ),
           if (on) ...[
             if (extra != null) Padding(padding: const EdgeInsets.only(left: 36), child: extra!),
-            Row(
+            if (value case final value?) Row(
               children: [
                 const SizedBox(width: 26),
                 IconButton(
@@ -1026,6 +1044,50 @@ class _ExtraTile extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Um idioma da meta: tocar no nome troca, e o número tem o seu menos e o seu mais.
+class _LangRow extends StatelessWidget {
+  final String code;
+  final int books;
+  final VoidCallback onPick;
+  final VoidCallback? onMinus, onPlus, onRemove;
+  const _LangRow({super.key, required this.code, required this.books, required this.onPick, this.onMinus, this.onPlus, this.onRemove});
+
+  @override
+  Widget build(BuildContext context) {
+    final name = languageLabel(code);
+    IconButton button(IconData i, String tip, VoidCallback? go) => IconButton(
+          onPressed: go,
+          icon: Icon(i),
+          color: Colors.white,
+          disabledColor: Colors.white24,
+          visualDensity: VisualDensity.compact,
+          tooltip: '$tip ${name.toLowerCase()}',
+        );
+    return Row(children: [
+      Expanded(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: onPick,
+            style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 8)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              const Icon(Icons.expand_more, size: 20),
+            ]),
+          ),
+        ),
+      ),
+      if (onRemove != null) button(Icons.close, 'Tirar', onRemove),
+      button(Icons.remove_circle_outline, 'Menos livros em', onMinus),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 26),
+        child: Text('$books', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+      ),
+      button(Icons.add_circle_outline, 'Mais livros em', onPlus),
+    ]);
   }
 }
 

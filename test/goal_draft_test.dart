@@ -116,7 +116,7 @@ void main() {
   testWidgets('descartar a meta por terminar, e desfazer', (t) async {
     final (s, ids) = await open(t);
     await t.runAsync(() async {
-      await s.store.saveGoalDraft(const GoalDraft(year: 2030, step: 2, books: 40, pages: 500, hours: 10, langBooks: 1, pagesOn: false, hoursOn: false, langOn: false, free: true, lang: 'en', motto: 'devagar', days: ReadingDays({1, 2})), ids.take(3).toList());
+      await s.store.saveGoalDraft(const GoalDraft(year: 2030, step: 2, books: 40, pages: 500, hours: 10, langs: {'en': 1}, pagesOn: false, hoursOn: false, langOn: false, free: true, motto: 'devagar', days: ReadingDays({1, 2})), ids.take(3).toList());
       await s.store.reload();
     });
     final d = s.store.goalDraft(2030)!;

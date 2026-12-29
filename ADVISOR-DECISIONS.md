@@ -922,3 +922,19 @@ O pacote da 1.30.0 só levava a capa a quem já tinha os livros. Eram três caus
 | Decisão | Motivo |
 |---|---|
 | "Progresso" cheio, na cor do tema, no cartão do Início | Pedido de quem usa: é mais importante que a nota |
+
+## v1.36.0: a meta inteira num lugar, conferidos que não voltam, busca brasileira (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| Meta e Próximos livros são um cartão só; a fila começa no próximo a ler e os lidos ficam para a esquerda | Pedido de quem usa. O que falta ler interessa todo dia; o lido, de vez em quando |
+| Sem meta neste ano nem no próximo, o cartão some. Só com a do próximo, ele fala dela | Pedido de quem usa; no fim do ano já se planeja o seguinte |
+| O plano em quatro partes: Hoje, Livros, Andamento e Retrato; os ícones do alto viraram linhas com nome e explicação | Era uma página só, com sete quadros e três ícones sem nome. Nada saiu |
+| No Retrato, a lista abre só com os livros da meta | O quadro fala da meta; antes abria a classificação da biblioteca inteira |
+| País novo é o de que nada se leu antes do ano da meta, mesmo que já lido dentro dele. Sem leitura anterior nenhuma, não há cor à parte | A descoberta é da meta, e não some quando o livro é lido. Se tudo é novo, a cor não diz nada |
+| Depois de conferir a resposta, os livros contam como conferidos nos assuntos perguntados, por padrão, com chave para não contar | O que a IA deixou em branco uma vez ela deixa de novo, e o pedido tem limite. Em "Ver os livros" dá para marcar à mão e voltar atrás |
+| Autores e editoras: a IA recebe todos os nomes, com um título de exemplo, e devolve só os que mudam | Cabe num pedido só; o exemplo separa homônimos. Selo não se junta à editora |
+| Troca de nome recusada volta desmarcada, com aviso, em vez de sumir | Quem recusou por engano não fica sem ela |
+| Pôr na meta aparece junto de "Pretendo reler", para este ano e os quatro seguintes, mesmo sem meta feita | É ali que se decide reler; o livro espera a meta ser criada |
+| Lista das obras da Editora 34 e da Homero da Nova Fronteira dentro do app | As fontes abertas quase não as têm. É a lista oficial da editora para livrarias, com ISBN |
+| Edição brasileira sobe mais só para quem lê em português; as estrangeiras continuam | Calibrar não é filtrar |

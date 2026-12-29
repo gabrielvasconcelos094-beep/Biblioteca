@@ -2,8 +2,7 @@
 /// (guardados como ocultos ou na ordem) são ignorados.
 const kHomeCards = <String, String>{
   'streak': 'Hoje: sequência e páginas',
-  'yearly': 'Livros e meta do ano',
-  'later': 'Próximos livros',
+  'yearly': 'Meta do ano e os livros dela',
   'quote': 'Um trecho por dia',
   'calendar': 'Páginas por dia do mês',
   'feed': 'Feed: o seu dia a dia com os livros',

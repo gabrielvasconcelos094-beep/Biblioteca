@@ -7,6 +7,7 @@ import 'package:biblioteca/data/library_store.dart';
 import 'package:biblioteca/domain/record_answer.dart';
 import 'package:biblioteca/features/organize/ai_hub_page.dart';
 import 'package:biblioteca/features/organize/ai_records_page.dart';
+import 'package:biblioteca/features/organize/record_books_page.dart';
 import 'package:biblioteca/features/profile/profile_page.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -140,6 +141,90 @@ void main() {
     expect(typedValue('originCountry', 'França'), {'originCountry': 'FR'});
     expect(typedValue('originalYear', '430 a.C.'), {'originalYear': -430});
     expect((typedValue('pageCount', 'muitas'), typedValue('title', ' ')), (null, null));
+  });
+
+  test('o que a IA deixou em branco foi perguntado, e a editora que só situa a edição não', () async {
+    final a = await add('Um', 'A'), b = await add('Dois', 'A', series: 'S', volume: 1);
+    final r = read([
+      {'id': a, 'titulo': 'Um', 'editora': 'X', 'serie': null, 'volume': null, 'paginas': 100},
+      {'id': b, 'titulo': 'Dois', 'serie': 'S', 'volume': 1, 'paginas': null},
+    ]);
+    expect(r.asked, {RecordTopic.series: {a, b}, RecordTopic.pages: {a, b}});
+  });
+
+  test('conferidos: não voltam ao pedido, e dá para devolvê-los', () async {
+    final a = await add('Um', 'A'), b = await add('Dois', 'A');
+    const topics = {RecordTopic.series, RecordTopic.pages};
+    final before = await settleRecords(store, {RecordTopic.series: [a], RecordTopic.pages: [a]});
+    expect([for (final x in booksToOrganize(store.snap, topics)) x.id], [b]);
+    expect([for (final x in settledBooks(store.snap, topics)) x.id], [a]);
+    expect(countLacking(store.snap, RecordTopic.series), 1);
+    expect(booksToOrganize(store.snap, topics, all: true).length, 2, reason: 'em “Todos” ele continua');
+    await unsettleRecords(store, before);
+    expect(settledBooks(store.snap, topics), isEmpty);
+    // Só entre os livros da meta.
+    expect([for (final x in booksToOrganize(store.snap, topics, only: {b})) x.id], [b]);
+    expect(countLacking(store.snap, RecordTopic.series, only: {b}), 1);
+  });
+
+  test('autores: o nome gritado ou invertido é arrumado, e o de outra pessoa vem com aviso', () async {
+    final a = await add('Um', 'DOSTOIEVSKI, Fiodor'), b = await add('Dois', 'Machado de Assis'), c = await add('Três', 'josé de alencar');
+    expect([for (final x in booksToOrganize(store.snap, {RecordTopic.authors})) x.id], unorderedEquals([a, c]));
+    final r = read([
+      {'id': a, 'titulo': 'Um', 'autores_certos': ['Fiódor Dostoiévski'], 'confianca': 'alta'},
+      {'id': b, 'titulo': 'Dois', 'autores_certos': ['Machado de Assis'], 'confianca': 'alta'},
+      {'id': c, 'titulo': 'Três', 'autores_certos': ['Outra Pessoa'], 'confianca': 'alta'},
+    ]);
+    final by = {for (final x in r.found) x.book.id: x};
+    expect(told(by[a]!), {'authors': 'Fiódor Dostoiévski'});
+    expect(by[a]!.changes.single.doubts, isEmpty);
+    expect(by.containsKey(b), isFalse);
+    expect(by[c]!.changes.single.doubts, ['Não se parece com o autor de hoje']);
+  });
+
+  testWidgets('só conferir, sem gravar nada, já tira os livros do pedido', (t) async {
+    final s = await Screens.open(t);
+    final ids = [for (final b in booksToOrganize(s.store.snap, {RecordTopic.pages}).take(2)) b.id];
+    late int extra;
+    await t.runAsync(() async {
+      extra = await BookRepository(s.db).insert(const BookDraft(isbn13: null, title: 'Zz Avulso', authors: ['Zz Autora'], languageCode: 'pt', status: MetadataStatus.manual));
+      await s.store.reload();
+    });
+    final answer = jsonEncode([
+      {'id': extra, 'titulo': 'Zz Avulso', 'serie': null, 'volume': null, 'paginas': 120, 'traducao': null, 'confianca': 'alta'},
+    ]);
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async => c.method == 'Clipboard.getData' ? {'text': answer} : null);
+    await s.show(t, AiRecordsPage(scope: (ids: {extra, ...ids}, title: 'Arrumar a meta')));
+    expect(find.text('Arrumar a meta'), findsOneWidget);
+    final paste = find.text('Colar a resposta copiada');
+    await t.scrollUntilVisible(paste, 200, scrollable: find.byType(Scrollable).last);
+    await t.ensureVisible(paste);
+    await t.pump();
+    await t.tap(paste);
+    await s.settle(t, 5);
+    expect(find.text('Dar o livro por conferido'), findsOneWidget);
+    await t.tap(find.text('120'));
+    await t.pump();
+    await t.tap(find.text('Só marcar como conferidos'));
+    await s.settle(t, 20);
+    expect(s.store.snap.book(extra)!.pageCount, isNull);
+    final none = saidNone(s.store.snap);
+    for (final x in [RecordTopic.series, RecordTopic.pages]) {
+      expect(lacks(s.store.snap.book(extra)!, x, none: none), isFalse);
+    }
+    expect(none[RecordTopic.publisher], isNull, reason: 'a editora não foi perguntada');
+    await t.pump(const Duration(seconds: 8));
+
+    // Na lista, dá para voltar atrás.
+    await s.show(t, RecordBooksPage(topics: const {RecordTopic.series, RecordTopic.pages}, only: {extra}));
+    await t.tap(find.textContaining('Conferidos'));
+    await s.settle(t, 3);
+    expect(find.text('Zz Avulso'), findsOneWidget);
+    await t.tap(find.text('Pedir de novo'));
+    await s.settle(t, 20);
+    expect(booksToOrganize(s.store.snap, {RecordTopic.series}, only: {extra}).length, 1);
+    await t.pump(const Duration(seconds: 8));
+    await s.close(t);
   });
 
   testWidgets('do Perfil à ficha: escolher, colar, conferir, corrigir, gravar e desfazer', (t) async {

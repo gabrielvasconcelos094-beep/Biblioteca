@@ -11,7 +11,9 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/ratings.dart';
 import '../../domain/reread.dart';
+import '../../domain/goals.dart' show plannedYears;
 import '../books/book_list_page.dart';
+import '../goals/plan_widgets.dart' show showGoalYears;
 import 'charts.dart';
 import 'stats_page.dart';
 import 'stats_reading.dart' show CoverStrip;
@@ -218,7 +220,8 @@ class RereadChoice extends StatelessWidget {
     final b = store.snap.book(bookId);
     if (b == null) return const SizedBox.shrink();
     final now = rereadOf(store.snap, b);
-    return Wrap(alignment: alignment, spacing: 8, runSpacing: 0, children: [
+    final years = [for (final y in plannedYears(store.snap.settings, bookId)) if (y >= DateTime.now().year) '$y'];
+    final chips = Wrap(alignment: alignment, spacing: 8, runSpacing: 0, children: [
       for (final r in Reread.values)
         ChoiceChip(
           avatar: Icon(r == Reread.again ? Icons.replay : Icons.do_not_disturb_on_outlined, size: 18),
@@ -228,5 +231,18 @@ class RereadChoice extends StatelessWidget {
           onSelected: (_) => store.setReread(bookId, r == now ? null : r),
         ),
     ]);
+    if (now != Reread.again) return chips;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: alignment == WrapAlignment.center ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      children: [
+        chips,
+        TextButton.icon(
+          onPressed: () => showGoalYears(context, bookId),
+          icon: Icon(years.isEmpty ? Icons.flag_outlined : Icons.flag, size: 19),
+          label: Text(years.isEmpty ? 'Pôr na meta de um ano' : 'Na meta de ${joinWords(years)}'),
+        ),
+      ],
+    );
   }
 }

@@ -88,7 +88,11 @@ class WorldCard extends StatefulWidget {
 
   /// O que dizer dos livros de um país ("3 livros lidos em 2026").
   final String Function(List<BookRow>) about;
-  const WorldCard(this.origins, {super.key, required this.title, required this.about});
+
+  /// Os que ganham outra cor, e o que dizer deles.
+  final Set<String> fresh;
+  final String? freshText;
+  const WorldCard(this.origins, {super.key, required this.title, required this.about, this.fresh = const {}, this.freshText});
   @override
   State<WorldCard> createState() => _WorldCardState();
 }
@@ -104,7 +108,10 @@ class _WorldCardState extends State<WorldCard> {
       says: picked == null ? 'Toque num país para ver os livros' : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         WorldMapView(
-            counts: {for (final c in o.countries) c.code: c.books.length}, selected: picked, onSelect: (c) => setState(() => _country = c == picked ? null : c)),
+            counts: {for (final c in o.countries) c.code: c.books.length}, selected: picked,
+            fresh: widget.fresh,
+            freshColor: freshInk(context.pal),
+            onSelect: (c) => setState(() => _country = c == picked ? null : c)),
         AnimatedSize(
           duration: const Duration(milliseconds: 220),
           alignment: Alignment.topCenter,
@@ -112,17 +119,62 @@ class _WorldCardState extends State<WorldCard> {
               ? _Scale(o.countries.isEmpty ? 1 : o.countries.first.books.length)
               : _CountryBooks(picked, o.country(picked)?.books ?? const [], about: widget.about),
         ),
+        if (widget.fresh.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _FreshCountries(widget.fresh, text: widget.freshText ?? '', picked: picked, onPick: (c) => setState(() => _country = c == picked ? null : c)),
+        ],
         Align(
           alignment: Alignment.centerRight,
           child: TextButton.icon(
             onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute<void>(builder: (_) => WorldMapPage(origins: o, title: widget.title, about: widget.about))),
+                .push(MaterialPageRoute<void>(builder: (_) => WorldMapPage(origins: o, title: widget.title, about: widget.about, fresh: widget.fresh))),
             icon: const Icon(Icons.zoom_in, size: 20),
             label: const Text('Ampliar o mapa'),
           ),
         ),
       ]),
     );
+  }
+}
+
+/// A cor dos países novos: a de destaque do app, ou outra bem distante quando o próprio
+/// tema já acende o mapa com um tom parecido.
+Color freshInk(AppPalette p) {
+  final mark = HSLColor.fromColor(p.mark);
+  for (final c in [const Color(0xFFE08A1E), const Color(0xFF1F9E89), const Color(0xFFD6336C)]) {
+    final far = (HSLColor.fromColor(c).hue - mark.hue).abs();
+    if (mark.saturation < .12 || (far > 180 ? 360 - far : far) >= 45) return c;
+  }
+  return const Color(0xFFE08A1E);
+}
+
+/// Os países que a meta abre, um a um, com a cor que têm no mapa.
+class _FreshCountries extends StatelessWidget {
+  final Set<String> codes;
+  final String text;
+  final String? picked;
+  final ValueChanged<String> onPick;
+  const _FreshCountries(this.codes, {required this.text, required this.picked, required this.onPick});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final list = codes.toList()..sort((a, b) => fold(countryName(a)).compareTo(fold(countryName(b))));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: 14,
+          height: 14,
+          margin: const EdgeInsets.only(top: 3, right: 8),
+          decoration: BoxDecoration(color: freshInk(p), borderRadius: BorderRadius.circular(4)),
+        ),
+        Expanded(child: Text(text, style: TextStyle(color: p.text, height: 1.35))),
+      ]),
+      const SizedBox(height: 4),
+      Wrap(spacing: 8, children: [
+        for (final c in list)
+          ChoiceChip(avatar: Flag(c, size: 20), label: Text(countryName(c)), selected: c == picked, showCheckmark: false, onSelected: (_) => onPick(c)),
+      ]),
+    ]);
   }
 }
 
@@ -470,7 +522,8 @@ class WorldMapPage extends StatefulWidget {
   final Origins origins;
   final String title;
   final String Function(List<BookRow>) about;
-  const WorldMapPage({super.key, required this.origins, required this.title, required this.about});
+  final Set<String> fresh;
+  const WorldMapPage({super.key, required this.origins, required this.title, required this.about, this.fresh = const {}});
   @override
   State<WorldMapPage> createState() => _WorldMapPageState();
 }
@@ -500,7 +553,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
                 transformationController: _view ??= TransformationController(
                   Matrix4.translationValues(-(w - box.maxWidth) * .38, (box.maxHeight - w * 1729 / 4000) / 2, 0),
                 ),
-                child: SizedBox(width: w, child: WorldMapView(counts: counts, selected: _country, whole: true, onSelect: (c) => setState(() => _country = c))),
+                child: SizedBox(width: w, child: WorldMapView(counts: counts, selected: _country, fresh: widget.fresh, freshColor: freshInk(p), whole: true, onSelect: (c) => setState(() => _country = c))),
               );
             }),
           ),
