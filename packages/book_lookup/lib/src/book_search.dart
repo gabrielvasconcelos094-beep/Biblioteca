@@ -10,6 +10,8 @@ import 'credited.dart';
 import 'google_books_provider.dart';
 import 'google_feed_provider.dart';
 import 'google_volume_provider.dart';
+import 'house_table.dart';
+import 'house_table_others.dart';
 import 'language_codes.dart';
 import 'library_catalogs.dart';
 import 'metadata.dart';
@@ -87,6 +89,8 @@ final class BookSearchResult {
         sources: {source},
         extra: m,
       );
+
+  BookSearchResult publishedBy(String house) => BookSearchResult(title: title, publisher: house).mergedWith(this);
 
   /// Os dados deste e, no que faltar, os de [o].
   BookSearchResult mergedWith(BookSearchResult o) => BookSearchResult(
@@ -286,7 +290,8 @@ final class BookSearch {
       if (google == null || !fallbacks || controller.isClosed) return;
       final bare = [
         for (final r in ranked().take(_detailed))
-          if (!r.isDetailed && detailed.add(r.key)) r,
+          // As da tabela do app vêm sem ano e sem capa.
+          if ((!r.isDetailed || r.gid == null && r.sources.contains(SearchRanking.houses)) && detailed.add(r.key)) r,
       ];
       await _volumes([for (final r in bare) if (r.gid == null) ?r.isbn], [for (final r in bare) ?r.gid], volumes, (r) => ask(feed, () async => [r], loose: true));
     }
@@ -317,6 +322,9 @@ final class BookSearch {
 
     Future<void> askOpenLibrary() async {
       var shelf = const <Isbn13>[];
+      // As edições daqui das obras com esse nome: a busca de cima traz as obras mais
+      // conhecidas do mundo, e a edição da Nova Fronteira fica de fora.
+      final here = focus == 'pt' && fallbacks ? _hereOf(q) : null;
       await ask(OpenLibraryProvider.providerId, () async {
         final r = await _openLib(q.rest, focus, only: only != null);
         if (focus == 'pt') shelf = r.brazilian;
@@ -325,11 +333,15 @@ final class BookSearch {
       if (google == null || !fallbacks || controller.isClosed) return;
       // Ela só diz o ISBN das edições daqui: a ficha delas está no Google.
       final known = {for (final x in found) if (x.gid != null) ?x.isbn?.value};
-      await _volumes(shelf.where((i) => !known.contains(i.value)).take(20).toList(), const [], volumes, (r) => ask(feed, () async => [r]));
+      final all = {for (final i in [...shelf, ...?await here]) i.value: i}.values.where((i) => !known.contains(i.value)).toList();
+      // Primeiro as das editoras que se conhecem, e antes delas a que se pediu.
+      int rank(Isbn13 i) => q.registered(i.value) ? 0 : (houseOf(i.value) != null ? 1 : 2);
+      final order = [for (final (n, i) in all.indexed) (rank(i), n, i)]..sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
+      await _volumes([for (final o in order.take(36)) o.$3], const [], volumes, (r) => ask(feed, () async => [r]));
     }
 
     Future<void> run() async {
-      final own = clubs ? _clubs(ranking, only) : const <BookSearchResult>[];
+      final own = clubs ? [..._clubs(ranking, only), ..._houses(ranking, only)] : const <BookSearchResult>[];
       found.addAll(own);
       await Future.wait([askGoogle(), askOpenLibrary()]);
       if (fallbacks && found.where(ranking.isAsked).length - own.length < _few) {
@@ -349,6 +361,59 @@ final class BookSearch {
         if (!controller.isClosed) unawaited(controller.close());
       };
     return controller.stream;
+  }
+
+  /// O que as editoras daqui têm em catálogo e nenhuma fonte mostra na busca.
+  static List<BookSearchResult> _houses(SearchRanking ranking, String? only) => only != null && only != 'pt'
+      ? const []
+      : [
+          for (final (house, list) in [('Editora 34', editora34), ...otherEditions])
+            for (final (isbn, title, authors, pages) in list)
+              if (_catalogued(house, isbn, title, authors, pages) case final r when ranking.isAsked(r)) r,
+        ];
+
+  /// "Eneida (edição de bolso)": o que está entre parênteses diz qual das edições é.
+  static BookSearchResult _catalogued(String house, String isbn, String title, String authors, int pages) {
+    final m = RegExp(r'^(.+?)\s*\((.+)\)$').firstMatch(title);
+    final note = switch (m?[2]) {
+      null => null,
+      final n when foldText(n).contains('bilingue') => 'edição bilíngue',
+      final n => n,
+    };
+    final i = (parseManual(isbn) as IsbnAccepted).isbn;
+    return BookSearchResult(
+      title: calm((note == null ? title : m![1]!).replaceAll('"', '')),
+      subtitle: note,
+      authors: [for (final a in authors.split('; ')) if (a.isNotEmpty) calm(a)],
+      publisher: house,
+      pageCount: plausiblePages(pages),
+      languageCode: 'pt',
+      isbn: i,
+      coverUrls: [openLibraryIsbnCover(i)],
+      sources: const {SearchRanking.houses},
+    );
+  }
+
+  /// Os ISBNs do Brasil que a Open Library guarda das obras com o nome procurado.
+  /// Ela é lenta nesta pergunta: o que não vier a tempo fica de fora.
+  Future<List<Isbn13>> _hereOf(SearchQuery q) async {
+    try {
+      final name = q.rest.replaceAll(RegExp(r'[^\p{L}\p{N} ]+', unicode: true), ' ').trim();
+      if (name.isEmpty) return const [];
+      final res = await _get(_openLibrary.replace(queryParameters: {
+        'q': '$name (isbn:97885* OR isbn:97865*)',
+        'fields': 'title,author_name,isbn',
+        'limit': '40',
+      }));
+      final json = jsonDecode(utf8.decode(res.bodyBytes));
+      return [
+        for (final d in (json is Map && json['docs'] is List ? json['docs'] as List : const []).whereType<Map>())
+          for (final i in d['isbn'] is List ? (d['isbn'] as List).whereType<String>().where((i) => i.startsWith('97865') || i.startsWith('97885')).take(24) : const <String>[])
+            if (parseManual(i) case IsbnAccepted(:final isbn)) isbn,
+      ];
+    } on Object {
+      return const [];
+    }
   }
 
   /// As edições dos clubes que têm tudo o que se escreveu.
@@ -541,7 +606,7 @@ final class BookSearch {
       return [d, if (e is List) ...e.whereType<Map>()].any((x) => SearchRanking.sameName(str(x['title']) ?? '', q));
     });
     for (final d in {...exact, ...docs.whereType<Map>().take(5)}) {
-      for (final i in strings(d['isbn']).where((i) => RegExp('^978-?(65|85)').hasMatch(i)).take(12)) {
+      for (final i in strings(d['isbn']).where((i) => RegExp('^978-?(65|85)').hasMatch(i)).take(30)) {
         if (parseManual(i) case IsbnAccepted(:final isbn)) shelf[isbn.value] = isbn;
       }
     }

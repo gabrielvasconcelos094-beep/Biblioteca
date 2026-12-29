@@ -27,6 +27,9 @@ final class SearchRanking {
   /// De onde vêm as edições dos clubes do livro: da tabela que o app traz.
   static const clubs = 'clubes';
 
+  /// Do catálogo de uma editora, também na tabela que o app traz.
+  static const houses = 'editoras';
+
   SearchRanking(this.query, this.languages)
       : _key = nameKey(query.text),
         _wantsAbout = _about.hasMatch(foldText(query.text));
@@ -114,12 +117,13 @@ final class SearchRanking {
         min(30, 5 * log(max(popular, 1)) / ln2) +
         // Quem lê em português daqui procura a edição daqui.
         (languages.firstOrNull == 'pt' && _brazilian(r) ? 12 : 0) +
-        (SearchQuery.knownHouse(r.publisher, isbn) ? 6 : 0) +
+        (languages.firstOrNull == 'pt' && SearchQuery.knownHouse(r.publisher, isbn) ? (isbn.isEmpty ? 5 : 10) : 0) +
         (isbn.isEmpty ? 0 : 10) +
         (r.coverUrls.isEmpty ? 0 : 4) +
         (r.pageCount == null ? 0 : 2) +
         (r.publisher == null ? 0 : 2) +
-        ((r.year ?? 0) >= 2010 ? 3 : 0) -
+        // As da tabela estão em catálogo, mesmo sem dizer o ano.
+        (r.sources.contains(houses) ? 5 : ((r.year ?? 0) >= 2010 ? 3 : 0)) -
         (r.authors.isEmpty ? 8 : 0) -
         // Muito mais fino que as outras edições: adaptação ou quadrinhos.
         (pages != null && typical != null && pages < typical * .4 ? 20 : 0) -
@@ -167,8 +171,26 @@ final class SearchRanking {
       for (final (i, r) in books.indexed)
         if (hits[i] >= least) (i, _score(r, count(r), person: person, typical: typical(r)), r),
     ]..sort((a, b) => a.$2 == b.$2 ? a.$1.compareTo(b.$1) : b.$2.compareTo(a.$2));
-    return [for (final s in scored) s.$3];
+    return _spread([for (final s in scored) (s.$2, s.$3)]);
   }
+
+  /// Um clássico tem dez edições de cada casa: cada uma mostra primeiro a sua melhor, e
+  /// as repetidas descem um pouco. Assim a da Editora 34 não fica atrás de seis
+  /// digitais da mesma editora.
+  List<BookSearchResult> _spread(List<(double, BookSearchResult)> scored) {
+    if (query.publisher != null) return [for (final s in scored) s.$2];
+    final seen = <String, int>{};
+    final out = [
+      for (final (i, (score, r)) in scored.indexed)
+        (i, score - 11 * min(3, (seen.update('${_work(r)}|${_house(r)}', (n) => n + 1, ifAbsent: () => 0))), r),
+    ]..sort((a, b) => a.$2 == b.$2 ? a.$1.compareTo(b.$1) : b.$2.compareTo(a.$2));
+    return [for (final o in out) o.$3];
+  }
+
+  /// A casa, sem o jeito de escrever: "Editora Autêntica", "Autêntica Editora Lt".
+  static String _house(BookSearchResult r) =>
+      houseOf(r.isbn?.value) ??
+      tokensOf(r.publisher ?? '').where((w) => !const {'editora', 'editorial', 'edicoes', 'ed', 'livros', 'books', 'ltda', 'sa', 's', 'a', 'grupo', 'brasil'}.contains(w)).join(' ');
 
   bool _by(BookSearchResult r) => query.words.isNotEmpty && query.words.every(foldText(r.authors.join(' ')).contains);
 
@@ -201,8 +223,9 @@ final class SearchRanking {
       }
     }
     for (final (i, r) in out.indexed) {
-      if (r.publisher != null) continue;
-      if (houseOf(r.isbn?.value) case final house?) out[i] = r.mergedWith(BookSearchResult(title: r.title, publisher: house));
+      // O digital sai às vezes com o nome de um selo, ou da loja que o converteu.
+      if (r.publisher != null && !const {'harlequin', 'buobooks', 'buobooks com'}.contains(tokensOf(r.publisher!).join(' '))) continue;
+      if (houseOf(r.isbn?.value) case final house?) out[i] = r.publishedBy(house);
     }
     String name(BookSearchResult r) => '${nameKey(r.title)}|${_writer(r)}';
     // Sem ISBN não dá para saber que edição é: só fica se acrescentar alguma coisa às
@@ -252,6 +275,7 @@ final class SearchRanking {
     final by = 'inauthor:${quoted(top.authors.first.split(' ').last)}';
     final houses = [if (query.publisher case final p?) 'inpublisher:"$p"', if (language == 'pt') 'inpublisher:editora' else if (query.publisher == null) ''];
     final what = isPerson(ranked) ? 'inauthor:${quoted(query.rest)}' : 'intitle:${quoted(top.title)} $by';
-    return {what, for (final h in houses) '$what $h'.trim()}.toList();
+    final hint = everyBookSays(language);
+    return {what, if (hint != null) '$what $hint', if (language == 'pt') '$what para', for (final h in houses) '$what $h'.trim()}.toList();
   }
 }
