@@ -9,6 +9,7 @@ import '../../domain/snapshot.dart';
 import '../../services/launch_actions.dart';
 import '../add_book/add_book_launcher.dart';
 import '../books/book_detail_page.dart';
+import '../books/page_sheet.dart';
 import '../home/home_page.dart';
 import '../library/library_page.dart';
 import '../library/library_view.dart' show GoalsOpen;
@@ -17,10 +18,6 @@ import '../profile/profile_page.dart';
 import '../shelves/locator_page.dart';
 import '../stats/holdings_page.dart';
 import '../stats/stats_page.dart';
-import '../timer/mini_timer.dart';
-import '../timer/reading_timer_page.dart';
-import '../timer/session_end_sheet.dart';
-import '../timer/timer_state.dart';
 
 /// Casca do app: cinco abas, o botão de adicionar e a barra da sessão em curso.
 class MainShell extends StatefulWidget {
@@ -129,7 +126,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       return true;
     });
     if (target == 'scan' && top?.settings.name == kScanRoute) return; // o leitor já está na tela
-    if (target == 'finish' && top?.settings.name == kEndRoute) return; // já está perguntando a página
     nav.popUntil((r) => r.isFirst);
     void open(Widget page) => nav.push(MaterialPageRoute<void>(builder: (_) => page));
     switch (target) {
@@ -144,17 +140,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         openReview(context);
       case 'locate':
         open(const LocatorPage(autofocus: true));
-      case 'timer' || 'read':
-        // "Ler agora" sem dizer o livro: o que já está contando ou o último lido.
-        final reading = store.snap.withStatus(BookStatus.reading);
-        final id = store.timer?.bookId ?? (target == 'read' && reading.isNotEmpty ? lastRead(store.snap, reading).id : null);
-        id == null ? _go(0) : open(ReadingTimerPage(bookId: id, autostart: target == 'read'));
-      case 'finish':
+      case 'read':
+        // Sem dizer o livro: o último lido.
         _go(0);
-        if (store.timer != null) endReadingSession(context);
-      case final t when t.startsWith('read:'):
+        final reading = store.snap.withStatus(BookStatus.reading);
+        if (reading.isNotEmpty) showPageSheet(context, lastRead(store.snap, reading).id);
+      case final t when t.startsWith('page:') || t.startsWith('read:'):
+        _go(0);
         final id = int.tryParse(t.substring(5));
-        id != null && store.snap.book(id) != null ? open(ReadingTimerPage(bookId: id, autostart: true)) : _go(0);
+        if (id != null && store.snap.book(id) != null) showPageSheet(context, id);
       default:
         final id = target.startsWith('book:') ? int.tryParse(target.substring(5)) : null;
         id != null && store.snap.book(id) != null ? open(BookDetailPage(bookId: id)) : _go(0);
@@ -196,7 +190,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           _ => null,
         },
         bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
-          const MiniTimer(),
           _NavBar(tab: _tab, items: _items, onTap: _go),
         ]),
       ),

@@ -14,7 +14,6 @@ import 'package:biblioteca/domain/rewind.dart';
 import 'package:biblioteca/domain/shelf_names.dart';
 import 'package:biblioteca/domain/shelf_order.dart';
 import 'package:biblioteca/domain/snapshot.dart';
-import 'package:biblioteca/features/timer/timer_state.dart';
 import 'package:biblioteca/services/notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -61,6 +60,9 @@ ReadRow read(int id, int bookId, String status, DateTime from, {DateTime? to, in
 
 SessionRow session(int id, int readId, int bookId, DateTime at, int seconds, int from, int to) =>
     SessionRow(id: id, readId: readId, bookId: bookId, startedAt: at, seconds: seconds, startPage: from, endPage: to);
+
+PageMarkRow mark(int id, int readId, int bookId, DateTime at, int from, int to) =>
+    PageMarkRow(id: id, readId: readId, bookId: bookId, at: at, fromPage: from, toPage: to, undated: false);
 
 NoteRow note(int id, int bookId, String body, DateTime at, {String kind = 'quote', bool liked = false}) =>
     NoteRow(id: id, bookId: bookId, kind: kind, body: body, liked: liked, createdAt: at, reviewLevel: 0);
@@ -178,17 +180,50 @@ void main() {
       expect(own.secondsFor(20), 1800);
     });
 
-    test('o término sai do ritmo das últimas duas semanas, contando os dias parados', () {
-      final s = Snapshot(books: [book(1, 'Um', pages: 300)], reads: [
-        read(1, 1, 'reading', DateTime(2026, 5, 1), page: 160),
-      ], sessions: [
-        session(1, 1, 1, DateTime(2026, 5, 2, 20), 3600, 0, 90), // antiga: fora do ritmo
-        session(2, 1, 1, DateTime(2026, 6, 10, 20), 3600, 90, 130),
-        session(3, 1, 1, DateTime(2026, 6, 18, 20), 3600, 130, 160),
-      ]);
-      final b = s.book(1)!;
-      expect(recentPagesPerDay(s, b, now), 5, reason: '70 páginas em 14 dias');
-      expect(finishForecast(s, b, now), addDays(now, 28), reason: 'faltam 140');
+    // Um livro de 200 páginas começado há [ago] dias, com as páginas de cada marca.
+    Snapshot marked(int ago, List<(int, int)> marks, {List<(int, int)> past = const []}) => Snapshot(books: [
+          book(1, 'Um', pages: 200),
+          for (final (i, x) in past.indexed) book(10 + i, 'P$i', pages: x.$1),
+        ], reads: [
+          read(1, 1, 'reading', addDays(now, -ago), page: marks.isEmpty ? 0 : marks.last.$2),
+          for (final (i, x) in past.indexed)
+            read(10 + i, 10 + i, 'done', addDays(now, -60 - x.$2 + 1), to: addDays(now, -60), page: x.$1),
+        ], marks: [
+          for (final (i, m) in marks.indexed) mark(i + 1, 1, 1, addDays(now, -m.$1), i == 0 ? 0 : marks[i - 1].$2, m.$2),
+        ]);
+    FinishForecast? end(Snapshot s) => finishForecast(s, s.book(1)!, now);
+
+    test('o término sai das páginas por dia registradas, e hoje só conta depois de se ler', () {
+      // Dez por dia, de quatro dias atrás até ontem.
+      final s = marked(4, [(4, 10), (3, 20), (2, 30), (1, 40)]);
+      expect(end(s)!.pagesPerDay, closeTo(10, .001));
+      expect((end(s)!.day, end(s)!.own), (addDays(now, 15), true), reason: 'faltam 160: 16 dias, com o de hoje');
+      final today = marked(4, [(4, 10), (3, 20), (2, 30), (1, 40), (0, 50)]);
+      expect(end(today)!.day, addDays(now, 15), reason: 'faltam 150, a partir de amanhã');
+    });
+
+    test('o registrado de uma vez vale pelos dias desde o último registro', () {
+      expect(end(marked(9, [(0, 50)]))!.pagesPerDay, closeTo(5, .001), reason: 'começou há nove dias, marcou só hoje');
+    });
+
+    test('os dias recentes pesam mais, e os parados contam', () {
+      final up = end(marked(9, [(5, 10), (0, 60)]))!.pagesPerDay;
+      final down = end(marked(9, [(5, 50), (0, 60)]))!.pagesPerDay;
+      expect(up, greaterThan(6), reason: 'média simples: 6');
+      expect(down, lessThan(6));
+      final stopped = end(marked(9, [(9, 30), (8, 60)]))!.pagesPerDay;
+      expect(stopped, lessThan(60 / 9));
+    });
+
+    test('no começo, os últimos livros terminados seguram a previsão', () {
+      const past = [(300, 30), (200, 20), (400, 20)]; // 10, 10 e 20 por dia
+      final fresh = end(marked(0, [], past: past))!;
+      expect((fresh.pagesPerDay, fresh.own, fresh.day), (10, false, addDays(now, 19)));
+      final burst = end(marked(0, [(0, 60)], past: past))!;
+      expect(burst.pagesPerDay, closeTo((60 + 30) / 4, .001), reason: 'um dia ótimo não vira 60 por dia');
+      expect(burst.own, isTrue);
+      expect(end(marked(0, [], past: past.sublist(0, 1))), isNull, reason: 'um livro só não diz o ritmo de ninguém');
+      expect(forecastLine(fresh, '9 de janeiro'), 'No ritmo dos seus últimos livros, cerca de 10 páginas por dia, termina por volta de 9 de janeiro.');
     });
 
     test('sem ritmo, sem total ou já terminado não há previsão', () {
@@ -361,7 +396,7 @@ void main() {
     });
   });
 
-  group('avisos e cronômetro', () {
+  group('avisos', () {
     test('o lembrete fala da leitura em curso, e com senha não conta nada', () {
       final s = Snapshot(books: [book(1, 'Um', pages: 100)], reads: [read(1, 1, 'reading', DateTime(2026, 5, 1), page: 40)]);
       expect(reminderText(s).$2, 'Você parou na página 40 de Um.');
@@ -382,15 +417,5 @@ void main() {
       expect({for (final n in l) n.id}, hasLength(2));
     });
 
-    test('cronômetro: guarda, retoma e não volta no tempo', () {
-      final t0 = DateTime(2026, 6, 1, 20);
-      final t = TimerState(3, t0, 120, t0, 40);
-      expect(t.elapsed(t0.add(const Duration(minutes: 5))), 420);
-      expect(t.elapsed(t0.subtract(const Duration(hours: 1))), 120, reason: 'relógio do aparelho atrasado no meio');
-      final back = TimerState.decode('{"b":3,"s":"2026-06-01T20:00:00.000","a":120,"r":null,"p":40}')!;
-      expect((back.running, back.elapsed(DateTime(2027)), back.startPage), (false, 120, 40));
-      expect(TimerState.decode('lixo'), isNull);
-      expect(TimerState.decode(''), isNull);
-    });
   });
 }

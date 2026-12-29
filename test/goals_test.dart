@@ -259,7 +259,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));
 
-      await t.tap(find.byType(Switch).at(2)); // livros em outro idioma
+      await t.tap(find.byType(Switch).at(1)); // livros em outro idioma
       await t.pump(const Duration(milliseconds: 300));
       await t.tap(find.text('Continuar'));
       await t.pump(const Duration(milliseconds: 600));

@@ -84,7 +84,7 @@ List<Widget> readingSection(BuildContext context, Period period, DateTime now) {
         says: () {
           final pages = speeds.fold(0, (a, x) => a + x.pages);
           final hoursRead = speeds.fold(0.0, (a, x) => a + x.pages / x.pagesPerHour);
-          return '${number(pages / hoursRead)} páginas por hora, medidas em ${plural(pages, 'página', 'páginas')} cronometradas';
+          return '${number(pages / hoursRead)} páginas por hora, medidas em ${plural(pages, 'página', 'páginas')} com o tempo registrado';
         }(),
         child: speeds.length < 2 ? null : SpeedBars(speeds),
       ),
@@ -204,7 +204,7 @@ class _Summary extends StatelessWidget {
         Text(
           [
             '${plural(t.pages, 'página', 'páginas').replaceFirst('${t.pages}', number(t.pages))} em ${plural(days, 'dia', 'dias')} de leitura',
-            if (t.seconds >= 60) ', ${Fmt.span(t.seconds)} no cronômetro',
+            if (t.seconds >= 60) ', ${Fmt.span(t.seconds)} registradas',
             '.',
             if (cm >= 5) ' Empilhadas, dariam cerca de ${cm >= 100 ? '${decimal(cm / 100)} m' : '${cm.round()} cm'}.',
           ].join(),

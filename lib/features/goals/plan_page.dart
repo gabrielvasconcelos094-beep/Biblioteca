@@ -23,7 +23,6 @@ import '../books/book_detail_page.dart';
 import '../books/page_sheet.dart';
 import '../shelves/shelves_page.dart' show CodePlate;
 import '../stats/stats_themes.dart' show GoalPortrait;
-import '../timer/reading_timer_page.dart';
 import 'goal_cards.dart' show closingLines;
 import 'goal_widgets.dart';
 import 'goals_page.dart';
@@ -59,7 +58,7 @@ class ReadingPlanPage extends StatelessWidget {
         ),
       );
     }
-    final plan = buildPlan(store.snap, goal, t);
+    final plan = buildPlan(store.snap, goal, t, pagesPerHour: store.goalSpeed);
     return Scaffold(
       appBar: ClothBar(
         titleSpacing: Navigator.canPop(context) ? 0 : null,
@@ -70,7 +69,7 @@ class ReadingPlanPage extends StatelessWidget {
             icon: const Icon(Icons.picture_as_pdf_outlined),
             onPressed: () => sendReport(
               context,
-              goalReport(store.snap, goal, t, reader: store.readerName),
+              goalReport(store.snap, goal, t, reader: store.readerName, pagesPerHour: store.goalSpeed),
               about: 'Os livros com a bandeira do país, o andamento e um resumo de países, idiomas, autores e épocas.',
             ),
           ),
@@ -134,7 +133,7 @@ class PlanToday extends StatelessWidget {
     final book = plan.current?.book ?? (reading.isEmpty ? null : lastRead(s, reading));
 
     String time(int pages, [BookRow? b]) {
-      final secs = b == null ? (pages / plan.pagesPerHour * 3600).round() : speedFor(s, b).secondsFor(pages);
+      final secs = b == null ? (pages / plan.pagesPerHour * 3600).round() : speedFor(s, b, fallback: plan.pagesPerHour).secondsFor(pages);
       return 'cerca de ${Fmt.span(secs).replaceAll(' ', '\u00A0')}';
     }
 
@@ -238,16 +237,9 @@ class PlanToday extends StatelessWidget {
           Wrap(spacing: 10, runSpacing: 8, children: [
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: GoalColors.gold, foregroundColor: const Color(0xFF2A2210)),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => ReadingTimerPage(bookId: book.id, autostart: true)),
-              ),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: Text(plan.restToday && plan.pagesToday == 0 ? 'Ler mesmo assim' : plan.todayLeft == 0 ? 'Ler mais' : 'Ler agora'),
-            ),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
               onPressed: () => showPageSheet(context, book.id),
-              child: const Text('Marcar página'),
+              icon: const Icon(Icons.bookmark_outline),
+              label: const Text('Marcar página'),
             ),
           ]),
         ],

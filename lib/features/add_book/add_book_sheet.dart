@@ -344,7 +344,7 @@ class _DuplicateState extends State<_Duplicate> {
       PossessionChips(b),
       const SizedBox(height: 4),
       if (active) action(Icons.menu_book, 'Atualizar o progresso (${s.percentOf(b) != null ? '${s.percentOf(b)}%' : 'página ${s.currentPage(b)}'})', AfterAdd.updatePage),
-      action(Icons.timer_outlined, active ? 'Continuar lendo com o cronômetro' : 'Ler agora com o cronômetro', AfterAdd.readNow),
+      if (st != BookStatus.reading) action(Icons.play_arrow_outlined, st == BookStatus.done ? 'Ler de novo' : st == BookStatus.paused || st == BookStatus.gaveUp ? 'Voltar a ler' : 'Começar a ler', AfterAdd.start),
       action(Icons.place_outlined, code == null ? 'Definir o lugar na estante' : 'Mudar de lugar', AfterAdd.changePlace),
       const SizedBox(height: 8),
       FilledButton(onPressed: () => go(AfterAdd.open), child: const Text('Abrir a ficha')),

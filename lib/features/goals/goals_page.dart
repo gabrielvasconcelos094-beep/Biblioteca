@@ -184,7 +184,7 @@ class _CurrentGoal extends StatelessWidget {
     final pace = goalPace(s, goal.year, goal.books, now);
     final m = totals(s, DateRange.year(goal.year));
     // O andamento vem do plano (páginas): livros "pulam" e dariam outro número.
-    final plan = buildPlan(s, goal, now);
+    final plan = buildPlan(s, goal, now, pagesPerHour: store.goalSpeed);
     final usePlan = plan.started && !plan.over && !pace.reached;
     return SoftCard(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),

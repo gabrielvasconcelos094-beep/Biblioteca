@@ -68,7 +68,6 @@ class BulkBar extends StatelessWidget {
               (BookStatus.done, Icons.check, null),
               (BookStatus.reading, Icons.play_arrow, null),
               (BookStatus.wishlist, Icons.bookmark_border, 'Só os que você ainda não começou'),
-              (BookStatus.paused, Icons.pause, 'Só os que estão em leitura'),
               (BookStatus.gaveUp, Icons.flag_outlined, 'Os já lidos ficam como estão'),
               (BookStatus.notStarted, Icons.inventory_2_outlined, 'Sem marca nenhuma. Apaga a leitura mais recente, se houver'),
             ])
@@ -115,7 +114,6 @@ class BulkBar extends StatelessWidget {
         final now = store.snap.statusOf(store.snap.book(id)!);
         return switch (st) {
           BookStatus.wishlist => store.snap.readsOf(id).isEmpty,
-          BookStatus.paused => now == BookStatus.reading,
           BookStatus.gaveUp => now != BookStatus.done,
           _ => true,
         };
@@ -124,7 +122,6 @@ class BulkBar extends StatelessWidget {
       final to = [for (final id in ids) if (fits(id)) id];
       if (to.isEmpty) {
         toast(context, switch (st) {
-          BookStatus.paused => many ? 'Nenhum destes livros está em leitura: nada mudou.' : 'Este livro não está em leitura: nada mudou.',
           BookStatus.gaveUp => many ? 'Estes livros já foram lidos: nada mudou.' : 'Este livro já foi lido: nada mudou.',
           _ => many ? 'Estes livros já foram começados: nada mudou.' : 'Este livro já foi começado: nada mudou.',
         });

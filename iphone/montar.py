@@ -201,26 +201,21 @@ def trocar(destino):
 
 ''')
         f.troca("static Future<String?> version() => _call<String>('version');", "static Future<String?> version() async => const String.fromEnvironment('VERSAO');")
-        f.troca("static Future<void> keepScreenOn(bool on) => _call<void>('keepOn', on);", 'static Future<void> keepScreenOn(bool on) async => WebPage.keepOn(on);')
         f.troca("static Future<void> beep() => _call<void>('beep');", 'static Future<void> beep() async => WebPage.beep();')
         f.troca("static Future<bool> openUrl(String url) async => await _call<bool>('openUrl', url) ?? false;", 'static Future<bool> openUrl(String url) async => WebPage.openUrl(url);')
         f.troca("await _call<Map<Object?, Object?>>('readText', path)", 'await WebPage.readText(path)')
         f.troca('r[\'boxes\']! as List<int>', "(r['boxes']! as List).cast<int>()")
-        f.corta('  static void onTimerTap', '  /// Dados do widget', '  static void onTimerTap(Future<void> Function() job) {}\n\n')
         f.troca("import 'package:flutter/services.dart';\n", "import 'dart:ui';\n")
     with A('lib/services/launch_actions.dart') as f:
         f.corta('  static const _channel', '  void open(String? target)', '  Future<void> attach() async {}\n\n')
         f.troca("import 'package:flutter/services.dart';\n", '')
     with A('lib/services/notifications.dart') as f:
         # O iPhone não deixa um app da web agendar avisos no próprio aparelho.
-        f.corta('/// Lembrete diário, avisos de devolução', '/// Próximo lembrete', '''/// Sem avisos agendados nesta versão: o iPhone não os oferece a um app da web. O
-/// cronômetro conta pela hora em que começou, e segue certo com o app fechado.
+        f.corta('/// Lembrete diário, avisos de devolução', '/// Próximo lembrete', '''/// Sem avisos agendados nesta versão: o iPhone não os oferece a um app da web.
 class NotificationService {
   void Function(String target)? onOpen;
   Future<bool> requestPermission() async => false;
   Future<void> sync(LibraryStore store) async {}
-  Future<void> showTimer(LibraryStore store) async {}
-  Future<void> hideTimer() async {}
 }
 
 ''')

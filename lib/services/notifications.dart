@@ -10,8 +10,6 @@ import '../data/library_store.dart';
 import '../domain/review.dart';
 import '../domain/snapshot.dart';
 import '../domain/stats.dart';
-import '../features/timer/timer_state.dart';
-import 'device.dart';
 
 /// Lembrete diário, avisos de devolução (um dia antes, às 9h) e o cronômetro na
 /// barra de notificações. Os avisos saem no minuto escolhido quando o Android
@@ -22,7 +20,7 @@ class NotificationService {
   // O 2 é o cronômetro (TimerControl.kt). De 10 a 16: um por dia da semana à frente.
   static const _daily = 1, _review = 10;
 
-  /// Toque numa notificação: recebe o destino ("timer", "book:12"…).
+  /// Toque numa notificação: recebe o destino ("review", "book:12"…).
   void Function(String target)? onOpen;
 
   Future<void> init() => _init ??= _doInit();
@@ -125,22 +123,6 @@ class NotificationService {
     }
   }
 
-  /// Cronômetro na barra de avisos e no widget: conta, pausa e retoma sem o app
-  /// aberto. Com senha no app, o nome do livro não sai dele.
-  Future<void> showTimer(LibraryStore store) {
-    final t = store.timer;
-    final b = t == null ? null : store.snap.book(t.bookId);
-    if (t == null || b == null) return hideTimer();
-    return Device.showTimer({
-      'book': b.id,
-      'title': store.lockEnabled ? 'Leitura em curso' : b.title,
-      'running': t.running,
-      'since': t.running ? t.runFrom!.millisecondsSinceEpoch - t.accumulated * 1000 : 0,
-      'elapsed': t.accumulated,
-    });
-  }
-
-  Future<void> hideTimer() => Device.showTimer(null);
 }
 
 /// Próximo lembrete: hoje, se a hora ainda não passou; senão, amanhã. Com
@@ -151,9 +133,9 @@ DateTime nextReminder(DateTime now, int minutes, {bool skipToday = false}) {
   return DateTime(now.year, now.month, now.day + 1, minutes ~/ 60, minutes % 60);
 }
 
-/// Já houve leitura hoje, ou o cronômetro está rodando: lembrar seria ruído.
+/// Já houve leitura hoje: lembrar seria ruído.
 bool reminderSkipsToday(LibraryStore store, DateTime now) =>
-    store.reminderSkipsRead && ((store.timer?.running ?? false) || activeDays(store.snap).contains(dayOf(now)));
+    store.reminderSkipsRead && activeDays(store.snap).contains(dayOf(now));
 
 /// Texto do lembrete diário: fala do livro em curso, se houver. Com senha no
 /// app ([private]), nada do que se lê aparece fora dele.
@@ -218,28 +200,18 @@ List<ReviewNotice> reviewNotices(LibraryStore store, DateTime now) {
 }
 
 /// Mantém as notificações em dia com os dados: refaz os agendamentos quando algo
-/// que os afeta muda, e mostra ou esconde o cronômetro.
+/// que os afeta muda.
 class NotificationSync {
   final LibraryStore store;
   final NotificationService service;
   NotificationSync(this.store, this.service);
 
-  String? _plan, _clock;
+  String? _plan;
   Future<void> _queue = Future.value();
 
-  /// Primeiro o que foi tocado com o app fechado; depois, os próximos toques.
   Future<void> start() async {
-    await _taps();
-    Device.onTimerTap(_taps);
     store.addListener(_check);
     _check();
-  }
-
-  Future<void> _taps() async {
-    final taps = await Device.takeTimerTaps();
-    if (taps.isEmpty) return;
-    await store.applyTimerTaps(taps);
-    await store.reload();
   }
 
   void _run(Future<void> Function() job) => _queue = _queue.then((_) => job()).catchError((Object _) {});
@@ -256,20 +228,6 @@ class NotificationSync {
     if (plan != _plan) {
       _plan = plan;
       _run(() => service.sync(store));
-    }
-    final t = store.timer;
-    final clock = t == null ? '' : '${t.bookId} ${t.runFrom} ${t.accumulated} ${store.lockEnabled} ${store.snap.book(t.bookId)?.title}';
-    if (clock != (_clock ?? '')) {
-      _clock = clock;
-      _run(() async {
-        if (t == null) return service.hideTimer();
-        // Só na primeira vez: sem a permissão o cronômetro funciona igual.
-        if (store.setting('timer_notice_asked') == null) {
-          await store.putSetting('timer_notice_asked', '1');
-          await service.requestPermission();
-        }
-        await service.showTimer(store);
-      });
     }
   }
 }

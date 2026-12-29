@@ -11,15 +11,13 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Shader
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.time.LocalDate
 
 /**
- * Widget "Lendo agora": a capa, a página e um toque para começar a contar. Com o
- * cronômetro aberto, mostra o tempo correndo e pausa ou termina dali mesmo. O app
+ * Widget "Lendo agora": a capa, a página e um toque para marcar o progresso. O app
  * grava os dados quando mudam; aqui só se desenha.
  */
 class ReadingWidget : AppWidgetProvider() {
@@ -55,48 +53,28 @@ class ReadingWidget : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_title, context.getString(R.string.widget_empty))
                 views.setTextViewText(R.id.widget_page, context.getString(R.string.widget_empty_hint))
                 show(R.id.widget_page, true)
-                for (v in intArrayOf(R.id.widget_cover, R.id.widget_bar, R.id.widget_clock, R.id.widget_buttons)) show(v, false)
+                for (v in intArrayOf(R.id.widget_cover, R.id.widget_bar, R.id.widget_buttons)) show(v, false)
                 views.setOnClickPendingIntent(R.id.widget_root, MainActivity.open(context, "home"))
                 return ids.forEach { manager.updateAppWidget(it, views) }
             }
 
-            val timer = TimerControl.state(context)?.takeIf { it.book == id }
-            val running = timer?.running == true
             views.setTextViewText(R.id.widget_title, d.optString("title"))
-            views.setTextViewText(
-                R.id.widget_page,
-                if (timer != null && !running) context.getString(R.string.timer_paused, timer.clock(0)) else d.optString("page"),
-            )
-            // Correndo, o tempo toma o lugar da página: é o que se quer ver de longe.
-            show(R.id.widget_page, !running)
-            show(R.id.widget_clock, running)
-            if (running) {
-                val base = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - timer!!.since)
-                views.setChronometer(R.id.widget_clock, base, null, true)
-            }
+            views.setTextViewText(R.id.widget_page, d.optString("page"))
+            show(R.id.widget_page, true)
             val percent = d.optInt("percent", -1)
-            show(R.id.widget_bar, percent >= 0 && !running)
+            show(R.id.widget_bar, percent >= 0)
             views.setProgressBar(R.id.widget_bar, 100, percent.coerceAtLeast(0), false)
             val cover = d.optString("cover").takeIf { it.isNotEmpty() }?.let(::thumbnail)
             show(R.id.widget_cover, cover != null)
             if (cover != null) views.setImageViewBitmap(R.id.widget_cover, cover)
 
             show(R.id.widget_buttons, true)
-            views.setTextViewText(
-                R.id.widget_read,
-                context.getString(if (timer == null) R.string.widget_read else if (running) R.string.timer_pause else R.string.timer_resume),
-            )
-            views.setOnClickPendingIntent(
-                R.id.widget_read,
-                if (timer == null) MainActivity.open(context, "read:$id") else TimerControl.toggle(context, running),
-            )
-            show(R.id.widget_end, timer != null)
-            views.setOnClickPendingIntent(R.id.widget_end, MainActivity.open(context, "finish"))
+            views.setOnClickPendingIntent(R.id.widget_read, MainActivity.open(context, "page:$id"))
             // "Hoje" só vale para o dia em que foi gravado.
-            val today = if (timer == null && d.optString("day") == LocalDate.now().toString()) d.optString("today") else ""
+            val today = if (d.optString("day") == LocalDate.now().toString()) d.optString("today") else ""
             show(R.id.widget_today, today.isNotEmpty())
             views.setTextViewText(R.id.widget_today, today)
-            views.setOnClickPendingIntent(R.id.widget_root, MainActivity.open(context, if (timer == null) "book:$id" else "timer"))
+            views.setOnClickPendingIntent(R.id.widget_root, MainActivity.open(context, "book:$id"))
             for (i in ids) {
                 // Estreito, o texto e os botões valem mais que a capa.
                 val width = manager.getAppWidgetOptions(i).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)

@@ -3,7 +3,6 @@ import 'package:biblioteca/core/prefs.dart';
 import 'package:biblioteca/data/library_store.dart';
 import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/features/settings/settings_page.dart';
-import 'package:biblioteca/features/timer/timer_state.dart';
 import 'package:biblioteca/services/notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -60,11 +59,6 @@ void main() {
       await s.store.reload();
     });
     expect(reminderSkipsToday(s.store, other), isFalse);
-    await t.runAsync(() async {
-      await s.store.startTimer(book.id);
-      await s.store.reload();
-    });
-    expect(reminderSkipsToday(s.store, other), isTrue, reason: 'quem está lendo agora não precisa de lembrete');
     await s.close(t);
   });
 

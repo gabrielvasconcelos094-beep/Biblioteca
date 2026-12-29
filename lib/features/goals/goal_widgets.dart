@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/app_logo.dart';
+import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../data/library_store.dart';
@@ -618,7 +619,7 @@ String ticketExtras({int? pages, int? hours, String? langLabel, int? langBooks})
 /// O ritmo e os extras da ficha.
 List<String> ticketLines(LibraryStore store, List<int> list, int books, int year, ReadingDays days, String extras, {DateTime? now}) {
   // Com o ano correndo, o ritmo é o que o plano vai pedir a partir de hoje.
-  final perDay = buildPlan(store.snap, YearGoal(year: year, books: books, bookIds: list, days: days), now ?? DateTime.now()).neededPerDay;
+  final perDay = buildPlan(store.snap, YearGoal(year: year, books: books, bookIds: list, days: days), now ?? DateTime.now(), pagesPerHour: store.goalSpeed).neededPerDay;
   return [
     '${plural(perDay, 'página', 'páginas')} por dia${days.everyDay ? '' : ', ${plural(days.perWeek, 'dia', 'dias')} por semana'}',
     if (extras.isNotEmpty) 'Além: $extras',

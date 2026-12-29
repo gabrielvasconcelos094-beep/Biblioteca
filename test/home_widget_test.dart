@@ -2,9 +2,9 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:biblioteca/core/prefs.dart';
 import 'package:biblioteca/data/cover_color.dart';
 import 'package:biblioteca/domain/snapshot.dart';
+import 'package:biblioteca/domain/stats.dart';
 import 'package:biblioteca/services/home_widget.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -58,12 +58,8 @@ void main() {
     expect(d['page'], 'Página ${s.store.snap.currentPage(b)} de ${b.pageCount}');
     expect(d['percent'], (s.store.snap.currentPage(b) * 100 / b.pageCount!).round());
     expect(d['cover'], b.coverFile == null ? '' : '/capas/${b.coverFile}');
-    expect(d['today'], matches(RegExp(r'^\d+ de \d+ min hoje$')));
-    await t.runAsync(() async {
-      await s.store.setDailyGoalMinutes(0);
-      await s.store.reload();
-    });
-    expect(widgetData(s.store, now)['today'], isNot(contains(' de ')));
+    final read = pagesToday(s.store.snap, now);
+    expect(d['today'], read == 0 ? '' : '$read página${read == 1 ? '' : 's'} hoje');
     // sem leitura em curso, o widget convida em vez de mostrar um livro velho
     await t.runAsync(() async {
       for (final b in s.store.snap.withStatus(BookStatus.reading)) {

@@ -53,7 +53,7 @@ class DiarySection extends StatelessWidget {
                 if (secs >= 60)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 0, 12, 12),
-                    child: Text('${Fmt.duration(secs)} de leitura cronometrada', style: TextStyle(color: p.muted)),
+                    child: Text('${Fmt.duration(secs)} de leitura registradas', style: TextStyle(color: p.muted)),
                   ),
                 for (final (i, e) in shown.indexed) DiaryEntry(e, last: i == shown.length - 1, maxLines: 6),
                 if (shown.length < entries.length || written > 0)

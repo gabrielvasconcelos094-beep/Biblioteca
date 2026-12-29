@@ -69,7 +69,6 @@ import 'package:biblioteca/features/settings/pack_request_page.dart';
 import 'package:biblioteca/services/import/book_pack.dart';
 import 'package:biblioteca/features/settings/settings_page.dart';
 import 'package:biblioteca/features/settings/themes_page.dart';
-import 'package:biblioteca/features/timer/reading_timer_page.dart';
 import 'package:biblioteca/features/books/book_detail_page.dart';
 import 'package:biblioteca/features/books/book_list_page.dart';
 import 'package:biblioteca/features/scanner/shelf_scan_page.dart';
@@ -1288,8 +1287,6 @@ final tourScreens = <TourScreen>[
   TourScreen('desenvolvedor', (_) => const DeveloperPage()),
   TourScreen('ajuste_inicio', (_) => const HomeSettings(), before: (s) => s.store.setHomeCardOrder(['yearly', 'streak', 'collections']), scroll: const [500]),
   TourScreen('inicio_ordem', (_) => const MainShell(), before: (s) => s.store.setHomeCardOrder(['collections', 'yearly', 'streak'])),
-  TourScreen('ajuste_metas', (_) => const GoalsSettings()),
-  TourScreen('ajuste_cronometro', (_) => const TimerSettings()),
   TourScreen('ajuste_avisos', (_) => const NotificationSettings()),
   TourScreen('ajuste_senha', (_) => const LockSettings()),
   TourScreen('ajuste_parabens', (_) => const CongratsSettings()),
@@ -1391,22 +1388,6 @@ final tourScreens = <TourScreen>[
     await s.settle(t, 3);
     await s.shot(t, 'sortear_escolhido');
   }),
-  TourScreen('ritmo', (s) => BookDetailPage(bookId: s.ids['Crime e Castigo']!), then: (t, s) async {
-    final open = find.text('Meu ritmo').first;
-    await Scrollable.ensureVisible(t.element(open), alignment: .5);
-    await t.pump();
-    await t.tap(open);
-    await s.settle(t, 5);
-    await s.shot(t, 'ritmo_folha');
-    await t.tap(find.text('Pelo Kindle'));
-    await t.pump();
-    await t.enterText(find.widgetWithText(TextField, 'Estou em %'), '45');
-    await t.enterText(find.widgetWithText(TextField, 'Faltam horas'), '7');
-    await t.enterText(find.widgetWithText(TextField, 'e minutos'), '20');
-    await s.settle(t, 3);
-    await s.shot(t, 'ritmo_kindle');
-  }),
-  TourScreen('cronometro', (s) => ReadingTimerPage(bookId: s.ids['Crime e Castigo']!)),
   TourScreen('editar', (s) => BookEditPage(bookId: s.ids['Crime e Castigo']!), scroll: [700], then: (t, s) async {
     await _reach(t, find.widgetWithText(ChoiceChip, 'Kindle'));
     await t.tap(find.widgetWithText(ChoiceChip, 'Kindle'));

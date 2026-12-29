@@ -228,7 +228,7 @@ IncomingLibrary readBookmory(BookmoryArchive a) {
   }
   final daily = a.store('goal')['daily_0'];
   if (daily != null && daily['condition'] == 'page') {
-    remarks.add('A meta diária era de ${number(daily['goal']).round()} páginas. Aqui ela é em minutos: defina a sua em Configurações.');
+    remarks.add('A meta diária era de ${number(daily['goal']).round()} páginas. No Biblio, as páginas de cada dia saem da meta do ano.');
   }
   return IncomingLibrary(
     IncomingSource.bookmory,

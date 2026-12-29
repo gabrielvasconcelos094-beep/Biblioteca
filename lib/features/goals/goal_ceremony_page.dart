@@ -53,7 +53,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
   int get _books => math.max(_base, _inList);
   late List<GoalSuggestion> _suggestions;
   bool _pagesOn = false, _hoursOn = false, _langOn = false;
-  int _pages = 0, _hours = 0, _langBooks = 1, _daily = 30;
+  int _pages = 0, _hours = 0, _langBooks = 1;
   String _lang = 'en';
   late final TextEditingController _motto;
   late final TextEditingController _name;
@@ -79,7 +79,6 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
     super.initState();
     final store = context.read<LibraryStore>();
     final s = store.snap;
-    _dailyBefore = store.dailyGoalMinutes;
     final existing = _existing = store.yearGoal(widget.year, now: _now);
     final draft = store.goalDraft(widget.year, now: _now);
     _days = existing?.days ?? draft?.days ?? const ReadingDays();
@@ -91,8 +90,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
     _langOn = existing?.langCode != null || (draft?.langOn ?? false);
     _lang = existing?.langCode ?? draft?.lang ?? _suggestLanguage();
     _langBooks = existing?.langBooks ?? draft?.langBooks ?? (_books ~/ 4).clamp(1, _books);
-    _daily = draft?.daily ?? store.dailyGoalMinutes; // quem a desligou não a vê voltar sozinha
-    final sum = summarizeSelection(s, _list, _books, widget.year, null, _days, _now);
+    final sum = summarizeSelection(s, _list, _books, widget.year, store.goalSpeed, _days, _now);
     _pagesOn = existing?.pages != null || (draft?.pagesOn ?? false);
     _pages = existing?.pages ?? draft?.pages ?? _round(sum.yearPages, 500);
     _hoursOn = existing?.hours != null || (draft?.hoursOn ?? false);
@@ -139,7 +137,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
     _dirty = false;
     _kept = true;
     final goal = _existing == null ? null : _goal();
-    final ids = [..._list], daily = _daily, name = _name.text;
+    final ids = [..._list], name = _name.text;
     final draft = GoalDraft(
       year: widget.year,
       step: _step.clamp(1, 4),
@@ -147,7 +145,6 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
       pages: _pages,
       hours: _hours,
       langBooks: _langBooks,
-      daily: _daily,
       pagesOn: _pagesOn,
       hoursOn: _hoursOn,
       langOn: _langOn,
@@ -161,7 +158,6 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
         await _store.saveGoalDraft(draft, ids);
       } else {
         await _store.saveYearGoal(goal);
-        if (daily != _store.dailyGoalMinutes) await _store.setDailyGoalMinutes(daily);
       }
       if (name.trim() != _store.readerName) await _store.setReaderName(name);
     });
@@ -172,11 +168,10 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
     final messenger = ScaffoldMessenger.of(context), nav = Navigator.of(context);
     await _keep();
     if (!mounted) return;
-    final before = _existing, daily = _dailyBefore;
+    final before = _existing;
     if (before != null && _kept) {
       undoSnack(messenger, 'Meta de ${widget.year} atualizada.', () async {
         await _store.saveYearGoal(before);
-        if (daily != _store.dailyGoalMinutes) await _store.setDailyGoalMinutes(daily);
       });
     } else if (before == null && _kept) {
       messenger
@@ -193,9 +188,8 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
   }
 
   /// A meta diária de antes desta visita.
-  late final int _dailyBefore;
 
-  /// As horas do ano inteiro: as que faltam e as já cronometradas nele, que são as
+  /// As horas do ano inteiro: as que faltam e as já registradas nele, que são as
   /// que a barra da meta soma.
   int _yearHours(LibraryStore store, SelectionSummary sum) => sum.hours + secondsPerDay(store.snap, DateRange.year(widget.year)).values.fold(0, (a, x) => a + x) ~/ 3600;
 
@@ -259,7 +253,6 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
     _dirty = false;
     await _writing; // o que estava em fila não pode chegar depois do selo
     await store.saveYearGoal(_goal());
-    if (_daily != store.dailyGoalMinutes) await store.setDailyGoalMinutes(_daily);
     await store.setReaderName(_name.text);
     if (!mounted) return;
     setState(() => _sealed = true);
@@ -488,7 +481,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
         const SizedBox(height: 20),
         // Só os lidos, na ordem em que terminaram.
         YearShelf(
-          buildPlan(s, YearGoal(year: prev, books: r.totals.books), _now),
+          buildPlan(s, YearGoal(year: prev, books: r.totals.books), _now, pagesPerHour: store.goalSpeed),
           onDark: true,
           markers: false,
         ),
@@ -590,8 +583,8 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
 
   Widget _number() {
     final store = context.read<LibraryStore>();
-    final plan = planFor(store.snap, _books, widget.year, null, _days, _now, _list);
-    final shelf = buildPlan(store.snap, YearGoal(year: widget.year, books: _books, bookIds: _list, days: _days), _now);
+    final plan = planFor(store.snap, _books, widget.year, store.goalSpeed, _days, _now, _list);
+    final shelf = buildPlan(store.snap, YearGoal(year: widget.year, books: _books, bookIds: _list, days: _days), _now, pagesPerHour: store.goalSpeed);
     final max = (_books * 1.5).clamp(60, 500).toDouble();
     // Abaixo dos livros já escolhidos não há o que marcar: a meta é, no mínimo, a lista.
     final least = math.max(1, _inList);
@@ -684,7 +677,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
   /// ainda não têm livro, da média.
   String _basis(YearPlan plan) {
     final known = plan.queue.length + plan.taken.length, empty = plan.emptySlots;
-    final speed = 'O tempo é a ${Fmt.perPage(3600 / plan.pagesPerHour)} por página.';
+    final speed = 'O tempo é a ${plan.pagesPerHour} páginas por hora.';
     final mean = '${plan.avgPages} páginas${empty == 1 && known > 0 ? '' : ' cada'}, ${plan.avgBasis.text}';
     if (known == 0) return empty == 0 ? speed : 'Sem livros escolhidos ainda, cada um conta com ${plan.avgPages} páginas, ${plan.avgBasis.text}. $speed';
     final real = 'A conta soma as páginas ${known == 1 ? 'do livro que já está' : 'dos $known livros que já estão'} na meta';
@@ -726,7 +719,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
       bottom: _next(_primary(_list.isEmpty ? 'Continuar sem lista' : 'Continuar', () {
         // As metas extras acompanham o plano enquanto estão desligadas.
         final store = context.read<LibraryStore>();
-        final sum = summarizeSelection(store.snap, _list, _books, widget.year, null, _days, _now);
+        final sum = summarizeSelection(store.snap, _list, _books, widget.year, store.goalSpeed, _days, _now);
         setState(() {
           if (!_pagesOn) _pages = _round(sum.yearPages, 500);
           if (!_hoursOn) _hours = _round(_yearHours(store, sum), 10);
@@ -738,8 +731,6 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
   }
 
   Widget _extras() {
-    final store = context.read<LibraryStore>();
-    final plan = planFor(store.snap, _books, widget.year, null, _days, _now, _list);
     return _scroll([
       Text('Quer ir além dos livros?', style: _h1),
       const SizedBox(height: 8),
@@ -754,7 +745,9 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
         onMinus: _pages > 500 ? () => _set(() => _pages -= 500) : null,
         onPlus: () => _set(() => _pages += 500),
       ),
-      _ExtraTile(
+      // Sem horas registradas ela não teria como andar.
+      if (_hoursOn || _store.snap.sessions.any((x) => x.seconds >= 60 && x.startedAt.year >= _now.year - 1))
+        _ExtraTile(
         icon: Icons.timer_outlined,
         title: 'Horas de leitura',
         on: _hoursOn,
@@ -781,15 +774,6 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
           iconAlignment: IconAlignment.end,
           label: Text(languageLabel(_lang)),
         ),
-      ),
-      _ExtraTile(
-        icon: Icons.wb_sunny_outlined,
-        title: 'Meta diária',
-        subtitle: 'O plano pede cerca de ${plan.minutesPerDay} min ${_days.everyDay ? 'por dia' : 'em cada dia de leitura'}.${widget.year > _now.year ? ' A meta diária vale desde já.' : ''}',
-        on: true,
-        value: _daily == 0 ? 'sem meta diária' : '$_daily minutos por dia',
-        onMinus: _daily > 0 ? () => _set(() => _daily = (_daily - 5).clamp(0, 600)) : null,
-        onPlus: () => _set(() => _daily = _daily == 0 ? _round(plan.minutesPerDay, 5).clamp(5, 600) : (_daily + 5).clamp(0, 600)),
       ),
     ], bottom: _next(_primary('Continuar', () => _go(4))));
   }
@@ -854,7 +838,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBinding
   Widget _celebration() {
     if (!_sealed) return const SizedBox.shrink();
     final store = context.read<LibraryStore>();
-    final plan = planFor(store.snap, _books, widget.year, null, _days, _now, _list);
+    final plan = planFor(store.snap, _books, widget.year, store.goalSpeed, _days, _now, _list);
     return _scroll(
       [
         const SizedBox(height: 4),
@@ -953,7 +937,6 @@ class _SuggestionChip extends StatelessWidget {
 class _ExtraTile extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String? subtitle;
   final bool on;
   final ValueChanged<bool>? onToggle;
   final String value;
@@ -962,7 +945,6 @@ class _ExtraTile extends StatelessWidget {
   const _ExtraTile({
     required this.icon,
     required this.title,
-    this.subtitle,
     required this.on,
     this.onToggle,
     required this.value,
@@ -997,7 +979,6 @@ class _ExtraTile extends StatelessWidget {
                       title,
                       style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
                     ),
-                    if (subtitle != null) Text(subtitle!, style: TextStyle(color: context.pal.soft, fontSize: 13)),
                   ],
                 ),
               ),

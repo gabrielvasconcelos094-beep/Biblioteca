@@ -905,3 +905,14 @@ O pacote da 1.30.0 só levava a capa a quem já tinha os livros. Eram três caus
 | A meta usa a velocidade média do que falta, livro a livro | Um livro de 3 min por página pesa mais do que um de 1 min |
 | "Ler agora" sai do Início e dá lugar a "Ritmo"; o cronômetro de sessão fica na página do livro | Pedido de quem usa; o histórico de quem o usou continua |
 | Os minutos do dia só aparecem no Início para quem usou o cronômetro nos últimos 30 dias | Sem ele, eram sempre zero |
+
+## v1.35.0: menos coisas (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| "Meu ritmo" sai inteiro; as duas colunas ficam no banco, sem uso | Quem usa achou complexo. Tirar colunas exigiria mexer nos dados sem ganho |
+| O cronômetro sai do app, da barra de avisos, do widget e do atalho, que passam a marcar o progresso | Pedido repetido de quem usa |
+| Sessões e horas já registradas ficam, e o diário ainda aceita uma leitura com duração dita à mão | Dado registrado não se apaga |
+| A meta diária em minutos sai junto; a de horas no ano só aparece para quem tem horas registradas | Sem cronômetro ficariam sempre em zero |
+| Pausar sai da página do livro e das ações em massa; a situação continua existindo | Há livros pausados em bibliotecas e em importações |
+| A previsão passa a pesar mais os dias recentes, a espalhar o que se registra de uma vez e a usar os últimos livros no começo | A média simples de 14 dias demorava a acompanhar quem acelera |

@@ -1,7 +1,7 @@
 /// Os cards do Início: id e nome, na ordem de fábrica. Ids antigos que saíram daqui
 /// (guardados como ocultos ou na ordem) são ignorados.
 const kHomeCards = <String, String>{
-  'streak': 'Hoje: sequência, minutos e páginas',
+  'streak': 'Hoje: sequência e páginas',
   'yearly': 'Livros e meta do ano',
   'later': 'Próximos livros',
   'quote': 'Um trecho por dia',

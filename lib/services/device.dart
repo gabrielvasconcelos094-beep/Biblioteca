@@ -3,9 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../domain/page_text.dart';
 
-/// Um toque em Pausar ou Retomar na notificação ou no widget.
-typedef TimerTap = ({bool pause, DateTime at});
-
 /// O lado Android pequeno demais para um plugin (ver MainActivity.kt). Fora do
 /// Android (testes), nada acontece.
 abstract final class Device {
@@ -23,9 +20,6 @@ abstract final class Device {
 
   /// Versão instalada: "1.8.0".
   static Future<String?> version() => _call<String>('version');
-
-  /// Mantém a tela acesa durante a leitura cronometrada.
-  static Future<void> keepScreenOn(bool on) => _call<void>('keepOn', on);
 
   /// Com senha, a lista de apps recentes não mostra o conteúdo (Android 13+).
   static Future<void> hideInRecents(bool on) => _call<void>('hideInRecents', on);
@@ -72,20 +66,6 @@ abstract final class Device {
             line: b[i * 6 + 4], block: b[i * 6 + 5]),
     ]);
   }
-
-  /// O cronômetro na barra de avisos e no widget (TimerControl.kt); `null` = nenhum aberto.
-  static Future<void> showTimer(Map<String, Object?>? timer) => _call<void>('timer', timer);
-
-  /// Pausas e retomadas feitas fora do app, com a hora de cada uma. Só saem uma vez.
-  static Future<List<TimerTap>> takeTimerTaps() async => [
-        for (final m in (await _call<List<Object?>>('timerTaps') ?? const []).cast<Map<Object?, Object?>>())
-          (pause: m['pause']! as bool, at: DateTime.fromMillisecondsSinceEpoch(m['at']! as int)),
-      ];
-
-  /// [job] roda quando um desses botões é tocado com o app aberto.
-  static void onTimerTap(Future<void> Function() job) => _c.setMethodCallHandler((c) async {
-        if (c.method == 'timerTap') await job();
-      });
 
   /// Dados do widget da tela inicial.
   static Future<void> updateWidget(Map<String, Object?> data) => _call<void>('widget', data);

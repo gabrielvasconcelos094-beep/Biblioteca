@@ -72,7 +72,7 @@ class ProfilePage extends StatelessWidget {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _Stat('$owned', owned == 1 ? 'livro' : 'livros'),
             _Stat('${t.books}', t.books == 1 ? 'lido' : 'lidos'),
-            _Stat(t.seconds == 0 ? '0 h' : Fmt.span(t.seconds), 'lendo'),
+            if (t.seconds >= 60) _Stat(Fmt.span(t.seconds), 'lendo'),
             _Stat('${s.notes.length}', s.notes.length == 1 ? 'nota' : 'notas'),
           ]),
         ),

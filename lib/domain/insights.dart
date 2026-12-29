@@ -30,7 +30,7 @@ class YearHeat {
     return YearHeat._(year, pages, secs, finishedByDay(s, r), _daysIn(s, r), [cut(.25), cut(.5), cut(.75)]);
   }
 
-  /// Dia só cronometrado, sem página anotada: o tempo entra como páginas a um
+  /// Dia só com tempo registrado, sem página anotada: o tempo entra como páginas a um
   /// ritmo médio (40 por hora), para o dia não sumir do mapa.
   static double _effort(int? pages, int? seconds) =>
       (pages ?? 0) > 0 ? pages!.toDouble() : (seconds ?? 0) / 90;
@@ -207,7 +207,8 @@ class UnreadPile {
 /// Só os de [books], quando vem; se não, a biblioteca inteira.
 UnreadPile unreadPile(Snapshot s, {required int fallback, Iterable<BookRow>? books}) {
   final out = UnreadPile();
-  final paces = Paces(s, fallback: fallback);
+  // a velocidade só depende do idioma para um livro ainda sem sessões
+  final speeds = <String?, ReadingSpeed>{};
   for (final b in books ?? s.books) {
     if (!s.isWaiting(b)) continue;
     out.books++;
@@ -218,7 +219,7 @@ UnreadPile unreadPile(Snapshot s, {required int fallback, Iterable<BookRow>? boo
       continue;
     }
     out.pages += n;
-    out.seconds += paces.whole(b)!;
+    out.seconds += (speeds[b.languageCode] ??= speedFor(s, b, fallback: fallback)).secondsFor(n);
   }
   return out;
 }

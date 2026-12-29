@@ -4,7 +4,7 @@ import '../data/library_store.dart';
 import '../domain/favorites.dart';
 import '../domain/goals.dart';
 import '../domain/home_cards.dart';
-import '../domain/reading_pace.dart' show Paces, kPageSecondsKey, kPagesPerHourKey, kTypicalSpeed, overallSpeed;
+import '../domain/reading_pace.dart' show overallSpeed;
 import '../domain/stats.dart' show booksDoneInYear;
 
 /// Preferências do usuário, guardadas na tabela `app_settings` (entram no
@@ -53,8 +53,6 @@ extension Prefs on LibraryStore {
   Future<void> setScannerSound(bool v) => putSetting('scanner_sound', v ? '1' : '0');
 
   /// Meta diária em minutos (0 = sem meta).
-  int get dailyGoalMinutes => int.tryParse(setting('goal_daily_min') ?? '') ?? 30;
-  Future<void> setDailyGoalMinutes(int v) => putSetting('goal_daily_min', '$v');
 
   /// Meta anual de um ano (ver `domain/goals.dart`); `null` = sem meta.
   YearGoal? yearGoal(int year, {DateTime? now}) => readGoal(snap.settings, year, now: now);
@@ -232,17 +230,12 @@ extension Prefs on LibraryStore {
   Future<void> setHomeCardOrder(List<String>? v) => v == null ? removeSetting('home_order') : putSetting('home_order', v.join(','));
 
   /// Velocidade de leitura (páginas por hora) usada na estimativa de tempo restante.
-  int get pagesPerHour => (Paces.stated(snap.settings) ?? kTypicalSpeed).round();
+  int get pagesPerHour => int.tryParse(setting('pages_per_hour') ?? '') ?? 40;
 
   /// A velocidade com que as metas viram tempo: a que o cronômetro mediu ou, sem
   /// registro bastante, a das configurações.
   int get goalSpeed => overallSpeed(snap, fallback: pagesPerHour).pagesPerHour.round();
-
-  /// Quanto a pessoa diz levar numa página, em geral. Nulo volta à conta do app.
-  Future<void> setPageSeconds(double? v) async {
-    await removeSetting(kPagesPerHourKey);
-    await (v == null ? removeSetting(kPageSecondsKey) : putSetting(kPageSecondsKey, v.toStringAsFixed(1)));
-  }
+  Future<void> setPagesPerHour(int v) => putSetting('pages_per_hour', '$v');
 
   bool get lockEnabled => (setting('lock_enabled') ?? '0') == '1';
   bool get lockBiometric => (setting('lock_biometric') ?? '0') == '1';
@@ -256,8 +249,6 @@ extension Prefs on LibraryStore {
   bool get congrats => (setting('congrats') ?? '1') == '1';
   Future<void> setCongrats(bool v) => putSetting('congrats', v ? '1' : '0');
 
-  bool get keepScreenOnTimer => (setting('timer_keep_on') ?? '1') == '1';
-  Future<void> setKeepScreenOnTimer(bool v) => putSetting('timer_keep_on', v ? '1' : '0');
 }
 
 /// Formatação conforme as preferências.
@@ -288,24 +279,6 @@ class Fmt {
     if (m < 60) return '$m min';
     if (m >= 600) return '${(m / 60).round()} h';
     return m % 60 == 0 ? '${m ~/ 60} h' : '${m ~/ 60} h ${(m % 60).toString().padLeft(2, '0')}';
-  }
-
-  /// "cerca de 40 min", "cerca de 3 h 25 min", "cerca de 32 h".
-  static String about(int seconds) => 'cerca de ${near(seconds)}';
-
-  /// O tempo de uma estimativa, de cinco em cinco minutos.
-  static String near(int seconds) {
-    final m = (seconds / 60).round();
-    if (m < 10) return '${m < 1 ? 1 : m} min';
-    if (m >= 1200) return '${(m / 60).round()} h';
-    final r = (m / 5).round() * 5, h = r ~/ 60, rest = r % 60;
-    return [if (h > 0) '$h h', if (rest > 0) '$rest min'].join(' ');
-  }
-
-  /// "1 min 30 s", "45 s".
-  static String perPage(double seconds) {
-    final t = seconds.round(), m = t ~/ 60, s = t % 60;
-    return [if (m > 0) '$m min', if (s > 0 || m == 0) '$s s'].join(' ');
   }
 
   static String clock(int seconds) {

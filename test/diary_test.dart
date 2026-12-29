@@ -18,9 +18,6 @@ import 'package:biblioteca/features/books/finish_sheet.dart';
 import 'package:biblioteca/features/books/reading_card_page.dart';
 import 'package:biblioteca/features/settings/export_page.dart' show notesText;
 import 'package:biblioteca/domain/liking.dart';
-import 'package:biblioteca/features/timer/mini_timer.dart';
-import 'package:biblioteca/features/timer/session_end_sheet.dart';
-import 'package:biblioteca/features/timer/timer_state.dart';
 import 'package:biblioteca/services/backup.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -247,34 +244,6 @@ void main() {
     await s.close(t);
   });
 
-  testWidgets('cronômetro: a sessão também aceita % e comentário', (t) async {
-    final s = await Screens.open(t);
-    final id = s.ids['Der Steppenwolf']!;
-    await t.runAsync(() async {
-      await s.store.startTimer(id);
-      await s.store.reload();
-    });
-    await s.show(t, button(endReadingSession));
-    await t.tap(find.text('abrir'));
-    await s.settle(t, 5);
-    await t.tap(find.text('Porcentagem'));
-    await t.pump();
-    await t.enterText(find.byKey(const ValueKey('end-page')), '50');
-    await t.pump();
-    await t.tap(find.text('Adicionar comentário'));
-    await s.settle(t, 3);
-    await t.enterText(find.byType(TextField).last, 'No trem.');
-    await t.ensureVisible(find.text('Guardar sessão'));
-    await t.pump();
-    await t.tap(find.text('Guardar sessão'));
-    await s.settle(t, 7);
-    final x = s.store.snap.sessionsOf(id).last;
-    expect((x.percent, x.comment, x.endPage), (50, 'No trem.', 144));
-    expect(s.store.snap.placeOf(s.store.snap.book(id)!), 'Em 50%');
-    await t.pump(const Duration(seconds: 8));
-    await s.close(t);
-  });
-
   testWidgets('da ficha de um livro lido ao diário inteiro, na ordem dos dias', (t) async {
     final s = await Screens.open(t);
     final id = s.ids['Der Steppenwolf']!;
@@ -318,27 +287,6 @@ void main() {
     expect(find.byType(FinishParty), findsOneWidget);
     await s.settle(t, 24);
     expect(find.byType(FinishParty), findsNothing);
-    expect(find.byType(FinishSheet), findsOneWidget);
-    await s.close(t);
-  });
-
-  testWidgets('terminar pela barra do cronômetro registra o término', (t) async {
-    final s = await Screens.open(t);
-    final id = s.ids['Der Steppenwolf']!;
-    await t.runAsync(() async {
-      await s.store.startTimer(id);
-      await s.store.reload();
-    });
-    await s.show(t, const Scaffold(body: Align(alignment: Alignment.bottomCenter, child: MiniTimer())));
-    await t.tap(find.byTooltip('Terminar a sessão'));
-    await s.settle(t, 6);
-    await t.ensureVisible(find.text('Terminei o livro'));
-    await t.tap(find.text('Terminei o livro'));
-    await s.settle(t, 8);
-    expect(s.store.snap.statusOf(s.store.snap.book(id)!), BookStatus.done);
-    // Um toque adianta a festa.
-    await t.tap(find.byType(FinishParty));
-    await s.settle(t, 6);
     expect(find.byType(FinishSheet), findsOneWidget);
     await s.close(t);
   });

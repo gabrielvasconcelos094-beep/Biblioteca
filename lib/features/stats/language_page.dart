@@ -46,10 +46,9 @@ class LanguagePage extends StatelessWidget {
         if (measuredSpeed(s.sessions.where((x) => x.startedAt.year == y && s.book(x.bookId)?.languageCode == code), minPages: 60) case final v?) (y, v),
     ];
     final all = measuredSpeed(s.sessions.where((x) => s.book(x.bookId)?.languageCode == code), minPages: 40);
-    final paces = Paces(s);
     final sized = [for (final b in next) if (b.pageCount != null) b];
     final pages = sized.fold(0, (a, b) => a + b.pageCount!);
-    final secs = sized.fold(0, (a, b) => a + paces.whole(b)!);
+    final secs = sized.isEmpty ? 0 : speedFor(s, sized.first, fallback: store.pagesPerHour).secondsFor(pages);
 
     void list(BookFilter f, String title) =>
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookListPage(filter: f, title: title)));

@@ -1,8 +1,5 @@
 // O que se faz todo dia: marcar a página e fechar o cronômetro.
-import 'package:biblioteca/domain/snapshot.dart';
 import 'package:biblioteca/features/books/page_sheet.dart';
-import 'package:biblioteca/features/timer/session_end_sheet.dart';
-import 'package:biblioteca/features/timer/timer_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -64,67 +61,6 @@ void main() {
     await t.tap(find.text('Salvar progresso'));
     await s.settle(t, 6);
     expect(s.store.snap.currentPage(s.store.snap.book(id)!), 296);
-    await t.pump(const Duration(seconds: 8));
-    await s.close(t);
-  });
-
-  testWidgets('cronômetro: fecha a sessão com a página certa, e fechar a folha não perde o tempo', (t) async {
-    final s = await Screens.open(t);
-    final id = s.ids['Crime e Castigo']!;
-    final from = s.store.snap.currentPage(s.store.snap.book(id)!);
-    final sessions = s.store.snap.sessionsOf(id).length;
-    await t.runAsync(() async {
-      await s.store.startTimer(id);
-      await s.store.reload();
-    });
-    await s.show(t, _button(endReadingSession));
-    await t.tap(find.text('abrir'));
-    await s.settle(t, 5);
-    expect(find.text('Você começou na página $from'), findsOneWidget);
-    // desistiu de fechar: o cronômetro continua
-    await t.tapAt(const Offset(20, 40));
-    await s.settle(t, 5);
-    expect(s.store.timer?.running, isTrue);
-    await t.tap(find.text('abrir'));
-    await s.settle(t, 5);
-    await _type(t, 'end-page', '${from + 18}');
-    expect(find.textContaining('18 páginas em'), findsOneWidget);
-    await _type(t, 'end-page', '9');
-    await t.tap(find.text('+25'));
-    await t.pump();
-    await _type(t, 'end-page', '${from + 18}');
-    await t.tap(find.text('Guardar sessão'));
-    await s.settle(t, 7);
-    final snap = s.store.snap;
-    expect(s.store.timer, isNull);
-    expect(snap.sessionsOf(id).length, sessions + 1);
-    expect(snap.currentPage(snap.book(id)!), from + 18);
-    expect(snap.statusOf(snap.book(id)!), BookStatus.reading);
-    expect(find.textContaining('Mais 18 páginas'), findsOneWidget);
-    await t.pump(const Duration(seconds: 8));
-    await s.close(t);
-  });
-
-  testWidgets('cronômetro: descartar volta com um toque', (t) async {
-    final s = await Screens.open(t);
-    final id = s.ids['Crime e Castigo']!;
-    final sessions = s.store.snap.sessionsOf(id).length;
-    await t.runAsync(() async {
-      await s.store.startTimer(id);
-      await s.store.reload();
-    });
-    await s.show(t, _button(endReadingSession));
-    await t.tap(find.text('abrir'));
-    await s.settle(t, 5);
-    await t.ensureVisible(find.text('Descartar'));
-    await t.pump();
-    await t.tap(find.text('Descartar'));
-    await s.settle(t, 5);
-    expect(s.store.timer, isNull);
-    await t.tap(find.text('Desfazer'));
-    await s.settle(t, 5);
-    expect(s.store.timer?.bookId, id);
-    expect(s.store.snap.sessionsOf(id).length, sessions);
     await t.pump(const Duration(seconds: 8));
     await s.close(t);
   });

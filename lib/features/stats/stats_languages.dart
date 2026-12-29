@@ -86,7 +86,7 @@ class _LanguagesSectionState extends State<LanguagesSection> {
       StatCard(
         title: 'Participação de cada idioma',
         says: total == 0
-            ? (_metric == LanguageMetric.hours ? 'Sem tempo cronometrado neste período' : 'Nada a mostrar neste período')
+            ? (_metric == LanguageMetric.hours ? 'Sem horas registradas neste período' : 'Nada a mostrar neste período')
             : '${_metric.text(total)} no total',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           ShareBar(parts: [for (final x in stats) (languageColor(x.code, dark: p.dark), _metric.of(x.m))]),

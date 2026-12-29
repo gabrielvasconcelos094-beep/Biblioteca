@@ -31,11 +31,11 @@ const kMedals = <Medal>[
   Medal(MedalKind.pages, 25000, 1, 'Resma após resma', 'Leia 25.000 páginas'),
   Medal(MedalKind.pages, 50000, 2, 'Cinquenta mil', 'Leia 50.000 páginas'),
   Medal(MedalKind.pages, 100000, 2, 'Cem mil páginas', 'Leia 100.000 páginas'),
-  Medal(MedalKind.hours, 10, 0, 'Dez horas', 'Some 10 horas de leitura no cronômetro'),
-  Medal(MedalKind.hours, 50, 0, 'Cinquenta horas', 'Some 50 horas de leitura no cronômetro'),
-  Medal(MedalKind.hours, 100, 1, 'Cem horas', 'Some 100 horas de leitura no cronômetro'),
-  Medal(MedalKind.hours, 250, 1, 'Dez dias lendo', 'Some 250 horas de leitura no cronômetro'),
-  Medal(MedalKind.hours, 500, 2, 'Quinhentas horas', 'Some 500 horas de leitura no cronômetro'),
+  Medal(MedalKind.hours, 10, 0, 'Dez horas', 'Some 10 horas de leitura registradas'),
+  Medal(MedalKind.hours, 50, 0, 'Cinquenta horas', 'Some 50 horas de leitura registradas'),
+  Medal(MedalKind.hours, 100, 1, 'Cem horas', 'Some 100 horas de leitura registradas'),
+  Medal(MedalKind.hours, 250, 1, 'Dez dias lendo', 'Some 250 horas de leitura registradas'),
+  Medal(MedalKind.hours, 500, 2, 'Quinhentas horas', 'Some 500 horas de leitura registradas'),
   Medal(MedalKind.streak, 3, 0, 'Três dias seguidos', 'Leia 3 dias seguidos'),
   Medal(MedalKind.streak, 7, 0, 'Semana inteira', 'Leia 7 dias seguidos'),
   Medal(MedalKind.streak, 30, 1, 'Um mês sem falhar', 'Leia 30 dias seguidos'),
@@ -90,6 +90,8 @@ List<MedalState> medalStates(Snapshot s) {
   final tracks = {for (final k in MedalKind.values) k: _track(s, k)};
   return [
     for (final m in kMedals)
+      // As de horas são de quem tem horas registradas.
+      if (m.kind != MedalKind.hours || tracks[m.kind]!.isNotEmpty)
       MedalState(m, tracks[m.kind]!.isEmpty ? 0 : tracks[m.kind]!.last.value,
           tracks[m.kind]!.where((x) => x.value >= m.goal).firstOrNull),
   ];

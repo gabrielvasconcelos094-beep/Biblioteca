@@ -196,7 +196,7 @@ class GoalDraft {
 
   /// O número marcado, sem contar a lista.
   final int books;
-  final int pages, hours, langBooks, daily;
+  final int pages, hours, langBooks;
   final bool pagesOn, hoursOn, langOn, free;
   final String lang, motto;
   final ReadingDays days;
@@ -207,7 +207,6 @@ class GoalDraft {
     required this.pages,
     required this.hours,
     required this.langBooks,
-    required this.daily,
     required this.pagesOn,
     required this.hoursOn,
     required this.langOn,
@@ -223,7 +222,6 @@ class GoalDraft {
     'pages': pages,
     'hours': hours,
     'langBooks': langBooks,
-    'daily': daily,
     'pagesOn': pagesOn,
     'hoursOn': hoursOn,
     'langOn': langOn,
@@ -248,7 +246,6 @@ GoalDraft? readDraft(Map<String, String> st, int year, {DateTime? now}) {
       pages: n('pages', 500),
       hours: n('hours', 10),
       langBooks: n('langBooks', 1),
-      daily: n('daily', 0),
       pagesOn: m['pagesOn'] == true,
       hoursOn: m['hoursOn'] == true,
       langOn: m['langOn'] == true,
@@ -409,7 +406,7 @@ class PacePlan {
   final int goal;
   final int avgPages;
   final int days;
-  final num pagesPerHour;
+  final int pagesPerHour;
 
   /// Dias em que se lê (sem os de descanso).
   final int readingDays;

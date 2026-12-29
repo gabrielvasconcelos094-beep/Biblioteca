@@ -3,15 +3,15 @@ import 'package:provider/provider.dart';
 
 import '../../core/undo.dart';
 import '../../data/library_store.dart';
+import '../../domain/snapshot.dart';
 import '../books/book_detail_page.dart';
 import '../books/page_sheet.dart';
 import '../shelves/shelf_picker.dart';
-import '../timer/reading_timer_page.dart';
 
 /// O que fazer depois que o cadastro (ou a leitura do código) terminou.
 enum AfterAdd {
   open,
-  readNow,
+  start,
   updatePage,
   changePlace,
 
@@ -53,8 +53,9 @@ Future<void> followOutcome(BuildContext context, AddOutcome o) async {
     case AfterAdd.open:
       offerUndo();
       await nav.push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: o.bookId)));
-    case AfterAdd.readNow:
-      await nav.push(MaterialPageRoute<void>(builder: (_) => ReadingTimerPage(bookId: o.bookId, autostart: true)));
+    case AfterAdd.start:
+      await store.setStatus(o.bookId, BookStatus.reading);
+      if (nav.mounted) await nav.push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: o.bookId)));
     case AfterAdd.updatePage:
       await showPageSheet(context, o.bookId);
     case AfterAdd.changePlace:

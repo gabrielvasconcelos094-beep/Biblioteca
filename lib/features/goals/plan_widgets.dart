@@ -98,12 +98,12 @@ class _PlanListEditorState extends State<PlanListEditor> {
         if (s.book(id) != null) id,
     ];
     final books = math.max(widget.goalBooks, live.length);
-    final sum = summarizeSelection(s, live, books, year, null, widget.days, widget.now);
+    final sum = summarizeSelection(s, live, books, year, store.goalSpeed, widget.days, widget.now);
     final plan = buildPlan(
       s,
       YearGoal(year: year, books: books, bookIds: live, free: widget.free, days: widget.days),
       widget.now,
-      
+      pagesPerHour: store.goalSpeed,
     );
     // Com o ano correndo valem os números do plano: o que já se leu ocupa vaga e
     // não se cobra de novo.
@@ -579,7 +579,7 @@ class _PlanPickerPageState extends State<PlanPickerPage> {
     final store = context.watch<LibraryStore>();
     final s = store.snap;
     final list = planCandidates(s, includeRead: _f == _Filter.read).where((b) => _match(s, b)).toList();
-    final sum = summarizeSelection(s, _sel, _sel.length, widget.year, null, store.yearGoal(widget.year)?.days ?? const ReadingDays(), DateTime.now());
+    final sum = summarizeSelection(s, _sel, _sel.length, widget.year, store.goalSpeed, store.yearGoal(widget.year)?.days ?? const ReadingDays(), DateTime.now());
     Widget chip(String label, _Filter f) => Padding(
       padding: const EdgeInsets.only(right: 8),
       child: _Pill(label: label, on: _f == f, onTap: () => setState(() => _f = f)),

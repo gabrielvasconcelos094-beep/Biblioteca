@@ -1,6 +1,7 @@
 package br.app.biblioteca
 
 import android.Manifest
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -13,7 +14,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -36,6 +36,8 @@ class MainActivity : FlutterFragmentActivity() {
         // que a abriu da primeira vez já foi atendido e não pode se repetir.
         if (savedInstanceState != null) intent = Intent(Intent.ACTION_MAIN)
         super.onCreate(savedInstanceState)
+        // O cronômetro saiu do app: o canal de avisos dele, e um aviso que tenha ficado, também.
+        if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).deleteNotificationChannel("timer")
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -56,15 +58,8 @@ class MainActivity : FlutterFragmentActivity() {
         }
 
         val device = MethodChannel(messenger, "br.app.biblioteca/device")
-        // Pausa ou retomada na notificação ou no widget, com o app aberto.
-        TimerControl.onTap = { main.post { device.invokeMethod("timerTap", null) } }
         device.setMethodCallHandler { call, result ->
             when (call.method) {
-                "keepOn" -> {
-                    if (call.arguments as? Boolean == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    result.success(null)
-                }
                 "version" -> result.success(packageManager.getPackageInfo(packageName, 0).versionName)
                 "beep" -> {
                     beep()
@@ -116,18 +111,12 @@ class MainActivity : FlutterFragmentActivity() {
                     val data = call.arguments as Map<String, Any?>
                     background(result) { ReadingWidget.save(applicationContext, data) }
                 }
-                "timer" -> {
-                    val data = call.arguments<Map<String, Any?>>()
-                    background(result) { TimerControl.set(applicationContext, data) }
-                }
-                "timerTaps" -> result.success(TimerControl.takeTaps(applicationContext))
                 else -> result.notImplemented()
             }
         }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        TimerControl.onTap = null
         spelling.close()
         super.cleanUpFlutterEngine(flutterEngine)
     }
@@ -191,7 +180,7 @@ class MainActivity : FlutterFragmentActivity() {
         const val TARGET = "target"
         private const val STORAGE = 28
 
-        /** Abre o app num destino ("timer", "book:12"), a partir da notificação ou do widget. */
+        /** Abre o app num destino ("page:12", "book:12"), a partir da notificação ou do widget. */
         fun open(context: Context, target: String): PendingIntent = PendingIntent.getActivity(
             context,
             0,

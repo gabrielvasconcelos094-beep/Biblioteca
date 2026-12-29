@@ -15,12 +15,10 @@ import '../../domain/stats.dart';
 import '../books/calendar_page.dart';
 import '../goals/goals_page.dart';
 import '../goals/plan_page.dart';
-import '../timer/timer_state.dart';
 
 void _open(BuildContext c, Widget page) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => page));
 
-/// O dia: semana em pontos, minutos contra a meta diária e páginas contra o que
-/// o plano do ano pede.
+/// O dia: semana em pontos e páginas contra o que o plano do ano pede.
 class TodayCard extends StatelessWidget {
   final DateTime now;
   const TodayCard({super.key, required this.now});
@@ -34,12 +32,9 @@ class TodayCard extends StatelessWidget {
     final days = activeDays(s);
     final monday = mondayOf(now);
     final secs = secondsToday(s, now);
-    final goal = store.dailyGoalMinutes;
-    final month = addDays(now, -30);
-    final timed = store.timer != null || s.sessions.any((x) => x.seconds >= 60 && x.startedAt.isAfter(month));
     final pages = pagesToday(s, now);
     final yg = store.yearGoal(now.year, now: now);
-    final plan = yg == null ? null : buildPlan(s, yg, now);
+    final plan = yg == null ? null : buildPlan(s, yg, now, pagesPerHour: store.goalSpeed);
     final need = plan == null || !plan.started || plan.finished || plan.restToday || plan.outOfReach ? 0 : plan.neededPerDay;
     const names = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
     const full = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
@@ -96,12 +91,12 @@ class TodayCard extends StatelessWidget {
         ]),
         const SizedBox(height: 16),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // Os minutos vêm do cronômetro: para quem não o usa, seriam sempre zero.
-          if (timed) ...[
-            Expanded(child: _Meter(value: secs ~/ 60, target: goal, one: 'minuto', many: 'minutos')),
-            const SizedBox(width: 20),
-          ],
           Expanded(child: _Meter(value: pages, target: need, one: 'página', many: 'páginas')),
+          // Só de quem registrou o tempo de uma leitura à mão.
+          if (secs >= 60) ...[
+            const SizedBox(width: 20),
+            Expanded(child: _Meter(value: secs ~/ 60, target: 0, one: 'minuto', many: 'minutos')),
+          ],
         ]),
       ]),
     );
@@ -150,7 +145,7 @@ class YearCard extends StatelessWidget {
     final year = now.year;
     final done = booksDoneInYear(s, year);
     final g = store.yearGoal(year, now: now);
-    final plan = g == null ? null : buildPlan(s, g, now);
+    final plan = g == null ? null : buildPlan(s, g, now, pagesPerHour: store.goalSpeed);
     final pace = g == null ? null : goalPace(s, year, g.books, now);
     final months = [for (var m = 1; m <= 12; m++) totals(s, DateRange.month(year, m)).books];
     final top = months.reduce(math.max);

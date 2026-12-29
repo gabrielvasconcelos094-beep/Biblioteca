@@ -59,19 +59,6 @@
                 android:textColor="#E6FFFFFF"
                 android:textSize="13sp"/>
 
-            <Chronometer
-                android:id="@+id/widget_clock"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-light"
-                android:fontFeatureSettings="tnum"
-                android:includeFontPadding="false"
-                android:layout_marginTop="2dp"
-                android:maxLines="1"
-                android:textColor="#FFFFFF"
-                android:textSize="30sp"
-                android:visibility="gone"/>
-
             <ProgressBar
                 android:id="@+id/widget_bar"
                 style="?android:attr/progressBarStyleHorizontal"
@@ -104,21 +91,6 @@
                     android:textColor="#1E1E1E"
                     android:textSize="14sp"
                     android:textStyle="bold"/>
-
-                <TextView
-                    android:id="@+id/widget_end"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:gravity="center"
-                    android:hyphenationFrequency="none"
-                    android:maxLines="1"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="4dp"
-                    android:text="@string/timer_end"
-                    android:textColor="#FFFFFF"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:visibility="gone"/>
 
                 <TextView
                     android:id="@+id/widget_today"

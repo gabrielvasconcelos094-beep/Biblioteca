@@ -5,18 +5,12 @@
     <string name="shortcut_scan_long">Ler o código de um livro</string>
     <string name="shortcut_locate">Onde está…?</string>
     <string name="shortcut_locate_long">Achar um livro na estante</string>
-    <string name="shortcut_read">Ler agora</string>
-    <string name="shortcut_read_long">Ler agora com o cronômetro</string>
-    <string name="widget_description">O livro que você está lendo, com a página e um toque para começar.</string>
+    <string name="shortcut_read">Progresso</string>
+    <string name="shortcut_read_long">Marcar até onde li</string>
+    <string name="widget_description">O livro que você está lendo, com a página e um toque para marcar o progresso.</string>
     <string name="widget_empty">Nenhuma leitura em curso</string>
     <string name="widget_empty_hint">Toque para escolher o próximo livro</string>
-    <string name="widget_read">Ler agora</string>
+    <string name="widget_read">Progresso</string>
     <string name="widget_sample_title">Dom Casmurro</string>
     <string name="widget_sample_page">Página 142 de 256</string>
-    <string name="timer_channel">Cronômetro de leitura</string>
-    <string name="timer_running">Lendo</string>
-    <string name="timer_paused">Em pausa em %1$s</string>
-    <string name="timer_pause">Pausar</string>
-    <string name="timer_resume">Retomar</string>
-    <string name="timer_end">Terminar</string>
 </resources>
