@@ -916,3 +916,9 @@ O pacote da 1.30.0 só levava a capa a quem já tinha os livros. Eram três caus
 | A meta diária em minutos sai junto; a de horas no ano só aparece para quem tem horas registradas | Sem cronômetro ficariam sempre em zero |
 | Pausar sai da página do livro e das ações em massa; a situação continua existindo | Há livros pausados em bibliotecas e em importações |
 | A previsão passa a pesar mais os dias recentes, a espalhar o que se registra de uma vez e a usar os últimos livros no começo | A média simples de 14 dias demorava a acompanhar quem acelera |
+
+## v1.35.1 (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| "Progresso" cheio, na cor do tema, no cartão do Início | Pedido de quem usa: é mais importante que a nota |

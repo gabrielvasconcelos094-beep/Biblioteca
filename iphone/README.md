@@ -117,6 +117,10 @@ Em 28/12/2026, na 1.30.0, com o site servido numa pasta e as fontes de verdade:
 - **Chromium**: um livro da TAG sem ISBN e sem capa, cadastrado na 1.29.0, ganha a capa depois de atualizar. A versão nova entra ao reabrir, sem fechar o app antes, e o aviso de versão nova aparece e abre a seguinte.
 - **Pacote sem internet**, no Chromium com a rede cortada: um livro já cadastrado, sem ISBN e sem capa, vem marcado sozinho e recebe a capa do arquivo, sem ser duplicado.
 
+Em 29/12/2026, na 1.35.1, no WebKitGTK, com o site servido numa pasta:
+
+- **Atualização** por cima da 1.32.0, com 253 livros e um pausado: a versão nova entra ao reabrir, os livros são os mesmos, e o pausado continua com "Continuar lendo". O progresso de 30% marcado depois segue lá ao abrir de novo.
+
 Em 28/12/2026, na 1.32.0, no WebKitGTK, com o site servido numa pasta:
 
 - **ISBN que faltava**: com o pacote da 1.31.0 já importado, o novo marca sozinho só os 81 livros que ganharam código, e os completa sem duplicar nenhum.

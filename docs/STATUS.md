@@ -1,4 +1,4 @@
-# Estado do projeto (v1.35.0)
+# Estado do projeto (v1.35.1)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -198,7 +198,7 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **Dois exemplares com o mesmo ISBN:** as fontes descrevem uma edição por código. Tradução e capa do segundo precisam ser conferidas por quem cadastra. Uma cópia de segurança com dois deles, aberta na 1.32 ou anterior, deixa o segundo sem o ISBN.
 - **Tempo de leitura:** o app não tem cronômetro. As estimativas em horas usam as horas já registradas (também as importadas), se houver ao menos meia hora delas e até 120 páginas por hora; sem elas, 40 páginas por hora, número que se muda em Configurações > Início. A previsão do dia do término não usa horas: sai das páginas por dia. Livros com muitas figuras fogem dessas contas.
 - **Pausa:** não há mais como pausar um livro. Os pausados antes, ou importados assim, seguem na guia Pausado, com "Continuar lendo".
-- **1.35.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
+- **1.35.1 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.34.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.33.1 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.33.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.

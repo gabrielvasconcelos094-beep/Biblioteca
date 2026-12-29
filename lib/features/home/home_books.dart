@@ -221,7 +221,19 @@ class _ReadingCard extends StatelessWidget {
         DecoratedBox(
           decoration: BoxDecoration(border: Border(top: BorderSide(color: p.hairline))),
           child: Row(children: [
-            action(Icons.bookmark_outline, 'Progresso', () => showPageSheet(context, b.id)),
+            // Marcar o progresso é o que mais se faz aqui: cheio, como na página do livro.
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+                child: FilledButton(
+                  onPressed: () => showPageSheet(context, b.id),
+                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
+                  child: const FittedBox(
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.bookmark_outline, size: 20), SizedBox(width: 6), Text('Progresso')]),
+                  ),
+                ),
+              ),
+            ),
             action(Icons.edit_note, 'Nota', () => _open(context, NoteEditPage(bookId: b.id, page: page))),
           ]),
         ),
