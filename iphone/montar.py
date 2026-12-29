@@ -322,6 +322,9 @@ class NotificationService {
         f.troca("title: const Text('Enviar')", "title: const Text('Enviar ou guardar')")
         f.corta("        ListTile(leading: const Icon(Icons.download)", '        const SizedBox(height: 8)')
         f.troca('save: save, ', '')
+        f.troca('save: pick.save, ', '')
+        f.troca("label: const Text('Enviar')", "label: const Text('Enviar ou guardar')")
+        f.corta('            OutlinedButton.icon(onPressed: any ? () => go(true)', '          ]),')
     with A('lib/features/settings/export_page.dart') as f:
         f.troca('_run(BuildContext context, {required bool save})', '_run(BuildContext context)')
         f.troca('save: save, ', '')

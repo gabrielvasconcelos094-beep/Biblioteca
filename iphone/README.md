@@ -117,6 +117,11 @@ Em 28/12/2026, na 1.30.0, com o site servido numa pasta e as fontes de verdade:
 - **Chromium**: um livro da TAG sem ISBN e sem capa, cadastrado na 1.29.0, ganha a capa depois de atualizar. A versão nova entra ao reabrir, sem fechar o app antes, e o aviso de versão nova aparece e abre a seguinte.
 - **Pacote sem internet**, no Chromium com a rede cortada: um livro já cadastrado, sem ISBN e sem capa, vem marcado sozinho e recebe a capa do arquivo, sem ser duplicado.
 
+Em 29/12/2026, na 1.37.1, no WebKitGTK, com o site servido numa pasta e uma biblioteca inventada de 32 livros:
+
+- **Atualização** por cima da 1.35.1: a versão nova entra ao reabrir, com os livros, as leituras em andamento e a meta de antes.
+- **Meta em PDF**: o botão no alto do plano abre as opções, e "Enviar ou guardar" entrega o arquivo, com o mapa, a linha do tempo, as bandeiras e os livros.
+
 Em 29/12/2026, na 1.35.1, no WebKitGTK, com o site servido numa pasta:
 
 - **Atualização** por cima da 1.32.0, com 253 livros e um pausado: a versão nova entra ao reabrir, os livros são os mesmos, e o pausado continua com "Continuar lendo". O progresso de 30% marcado depois segue lá ao abrir de novo.
