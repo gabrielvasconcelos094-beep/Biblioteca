@@ -1,7 +1,9 @@
+import '../core/countries.dart' show countryName;
 import '../core/languages.dart';
 import '../core/text.dart';
 import '../data/app_database.dart';
 import '../data/book_repository.dart';
+import 'origins.dart' show originalYearText;
 import 'series.dart' show volumeText;
 
 /// Como o formato guardado aparece para a pessoa.
@@ -66,6 +68,8 @@ List<FoundField> foundFields(BookRow b, BookDraft d, {bool isbnTaken = false}) {
   add('publishedYear', 'Ano', b.publishedYear?.toString(), d.publishedYear?.toString());
   add('originalLanguage', 'Idioma original', b.originalLanguage == null ? null : languageLabel(b.originalLanguage),
       d.originalLanguage == null ? null : languageLabel(d.originalLanguage));
+  add('originCountry', 'País da obra', b.originCountry == null ? null : countryName(b.originCountry!), d.originCountry == null ? null : countryName(d.originCountry!));
+  add('originalYear', 'Ano da obra', b.originalYear == null ? null : originalYearText(b.originalYear!), d.originalYear == null ? null : originalYearText(d.originalYear!));
   add('translators', helpersLabel(d.translators.length), BookRepository.decodeList(b.translators).join(', '), d.translators.join(', '));
   add('format', 'Formato', b.format == null ? null : formatLabel(b.format!), d.format == null ? null : formatLabel(d.format!));
   add('seriesName', 'Série', series(b.seriesName, b.seriesIndex), series(d.seriesName, d.seriesIndex));

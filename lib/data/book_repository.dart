@@ -171,10 +171,13 @@ class BookRepository {
 
   static bool coverEditedByUser(BookRow b) => decodeList(b.userEditedFields).contains(coverField);
 
-  Future<void> markCoverEdited(int id) async {
+  Future<void> markCoverEdited(int id) => markEdited(id, {coverField});
+
+  /// Estes campos a pessoa escreveu: as buscas automáticas não mexem neles.
+  Future<void> markEdited(int id, Set<String> fields) async {
     final row = await byId(id);
     if (row == null) return;
-    final e = decodeList(row.userEditedFields).toSet()..add(coverField);
+    final e = decodeList(row.userEditedFields).toSet()..addAll(fields);
     await (db.update(db.books)..where((b) => b.id.equals(id)))
         .write(BooksCompanion(userEditedFields: Value(jsonEncode(e.toList()..sort()))));
   }
@@ -283,6 +286,8 @@ class BookRepository {
       seriesName: put('seriesName', d.seriesName),
       seriesIndex: keys.contains('seriesName') ? Value(d.seriesIndex) : const Value.absent(),
       edition: put('edition', d.edition),
+      originCountry: put('originCountry', d.originCountry),
+      originalYear: put('originalYear', d.originalYear),
       metadataStatus: status == null ? const Value.absent() : Value(status.name),
       updatedAt: Value(DateTime.now()),
     ));

@@ -24,6 +24,7 @@ import '../classes/explore_page.dart';
 import '../diagnostics/diagnostics_page.dart';
 import '../goals/goals_page.dart';
 import '../notes/memorize_page.dart' show NotesPage;
+import '../organize/ai_hub_page.dart';
 import '../organize/index_page.dart';
 import '../organize/organize_pages.dart';
 import '../organize/series_page.dart';
@@ -126,6 +127,7 @@ class ProfilePage extends StatelessWidget {
             _Line(Icons.backup_outlined, 'Cópia de segurança', const BackupPage(),
                 sub: backup?.last == null ? 'Nenhuma ainda' : 'A última foi ${momentName(backup!.last!)}'),
             const _Line(Icons.file_download_outlined, 'Trazer uma biblioteca', ImportPage(), sub: 'De outro app, de uma planilha ou com ajuda de uma IA'),
+            const _Line(Icons.auto_awesome_outlined, 'Organizar com IA', AiHubPage(), sub: 'Séries, tradução, países, temas e o que faltar nas fichas'),
             const _Line(Icons.file_upload_outlined, 'Exportar', ExportPage(), sub: 'Livros e notas em arquivos abertos'),
           ]),
           _Group('Aplicativo', [
@@ -149,15 +151,19 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) => Expanded(
         // O número e o nome dele são uma coisa só para o leitor de tela.
         child: MergeSemantics(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: Padding(
+            // "30 min" ocupa a coluna inteira e encostava no número seguinte.
+            padding: const EdgeInsets.only(right: 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             FittedBox(
               fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
               child: Text(value,
                   maxLines: 1,
                   style: context.display(const TextStyle(color: Colors.white, fontSize: 25, height: 1.2, fontWeight: FontWeight.w600))),
             ),
             Text(label, style: TextStyle(color: context.pal.soft, fontSize: 13.5)),
-          ]),
+          ])),
         ),
       );
 }

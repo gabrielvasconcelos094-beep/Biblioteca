@@ -16,6 +16,9 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:image/image.dart' as img;
 
 import 'support/screens.dart';
 
@@ -156,6 +159,34 @@ void main() {
     expect(find.text('Continuar com 1 livro'), findsOneWidget);
     expect(find.text('Aqui, incompleto'), findsNWidgets(2));
     expect(find.text('Já está aqui'), findsOneWidget);
+    await s.close(t);
+  });
+
+  testWidgets('a capa que a IA não mandou aparece na escolha e entra com o livro', (t) async {
+    final jpg = Uint8List.fromList(img.encodeJpg(img.Image(width: 320, height: 470)));
+    final s = await Screens.open(t, sample: false,
+        sources: [FakeSource('fonte', (id, i) async => ProviderFound(id, BookMetadata.from(id, i, title: 'A Casa Azul', authors: const ['Ana Lima'], coverUrls: const ['https://capas.invalid/azul.jpg']), ''))],
+        images: MockClient((r) async => r.url.host == 'capas.invalid' ? http.Response.bytes(jpg, 200, headers: {'content-type': 'image/jpeg'}) : http.Response('', 404)));
+    await s.show(t, PackPage(readPackAnswer(jsonEncode({
+      'livros': [
+        {'titulo': 'A Casa Azul', 'autores': ['Ana Lima'], 'isbn': '9788582850183', 'confianca': 'alta'},
+      ],
+    }))));
+    await s.settle(t, 10);
+    expect(find.byType(Image), findsOneWidget, reason: 'sem tocar em nada');
+    await t.tap(find.text('A Casa Azul'));
+    await t.pump();
+    await t.tap(find.text('Continuar com 1 livro'));
+    for (var i = 0; i < 40 && find.byType(ImportReviewPage).evaluate().isEmpty; i++) {
+      await s.settle(t, 3);
+    }
+    final bring = find.textContaining('Trazer 1 livro');
+    await t.scrollUntilVisible(bring, 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(bring);
+    for (var i = 0; i < 60 && s.store.snap.books.isEmpty; i++) {
+      await s.settle(t, 5);
+    }
+    expect(s.store.snap.books.single.coverFile, isNotNull);
     await s.close(t);
   });
 }

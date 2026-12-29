@@ -1,4 +1,6 @@
-import 'package:book_lookup/book_lookup.dart' show clubCovers, sameAuthor, titleKey, titlesAgree;
+import 'dart:async';
+
+import 'package:book_lookup/book_lookup.dart' show BookSearch, clubCovers, sameAuthor, titleKey;
 import 'package:flutter/material.dart';
 import 'package:isbn_core/isbn_core.dart';
 import 'package:provider/provider.dart';
@@ -9,9 +11,11 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart' show BookRow;
 import '../../data/book_repository.dart';
+import '../../data/cover_store.dart';
 import '../../data/library_store.dart';
 import '../../services/import/book_pack.dart';
 import '../../services/import/incoming.dart';
+import '../../services/import/pack_covers.dart';
 import '../add_book/add_book_flow.dart';
 import 'import_page.dart';
 
@@ -38,7 +42,9 @@ class _PackPageState extends State<PackPage> {
   late final int _marked = _picked.length;
 
   /// Conferindo os códigos: quantos já foram vistos.
-  int? _checked;
+  (int, int)? _checked;
+
+  late final _covers = PackCovers(context.read<AddBookFlow>(), context.read<CoverStore>(), search: context.read<BookSearch?>(), checkIsbn: widget.pack.fromAi);
 
   /// Os incompletos primeiro; depois, na ordem do pacote.
   late final List<PackBook> _all = [..._gaps, for (final b in widget.pack.books) if (!_gaps.contains(b)) b];
@@ -103,58 +109,50 @@ class _PackPageState extends State<PackPage> {
 
   @override
   void dispose() {
+    _covers.close();
     _q.dispose();
     super.dispose();
-  }
-
-  /// Mais severo do que [titlesAgree], que deixa passar os títulos de palavras curtas.
-  static bool _sameName(String a, String b) {
-    final x = titleKey(a).split(' ').toSet(), y = titleKey(b).split(' ').toSet();
-    return titlesAgree(a, b) && (x.intersection(y).isNotEmpty || x.contains('') || y.contains(''));
   }
 
   void _toggle(PackBook b) => setState(() => _picked.remove(b) || _picked.add(b));
 
   Future<void> _go() async {
     final books = [for (final b in _all) if (_picked.contains(b)) b];
-    final wrong = widget.pack.fromAi ? await _wrongIsbns(books) : const <PackBook>{};
+    await _prepare(books);
     if (!mounted) return;
+    final wrong = {for (final b in books) if (_covers.wrongIsbn(b)) b};
+    final others = books.where((b) => _here[b]?.coverFile == null && (_covers.found(b)?.otherEdition ?? false)).length;
     await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => ImportReviewPage(IncomingLibrary(IncomingSource.pack, [
               for (final b in books)
-                b.incoming(here: _here[b]?.id, sameEdition: switch (_here[b]) { final r? => _same(b, r), _ => null }, wrongIsbn: wrong.contains(b)),
+                b.incoming(found: _covers.found(b)?.image.bytes, here: _here[b]?.id, sameEdition: switch (_here[b]) { final r? => _same(b, r), _ => null }, wrongIsbn: wrong.contains(b)),
             ], remarks: [
+              if (others > 0)
+                '${plural(others, 'capa é', 'capas são')} de outra edição da mesma obra. Para trocar, toque na capa do livro depois de trazer.',
               if (wrong.isNotEmpty)
                 '${wrong.length == 1 ? 'Um ISBN da lista é' : '${wrong.length} ISBNs da lista são'} de outro livro e ${wrong.length == 1 ? 'fica' : 'ficam'} de fora: '
                     '${wrong.take(5).map((b) => b.title).join('; ')}${wrong.length > 5 ? '…' : '.'}',
             ]))));
   }
 
-  /// As IAs erram o ISBN com facilidade: antes de trazer, cada um é perguntado às fontes,
-  /// e o que é de outro título não entra. Sem internet, ou se demorar, segue sem isso.
-  Future<Set<PackBook>> _wrongIsbns(List<PackBook> books) async {
-    final flow = context.read<AddBookFlow>();
-    final todo = [for (final b in books) if (b.isbn13 != null) b], wrong = <PackBook>{};
-    if (todo.isEmpty) return wrong;
-    setState(() => _checked = 0);
-    final over = DateTime.now().add(const Duration(seconds: 30));
-    var offline = 0;
-    Future<void> worker() async {
-      while (mounted && todo.isNotEmpty && offline < 3 && DateTime.now().isBefore(over)) {
-        final b = todo.removeAt(0);
-        if (parseManual(b.isbn13!) case IsbnAccepted(:final isbn)) {
-          final r = await flow.find(isbn);
-          offline = r.failure == LookupFailure.network ? offline + 1 : 0;
-          if (r.metadata?.title case final t? when !_sameName(b.title, t)) wrong.add(b);
-        }
-        if (mounted) setState(() => _checked = _checked! + 1);
-      }
-    }
-
-    await Future.wait([for (var i = 0; i < 4; i++) worker()]);
+  /// Antes de trazer, cada livro marcado passa pelas fontes: a capa que falta e, na lista
+  /// de uma IA, que erra o ISBN com facilidade, se o código é dele mesmo. Quase todos já
+  /// passaram enquanto se escolhia. Sem internet, ou se demorar, segue sem isso.
+  Future<void> _prepare(List<PackBook> books) async {
+    final todo = [for (final b in books) if (_needs(b)) b];
+    if (todo.isEmpty) return;
+    setState(() => _checked = (0, todo.length));
+    var done = 0;
+    await Future.wait([
+      for (final b in todo)
+        _covers.of(b).whenComplete(() {
+          if (mounted && _checked != null) setState(() => _checked = (++done, todo.length));
+        }),
+    ]).timeout(const Duration(seconds: 45), onTimeout: () => const []);
     if (mounted) setState(() => _checked = null);
-    return wrong;
   }
+
+  bool _needs(PackBook b) => (b.cover == null && _here[b]?.coverFile == null) || (widget.pack.fromAi && b.isbn13 != null);
 
   @override
   Widget build(BuildContext context) {
@@ -200,7 +198,7 @@ class _PackPageState extends State<PackPage> {
                   padding: const EdgeInsets.only(top: 10),
                   child: Text(
                       [
-                        'A lista veio de uma IA, que pode errar. Confira os dados do que trouxer.',
+                        'A lista veio de uma IA, que pode errar. Confira os dados do que trouxer. As capas o Biblio procura sozinho e aparecem aos poucos.',
                         if (widget.pack.missing > 0)
                           '${widget.pack.missing == 1 ? 'Falta um livro que ela diz' : 'Faltam ${widget.pack.missing} livros que ela diz'} ter listado: peça a continuação e abra-a como fez com esta.',
                       ].join(' '),
@@ -251,6 +249,8 @@ class _PackPageState extends State<PackPage> {
                   b,
                   key: ValueKey(b),
                   width: cell,
+                  here: _here[b],
+                  covers: _covers,
                   picked: _picked.contains(b),
                   note: _gaps.contains(b) ? 'Aqui, incompleto' : (_here.containsKey(b) ? 'Já está aqui' : (b.unsure ? 'A IA tem dúvida' : null)),
                   onTap: () => _toggle(b),
@@ -266,7 +266,7 @@ class _PackPageState extends State<PackPage> {
           child: FilledButton(
             onPressed: _picked.isEmpty || _checked != null ? null : _go,
             child: Text(_checked != null
-                ? 'Conferindo os códigos: $_checked de ${_picked.where((b) => b.isbn13 != null).length}'
+                ? 'Conferindo códigos e capas: ${_checked!.$1} de ${_checked!.$2}'
                 : _picked.isEmpty ? 'Marque os seus' : 'Continuar com ${plural(_picked.length, 'livro', 'livros')}'),
           ),
         ),
@@ -275,16 +275,39 @@ class _PackPageState extends State<PackPage> {
   }
 }
 
-class _Cell extends StatelessWidget {
+class _Cell extends StatefulWidget {
   final PackBook book;
   final double width;
   final bool picked;
   final String? note;
   final VoidCallback onTap;
-  const _Cell(this.book, {super.key, required this.width, required this.picked, required this.note, required this.onTap});
+
+  /// O livro daqui, que já pode ter a capa; se não tem, ela é procurada.
+  final BookRow? here;
+  final PackCovers covers;
+  const _Cell(this.book, {super.key, required this.here, required this.covers, required this.width, required this.picked, required this.note, required this.onTap});
+  @override
+  State<_Cell> createState() => _CellState();
+}
+
+class _CellState extends State<_Cell> {
+  late PackCover? _found = widget.covers.found(widget.book);
+
+  @override
+  void initState() {
+    super.initState();
+    if (_found == null && widget.book.cover == null && widget.here?.coverFile == null) {
+      unawaited(widget.covers.of(widget.book).then((c) {
+        if (c != null && mounted) setState(() => _found = c);
+      }));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final _Cell(:book, :width, :picked, :onTap, :here) = widget;
+    final note = widget.note ?? (_found?.otherEdition ?? false ? 'Capa de outra edição' : null);
+    final cover = book.cover ?? _found?.image.bytes;
     final p = context.pal;
     final h = width * 1.46;
     Widget art() => BookCoverArt(title: book.title, author: book.authors.firstOrNull, width: width, height: h);
@@ -304,9 +327,9 @@ class _Cell extends StatelessWidget {
               child: SizedBox(
                 width: width,
                 height: h,
-                child: book.cover == null
-                    ? art()
-                    : Image.memory(book.cover!,
+                child: cover == null
+                    ? here?.coverFile == null ? art() : CoverImage(here!, width: width, radius: 0)
+                    : Image.memory(cover,
                         cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).ceil(),
                         fit: BoxFit.cover,
                         gaplessPlayback: true,
@@ -337,7 +360,7 @@ class _Cell extends StatelessWidget {
               maxLines: note == null ? 3 : 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 13, height: 1.2, fontWeight: FontWeight.w600, color: p.text)),
-          if (note != null) Text(note!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.25, color: p.muted)),
+          if (note != null) Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.25, color: p.muted)),
         ]),
       ),
     );

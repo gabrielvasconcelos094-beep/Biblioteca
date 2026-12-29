@@ -869,3 +869,19 @@ O pacote da 1.30.0 só levava a capa a quem já tinha os livros. Eram três caus
 | Na dúvida, em branco: o pedido manda deixar null, e o app tira o ano, a página e o código impossíveis | Um dado errado é pior do que um que falta |
 | Os ISBNs dos clubes aceitam mais de um código por livro (volumes, segundo registro) | Quem lê o código de qualquer volume da caixa chega ao livro |
 | O ISBN da edição da livraria não entra no lugar do da TAG | É outro exemplar |
+
+## v1.33.0: mais de um exemplar, organizar com IA, capas dos pacotes e meta aos poucos (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| Dois livros podem ter o mesmo ISBN (banco v15), e não um livro com "quantidade 2" | Capa, tradução, lugar na estante e leituras são de cada exemplar |
+| O aviso vem antes, com a capa, a tradução e a editora do que já está aqui; na leitura em sequência, o código repetido continua ignorado | Evitar duplicação por engano era a razão da regra antiga |
+| O exemplar novo herda o que é da obra (série, país, ano, classificações), e não editora, tradução e capa | São justamente o que o distingue |
+| Ao trazer de outro app, dois iguais no arquivo são dois; na lista de uma planilha ou de uma IA, um só | No primeiro caso alguém cadastrou os dois; no segundo é descuido |
+| O número da meta é o maior entre o que se disse e a lista, com a base lembrada | Tirar um livro devolve o número que a pessoa tinha escolhido |
+| A meta por terminar se guarda sozinha, além do botão | Quem fecha o app sem tocar em nada também não deve perder |
+| Um pedido só para as fichas, com o que se escolher, e não uma tela por assunto | Dez idas e vindas com a IA ninguém faz |
+| Temas continuam num pedido à parte | O vocabulário é longo e tomaria o lugar dos livros |
+| O livro que a IA diz não ter série não é perguntado de novo | A lista do que falta nunca acabaria |
+| As capas quem procura é o app; não há dois tipos de pedido | As IAs de conversa devolvem texto, e uma escolha a mais só atrapalharia |
+| Sem ninguém olhando, só entra capa da mesma editora; na escolha, a de outra edição entra com aviso | Quem escolhe vê a capa antes |

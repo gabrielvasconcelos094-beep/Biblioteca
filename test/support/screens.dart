@@ -88,7 +88,7 @@ class Screens {
   Screens._(this.db, this.store, this.covers, this.dir, this.ids, this.flow, this.camera);
 
   static Future<Screens> open(WidgetTester t,
-      {bool sample = true, List<BookMetadataProvider>? sources, AuthorRoles? roles, Size size = const Size(1080, 2400), double ratio = 2.75}) async {
+      {bool sample = true, List<BookMetadataProvider>? sources, AuthorRoles? roles, http.Client? images, Size size = const Size(1080, 2400), double ratio = 2.75}) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = ratio;
     // Um celular com os três botões do Android, desenhados por cima do app (é o
@@ -103,7 +103,7 @@ class Screens {
       await WorldMap.load();
       final dir = Directory.systemTemp.createTempSync('bib_screens');
       final db = AppDatabase(NativeDatabase.memory());
-      final covers = CoverStore(dir, MockClient((_) async => http.Response('', 404)));
+      final covers = CoverStore(dir, images ?? MockClient((_) async => http.Response('', 404)));
       final store = LibraryStore(db, covers: covers);
       final ids = sample ? await fillSampleLibrary(db, store, covers: visual ? dir : null) : <String, int>{};
       await store.start();

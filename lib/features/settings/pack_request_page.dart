@@ -65,7 +65,7 @@ class _PackRequestPageState extends State<PackRequestPage> {
                 style: TextStyle(color: p.muted, fontSize: 14, height: 1.4)),
           ]),
         )),
-        about: 'As instruções vão prontas: que livros procurar, os dados de cada um e o formato que o Biblio lê. Use uma IA que pesquise na internet.',
+        about: 'As instruções vão prontas: que livros procurar, os dados de cada um e o formato que o Biblio lê. Use uma IA que pesquise na internet. As capas, que as IAs quase nunca conseguem mandar, o Biblio procura sozinho quando você abre a resposta.',
         fileName: packRequestFile(what),
         subject: 'Pedido de livros',
         text: what.isEmpty ? null : () => packRequest(what),

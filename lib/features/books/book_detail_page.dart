@@ -112,8 +112,12 @@ class _BookDetailPageState extends State<BookDetailPage> {
       case 'cover':
         await changeBookCover(context, b);
       case 'copy':
-        final parsed = parseManual(b.isbn13!);
-        if (parsed is! IsbnAccepted) return;
+        final parsed = parseManual(b.isbn13 ?? '');
+        // Sem ISBN, não há o que perguntar às fontes: a ficha abre pronta para escrever.
+        if (parsed is! IsbnAccepted) {
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookEditPage(copyOf: b)));
+          return;
+        }
         final out = await showAddBookSheet(context, parsed.isbn, copyOf: b);
         if (out != null && out.added && out.next == AfterAdd.open && mounted) {
           await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookDetailPage(bookId: out.bookId)));
@@ -220,7 +224,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                             const PopupMenuItem(value: 'edit', child: Text('Editar dados')),
                             const PopupMenuItem(value: 'complete', child: Text('Buscar dados nas fontes')),
                             PopupMenuItem(value: 'cover', child: Text(b.coverFile == null ? 'Adicionar capa' : 'Trocar capa')),
-                            if (b.isbn13 != null) const PopupMenuItem(value: 'copy', child: Text('Cadastrar outro exemplar')),
+                            if (!onlyIsbn(b)) const PopupMenuItem(value: 'copy', child: Text('Cadastrar outro exemplar')),
                             if (b.acquisition != 'none' && s.openLoan(b.id) == null)
                               const PopupMenuItem(value: 'lend', child: Text('Emprestar para alguém')),
                             const PopupMenuItem(value: 'delete', child: Text('Excluir livro')),

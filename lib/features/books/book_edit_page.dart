@@ -36,7 +36,11 @@ import 'cover_picker.dart';
 class BookEditPage extends StatefulWidget {
   final int? bookId;
   final bool startAsWishlist;
-  const BookEditPage({super.key, this.bookId, this.startAsWishlist = false});
+
+  /// Outro exemplar deste livro: o que é da obra já vem escrito; editora, tradução e capa,
+  /// que são de cada exemplar, não.
+  final BookRow? copyOf;
+  const BookEditPage({super.key, this.bookId, this.startAsWishlist = false, this.copyOf});
   @override
   State<BookEditPage> createState() => _BookEditPageState();
 }
@@ -95,15 +99,24 @@ class _BookEditPageState extends State<BookEditPage> {
       'price': _money(b?.price),
       'digitalPrice': _money(b?.digitalPrice),
       'description': b?.description ?? '',
+      if (widget.copyOf case final w?) ...{
+        'title': w.title,
+        'subtitle': w.subtitle ?? '',
+        'authors': s.authorsOf(w).join(', '),
+        'series': w.seriesName ?? '',
+        'seriesIndex': w.seriesIndex == null ? '' : volumeText(w.seriesIndex!),
+        'description': w.description ?? '',
+      },
     };
     for (final e in texts.entries) {
       _c[e.key] = TextEditingController(text: e.value)..addListener(_touch);
     }
     // Num livro que já existe, idioma em branco continua em branco: quem não viu
     // o campo não o preencheu.
-    _lang = b != null ? b.languageCode : (store.defaultLanguage.isEmpty ? null : store.defaultLanguage);
-    _original = b?.originalLanguage;
-    _origin = OriginChoice(b?.originCountry, b?.originalYear);
+    final work = b ?? widget.copyOf;
+    _lang = work != null ? work.languageCode : (store.defaultLanguage.isEmpty ? null : store.defaultLanguage);
+    _original = work?.originalLanguage;
+    _origin = OriginChoice(work?.originCountry, work?.originalYear);
     _format = b?.format;
     _entry = b == null ? EntryChoice(widget.startAsWishlist ? AddAs.wishlist : AddAs.none) : EntryChoice.of(b);
     _spine = b?.spineColor;
@@ -309,6 +322,7 @@ class _BookEditPageState extends State<BookEditPage> {
         },
       ));
       await store.updateBook(id, money);
+      if (widget.copyOf case final w?) await repo.copyClasses(w.id, id);
       if (_coverPick?.cover != null) await store.setCover(id, _coverPick!.cover);
       await _entry.apply(store, id);
     } else {

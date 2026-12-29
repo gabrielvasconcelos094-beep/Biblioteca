@@ -11,6 +11,8 @@ import '../data/cover_store.dart';
 import '../domain/found_data.dart';
 import '../features/add_book/add_book_flow.dart';
 import 'author_check.dart';
+import 'import/book_pack.dart' show PackBook;
+import 'import/pack_covers.dart';
 
 /// O que o app completa sozinho, em segundo plano: primeiro as capas que um
 /// arquivo importado só apontava (um endereço na internet), depois os dados e as
@@ -22,14 +24,15 @@ class CatchUp extends ChangeNotifier {
 
   /// Muda quando as fontes passam a saber mais. Na primeira vez que uma versão do
   /// app abre com outro número, os livros a que falta algo são perguntados de novo.
-  static const _sourcesKey = 'lookup.sources', _sources = '4';
+  static const _sourcesKey = 'lookup.sources', _sources = '5';
 
   final AppDatabase db;
   final CoverStore covers;
   final AddBookFlow flow;
   late final BookRepository _repo = BookRepository(db);
   final AuthorCheck authors;
-  CatchUp(this.db, this.covers, this.flow, {BookSearch? search}) : authors = AuthorCheck(db, flow, search) {
+  final BookSearch? search;
+  CatchUp(this.db, this.covers, this.flow, {this.search}) : authors = AuthorCheck(db, flow, search) {
     flow.completing.addListener(notifyListeners);
   }
 
@@ -101,6 +104,7 @@ class CatchUp extends ChangeNotifier {
     await _downloadCovers();
     await authors.run();
     await flow.completePending(force: force);
+    await _coversByTitle();
   }
 
   /// Põe na fila, uma vez só, os livros com ISBN a que falta página, autor, idioma
@@ -128,6 +132,40 @@ class CatchUp extends ChangeNotifier {
         await enqueue(db, clubs..removeWhere((id, _) => queued.contains(id)));
         await db.into(db.appSettings).insertOnConflictUpdate(AppSettingsCompanion.insert(key: _sourcesKey, value: _sources));
       });
+
+  /// Livros por cuja capa já se perguntou pelo título.
+  static const _titledKey = 'covers.titled';
+
+  /// Os que continuam sem capa, muitos deles sem ISBN: pergunta uma vez pelo título e
+  /// autor. Aqui ninguém está olhando, e por isso só serve a capa da mesma editora.
+  Future<void> _coversByTitle() async {
+    final search = this.search;
+    if (search == null) return;
+    final v = await (db.select(db.appSettings)..where((s) => s.key.equals(_titledKey))).getSingleOrNull();
+    final asked = {...?v?.value.split(',').map(int.tryParse).nonNulls};
+    // Um ISBN que já se perguntou duas vezes, nenhuma fonte tem.
+    final waiting = {for (final l in await db.select(db.pendingLookups).get()) if (l.attempts < 2) l.isbn13}, queued = await _read(db);
+    final todo = [
+      for (final b in await db.select(db.books).get())
+        if (b.coverFile == null && b.publisher != null && b.authors != '[]' && !onlyIsbn(b) && !BookRepository.coverEditedByUser(b) && !asked.contains(b.id) && !waiting.contains(b.isbn13) && !queued.containsKey(b.id)) b,
+    ].take(60).toList();
+    var failed = 0;
+    for (final b in todo) {
+      if (failed >= 3) break;
+      final r = await PackCovers.byTitle(search, covers,
+          PackBook(group: '', title: b.title, authors: BookRepository.decodeList(b.authors), publisher: b.publisher, language: b.languageCode), sameEdition: true);
+      if (r.cover case final c?) await _repo.fillCover(b.id, () => covers.save(b.id, c.image));
+      if (r.failed) {
+        failed++;
+        continue;
+      }
+      failed = 0;
+      asked.add(b.id);
+    }
+    if (todo.isNotEmpty) {
+      await db.into(db.appSettings).insertOnConflictUpdate(AppSettingsCompanion.insert(key: _titledKey, value: asked.join(',')));
+    }
+  }
 
   Future<void> _downloadCovers() async {
     final left = await _read(db);

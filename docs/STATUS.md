@@ -1,4 +1,4 @@
-# Estado do projeto (v1.32.0)
+# Estado do projeto (v1.33.0)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -32,6 +32,8 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | As edições dos clubes aparecem na busca pelo nome, com capa, mesmo sem internet ("mosqueteiros clube", "memphis tag"). Livro já cadastrado sem capa a recebe pela ficha (título, autor e editora), com ou sem ISBN | T; na versão de iPhone, com as imagens de verdade |
 | Pacote de livros: um arquivo com livros prontos, com a capa e a ficha completa de cada um (editora, edição, ano, páginas, ISBN, tradução, idioma original, país e ano da obra, sinopse). A pessoa marca quais tem; os que já estão na biblioteca com alguma coisa em branco vêm marcados. Só preenche o que falta, sem tocar no que foi escrito à mão, e dá para desfazer tudo (`tools/pacote_clubes.py` faz o dos clubes) | T; na versão de iPhone, com o pacote dos 253 livros |
 | Pedir livros a uma IA (Trazer uma biblioteca): a pessoa escreve o que procura, como "coleção da Pinard", e o pedido sai pronto, em arquivo ou texto, para qualquer IA. A resposta, em arquivo ou colada, vira um pacote para escolher. O app avisa se a lista veio cortada e onde a IA tem dúvida, e pergunta às fontes se cada ISBN é mesmo daquele livro antes de gravar | T; na versão de iPhone, com uma resposta de teste |
+| Capas da lista que uma IA mandou: o app as procura enquanto a pessoa escolhe, pelo endereço que a IA deu, pelo ISBN e pelo título. A de outra edição aparece com aviso, e a de outro idioma não entra. Livro da biblioteca que continua sem capa é perguntado uma vez pelo título, e só recebe a da mesma editora | T, R (uma amostra de 10 títulos em 29/12/2026, só com a Open Library respondendo daqui) |
+| Mais de um exemplar do mesmo livro, até com o mesmo ISBN: o app mostra o que já está na biblioteca, com capa, tradução e editora, e pergunta se é outro. Cada um tem capa, tradução, lugar e leituras próprias, e a ficha de um mostra os outros. A leitura em sequência continua ignorando o código repetido | T |
 | Os mesmos dados dos clubes chegam pela busca e pelo código de barras, mesmo sem internet (`tools/clubes_dados.py`) | T |
 | Campo Edição no livro ("Box #64, agosto de 2025", "2ª edição"): na ficha, na edição do livro e no CSV | T |
 | Ao adicionar: entrar na meta de um ano, dizer em que ano terminou de ler, e, se quiser, país de origem e ano em que a obra foi escrita (à mão, sem busca automática) | T |
@@ -80,6 +82,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Cerimônia da meta do ano seguinte, com ficha selada para compartilhar; o ano seguinte fica aberto para preparar em qualquer mês | T, E |
 | Virada do ano: em 1º de janeiro vale a meta preparada, do zero; nenhum livro que sobrou entra nela sem a pessoa escolher | T, E |
 | Fim de ano com a meta longe: em vez de centenas de páginas por dia, quantos dias há e com quantos livros o ano fecha | T |
+| O número da meta é uma base: escolher mais livros do que ele o aumenta, e tirar o devolve ao que se tinha dito. A meta por terminar fica guardada a cada toque, e "Salvar e continuar depois" está em cada passo. Os livros escolhidos aparecem em Metas mesmo antes de selar | T |
 | Lista da meta sem ordem: os livros do ano, na ordem que der | T |
 | Meta em PDF: livros com a bandeira do país, andamento e resumo por país, continente, idioma, autor e época | T, E |
 | Calendário, 43 medalhas | T, E |
@@ -94,6 +97,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Mapa-múndi de toque, ranking de países e linha do tempo das obras | T, E |
 | Na guia Origens, a relação de todos os livros sem país ou ano, preenchida ali mesmo, com o país dos outros livros de quem escreveu como sugestão | T, E |
 | País e ano com a ajuda de uma IA à escolha: o app faz o pedido e lê a resposta, que se confere antes de gravar | T, E (o envio a uma IA de verdade, não) |
+| Organizar com IA (Perfil, Dados): reúne o que se faz com uma IA e completa as fichas num pedido só, com o que se escolher: série e volume, tradução, páginas, editora, país e ano, idioma original e títulos que trazem a série no nome. A conferência é dado por dado; o que troca alguma coisa ou é duvidoso vem desmarcado, e dá para corrigir e desfazer | T (o envio a uma IA de verdade, não) |
 | Diário de leitura de cada livro: progresso em páginas ou em %, como a pessoa registrou, com comentário opcional | T, E |
 | Gostômetro: em cada registro do diário, se quiser, uma de cinco carinhas; com duas ou mais, a curva do gosto do começo ao fim do livro, uma por leitura | T, E |
 | Continente de cada país, identificado pelo app; ranking por continente; no mapa, autores, nota média e anos de cada país | T |
@@ -189,6 +193,10 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **TAG com o ISBN da editora parceira:** nenhuma ficha diz que o exemplar é da TAG. Se outra fonte tiver capa, vale ela, e a da TAG fica em "Outras edições". Só entra sozinha quando nenhuma fonte tem capa, o título e o autor combinam e o ano da ficha não diz outra coisa.
 - **Dados dos clubes (253 livros):** faltam as páginas de 4, o ISBN de 5 (A Morte de Arthur, Quase todos os homens de Lagos são loucos, A Ghostwriter, Maria Altamira e O voo da guará vermelha), quem traduziu de uns 40 e o ano da obra de 8 (quase todos coletâneas), porque nenhuma fonte os dá. Dos ISBNs, a maior parte está no registro da CBL como edição da TAG ou em catálogos de leitores que dizem ser a do clube; alguns foram deduzidos pela sequência do registro ou pela data (A Vida Nova, Trópico da violência, O parque das irmãs magníficas, Toda caixa-preta é laranja, No rastro da mentira, Um oceano de coisas não ditas, O verão em que mamãe teve olhos verdes). Em alguns livros da TAG as páginas são as da edição da livraria (marcados com `~` em `tools/clubes_edicoes.txt`). País, idioma original e ano da obra foram preenchidos por conhecimento da obra, e se corrigem na ficha.
 - **Pacote feito por uma IA:** o que vem depende da IA usada, e nenhuma foi testada daqui: o formato foi conferido com respostas de teste, boas e estragadas. O app confere o formato, os números impossíveis e o título de cada ISBN; não confere editora, ano, páginas nem se faltou um livro. Capa, só se a IA achar o endereço ou se as fontes a tiverem pelo ISBN.
+- **Organizar com IA:** a IA que não pesquisa na internet inventa páginas, tradução e editora. O app não tem como saber: confere o formato, os números impossíveis, volume repetido, país que contradiz os outros livros de quem escreveu e a dúvida que a própria IA declara.
+- **Capas pelo título:** as fontes nem sempre dizem a editora de cada capa. Sem ela, a capa conta como de outra edição.
+- **Dois exemplares com o mesmo ISBN:** as fontes descrevem uma edição por código. Tradução e capa do segundo precisam ser conferidas por quem cadastra. Uma cópia de segurança com dois deles, aberta na 1.32 ou anterior, deixa o segundo sem o ISBN.
+- **1.33.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.32.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.31.0 no Android:** testes automáticos e assinatura do APK. O pacote foi visto na versão de iPhone, que usa o mesmo código, em navegadores. Nem emulador nem aparelho físico foram usados.
 - **1.30.0 no Android:** testes automáticos e assinatura do APK. A busca, a capa e o pacote foram vistos na versão de iPhone, que usa o mesmo código, em navegadores. Nem emulador nem aparelho físico foram usados.

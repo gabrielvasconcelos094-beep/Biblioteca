@@ -44,7 +44,7 @@ OS DADOS DE CADA LIVRO
 "pais": o país de origem da obra, na sigla de duas letras (BR, DE, GB). Vale o país a que a obra e o autor pertencem na literatura, não o da editora.
 "ano_obra": o ano em que a obra foi publicada pela primeira vez, só o número. Antes de Cristo, use número negativo: -430.
 "sinopse": duas ou três frases escritas por você, em português, sem contar o final.
-"capa": o endereço direto da imagem da capa desta edição, só se você o encontrou numa página.
+"capa": o endereço direto da imagem da capa desta edição (https, de preferência terminado em .jpg, .png ou .webp), só se você o encontrou numa página. Não anexe imagens: o aplicativo baixa a capa por este endereço e, sem ele, procura sozinho.
 "confianca": "alta" se você viu os dados desta edição numa página; "media" ou "baixa" se não.
 
 REGRAS

@@ -128,14 +128,7 @@ OriginAnswers readOriginAnswer(Snapshot s, String text, {DateTime? now, bool rev
     }
     if (year != null && b.publishedYear != null && year > b.publishedYear!) doubts.add('Ano depois da sua edição, de ${b.publishedYear}');
     if (country != null) {
-      for (final a in s.authorsOf(b)) {
-        final known = s.authorCountry[a];
-        if (known == null || known.contains(country)) continue;
-        // Na revisão, o país de hoje deste livro já aparece ao lado.
-        if (review && known.every((c) => c == b.originCountry)) continue;
-        doubts.add('Na sua biblioteca, $a está em ${known.map(countryName).join(' e ')}');
-        break;
-      }
+      if (countryDoubt(s, b, country, review: review) case final d?) doubts.add(d);
     }
     if (unsure(m['confianca'])) doubts.add('A IA não tem certeza');
     // Duas respostas para o mesmo livro que não combinam.

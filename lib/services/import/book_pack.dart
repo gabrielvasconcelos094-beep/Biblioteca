@@ -77,7 +77,8 @@ class PackBook {
   /// [here]: o livro da biblioteca que é este; [sameEdition]: e é este exemplar, e não
   /// outra edição da mesma obra.
   /// [wrongIsbn]: o código é de outro livro, e fica de fora.
-  IncomingBook incoming({int? here, bool? sameEdition, bool wrongIsbn = false}) => IncomingBook(
+  /// [found]: a capa que se achou para um livro que veio sem ela.
+  IncomingBook incoming({Uint8List? found, int? here, bool? sameEdition, bool wrongIsbn = false}) => IncomingBook(
         title: title,
         authors: authors,
         translators: translators,
@@ -91,7 +92,7 @@ class PackBook {
         originCountry: country,
         originalYear: written,
         description: synopsis,
-        cover: cover,
+        cover: cover ?? found,
         coverUrl: coverUrl,
         here: here,
         sameEdition: sameEdition,

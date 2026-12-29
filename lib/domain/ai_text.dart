@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../core/countries.dart' show countryName;
 import '../core/text.dart';
 import '../data/app_database.dart';
 import 'snapshot.dart';
@@ -77,5 +78,17 @@ int? looseYear(Object? v) => switch (v) {
         },
       _ => null,
     };
+
+/// Os outros livros deste autor estão em outro país?
+String? countryDoubt(Snapshot s, BookRow b, String country, {bool review = false}) {
+  for (final a in s.authorsOf(b)) {
+    final known = s.authorCountry[a];
+    if (known == null || known.contains(country)) continue;
+    // Na revisão, o país de hoje deste livro já aparece ao lado.
+    if (review && known.every((c) => c == b.originCountry)) continue;
+    return 'Na sua biblioteca, $a está em ${known.map(countryName).join(' e ')}';
+  }
+  return null;
+}
 
 const kFoundByTitle = 'Encontrado pelo título, não pelo número do pedido';

@@ -115,4 +115,28 @@ void main() {
     expect(t.takeException(), isNull);
     await s.close(t);
   });
+
+  testWidgets('sem ISBN: a ficha do outro exemplar abre com o que é da obra', (t) async {
+    final s = await Screens.open(t);
+    late int a;
+    await t.runAsync(() async {
+      a = await BookRepository(s.db).insert(const BookDraft(
+          isbn13: null, title: 'O Romance', authors: ['Autora Inventada'], translators: ['Fulana'], publisher: 'Casa Velha', seriesName: 'Ciclo', seriesIndex: 2, originCountry: 'CO', status: MetadataStatus.manual));
+      await s.store.reload();
+    });
+    await s.show(t, BookDetailPage(bookId: a));
+    await t.tap(find.byTooltip('Mais opções').last);
+    await s.settle(t, 3);
+    await t.tap(find.text('Cadastrar outro exemplar'));
+    await s.settle(t, 5);
+    expect(find.text('Casa Velha'), findsNothing);
+    final save = find.text('Adicionar à biblioteca');
+    await Scrollable.ensureVisible(t.element(save));
+    await t.pump();
+    await t.tap(save);
+    await s.settle(t, 10);
+    final b = s.store.snap.books.firstWhere((b) => b.title == 'O Romance' && b.id != a);
+    expect((b.seriesName, b.seriesIndex, b.originCountry, b.translators, b.publisher), ('Ciclo', 2.0, 'CO', '[]', null));
+    await s.close(t);
+  });
 }

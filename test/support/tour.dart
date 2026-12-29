@@ -96,6 +96,9 @@ import 'package:biblioteca/features/stats/stats_origins.dart';
 import 'package:biblioteca/features/stats/stats_page.dart';
 import 'package:book_lookup/book_lookup.dart';
 import 'package:drift/drift.dart' show Value;
+import 'package:biblioteca/domain/record_answer.dart';
+import 'package:biblioteca/features/organize/ai_hub_page.dart';
+import 'package:biblioteca/features/organize/ai_records_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -347,6 +350,24 @@ OriginAnswers _aiAnswer(Screens s) => readOriginAnswer(
       for (final (i, b) in withoutOrigin(s.store.snap).indexed)
         '{"id": ${b.id}, "titulo": "${b.title}", "pais": "GB", "ano": ${const [1887, 1890, 1902][i]}, "confianca": "${i == 0 ? 'media' : 'alta'}"}',
     ].join());
+
+/// Fichas a completar: uma série nova, um título a arrumar e um livro duvidoso.
+RecordAnswers _aiRecords(Screens s) {
+  final l = booksToOrganize(s.store.snap, RecordTopic.values.toSet(), all: true);
+  return readRecordAnswer(s.store.snap, review: true, jsonEncode([
+    for (final (i, b) in l.take(7).indexed)
+      {
+        'id': b.id,
+        'titulo': b.title,
+        if (i < 3) ...{'serie': 'Ciclo Inventado da Montanha', 'volume': 3 - i},
+        if (i == 1) 'titulo_certo': b.title.split(' ').last,
+        'traducao': ['Fulana de Tal'],
+        'paginas': 200 + i * 31,
+        if (i > 4) 'editora': 'Editora Inventada',
+        'confianca': i == 5 ? 'baixa' : 'alta',
+      },
+  ]));
+}
 
 /// A resposta de uma revisão: o primeiro muda de país, o segundo de ano, o terceiro é duvidoso.
 OriginAnswers _aiReview(Screens s) {
@@ -819,6 +840,13 @@ final tourScreens = <TourScreen>[
   TourScreen('ia_classes_conferir', (s) => CheckClassesPage(answers: _aiClasses(s)), scroll: [600, 500]),
   TourScreen('sobre', (_) => const AboutPage(), scroll: [700]),
   TourScreen('ia', (_) => const AiOriginsPage()),
+  TourScreen('organizar_ia', (_) => const AiHubPage(), scroll: [500]),
+  TourScreen('organizar_fichas', (_) => const AiRecordsPage(), scroll: [500]),
+  TourScreen('organizar_conferir', (s) => CheckRecordsPage(answers: _aiRecords(s)), scroll: [500, 600], then: (t, s) async {
+    await t.tap(find.byTooltip('Corrigir').first);
+    await s.settle(t, 3);
+    await s.shot(t, 'organizar_corrigir');
+  }),
   TourScreen('ia_rever_tags', (_) => const AiClassesPage.review()),
   TourScreen('ia_rever_tags_conferir', (s) => CheckClassesPage(answers: _aiClasses(s), review: true), scroll: [500]),
   TourScreen('ia_rever_origens', (_) => const AiOriginsPage.review()),
