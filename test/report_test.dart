@@ -56,10 +56,13 @@ void main() {
         made['cheia'] = goalReport(snap, g, now, reader: 'Ana');
         made['cheia_lista'] = made['cheia']!.only(numbers: false);
       }
+      // Séculos distantes, muitos livros num ano só, e nenhum país.
+      made['tempo'] = Report(title: 'Meta de leitura', big: '1', file: 'x.pdf', written: [-800, -750, -20, 30, 1605, for (var i = 0; i < 90; i++) 1999, 2020], undated: 1, sections: const []);
+      made['tempo2'] = Report(title: 'Meta de leitura', big: '2', file: 'x.pdf', written: [for (var c = -8; c < 21; c++) if (c != 0) c * 100 - 50], sections: const []);
       for (final e in made.entries) {
         final pdf = await reportPdf(e.value);
         final n = _pages(pdf);
-        expect(n, e.key == 'proxima' ? 1 : greaterThan(0));
+        expect(n, e.key == 'proxima' || e.key.startsWith('tempo') ? 1 : greaterThan(0));
         expect(pdf.length, lessThan(1500000));
         if (visual) File('${Platform.environment['VISUAL_DIR'] ?? 'build/telas'}/${e.key}.pdf').writeAsBytesSync(pdf);
       }
@@ -90,12 +93,19 @@ void main() {
     expect(g('Idiomas em que vão ser lidos').note, 'A meta pede 3 em alemão.');
     expect(g('Traduções').rows, [('Do alemão', 1)], reason: 'o livro alemão sem idioma original não vira tradução por palpite');
     expect(r.groups.where((x) => x.title.contains('riginais')), isEmpty);
-    expect(g('Quando foram escritos').rows, [('Século XVIII', 1), ('Século XIX', 1), ('Século XX', 2)]);
+    expect(r.written, [1901, 1910, 1774, 1890]);
+    expect(r.undated, 2);
     expect(r.map!.counts, {'DE': 3, 'BR': 1, 'AT': 1, 'JP': 1});
     expect(r.map!.fresh, {'DE', 'AT', 'JP'});
     expect(r.summary.first, startsWith('6 livros de 6 autores e 4 países'));
 
     final list = r.only(numbers: false);
+    expect(list.written, r.written);
+    expect((list.places, list.works.length), (null, 0));
+    expect(r.only(map: false).places!.fresh, {'DE', 'AT', 'JP'}, reason: 'os países novos também estão no retrato');
+    expect([for (final w in r.works) w.year], [1774, 1890, 1901, 1910]);
+    expect(r.sections.first.books[2].details, 'Alemanha, 1774, português');
+    expect(r.only(map: false).written, isEmpty);
     expect((list.map != null, list.summary.isEmpty, list.groups.isEmpty, list.sections.length), (true, true, true, r.sections.length));
     expect(r.only(map: false, books: false).sections, isEmpty);
   });
@@ -116,14 +126,14 @@ void main() {
     await t.tap(find.text('abrir'));
     await s.settle(t, 5);
     bool on(String x) => t.widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, x)).value!;
-    for (final x in ['Mapa', 'Estatísticas', 'Lista dos livros']) {
+    for (final x in ['Mapa e linha do tempo', 'Lista dos livros', 'Retrato em números']) {
       expect(on(x), isTrue);
       await t.tap(find.text(x));
       await s.settle(t, 2);
       expect(on(x), isFalse);
     }
     expect(t.widget<ButtonStyleButton>(find.ancestor(of: find.text('Enviar'), matching: find.bySubtype<ButtonStyleButton>())).onPressed, isNull);
-    await t.tap(find.text('Mapa'));
+    await t.tap(find.text('Mapa e linha do tempo'));
     await s.settle(t, 2);
     expect(t.widget<ButtonStyleButton>(find.ancestor(of: find.text('Enviar'), matching: find.bySubtype<ButtonStyleButton>())).onPressed, isNotNull);
     expect(t.takeException(), isNull);

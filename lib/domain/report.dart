@@ -26,14 +26,22 @@ class Report {
   /// De onde vêm os livros; nulo = nenhum tem país.
   final ReportMap? map;
 
+  /// Os anos em que as obras foram escritas, um por livro, e quantos não o têm na ficha.
+  final List<int> written;
+  final int undated;
+
+  /// Do retrato em números: os países por extenso e o ano de cada obra, em ordem.
+  final ReportMap? places;
+  final List<ReportWork> works;
+
   /// O retrato em frases, e depois assunto por assunto.
   final List<String> summary;
   final List<ReportGroup> groups;
   final List<ReportSection> sections;
   const Report(
-      {required this.title, required this.file, this.big = '', this.opening = const [], this.motto, this.map, this.summary = const [], this.groups = const [], required this.sections});
+      {required this.title, required this.file, this.big = '', this.opening = const [], this.motto, this.map, this.written = const [], this.undated = 0, this.places, this.works = const [], this.summary = const [], this.groups = const [], required this.sections});
 
-  /// Só as partes escolhidas; o alto da folha fica sempre.
+  /// Só as partes escolhidas; o alto da folha fica sempre. A linha do tempo vai com o mapa.
   Report only({bool map = true, bool numbers = true, bool books = true}) => Report(
         title: title,
         file: file,
@@ -41,10 +49,20 @@ class Report {
         opening: opening,
         motto: motto,
         map: map ? this.map : null,
+        written: map ? written : const [],
+        undated: map ? undated : 0,
+        places: numbers ? places : null,
+        works: numbers ? works : const [],
         summary: numbers ? summary : const [],
         groups: numbers ? groups : const [],
         sections: books ? sections : const [],
       );
+}
+
+class ReportWork {
+  final int year;
+  final String title, author;
+  const ReportWork(this.year, this.title, this.author);
 }
 
 class ReportMap {
@@ -68,10 +86,7 @@ class ReportGroup {
 
   /// Quantas linhas ficaram de fora.
   final int more;
-
-  /// Os séculos, na ordem do tempo e na largura toda da folha.
-  final bool timeline;
-  const ReportGroup(this.title, this.rows, {this.note, this.more = 0, this.timeline = false});
+  const ReportGroup(this.title, this.rows, {this.note, this.more = 0});
 }
 
 class ReportSection {
@@ -106,9 +121,7 @@ ReportBook _row(Snapshot s, BookRow b, {String mark = '', int? place, List<Strin
         if (b.originCountry case final c?) countryName(c),
         if (b.originalYear case final y?) originalYearText(y),
         if (b.languageCode case final l?)
-          b.originalLanguage != null && b.originalLanguage != l
-              ? '${languageLabel(l).toLowerCase()}, traduzido do ${languageLabel(b.originalLanguage).toLowerCase()}'
-              : languageLabel(l).toLowerCase(),
+          languageLabel(l).toLowerCase(),
         if (b.pageCount case final n?) plural(n, 'página', 'páginas'),
         ...more,
       ].join(', ')),
@@ -136,15 +149,7 @@ List<ReportGroup> makeup(Snapshot s, List<BookRow> books, {bool read = true, Str
   final languages = tally((b) => [?b.languageCode]);
   final silent = books.where((b) => b.languageCode == null).length;
   final translated = tally((b) => [if (b.languageCode != null && b.originalLanguage != null && b.originalLanguage != b.languageCode) b.originalLanguage!]);
-  final centuries = <int, int>{};
-  for (final b in o.dated) {
-    final c = centuryOf(b.originalYear!);
-    centuries[c] = (centuries[c] ?? 0) + 1;
-  }
   return [
-    if (centuries.isNotEmpty)
-      ReportGroup('Quando foram escritos', [for (final c in centuries.keys.toList()..sort()) (centuryLabel(c), centuries[c]!)],
-          timeline: true, note: o.withoutYear == 0 ? null : '${plural(o.withoutYear, 'livro', 'livros')} sem o ano da obra.'),
     ?group(read ? 'Idiomas em que foram lidos' : 'Idiomas em que vão ser lidos',
         [for (final (c, n) in languages) (languageLabel(c), n), if (languages.isNotEmpty && silent > 0) ('Sem idioma na ficha', silent)], note: languageNote),
     ?group('Traduções', [for (final (c, n) in translated) ('Do ${languageLabel(c).toLowerCase()}', n)], note: 'Livros lidos em outro idioma que não o da obra.'),
@@ -183,6 +188,11 @@ String? _pages(List<BookRow> books) {
   final all = Fmt.number(known.fold(0, (a, b) => a + b));
   return books.length == 1 ? 'São $all páginas.' : 'Juntos, têm $all páginas${n == 0 ? '' : ', sem contar ${n == 1 ? 'um que não diz' : '$n que não dizem'} quantas'}.';
 }
+
+List<ReportWork> _works(Snapshot s, List<BookRow> books) =>
+    [for (final b in originsOfBooks(books).dated) ReportWork(b.originalYear!, b.title, s.authorsOf(b).join(', '))];
+
+List<int> _years(List<BookRow> books) => [for (final b in books) ?b.originalYear];
 
 /// O mapa destes livros; nulo se de nenhum se sabe o país. [year]: com os países de que
 /// nada se tinha lido antes dele em outra cor.
@@ -254,6 +264,10 @@ Report goalReport(Snapshot s, YearGoal goal, DateTime now, {String reader = '', 
       now.year < year ? 'Meta de ${plural(goal.books, 'livro', 'livros')}' : '$done de ${plural(goal.books, 'livro lido', 'livros lidos')}${done >= goal.books ? ', meta alcançada' : ''}',
     ],
     map: _mapOf(s, all, year: year),
+    written: _years(all),
+    undated: all.length - _years(all).length,
+    places: _mapOf(s, all, year: year),
+    works: _works(s, all),
     summary: all.isEmpty
         ? const []
         : [
@@ -306,6 +320,10 @@ Report catalogReport(Snapshot s, {String reader = ''}) {
     file: 'biblio-catalogo.pdf',
     opening: [if (reader.trim().isNotEmpty) reader.trim(), books.length == 1 ? 'livro na biblioteca' : 'livros na biblioteca'],
     map: _mapOf(s, books),
+    places: _mapOf(s, books),
+    works: _works(s, books),
+    written: _years(books),
+    undated: books.length - _years(books).length,
     summary: books.isEmpty ? const [] : [_whole(s, books), ?_pages(books)],
     groups: makeup(s, books, read: false),
     sections: [for (final e in by.entries) ReportSection(e.key, e.value)],
@@ -328,6 +346,10 @@ Report yearReport(Snapshot s, int year, {String reader = ''}) {
     file: 'biblio-leituras-$year.pdf',
     opening: [if (reader.trim().isNotEmpty) reader.trim(), plural(t.books, 'livro lido', 'livros lidos')],
     map: _mapOf(s, books, year: year),
+    places: _mapOf(s, books, year: year),
+    works: _works(s, books),
+    written: _years(books),
+    undated: books.length - _years(books).length,
     summary: [
       if (books.isNotEmpty) _whole(s, books),
       if (t.pages > 0) 'Foram ${plural(t.pages, 'página lida', 'páginas lidas')}${days > 0 ? ', em ${plural(days, 'dia', 'dias')} com leitura' : ''}.',

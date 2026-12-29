@@ -14,6 +14,7 @@ import '../core/stars.dart';
 import '../core/text.dart' show fold, plural;
 import '../core/widgets.dart' show BookCoverArt;
 import '../core/world_map.dart';
+import '../domain/origins.dart' show centuryLabel, centuryOf, originalYearText;
 import '../domain/report.dart';
 
 part 'list_pdf.dart';
@@ -151,10 +152,11 @@ class _Press {
     _page = _book.add();
     await _cover(r);
     if (r.map case final m?) await _map(m);
-    await _portrait(r);
+    await _timeline(r.written, r.undated);
     for (final s in r.sections) {
       await _section(s);
     }
+    await _portrait(r);
     await _feet();
     return _book.save();
   }
@@ -192,7 +194,7 @@ class _Press {
     _y += 12;
   }
 
-  /// O mapa na largura da folha, com os países novos em outra cor, e os nomes embaixo.
+  /// O mapa na largura da folha, com os países novos em outra cor.
   Future<void> _map(ReportMap m) async {
     final world = await WorldMap.load();
     final win = WorldMapView.windowOf(world, m.counts.keys);
@@ -218,9 +220,20 @@ class _Press {
     if (m.fresh.isNotEmpty) {
       await key(_new, m.fresh.length == 1 ? 'País novo: nada lido dele antes de ${m.year}' : '${m.fresh.length} países novos: nada lido deles antes de ${m.year}');
     }
-    _y += 20;
+    _y += 32;
+  }
 
-    const cols = 3, gap = 22.0, line = 17.0;
+  /// Os países por extenso, com os novos assinalados.
+  Future<void> _countries(ReportMap m) async {
+    _room(60);
+    await _write('Países', _left, _y, 11.5, b: true, rgb: _plum);
+    if (m.fresh.isNotEmpty) {
+      final x = _left + _width('Países', 11.5, true) + 16;
+      _dot(x, _y - 3.5, 3, _new);
+      await _write(m.fresh.length == 1 ? 'país novo: nada lido dele antes de ${m.year}' : 'países novos: nada lido deles antes de ${m.year}', x + 8, _y, 9.5, rgb: _soft);
+    }
+    _y += 19;
+    const cols = 3, gap = 15.0, line = 17.0;
     final cw = (_wide - gap * (cols - 1)) / cols;
     final list = m.counts.entries.toList();
     // De cima para baixo, coluna a coluna; muitos países seguem na folha seguinte.
@@ -234,9 +247,9 @@ class _Press {
         final n = plural(e.value, 'livro', 'livros'), nw = _width(n, 9.5, false);
         await _write(n, cx + cw - nw, y, 9.5, rgb: _soft);
         final fresh = m.fresh.contains(e.key);
-        final name = _clip(countryName(e.key), cw - 22 - nw - (fresh ? 20 : 8), 10, false);
+        final name = _clip(countryName(e.key), cw - 22 - nw - (fresh ? 14 : 8), 10, false);
         await _write(name, cx + 22, y, 10);
-        if (fresh) _dot(cx + 22 + _width(name, 10, false) + 8, y - 3.5, 3, _new);
+        if (fresh) _dot(cx + 22 + _width(name, 10, false) + 7, y - 3.5, 3, _new);
       }
       at += rows * cols;
       _y += rows * line;
@@ -247,17 +260,18 @@ class _Press {
       await _write(m.missing == 1 ? 'Um livro não tem o país na ficha e fica fora do mapa.' : '${m.missing} livros não têm o país na ficha e ficam fora do mapa.', _left, _y, 9.5, rgb: _soft);
       _y += line;
     }
-    _y += 22;
+    _y += 16;
   }
 
   void _dot(double x, double y, double r, int rgb) => _page.stroke([(x, y), (x + .01, y)], r * 2, rgb);
 
-  /// Do que os livros são feitos: umas frases, a linha do tempo e os assuntos em duas
-  /// colunas, cada quantidade por extenso ("7 livros") com a sua barra.
+  /// Do que os livros são feitos: umas frases, os países, os assuntos em duas colunas,
+  /// cada quantidade por extenso ("7 livros") com a sua barra, e a linha do tempo.
   Future<void> _portrait(Report r) async {
     if (r.summary.isEmpty && r.groups.isEmpty) return;
     final said = _wrap(r.summary.join(' '), _wide, 12.5);
-    _room(34 + said.length * 19 + (r.groups.any((g) => g.timeline) ? 110 : 0));
+    _room(48 + said.length * 19 + (r.groups.isEmpty ? 0 : 90));
+    if (_y > 60) _y += 14;
     await _heading('O retrato em números');
     _y += 8;
     for (final l in said) {
@@ -265,14 +279,11 @@ class _Press {
       _y += 19;
     }
     _y += 14;
-    for (final g in r.groups) {
-      if (g.timeline) await _timeline(g);
-    }
+    if (r.places case final m?) await _countries(m);
     const gap = 34.0;
     final cw = (_wide - gap) / 2;
     final ends = [_y, _y];
     for (final g in r.groups) {
-      if (g.timeline) continue;
       final note = g.note == null ? const <String>[] : _wrap(g.note!, cw, 9.5);
       final h = 20.0 + note.length * 13 + g.rows.length * 23 + (g.more > 0 ? 15 : 0) + 14;
       var k = ends[0] <= ends[1] ? 0 : 1;
@@ -305,6 +316,42 @@ class _Press {
       ends[k] += h;
     }
     _y = math.max(ends[0], ends[1]) + 8;
+    // Um catálogo inteiro não cabe aqui: ele já é a lista.
+    if (r.works.isNotEmpty && r.works.length <= 150) await _works(r.works);
+  }
+
+  /// A linha do tempo por miúdo: século a século, o ano e a obra.
+  Future<void> _works(List<ReportWork> dates) async {
+    const line = 14.5, gap = 26.0, at = 42.0;
+    final cw = (_wide - gap) / 2;
+    final by = <int, List<ReportWork>>{};
+    for (final d in dates) {
+      (by[centuryOf(d.year)] ??= []).add(d);
+    }
+    _room(56 + line * 2);
+    await _write('Linha do tempo', _left, _y, 11.5, b: true, rgb: _plum);
+    _y += 19;
+    for (final e in by.entries) {
+      _room(18 + line * 2);
+      await _write(centuryLabel(e.key), _left, _y, 10.5, b: true, rgb: _plum);
+      _y += 16;
+      for (var from = 0; from < e.value.length;) {
+        final fit = math.max(1, ((PdfSheet.height - _foot - _y) / line).floor());
+        final rows = math.min(fit, ((e.value.length - from) / 2).ceil());
+        for (var i = 0; i < rows * 2 && from + i < e.value.length; i++) {
+          final d = e.value[from + i], x = _left + (i ~/ rows) * (cw + gap), y = _y + (i % rows) * line;
+          await _write(originalYearText(d.year), x, y, 9.5, rgb: _soft);
+          final title = _clip(d.title, cw - at, 10, false);
+          await _write(title, x + at, y, 10);
+          final left = cw - at - _width(title, 10, false) - 6;
+          if (d.author.isNotEmpty && left > 34) await _write(_clip(d.author, left, 9, false), x + at + cw - at - left, y, 9, rgb: _soft);
+        }
+        from += rows * 2;
+        _y += rows * line;
+        if (from < e.value.length) _newPage();
+      }
+      _y += 12;
+    }
   }
 
   /// Uma barra de pontas redondas, de [part] da largura.
@@ -313,29 +360,71 @@ class _Press {
     _page.stroke([(x + thick / 2, y), (x + thick / 2 + math.max(.01, (w - thick) * part), y)], thick, rgb);
   }
 
-  /// Os séculos lado a lado, do mais antigo ao mais novo.
-  Future<void> _timeline(ReportGroup g) async {
-    const tall = 58.0, across = 11;
-    for (var at = 0; at < g.rows.length; at += across) {
-      final rows = g.rows.skip(at).take(across).toList();
-      _room(tall + 52);
-      if (at == 0) {
-        await _write(g.title, _left, _y, 11.5, b: true, rgb: _plum);
-        if (g.note case final n?) await _write(n, _left + _width(g.title, 11.5, true) + 12, _y, 9.5, rgb: _soft);
-      }
-      final most = g.rows.map((e) => e.$2).reduce(math.max);
-      final slot = math.min(_wide / rows.length, 78.0), bar = math.min(slot - 10, 38.0), foot = _y + 26 + tall;
-      for (final (i, (name, n)) in rows.indexed) {
-        final cx = _left + slot * i + slot / 2, h = math.max(3.0, tall * n / most);
-        _page.rect(cx - bar / 2, foot - h, bar, h, _plum);
-        await _center(plural(n, 'livro', 'livros'), cx, foot - h - 5, 8.5);
-        final [century, ...rest] = name.split(' ');
-        await _center(century.toLowerCase(), cx, foot + 12, 8.5, rgb: _soft);
-        await _center(rest.join(' '), cx, foot + 23, 9.5);
-      }
-      _page.rect(_left, foot, slot * rows.length, .8, _rule);
-      _y = foot + 48;
+  /// Quando cada obra foi escrita: um ponto por livro, no seu ano, e os do mesmo tempo
+  /// empilhados. Cada século ocupa o mesmo espaço; os vazios são saltados.
+  Future<void> _timeline(List<int> years, int undated) async {
+    if (years.isEmpty) return;
+    final by = <int, List<int>>{};
+    for (final y in [...years]..sort()) {
+      (by[centuryOf(y)] ??= []).add(y);
     }
+    final centuries = by.keys.toList();
+    // Não houve século zero: o I a.C. (-1) encosta no I (1).
+    bool jumps(int i) => i > 0 && centuries[i] - centuries[i - 1] > (centuries[i - 1] == -1 ? 2 : 1);
+    const skip = 16.0, tallest = 62.0;
+    final breaks = [for (var i = 0; i < centuries.length; i++) if (jumps(i)) i].length;
+    final slot = (_wide - breaks * skip) / centuries.length;
+    double at(int c, int y) => (c > 0 ? y - 1 - (c - 1) * 100 : y + -c * 100) / 100;
+
+    // O maior ponto com que a pilha mais alta ainda cabe.
+    late Map<(int, int), int> piles;
+    late int highest;
+    var dot = 8.0;
+    for (;; dot -= .5) {
+      piles = {};
+      final bins = math.max(1, (slot / dot).floor());
+      for (final c in centuries) {
+        for (final y in by[c]!) {
+          final k = (c, math.min(bins - 1, (at(c, y) * bins).floor()));
+          piles[k] = (piles[k] ?? 0) + 1;
+        }
+      }
+      highest = piles.values.reduce(math.max);
+      if (highest * dot <= tallest || dot <= 2.5) break;
+    }
+    // Muitos livros num ano só: os pontos se encostam mais.
+    final step = math.min(dot, tallest / highest), high = highest * step, bins = math.max(1, (slot / dot).floor());
+    _room(15 + 18 + high + 34);
+    await _heading('Quando foram escritos');
+    _y += 5;
+    await _write(
+        'Cada ponto é um livro, no ano da obra.${undated == 0 ? '' : ' ${undated == 1 ? 'Um livro não tem' : '$undated livros não têm'} o ano na ficha.'}', _left, _y, 9.5, rgb: _soft);
+    final foot = _y + 14 + high;
+    var x = _left;
+    for (final (i, c) in centuries.indexed) {
+      if (jumps(i)) {
+        for (var k = 1; k <= 3; k++) {
+          _dot(x + skip * k / 4, foot, .7, _soft);
+        }
+        x += skip;
+      }
+      _page.rect(x, foot - .5, slot, 1, _plum);
+      for (final edge in [x, x + slot - .8]) {
+        _page.rect(edge, foot - .5, .8, 6, _plum);
+      }
+      for (final e in piles.entries.where((e) => e.key.$1 == c)) {
+        final cx = x + (e.key.$2 + .5) * slot / bins;
+        for (var n = 0; n < e.value; n++) {
+          _dot(cx, foot - 3 - dot / 2 - n * step, dot * .43, _plum);
+        }
+      }
+      final name = centuryLabel(c), n = plural(by[c]!.length, 'livro', 'livros');
+      final fits = _width(name, 10, false) < slot - 4;
+      await _center(fits ? name : name.substring(7), x + slot / 2, foot + 15, fits ? 10 : 9);
+      await _center(_width(n, 9, false) < slot - 2 ? n : '${by[c]!.length}', x + slot / 2, foot + 27, 9, rgb: _soft);
+      x += slot;
+    }
+    _y = foot + 27 + 22;
   }
 
   Future<void> _section(ReportSection s) async {

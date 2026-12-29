@@ -74,6 +74,7 @@ class _ReadingPlanPageState extends State<ReadingPlanPage> {
     final books = goalBooks(store.snap, plan);
     void tidy() => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => AiRecordsPage(scope: (ids: {for (final b in books) b.id}, title: 'Arrumar a meta de $year'))));
+    void pdf() => sendReport(context, goalReport(store.snap, goal, t, reader: store.readerName, pagesPerHour: store.goalSpeed));
     final parts = <Widget>[
       ...switch (_part) {
         PlanPart.today => [
@@ -90,11 +91,8 @@ class _ReadingPlanPageState extends State<ReadingPlanPage> {
             (
               Icons.picture_as_pdf_outlined,
               'Meta em PDF',
-              'O mapa, as estatísticas e os livros: você escolhe o que vai',
-              () => sendReport(
-                context,
-                goalReport(store.snap, goal, t, reader: store.readerName, pagesPerHour: store.goalSpeed),
-              ),
+              'O mapa, os livros e os números: você escolhe o que vai',
+              pdf,
             ),
           ]),
         ],
@@ -132,6 +130,7 @@ class _ReadingPlanPageState extends State<ReadingPlanPage> {
       appBar: ClothBar(
         titleSpacing: Navigator.canPop(context) ? 0 : null,
         title: FittedBox(fit: BoxFit.scaleDown, child: Text('Plano de $year')),
+        actions: [IconButton(tooltip: 'Compartilhar a meta em PDF', icon: const Icon(Icons.picture_as_pdf_outlined), onPressed: pdf)],
       ),
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(

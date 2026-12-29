@@ -951,3 +951,14 @@ O pacote da 1.30.0 só levava a capa a quem já tinha os livros. Eram três caus
 | No PDF, "Idiomas originais" virou "Traduções", só com os livros lidos em outro idioma que não o da obra | Duas listas de idiomas lado a lado se confundiam. Livro sem idioma na ficha aparece como tal, e o idioma nunca se deduz do país |
 | Livros em duas colunas no PDF, e toda quantidade por extenso ("2 livros") | Comparado em folha: metade das páginas e leitura mais fácil. "Século XVIII 2" confundia |
 | No PDF, o mesmo autor com e sem acento conta uma vez | É a mesma pessoa; a ficha não muda |
+
+## v1.37.1: a ordem do PDF da meta (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| No PDF: mapa e linha do tempo, livros, retrato em números. Os países por extenso, com os novos assinalados, foram para o retrato | Pedido de quem usa: as bandeiras já aparecem na lista |
+| Na linha do tempo do alto, cada livro é um ponto, sem nome; o ano de cada obra vem no fim do retrato | O alto é para ver de relance |
+| Séculos da mesma largura, e os vazios saltados | Em escala fiel, um livro antigo espremeria todos os outros num canto |
+| Acima de 150 obras com ano, o PDF não as lista de novo | O catálogo já é a lista |
+| O idioma de que o livro foi traduzido saiu da linha dele | Pedido de quem usa; continua no quadro Traduções e na ficha |
+| O PDF também no alto do plano; no Retrato, o mapa vem primeiro | Pedido de quem usa |

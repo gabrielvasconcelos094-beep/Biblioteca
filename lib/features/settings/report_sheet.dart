@@ -58,7 +58,7 @@ class _ContentsState extends State<_Contents> {
           value: on,
           onChanged: (v) => setState(() => set(v!)),
         );
-    final has = (map: r.map != null, numbers: r.summary.isNotEmpty || r.groups.isNotEmpty, books: r.sections.isNotEmpty);
+    final has = (map: r.map != null || r.written.isNotEmpty, numbers: r.summary.isNotEmpty || r.groups.isNotEmpty, books: r.sections.isNotEmpty);
     // Uma folha só com o título não serve a ninguém.
     final any = (has.map && _map) || (has.numbers && _numbers) || (has.books && _books);
     void go(bool save) => Navigator.pop(context, (report: r.only(map: _map, numbers: _numbers, books: _books), save: save));
@@ -69,9 +69,10 @@ class _ContentsState extends State<_Contents> {
           child: Text('${widget.title} em PDF', style: context.display(TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.text))),
         ),
         Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 4), child: Text('O que vai no documento:', style: TextStyle(color: p.muted, height: 1.4))),
-        if (has.map) part('Mapa', 'Os países dos livros${r.map!.fresh.isEmpty ? '' : ', com os novos em outra cor'}', _map, (v) => _map = v),
-        if (has.numbers) part('Estatísticas', 'Idiomas, gêneros, temas, épocas e autores', _numbers, (v) => _numbers = v),
+        if (has.map)
+          part(r.map == null ? 'Linha do tempo' : (r.written.isEmpty ? 'Mapa' : 'Mapa e linha do tempo'), 'De onde são os livros e quando foram escritos', _map, (v) => _map = v),
         if (has.books) part('Lista dos livros', 'Cada um com a bandeira e os seus dados', _books, (v) => _books = v),
+        if (has.numbers) part('Retrato em números', 'Países, idiomas, gêneros, temas, autores e o ano de cada livro', _numbers, (v) => _numbers = v),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
           child: Wrap(spacing: 10, runSpacing: 6, children: [

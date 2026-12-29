@@ -39,6 +39,16 @@ void main() {
       await s.store.reload();
     });
     await s.show(t, ReadingPlanPage(year: year));
+    // O PDF também está no alto, em qualquer parte do plano.
+    for (final part in ['Livros', 'Hoje']) {
+      await t.tap(find.text(part));
+      await s.settle(t, 4);
+      await t.tap(find.byTooltip('Compartilhar a meta em PDF'));
+      await s.settle(t, 5);
+      expect(find.text('Lista dos livros'), findsOneWidget);
+      await t.tapAt(const Offset(20, 20));
+      await s.settle(t, 5);
+    }
     for (final x in ['Ajustar a meta', 'Editar a lista', 'Arrumar com IA', 'Meta em PDF']) {
       await t.scrollUntilVisible(find.text(x), 200, scrollable: find.byType(Scrollable).last);
     }
@@ -52,6 +62,10 @@ void main() {
 
     await t.tap(find.text('Retrato'));
     await s.settle(t, 5);
+    final map = find.byType(WorldCard, skipOffstage: false), made = find.byType(RankingCard, skipOffstage: false);
+    if (map.evaluate().isNotEmpty && made.evaluate().isNotEmpty) expect(t.getTopLeft(map).dy, lessThan(t.getTopLeft(made).dy), reason: 'o mapa vem primeiro');
+    await t.scrollUntilVisible(find.byType(RankingCard), 200, scrollable: find.byType(Scrollable).last);
+    await s.settle(t, 2);
     final card = t.widget<RankingCard>(find.byType(RankingCard));
     expect(card.only, 'na meta de $year');
     final row = find.descendant(of: find.byType(RankingCard), matching: find.byType(InkWell));

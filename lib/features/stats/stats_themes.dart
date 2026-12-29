@@ -411,11 +411,6 @@ class GoalPortrait extends StatelessWidget {
     final o = originsOfBooks(books), n = pic.classified.length;
     final fresh = newCountries(s, books, year);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (n > 0)
-        RankingCard(pic,
-            title: 'Do que é feita esta meta',
-            only: 'na meta de $year',
-            says: [?portrait(pic), if (n < books.length) '$n de ${books.length} livros classificados.', 'Toque para ver os livros da meta.'].join(' ').trim()),
       if (o.countries.isNotEmpty)
         WorldCard(
           o,
@@ -424,6 +419,11 @@ class GoalPortrait extends StatelessWidget {
           fresh: fresh,
           freshText: fresh.length == 1 ? 'Um país novo: você nunca tinha lido nada dele antes de $year.' : '${fresh.length} países novos: você nunca tinha lido nada deles antes de $year.',
         ),
+      if (n > 0)
+        RankingCard(pic,
+            title: 'Do que é feita esta meta',
+            only: 'na meta de $year',
+            says: [?portrait(pic), if (n < books.length) '$n de ${books.length} livros classificados.', 'Toque para ver os livros da meta.'].join(' ').trim()),
     ]);
   }
 }

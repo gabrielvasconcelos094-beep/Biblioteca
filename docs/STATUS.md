@@ -1,4 +1,4 @@
-# Estado do projeto (v1.37.0)
+# Estado do projeto (v1.37.1)
 
 O que o app faz, como cada parte foi conferida e o que ainda não foi.
 
@@ -88,7 +88,7 @@ O que o app faz, como cada parte foi conferida e o que ainda não foi.
 | Fim de ano com a meta longe: em vez de centenas de páginas por dia, quantos dias há e com quantos livros o ano fecha | T |
 | O número da meta é uma base: escolher mais livros do que ele o aumenta, e tirar o devolve ao que se tinha dito. A meta por terminar fica guardada a cada toque, e "Salvar e continuar depois" está em cada passo. Os livros escolhidos aparecem em Metas mesmo antes de selar | T |
 | Lista da meta sem ordem: os livros do ano, na ordem que der | T |
-| Meta em PDF: mapa dos países (os novos em outra cor), estatísticas em barras e linha dos séculos, livros em duas colunas; escolhe-se o que vai | T |
+| Meta em PDF, pelo alto do plano ou pela lista de ações: mapa (países novos em outra cor) com a linha do tempo, livros em duas colunas e, por fim, o retrato em números; escolhe-se o que vai | T |
 | Guias da biblioteca na ordem que a pessoa quiser (segurar e arrastar), com Pretendo reler e Nunca mais no fim | T |
 | Na estante: Todos, Lidos ou Não lidos, sem quebra por ano | T |
 | Calendário, 43 medalhas | T, E |
@@ -211,6 +211,7 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **1.35.1 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.36.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.37.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
+- **1.37.1 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.34.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.33.1 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.33.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
