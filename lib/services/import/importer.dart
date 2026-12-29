@@ -47,8 +47,12 @@ class LibraryImporter {
   static String _sig(String title, List<String> authors) =>
       '${fold(title).replaceAll(RegExp('[^a-z0-9]'), '')}|${authors.isEmpty ? '' : fold(authors.first).replaceAll(RegExp('[^a-z0-9]'), '')}';
 
-  static ImportPlan plan(Snapshot s, Iterable<IncomingBook> books, {bool join = false}) {
-    final i = _Index.of(s);
+  /// Um app de biblioteca guarda cada exemplar à parte: dois iguais no arquivo são dois
+  /// livros. Numa lista feita à mão, ou por uma IA, o repetido é um descuido.
+  static bool copiesApart(IncomingSource source) => source == IncomingSource.bookmory || source == IncomingSource.biblioteca;
+
+  static ImportPlan plan(Snapshot s, Iterable<IncomingBook> books, {bool join = false, bool copies = false}) {
+    final i = _Index.of(s, copies: copies);
     final fresh = <IncomingBook>[];
     final known = <IncomingBook, int>{}, editions = <IncomingBook, int>{};
     for (final b in books) {
@@ -83,8 +87,9 @@ class LibraryImporter {
   }) async {
     final rep = ImportReport();
     final loved = lib.favoritesName;
-    final index = _Index.of(store.snap);
-    final known = plan(store.snap, lib.books, join: joinEditions).known.values.toSet();
+    final copies = copiesApart(lib.source);
+    final index = _Index.of(store.snap, copies: copies);
+    final known = plan(store.snap, lib.books, join: joinEditions, copies: copies).known.values.toSet();
     final hadTags = {for (final t in store.snap.allTags) t.id};
     final hadCollections = {for (final c in store.snap.collections) c.id};
     final goals = {for (final y in lib.yearGoals.keys) goalKey('books', y): store.setting(goalKey('books', y))};
@@ -111,7 +116,9 @@ class LibraryImporter {
           await _place(lib, index, rep);
           await CatchUp.enqueue(db, rep.coverUrls);
           for (final e in lib.yearGoals.entries) {
-            await db.into(db.appSettings).insert(AppSettingsCompanion.insert(key: goalKey('books', e.key), value: '${e.value}'),
+            // Os livros já guardados para um ano sem meta contam nela.
+            final kept = parseIdList(store.setting(goalKey('list', e.key))).where((x) => store.snap.book(x) != null).length;
+            await db.into(db.appSettings).insert(AppSettingsCompanion.insert(key: goalKey('books', e.key), value: '${kept > e.value ? kept : e.value}'),
                 mode: InsertMode.insertOrIgnore); // a meta definida aqui vale mais
           }
         }));
@@ -374,7 +381,13 @@ class LibraryImporter {
 
 /// Como achar aqui um livro do arquivo.
 class _Index {
-  final byIsbn = <String, int>{};
+  final byIsbn = <String, List<int>>{};
+
+  /// Dois exemplares iguais no arquivo são dois livros, e cada um fica com o seu.
+  final bool copies;
+  final _which = <int, String>{};
+  final _given = <IncomingBook, int>{};
+  final _used = <int>{};
 
   /// título e autor → (id, tem ISBN)
   final bySig = <String, List<(int, bool)>>{};
@@ -382,10 +395,11 @@ class _Index {
   /// título e autor → livro que já estava aqui antes da importação
   final own = <String, int>{};
 
-  _Index();
-  factory _Index.of(Snapshot s) {
-    final i = _Index();
-    for (final b in s.books) {
+  _Index({this.copies = false});
+  factory _Index.of(Snapshot s, {bool copies = false}) {
+    final i = _Index(copies: copies);
+    for (final b in copies ? ([...s.books]..sort((a, b) => a.id.compareTo(b.id))) : s.books) {
+      i._which[b.id] = _edition(s.translatorsOf(b), b.publisher);
       final sig = LibraryImporter._sig(b.title, s.authorsOf(b));
       i._put(b.id, b.isbn13, sig);
       i.own.putIfAbsent(sig, () => b.id);
@@ -394,11 +408,22 @@ class _Index {
   }
 
   void _put(int id, String? isbn, String sig) {
-    if (isbn != null) byIsbn[isbn] = id;
+    if (isbn != null) (byIsbn[isbn] ??= []).add(id);
     bySig.putIfAbsent(sig, () => []).add((id, isbn != null));
   }
 
-  void add(IncomingBook b, int id) => _put(id, b.isbn13, LibraryImporter._sig(b.title, b.authors));
+  void add(IncomingBook b, int id) {
+    _put(id, b.isbn13, LibraryImporter._sig(b.title, b.authors));
+    _take(b, id);
+  }
+
+  /// O que distingue um exemplar do outro.
+  static String _edition(List<String> translators, String? publisher) => fold('${translators.join(',')}|${publisher ?? ''}');
+
+  int _take(IncomingBook b, int id) {
+    _used.add(id);
+    return _given[b] = id;
+  }
 
   /// O mesmo livro em outra edição, entre os que já estavam aqui. Sem autor no
   /// arquivo, o título sozinho não basta para dizer que é o mesmo.
@@ -408,9 +433,15 @@ class _Index {
   /// diferentes têm códigos diferentes.
   int? find(IncomingBook b) {
     if (b.here != null) return b.here;
-    if (b.isbn13 != null && byIsbn[b.isbn13] != null) return byIsbn[b.isbn13];
+    if (_given[b] case final id?) return id;
+    bool free(int id) => !copies || !_used.contains(id);
+    final same = [for (final id in byIsbn[b.isbn13] ?? const <int>[]) if (free(id)) id];
+    if (same.isNotEmpty) {
+      final edition = _edition(b.translators, b.publisher);
+      return _take(b, same.firstWhere((id) => _which[id] == edition, orElse: () => same.first));
+    }
     for (final (id, hasIsbn) in bySig[LibraryImporter._sig(b.title, b.authors)] ?? const <(int, bool)>[]) {
-      if (b.isbn13 == null || !hasIsbn) return id;
+      if ((b.isbn13 == null || !hasIsbn) && free(id)) return _take(b, id);
     }
     return null;
   }

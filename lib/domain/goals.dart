@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import '../core/text.dart';
@@ -12,7 +13,8 @@ import 'stats.dart';
 /// `lang` ("pt:5"), `motto`, `set_at` (ISO), `list` (ids dos livros escolhidos,
 /// em ordem: "45,12,78"), `days` (dias da semana de leitura: "1,2,3", 1 é
 /// segunda), `free` ("1": a lista não tem ordem) e `congrats` (comemoração já
-/// feita).
+/// feita), `base` (o número que a pessoa marcou, quando a lista passou dele) e
+/// `draft` (a meta que ainda está sendo montada, em JSON).
 /// A chave antiga `goal_yearly_books` (sem ano) vale só para o ano corrente e é
 /// migrada para `goal_yearly_books_<ano>` na abertura do app.
 const kLegacyGoalKey = 'goal_yearly_books';
@@ -69,7 +71,13 @@ class ReadingDays {
 
 class YearGoal {
   final int year;
+
+  /// Quantos livros a meta pede: nunca menos do que os da lista.
   final int books;
+
+  /// O número marcado, quando a lista passou dele. Tirando livros da lista, a meta
+  /// desce até aqui, e não mais.
+  final int? base;
   final int? pages;
   final int? hours;
   final String? langCode;
@@ -90,6 +98,7 @@ class YearGoal {
   const YearGoal({
     required this.year,
     required this.books,
+    this.base,
     this.pages,
     this.hours,
     this.langCode,
@@ -101,9 +110,17 @@ class YearGoal {
     this.days = const ReadingDays(),
   });
 
-  YearGoal copyWith({int? books, List<int>? bookIds, bool? free, DateTime? setAt, ReadingDays? days}) => YearGoal(
+  /// A meta com outra lista, de [live] livros que existem: o número acompanha.
+  YearGoal withList(List<int> ids, {required int live, bool? free}) {
+    final chosen = base ?? books;
+    return copyWith(books: math.max(chosen, live), base: live > chosen ? chosen : 0, bookIds: ids, free: free);
+  }
+
+  /// [books] sozinho é um número novo, e a base antiga deixa de valer; [base] 0 = sem ela.
+  YearGoal copyWith({int? books, int? base, List<int>? bookIds, bool? free, DateTime? setAt, ReadingDays? days}) => YearGoal(
     year: year,
     books: books ?? this.books,
+    base: base == null ? (books == null ? this.base : null) : (base > 0 ? base : null),
     pages: pages,
     hours: hours,
     langCode: langCode,
@@ -118,6 +135,7 @@ class YearGoal {
   /// Valores para gravar; `null` = remover a chave.
   Map<String, String?> toSettings() => {
     goalKey('books', year): '$books',
+    goalKey('base', year): (base ?? books) < books ? '$base' : null,
     goalKey('pages', year): (pages ?? 0) > 0 ? '$pages' : null,
     goalKey('hours', year): (hours ?? 0) > 0 ? '$hours' : null,
     goalKey('lang', year): langCode != null && (langBooks ?? 0) > 0 ? '$langCode:$langBooks' : null,
@@ -130,7 +148,7 @@ class YearGoal {
 
   /// Todas as chaves de um ano (para remover a meta).
   static List<String> keysOf(int year) => [
-    for (final k in ['books', 'pages', 'hours', 'lang', 'motto', 'set_at', 'list', 'free', 'days', 'congrats']) goalKey(k, year),
+    for (final k in ['books', 'base', 'draft', 'pages', 'hours', 'lang', 'motto', 'set_at', 'list', 'free', 'days', 'congrats']) goalKey(k, year),
   ];
 }
 
@@ -151,6 +169,7 @@ YearGoal? readGoal(Map<String, String> st, int year, {DateTime? now}) {
   return YearGoal(
     year: year,
     books: books,
+    base: switch (n('base')) { final b? when b < books => b, _ => null },
     pages: n('pages'),
     hours: n('hours'),
     langCode: lang != null && lang.length == 2 && lang[0].isNotEmpty ? lang[0] : null,
@@ -164,6 +183,98 @@ YearGoal? readGoal(Map<String, String> st, int year, {DateTime? now}) {
         if (d <= 7) d,
     }),
   );
+}
+
+/// Uma meta que ainda não foi selada: tudo o que já se escolheu, para continuar depois.
+/// Os livros ficam na chave `list` do ano, a mesma de quem é guardado para uma meta por
+/// fazer: o que entrar ou sair da lista por outra tela já vale aqui.
+class GoalDraft {
+  final int year;
+
+  /// O passo em que se parou.
+  final int step;
+
+  /// O número marcado, sem contar a lista.
+  final int books;
+  final int pages, hours, langBooks, daily;
+  final bool pagesOn, hoursOn, langOn, free;
+  final String lang, motto;
+  final ReadingDays days;
+  const GoalDraft({
+    required this.year,
+    required this.step,
+    required this.books,
+    required this.pages,
+    required this.hours,
+    required this.langBooks,
+    required this.daily,
+    required this.pagesOn,
+    required this.hoursOn,
+    required this.langOn,
+    required this.free,
+    required this.lang,
+    required this.motto,
+    required this.days,
+  });
+
+  String write() => jsonEncode({
+    'step': step,
+    'books': books,
+    'pages': pages,
+    'hours': hours,
+    'langBooks': langBooks,
+    'daily': daily,
+    'pagesOn': pagesOn,
+    'hoursOn': hoursOn,
+    'langOn': langOn,
+    'free': free,
+    'lang': lang,
+    'motto': motto,
+    'days': days.week.toList()..sort(),
+  });
+}
+
+/// O que ficou por selar em [year]. Só vale enquanto o ano não tem meta.
+GoalDraft? readDraft(Map<String, String> st, int year, {DateTime? now}) {
+  final raw = st[goalKey('draft', year)];
+  if (raw == null || readGoal(st, year, now: now) != null) return null;
+  try {
+    final m = jsonDecode(raw) as Map<String, dynamic>;
+    int n(String k, int min) => math.max(min, (m[k] as num?)?.toInt() ?? 0);
+    return GoalDraft(
+      year: year,
+      step: n('step', 1).clamp(1, 4),
+      books: n('books', 1),
+      pages: n('pages', 500),
+      hours: n('hours', 10),
+      langBooks: n('langBooks', 1),
+      daily: n('daily', 0),
+      pagesOn: m['pagesOn'] == true,
+      hoursOn: m['hoursOn'] == true,
+      langOn: m['langOn'] == true,
+      free: m['free'] == true,
+      lang: m['lang'] as String? ?? 'en',
+      motto: m['motto'] as String? ?? '',
+      days: ReadingDays({
+        for (final d in m['days'] as List? ?? const [])
+          if (d is int && d >= 1 && d <= 7) d,
+      }),
+    );
+  } on Object {
+    return null;
+  }
+}
+
+/// Anos com meta ou com livros já guardados para uma que ainda não foi selada, do mais
+/// recente ao mais antigo.
+List<int> goalYearsOrDrafts(Map<String, String> st, {DateTime? now}) {
+  final y = (now ?? DateTime.now()).year;
+  return {
+    ...goalYears(st, now: now),
+    for (final e in st.entries)
+      if (RegExp(r'^goal_yearly_(?:list|draft)_(\d{4})$').firstMatch(e.key) case final m? when e.value.isNotEmpty)
+        if (int.parse(m[1]!) case final x when x >= y) x,
+  }.toList()..sort((a, b) => b.compareTo(a));
 }
 
 /// "45,12,78" → [45, 12, 78] (ignora lixo e repetidos, mantém a ordem).

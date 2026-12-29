@@ -147,7 +147,7 @@ void main() {
     await s.close(t);
   });
 
-  testWidgets('ISBN repetido ou errado não salva', (t) async {
+  testWidgets('ISBN errado não salva; o repetido pergunta se é outro exemplar', (t) async {
     final s = await Screens.open(t);
     final id = s.ids['Crime e Castigo']!;
     final other = s.store.snap.books.firstWhere((b) => b.isbn13 != null && b.id != id);
@@ -156,13 +156,24 @@ void main() {
     await Scrollable.ensureVisible(t.element(field), alignment: .5);
     await t.enterText(field, other.isbn13!);
     await t.tap(_save);
-    await t.pump();
-    expect(find.text('Este ISBN já está em ${other.title}'), findsOneWidget);
+    await s.settle(t, 3);
+    expect(find.text('Este ISBN já está cadastrado'), findsOneWidget);
+    expect(find.textContaining('Ele está em ${other.title}'), findsOneWidget);
+    await t.tap(find.text('Cancelar'));
+    await s.settle(t, 3);
+    expect(s.store.snap.book(id)!.isbn13, isNot(other.isbn13), reason: 'nada mudou');
     await t.enterText(field, '9788535914848');
     await t.tap(_save);
     await t.pump();
     expect(find.textContaining('O número não confere'), findsOneWidget);
     expect(find.byType(BookEditPage), findsOneWidget);
+    await t.enterText(field, other.isbn13!);
+    await t.tap(_save);
+    await s.settle(t, 3);
+    await t.tap(find.text('É outro exemplar'));
+    await s.settle(t, 6);
+    await t.runAsync(s.store.reload);
+    expect(s.store.snap.book(id)!.isbn13, other.isbn13);
     await s.close(t);
   });
 

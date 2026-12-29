@@ -55,7 +55,7 @@ class ReadingPlanPage extends StatelessWidget {
       return Scaffold(
         appBar: ClothBar(title: Text('Plano de $year')),
         body: Center(
-          child: FilledButton(onPressed: () => openGoalCeremony(context, year), child: Text('Definir a meta de $year')),
+          child: FilledButton(onPressed: () => openGoalCeremony(context, year), child: Text(store.goalDraft(year, now: t) == null ? 'Definir a meta de $year' : 'Continuar a meta de $year')),
         ),
       );
     }

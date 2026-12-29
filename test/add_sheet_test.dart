@@ -338,10 +338,33 @@ void main() {
     });
     await open_(t);
     expect(google.calls, 0, reason: 'não consulta a rede à toa');
-    expect(find.text('Este livro já é seu'), findsOneWidget);
+    expect(find.text('Você já tem este livro'), findsOneWidget);
     await tapText(t, 'Atualizar o progresso (página 42)');
     expect(out?.added, isFalse);
     expect(out?.next, AfterAdd.updatePage);
+  });
+
+  testWidgets('o mesmo ISBN de novo: mostra o que já está aqui e deixa cadastrar outro, com outra tradução', (t) async {
+    late int first;
+    await t.runAsync(() async {
+      first = await repo.insert(BookDraft(
+          isbn13: isbn.value, title: 'O Cortiço', authors: const ['Aluísio Azevedo'], publisher: 'Casa Velha', publishedYear: 1980, pageCount: 304, status: MetadataStatus.complete));
+      await store.reload();
+    });
+    await open_(t);
+    expect(find.text('Você já tem este livro'), findsOneWidget);
+    expect(find.text('Casa Velha, 1980'), findsOneWidget, reason: 'dá para ver que edição é');
+    await tapText(t, 'Cadastrar outro exemplar');
+    await t.enterText(find.widgetWithText(TextField, 'Tradução deste exemplar'), 'Beltrano de Tal');
+    await t.pump();
+    await tapText(t, 'Adicionar à biblioteca');
+    final s = await snap(t);
+    expect(s.books, hasLength(2));
+    final copy = s.books.firstWhere((b) => b.id != first);
+    expect((copy.isbn13, copy.title), (isbn.value, 'O Cortiço'));
+    expect(BookRepository.decodeList(copy.translators), ['Beltrano de Tal']);
+    expect(BookRepository.decodeList(copy.userEditedFields), contains('translators'), reason: 'as fontes não trocam o que se escreveu');
+    expect(s.book(first)!.publisher, 'Casa Velha');
   });
 
   testWidgets('livro que entrou só com o ISBN: ler o código de novo busca o que falta', (t) async {
@@ -351,7 +374,7 @@ void main() {
       await store.reload();
     });
     await open_(t);
-    expect(find.text('Este livro já é seu'), findsOneWidget);
+    expect(find.text('Você já tem este livro'), findsOneWidget);
     expect(find.text('O Cortiço'), findsWidgets, reason: 'os dados entram na própria folha');
     expect(find.text('Aluísio Azevedo'), findsOneWidget);
     final s = await snap(t);

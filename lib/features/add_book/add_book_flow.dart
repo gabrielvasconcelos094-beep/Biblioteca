@@ -127,6 +127,10 @@ class AddBookFlow extends ChangeNotifier {
   int _retries = 0;
   BookMetadata? _seed;
 
+  /// O exemplar que já está na biblioteca, quando se cadastra outro com o mesmo ISBN.
+  BookRow? get copyOf => _copyOf;
+  BookRow? _copyOf;
+
   void _emit(AddBookState s) {
     _state = s;
     if (s.isbn != null &&
@@ -191,17 +195,21 @@ class AddBookFlow extends ChangeNotifier {
   /// [seed]: dados já conhecidos (ex.: vindos da busca por título). Aparecem
   /// na hora e são substituídos pelo que a consulta por ISBN trouxer; se a
   /// consulta não achar nada, o cadastro segue com eles.
-  Future<void> start(Isbn13 isbn, {BookMetadata? seed}) async {
+  ///
+  /// [copyOf]: a pessoa já viu que tem este ISBN e quer cadastrar mais um exemplar.
+  Future<void> start(Isbn13 isbn, {BookMetadata? seed, BookRow? copyOf}) async {
     final gen = ++_generation;
     _retryTimer?.cancel();
     _retries = 0;
-    _seed = seed;
+    // O que é da obra já se sabe, mesmo que nenhuma fonte responda.
+    _seed = seed ??= copyOf == null ? null : _work(isbn, copyOf);
+    _copyOf = copyOf;
     await _sub?.cancel();
     _clearCover();
     _emit(AddBookState(phase: AddPhase.checking, isbn: isbn));
 
     // 1) duplicata local
-    final existing = await repo.findByIsbn(isbn);
+    final existing = copyOf == null ? await repo.findByIsbn(isbn) : null;
     if (gen != _generation) return;
     if (existing != null) {
       _emit(AddBookState(phase: AddPhase.duplicate, isbn: isbn, existing: existing));
@@ -342,6 +350,7 @@ class AddBookFlow extends ChangeNotifier {
   Future<int> confirm(BookDraft draft, {CoverImageData? cover, bool noCover = false}) async {
     _retryTimer?.cancel();
     final id = await repo.insert(draft);
+    if (_copyOf case final b? when b.isbn13 == draft.isbn13) await repo.copyClasses(b.id, id);
     if (draft.isbn13 != null) await repo.removePending(draft.isbn13!);
     if (_state.phase == AddPhase.result && !_state.lookupDone && _sub != null) {
       // Salvou sem esperar todas as fontes: a consulta segue solta e completa o
@@ -414,7 +423,28 @@ class AddBookFlow extends ChangeNotifier {
 
   Future<void> retry() async {
     final isbn = _state.isbn;
-    if (isbn != null) await start(isbn, seed: _seed);
+    if (isbn != null) await start(isbn, seed: _seed, copyOf: _copyOf);
+  }
+
+  /// O que dois exemplares do mesmo livro têm em comum. Editora, tradução e capa são de cada um.
+  static BookMetadata? _work(Isbn13 isbn, BookRow b) => onlyIsbn(b)
+      ? null
+      : BookMetadata(
+          isbn13: isbn,
+          title: b.title,
+          subtitle: b.subtitle,
+          authors: BookRepository.decodeList(b.authors),
+          languageCode: b.languageCode,
+          originalLanguage: b.originalLanguage,
+          description: b.description,
+          seriesName: b.seriesName,
+          seriesIndex: b.seriesIndex,
+        );
+
+  /// Do aviso de que o ISBN já está na biblioteca para o cadastro de outro exemplar.
+  Future<void> addAnother() async {
+    final isbn = _state.isbn, existing = _state.existing;
+    if (isbn != null && existing != null) await start(isbn, seed: _seed, copyOf: existing);
   }
 
   /// O código foi lido, mas as fontes não o conhecem (ou não respondem): usa os
@@ -433,6 +463,7 @@ class AddBookFlow extends ChangeNotifier {
     _generation++;
     _retryTimer?.cancel();
     _seed = null;
+    _copyOf = null;
     await _sub?.cancel();
     _clearCover();
     _emit(const AddBookState());
@@ -482,23 +513,27 @@ class AddBookFlow extends ChangeNotifier {
   /// `complete` = respondido e tirado da fila; `null` = não havia o que fazer.
   Future<LookupStatus?> _completeOne(String isbn13) async {
     final parsed = parseManual(isbn13);
-    final book = parsed is IsbnAccepted ? await repo.findByIsbn(parsed.isbn) : null;
-    if (parsed is! IsbnAccepted || book == null) {
+    final all = parsed is IsbnAccepted ? await repo.allByIsbn(parsed.isbn) : const <BookRow>[];
+    if (parsed is! IsbnAccepted || all.isEmpty) {
       await repo.removePending(isbn13);
       return null;
     }
     final isbn = parsed.isbn;
     final last = await _ask(isbn);
     // Um código errado na ficha não traz os dados de outro livro para ela.
-    if (_isOther(book, last.metadata)) {
+    final books = [for (final b in all) if (!_isOther(b, last.metadata)) b];
+    if (books.isEmpty) {
       await repo.removePending(isbn13);
       return null;
     }
     final m = last.metadata;
-    if (m != null) await repo.applyLateMetadata(book, m);
-    if (book.coverFile == null && !BookRepository.coverEditedByUser(book)) {
-      final c = await covers.fetchFirst(_coversOf(book, isbn, m));
-      if (c != null) await repo.fillCover(book.id, () => covers.save(book.id, c));
+    // Mais de um exemplar com este código: cada um recebe só o que lhe falta.
+    for (final book in books) {
+      if (m != null) await repo.applyLateMetadata(book, m);
+      if (book.coverFile == null && !BookRepository.coverEditedByUser(book)) {
+        final c = await covers.fetchFirst(_coversOf(book, isbn, m));
+        if (c != null) await repo.fillCover(book.id, () => covers.save(book.id, c));
+      }
     }
     if (m == null) {
       await repo.bumpPending(isbn13, last.status.name);

@@ -11,7 +11,7 @@ import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/classes.dart' show classCounts;
 import '../../domain/goal_books.dart';
-import '../../domain/goals.dart' show goalYears;
+import '../../domain/goals.dart' show goalKey, goalYearsOrDrafts, parseIdList;
 import '../../domain/library_query.dart';
 import '../../domain/reading_plan.dart' show YearPlan, buildPlan;
 import '../../domain/snapshot.dart';
@@ -145,7 +145,11 @@ class _LibraryViewState extends State<LibraryView> {
     final now = widget.now ?? DateTime.now();
     final goal = _goal == null ? null : store.yearGoal(_goal!, now: now);
     final plan = goal == null ? null : buildPlan(s, goal, now, pagesPerHour: store.goalSpeed);
-    final ofGoal = plan == null ? const <LibrarySection>[] : goalSections(s, plan);
+    // Uma meta ainda por selar também mostra os livros que já tem.
+    final kept = _goal == null || plan != null ? const <BookRow>[] : [for (final id in parseIdList(store.setting(goalKey('list', _goal!)))) ?s.book(id)];
+    final ofGoal = plan != null
+        ? goalSections(s, plan)
+        : [if (kept.isNotEmpty) LibrarySection('Escolhidos para $_goal', kept)];
     // Num ano, cada livro tem a nota daquele ano, e não a que ganhou relido depois.
     final year = _goal ?? (_picked[Facet.readYear]?.length == 1 ? int.tryParse(_picked[Facet.readYear]!.single) : null);
     final base = _goal != null
@@ -239,7 +243,7 @@ class _LibraryViewState extends State<LibraryView> {
         ? query.options(Facet.status, s, base)
         : const LibraryQuery(ownedFirst: true).options(Facet.status, s, s.books);
     final hasGoals = widget.goals && s.books.isNotEmpty;
-    final goals = hasGoals ? goalYears(s.settings, now: now) : const <int>[];
+    final goals = hasGoals ? goalYearsOrDrafts(s.settings, now: now) : const <int>[];
     final active = [
       for (final e in _picked.entries)
         if (e.key != Facet.status && (e.key != Facet.readYear || years.isEmpty))

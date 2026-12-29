@@ -37,7 +37,9 @@ Future<AddOutcome?> searchAndAddBook(BuildContext context, {String initial = '',
 Future<AddOutcome?> addSearchResult(BuildContext context, BookSearchResult r, {AddAs addAs = AddAs.none, bool passing = false}) async {
   final repo = context.read<BookRepository>();
   if (r.isbn != null) {
-    final existing = await repo.findByIsbn(r.isbn!);
+    // No meio de outra tarefa (a lista da meta, por exemplo), o que já é da biblioteca
+    // serve; fora dela, a folha mostra o livro que já está aqui e pergunta.
+    final existing = passing ? await repo.findByIsbn(r.isbn!) : null;
     if (existing != null) {
       if (context.mounted) toast(context, 'Já está na sua biblioteca.');
       return AddOutcome(existing.id, added: false);
@@ -47,8 +49,19 @@ Future<AddOutcome?> addSearchResult(BuildContext context, BookSearchResult r, {A
   }
   final same = _sameTitle(context.read<LibraryStore>(), r);
   if (same != null) {
-    if (context.mounted) toast(context, 'Já está na sua biblioteca.');
-    return AddOutcome(same, added: false);
+    if (passing) {
+      toast(context, 'Já está na sua biblioteca.');
+      return AddOutcome(same, added: false);
+    }
+    switch (await _askCopy(context, same)) {
+      case true:
+        break;
+      case false:
+        return AddOutcome(same, added: false);
+      case null:
+        return null;
+    }
+    if (!context.mounted) return null;
   }
   AddOutcome? saved;
   final out = await showSheet<AddOutcome>(
@@ -57,6 +70,27 @@ Future<AddOutcome?> addSearchResult(BuildContext context, BookSearchResult r, {A
   );
   return out ?? saved;
 }
+
+/// O livro já está aqui: mostra qual é e pergunta. Verdadeiro = cadastrar outro exemplar,
+/// falso = abrir o que já existe.
+Future<bool?> _askCopy(BuildContext context, int id) => showSheet<bool>(
+      context: context,
+      builder: (ctx) {
+        final s = ctx.watch<LibraryStore>().snap;
+        final b = s.book(id);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (b != null) AlreadyHere(b),
+            const SizedBox(height: 14),
+            FilledButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Abrir a ficha')),
+            const SizedBox(height: 8),
+            OutlinedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Cadastrar outro exemplar')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar')),
+          ]),
+        );
+      },
+    );
 
 int? _sameTitle(LibraryStore store, BookSearchResult r) {
   String n(String s) => s.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();

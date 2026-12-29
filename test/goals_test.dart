@@ -211,8 +211,13 @@ void main() {
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));
       expect(find.text('Quantos livros você quer ler em 2027?'), findsOneWidget);
+      final steps = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+      await t.scrollUntilVisible(find.text('Desafio'), 100, scrollable: steps);
+      await t.pump(const Duration(seconds: 1));
       await t.tap(find.text('Desafio')); // 15
       await t.pump(const Duration(milliseconds: 300));
+      await t.scrollUntilVisible(find.byTooltip('Mais um'), -100, scrollable: steps);
+      await t.pump(const Duration(seconds: 1));
       await t.tap(find.byTooltip('Mais um')); // 16
       await t.pump(const Duration(milliseconds: 300));
       expect(find.text('16'), findsWidgets);

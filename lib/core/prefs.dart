@@ -64,6 +64,7 @@ extension Prefs on LibraryStore {
         for (final e in g.toSettings().entries) {
           e.value == null ? await removeSetting(e.key) : await putSetting(e.key, e.value!);
         }
+        await removeSetting(goalKey('draft', g.year));
         if (g.year == DateTime.now().year) await removeSetting(kLegacyGoalKey);
         // Meta que subiu além do que já se leu volta a ser comemorada quando for cumprida.
         if (booksDoneInYear(snap, g.year) < g.books) await removeSetting(goalKey('congrats', g.year));
@@ -77,12 +78,40 @@ extension Prefs on LibraryStore {
     await saveYearGoal(g?.copyWith(books: books) ?? YearGoal(year: year, books: books, setAt: DateTime.now()));
   }
 
-  /// Troca a lista de livros da meta (a meta sobe se a lista passar do número).
+  /// Quantos destes livros ainda existem: um apagado não faz a meta subir.
+  int _live(List<int> ids) => ids.where((x) => snap.book(x) != null).length;
+
+  /// A meta que ficou por selar.
+  GoalDraft? goalDraft(int year, {DateTime? now}) => readDraft(snap.settings, year, now: now);
+
+  /// Guarda a meta por fazer, com os livros que já tem.
+  Future<void> saveGoalDraft(GoalDraft d, List<int> ids) => db.transaction(() async {
+        await putSetting(goalKey('draft', d.year), d.write());
+        ids.isEmpty ? await removeSetting(goalKey('list', d.year)) : await putSetting(goalKey('list', d.year), ids.join(','));
+      });
+
+  /// Desiste da meta por fazer. Os livros continuam na biblioteca.
+  Future<Undo> dropGoalDraft(int year) async {
+    await reload();
+    final before = {for (final k in ['draft', 'list']) goalKey(k, year): snap.settings[goalKey(k, year)]};
+    await db.transaction(() async {
+      for (final k in before.keys) {
+        await removeSetting(k);
+      }
+    });
+    return () => db.transaction(() async {
+          for (final MapEntry(:key, :value) in before.entries) {
+            if (value != null) await putSetting(key, value);
+          }
+        });
+  }
+
+  /// Troca a lista de livros da meta: o número marcado é só uma base, e sobe com ela.
   Future<void> setYearGoalList(int year, List<int> ids, {bool? free}) async {
     await reload(); // lê o valor gravado, não o snapshot da tela
     final g = yearGoal(year);
     if (g == null) return;
-    await saveYearGoal(g.copyWith(bookIds: ids, free: free, books: ids.length > g.books ? ids.length : g.books));
+    await saveYearGoal(g.withList(ids, live: _live(ids), free: free));
   }
 
   /// Fecha o ano com [books] livros: os ids em [later] saem da lista deste ano. Só
@@ -92,7 +121,7 @@ extension Prefs on LibraryStore {
     await reload(); // lê o valor gravado, não o snapshot da tela
     final g = yearGoal(year);
     if (g == null) return () async {};
-    final keys = [kLegacyGoalKey, for (final y in [year, year + 1]) for (final k in ['books', 'list']) goalKey(k, y)];
+    final keys = [kLegacyGoalKey, for (final y in [year, year + 1]) for (final k in ['books', 'base', 'list']) goalKey(k, y)];
     final before = {for (final k in keys) k: snap.settings[k]};
     final next = yearGoal(year + 1);
     final list = <int>{...parseIdList(before[goalKey('list', year + 1)]), ...later}.toList();
@@ -101,7 +130,7 @@ extension Prefs on LibraryStore {
       if (later.isEmpty || !carry) return;
       next == null
           ? await putSetting(goalKey('list', year + 1), list.join(','))
-          : await saveYearGoal(next.copyWith(bookIds: list, books: list.length > next.books ? list.length : next.books));
+          : await saveYearGoal(next.withList(list, live: _live(list)));
     });
     return () => db.transaction(() async {
           for (final MapEntry(:key, :value) in before.entries) {

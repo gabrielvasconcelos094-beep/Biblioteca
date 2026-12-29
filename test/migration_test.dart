@@ -415,14 +415,12 @@ PRAGMA user_version = 1;
     await db.into(db.reads).insert(ReadsCompanion.insert(
         bookId: id, status: 'reading', startedAt: DateTime(2026, 1, 1)));
     expect(await db.select(db.reads).get(), hasLength(1));
-    // índice parcial único do ISBN continua valendo
-    await expectLater(
-      db.customInsert(
-        "INSERT INTO books (isbn13,title,authors,metadata_status,created_at,updated_at)"
-        " VALUES ('9780140328721','dup','[]','manual',1,1)",
-      ),
-      throwsA(anything),
+    // desde a v15 cabem dois exemplares com o mesmo ISBN
+    await db.customInsert(
+      "INSERT INTO books (isbn13,title,authors,metadata_status,created_at,updated_at)"
+      " VALUES ('9780140328721','dup','[]','manual',1,1)",
     );
+    expect((await db.select(db.books).get()).where((b) => b.isbn13 == '9780140328721'), hasLength(2));
     // índice único de posição
     final bc = await db.into(db.bookcases).insert(BookcasesCompanion.insert(name: 'Sala', code: 'LF'));
     final sh = await db.into(db.shelves).insert(ShelvesCompanion.insert(bookcaseId: bc, label: 'B2'));

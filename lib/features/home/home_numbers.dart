@@ -238,7 +238,7 @@ class YearCard extends StatelessWidget {
             child: TextButton(
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 onPressed: () => openGoalCeremony(context, year),
-                child: Text('Definir a meta de $year')),
+                child: Text(store.goalDraft(year, now: now) == null ? 'Definir a meta de $year' : 'Continuar a meta de $year')),
           ),
       ]),
     );

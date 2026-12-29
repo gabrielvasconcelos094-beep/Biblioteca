@@ -189,13 +189,7 @@ class BackupService {
             {...?_defaults[k], ...(r as Map<String, dynamic>)},
         ];
     // Converte tudo antes: um registro inválido falha aqui, sem ter apagado nada.
-    // Dois livros com o mesmo ISBN não cabem no banco: o segundo entra sem ele, em
-    // vez de tomar o lugar do primeiro.
-    final isbns = <String>{};
-    final books = [
-      for (final k in l('books').map(BookRow.fromJson))
-        k.isbn13 == null || isbns.add(k.isbn13!) ? k : k.copyWith(isbn13: const Value(null)),
-    ];
+    final books = l('books').map(BookRow.fromJson).toList();
     // Registro solto (de um livro que o arquivo não tem) não impede o resto de voltar.
     final bookIds = {for (final k in books) k.id};
     final reads = l('reads').map(ReadRow.fromJson).where((r) => bookIds.contains(r.bookId)).toList();

@@ -10,9 +10,11 @@ import '../../core/theme.dart';
 import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
+import '../../data/book_repository.dart' show BookRepository;
 import '../../data/library_store.dart';
 import '../../domain/possession.dart';
 import '../../domain/classes.dart' show shortName;
+import '../../domain/copies.dart';
 import '../../domain/book_history.dart' show nthRead, readNumber;
 import '../../domain/found_data.dart';
 import '../../domain/origins.dart' show originalYearText;
@@ -306,6 +308,37 @@ class ClassesSection extends StatelessWidget {
                   ),
                 ),
               ]),
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// Os outros exemplares deste livro que estão na biblioteca, cada um com a sua capa.
+class CopiesSection extends StatelessWidget {
+  final BookRow book;
+  const CopiesSection({super.key, required this.book});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<LibraryStore>().snap;
+    final p = context.pal;
+    final others = copiesOf(s, book);
+    if (others.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      BookHeading(others.length == 1 ? 'Outro exemplar' : 'Outros exemplares'),
+      SoftCard(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(children: [
+          for (final b in others)
+            ListTile(
+              leading: CoverImage(b, width: 38, radius: 4),
+              title: Text(switch (copyDetails(s, b, BookRepository.decodeList(b.translators))) { '' => b.title, final d => toSentence(d) },
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text)),
+              subtitle: Text([statusLabel(s.statusOf(b)), ?s.locationCode(b.id)].join(', '), style: TextStyle(color: p.muted)),
+              trailing: Icon(Icons.chevron_right, color: p.muted),
+              onTap: () => openPage(context, BookDetailPage(bookId: b.id)),
+            ),
         ]),
       ),
     ]);

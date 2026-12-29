@@ -443,7 +443,7 @@ class AppDatabase extends _$AppDatabase {
         } on Object {/* sem a cópia, a migração continua sendo tudo ou nada */}
       };
 
-  static const currentVersion = 14;
+  static const currentVersion = 15;
 
   @override
   int get schemaVersion => currentVersion;
@@ -455,10 +455,7 @@ class AppDatabase extends _$AppDatabase {
         },
         onCreate: (m) => transaction(() async {
           await m.createAll();
-          await customStatement(
-            'CREATE UNIQUE INDEX idx_books_isbn13 ON books(isbn13) '
-            'WHERE isbn13 IS NOT NULL',
-          );
+          await _createIsbnIndex();
           await _createLocationIndex();
           await seedVocabulary(this);
         }),
@@ -566,9 +563,17 @@ class AppDatabase extends _$AppDatabase {
             await rateReads();
           }
           if (from < 14) await _add(m, books, books.edition);
+          // Até a v14 o banco não aceitava dois exemplares com o mesmo ISBN.
+          if (from < 15) {
+            await customStatement('DROP INDEX IF EXISTS idx_books_isbn13');
+            await _createIsbnIndex();
+          }
           await customStatement('PRAGMA user_version = $to');
         }),
       );
+
+  /// Só para achar depressa: quem tem dois exemplares do mesmo ISBN cadastra os dois.
+  Future<void> _createIsbnIndex() => customStatement('CREATE INDEX idx_books_isbn13 ON books(isbn13) WHERE isbn13 IS NOT NULL');
 
   /// Uma coluna que já está lá (de uma atualização interrompida numa versão
   /// anterior do app) não é erro.

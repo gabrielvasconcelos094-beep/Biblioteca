@@ -7,6 +7,7 @@ import '../../core/languages.dart';
 import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
+import '../../core/undo.dart';
 import '../../core/when.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
@@ -115,6 +116,16 @@ class GoalInvite extends StatelessWidget {
   const GoalInvite({super.key, required this.year, required this.title, required this.text, required this.button, this.highlight = false});
   @override
   Widget build(BuildContext context) {
+    // Uma meta começada e não selada: o convite é para continuar.
+    final store = context.watch<LibraryStore>();
+    final draft = store.goalDraft(year);
+    final chosen = parseIdList(store.setting(goalKey('list', year))).where((x) => store.snap.book(x) != null).length;
+    final title = draft == null ? this.title : 'Meta de $year por terminar';
+    final text = draft == null
+        ? this.text
+        : '${chosen == 0 ? 'Nenhum livro escolhido ainda' : plural(chosen, 'livro escolhido', 'livros escolhidos')}, meta de ${plural(draft.books > chosen ? draft.books : chosen, 'livro', 'livros')}. '
+              'Está tudo guardado: continue aos poucos e sele quando estiver do seu jeito.';
+    final button = draft == null ? this.button : 'Continuar a meta';
     return ClothCard(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -144,6 +155,16 @@ class GoalInvite extends StatelessWidget {
             onPressed: () => openGoalCeremony(context, year),
             child: Text(button),
           ),
+          if (draft != null)
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final undo = await store.dropGoalDraft(year);
+                undoSnack(messenger, 'A meta de $year que estava por terminar foi descartada.', undo);
+              },
+              child: const Text('Descartar'),
+            ),
         ],
       ),
     );

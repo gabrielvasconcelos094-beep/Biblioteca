@@ -19,6 +19,7 @@ import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/library_store.dart';
+import '../../domain/copies.dart';
 import '../../domain/possession.dart';
 import '../../domain/found_data.dart';
 import '../../domain/series.dart' show volumeText;
@@ -236,20 +237,28 @@ class _BookEditPageState extends State<BookEditPage> {
   Future<void> _save() async {
     if (_saving) return;
     final store = context.read<LibraryStore>();
-    // ISBN opcional; se informado precisa ser válido e não duplicado.
+    // ISBN opcional; se informado precisa ser válido. Repetido, a pessoa confirma.
     String? isbn, wrong;
+    BookRow? twin;
     if (_nz('isbn') case final raw?) {
       switch (parseManual(raw)) {
         case IsbnAccepted(isbn: final x):
           isbn = x.value;
           final other = store.snap.books.where((b) => b.isbn13 == isbn && b.id != widget.bookId).firstOrNull;
-          if (other != null) wrong = 'Este ISBN já está em ${other.title}';
+          if (other != null && isbn != _orig?.isbn13) twin = other;
         case IsbnRejected():
           wrong = 'O número não confere. Veja os dígitos no livro.';
       }
     }
     setState(() => _isbnError = wrong);
     if (!_form.currentState!.validate() || wrong != null) return;
+    if (twin != null) {
+      final details = copyDetails(store.snap, twin, BookRepository.decodeList(twin.translators));
+      final ok = await confirmDialog(context, 'Este ISBN já está cadastrado',
+          'Ele está em ${twin.title}${details.isEmpty ? '' : ', $details'}. É outro exemplar do mesmo livro?',
+          ok: 'É outro exemplar');
+      if (!ok || !mounted) return;
+    }
     setState(() => _saving = true);
     final repo = context.read<BookRepository>();
     final catchUp = context.read<CatchUp?>();

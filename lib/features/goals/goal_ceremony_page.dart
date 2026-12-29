@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import '../../core/prefs.dart';
 import '../../core/poster.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
+import '../../core/undo.dart';
 import '../../core/widgets.dart';
 import '../../data/library_store.dart';
 import '../../domain/goals.dart';
@@ -39,11 +41,16 @@ class GoalCeremonyPage extends StatefulWidget {
   State<GoalCeremonyPage> createState() => _GoalCeremonyPageState();
 }
 
-class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
+class _GoalCeremonyPageState extends State<GoalCeremonyPage> with WidgetsBindingObserver {
   late final DateTime _now = widget.now ?? DateTime.now();
+  late final LibraryStore _store = context.read<LibraryStore>();
   late final PageController _pager;
   late int _step;
-  late int _books;
+
+  /// O número marcado: uma base. A meta nunca pede menos livros do que os da lista.
+  late int _base;
+  int get _inList => _list.where((x) => _store.snap.book(x) != null).length;
+  int get _books => math.max(_base, _inList);
   late List<GoalSuggestion> _suggestions;
   bool _pagesOn = false, _hoursOn = false, _langOn = false;
   int _pages = 0, _hours = 0, _langBooks = 1, _daily = 30;
@@ -57,6 +64,13 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
   /// A lista não tem ordem de leitura.
   late bool _free;
   YearGoal? _existing;
+
+  /// Mudou algo que ainda não foi guardado, e se já se guardou algo nesta visita.
+  bool _dirty = false, _kept = false;
+  Timer? _soon;
+
+  /// As gravações em fila: a última a sair é a última pedida.
+  Future<void> _writing = Future.value();
   final _ticketKey = GlobalKey();
   final _fmtN = NumberFormat.decimalPattern('pt_BR');
 
@@ -65,36 +79,121 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
     super.initState();
     final store = context.read<LibraryStore>();
     final s = store.snap;
+    _dailyBefore = store.dailyGoalMinutes;
     final existing = _existing = store.yearGoal(widget.year, now: _now);
-    _days = existing?.days ?? const ReadingDays();
-    _free = existing?.free ?? false;
+    final draft = store.goalDraft(widget.year, now: _now);
+    _days = existing?.days ?? draft?.days ?? const ReadingDays();
+    _free = existing?.free ?? draft?.free ?? false;
     _suggestions = suggestGoals(s, s.settings, widget.year, _now);
-    _books = existing?.books ?? defaultGoal(_suggestions);
-    _langOn = existing?.langCode != null;
-    _lang = existing?.langCode ?? _suggestLanguage();
-    _langBooks = existing?.langBooks ?? (_books ~/ 4).clamp(1, _books);
-    _daily = store.dailyGoalMinutes; // quem a desligou não a vê voltar sozinha
+    _base = existing?.base ?? existing?.books ?? draft?.books ?? defaultGoal(_suggestions);
     // Livros levados do ano anterior esperam aqui, mesmo antes de haver meta.
     _list = existing?.bookIds.toList() ?? parseIdList(s.settings[goalKey('list', widget.year)]);
-    if (_list.length > _books) _books = _list.length;
+    _langOn = existing?.langCode != null || (draft?.langOn ?? false);
+    _lang = existing?.langCode ?? draft?.lang ?? _suggestLanguage();
+    _langBooks = existing?.langBooks ?? draft?.langBooks ?? (_books ~/ 4).clamp(1, _books);
+    _daily = draft?.daily ?? store.dailyGoalMinutes; // quem a desligou não a vê voltar sozinha
     final sum = summarizeSelection(s, _list, _books, widget.year, store.goalSpeed, _days, _now);
-    _pagesOn = existing?.pages != null;
-    _pages = existing?.pages ?? _round(sum.yearPages, 500);
-    _hoursOn = existing?.hours != null;
-    _hours = existing?.hours ?? _round(_yearHours(store, sum), 10);
-    _motto = TextEditingController(text: existing?.motto ?? '');
+    _pagesOn = existing?.pages != null || (draft?.pagesOn ?? false);
+    _pages = existing?.pages ?? draft?.pages ?? _round(sum.yearPages, 500);
+    _hoursOn = existing?.hours != null || (draft?.hoursOn ?? false);
+    _hours = existing?.hours ?? draft?.hours ?? _round(_yearHours(store, sum), 10);
+    _motto = TextEditingController(text: existing?.motto ?? draft?.motto ?? '');
     _name = TextEditingController(text: store.readerName);
-    _step = widget.editing ? 1 : 0;
+    _step = widget.editing ? 1 : draft?.step ?? 0;
+    WidgetsBinding.instance.addObserver(this);
     _pager = PageController(initialPage: _step);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _keep();
     _pager.dispose();
     _motto.dispose();
     _name.dispose();
     super.dispose();
   }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _keep();
+  }
+
+  /// Muda uma escolha. Nada espera o fim da cerimônia para ser guardado: a meta por
+  /// fazer fica à espera de quem volta, e a que já existe muda na hora.
+  void _set(VoidCallback change) {
+    setState(change);
+    _touched();
+  }
+
+  void _touched() {
+    _dirty = true;
+    _soon?.cancel();
+    _soon = Timer(const Duration(milliseconds: 600), _keep);
+  }
+
+  /// Guarda o que mudou, sem selar.
+  Future<void> _keep() {
+    _soon?.cancel();
+    if (!_dirty || _sealed) return _writing;
+    _dirty = false;
+    _kept = true;
+    final goal = _existing == null ? null : _goal();
+    final ids = [..._list], daily = _daily, name = _name.text;
+    final draft = GoalDraft(
+      year: widget.year,
+      step: _step.clamp(1, 4),
+      books: _base,
+      pages: _pages,
+      hours: _hours,
+      langBooks: _langBooks,
+      daily: _daily,
+      pagesOn: _pagesOn,
+      hoursOn: _hoursOn,
+      langOn: _langOn,
+      free: _free,
+      lang: _lang,
+      motto: _motto.text,
+      days: _days,
+    );
+    return _writing = _writing.then((_) async {
+      if (goal == null) {
+        await _store.saveGoalDraft(draft, ids);
+      } else {
+        await _store.saveYearGoal(goal);
+        if (daily != _store.dailyGoalMinutes) await _store.setDailyGoalMinutes(daily);
+      }
+      if (name.trim() != _store.readerName) await _store.setReaderName(name);
+    });
+  }
+
+  /// Sai deixando tudo guardado, e diz isso.
+  Future<void> _leave() async {
+    final messenger = ScaffoldMessenger.of(context), nav = Navigator.of(context);
+    await _keep();
+    if (!mounted) return;
+    final before = _existing, daily = _dailyBefore;
+    if (before != null && _kept) {
+      undoSnack(messenger, 'Meta de ${widget.year} atualizada.', () async {
+        await _store.saveYearGoal(before);
+        if (daily != _store.dailyGoalMinutes) await _store.setDailyGoalMinutes(daily);
+      });
+    } else if (before == null && _kept) {
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text('A meta de ${widget.year} ficou guardada. Continue quando quiser.')));
+    }
+    nav.pop();
+  }
+
+  /// "Salvar e continuar depois": guarda mesmo sem nada ter mudado.
+  void _later() {
+    if (_existing == null) _dirty = true;
+    _leave();
+  }
+
+  /// A meta diária de antes desta visita.
+  late final int _dailyBefore;
 
   /// As horas do ano inteiro: as que faltam e as já cronometradas nele, que são as
   /// que a barra da meta soma.
@@ -126,20 +225,23 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
   }
 
   void _back() {
-    if (_sealed || _step == 0 || (widget.editing && _step == 1)) {
-      Navigator.of(context).maybePop();
+    if (_sealed) {
+      Navigator.of(context).pop();
+    } else if (_first) {
+      _leave();
     } else {
       _go(_step - 1);
     }
   }
 
-  Future<void> _seal() async {
-    final store = context.read<LibraryStore>();
-    await store.saveYearGoal(
-      YearGoal(
+  /// O primeiro passo desta visita: dali, voltar é sair.
+  bool get _first => _step == 0 || (widget.editing && _step == 1);
+
+  YearGoal _goal() => YearGoal(
         year: widget.year,
-        books: _list.length > _books ? _list.length : _books,
-        bookIds: _list,
+        books: _books,
+        base: _base < _books ? _base : null,
+        bookIds: [..._list],
         free: _free,
         pages: _pagesOn ? _pages : null,
         hours: _hoursOn ? _hours : null,
@@ -149,8 +251,14 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
         // Ajustar a meta não recomeça o plano: o atraso de verdade continua lá.
         setAt: _existing == null ? _now : _existing!.setAt,
         days: _days,
-      ),
-    );
+      );
+
+  Future<void> _seal() async {
+    final store = _store;
+    _soon?.cancel();
+    _dirty = false;
+    await _writing; // o que estava em fila não pode chegar depois do selo
+    await store.saveYearGoal(_goal());
     if (_daily != store.dailyGoalMinutes) await store.setDailyGoalMinutes(_daily);
     await store.setReaderName(_name.text);
     if (!mounted) return;
@@ -167,7 +275,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
     final p = context.pal;
     final steps = [_retro, _number, _listStep, _extras, _commit, _celebration];
     return PopScope(
-      canPop: _sealed || _step == 0 || (widget.editing && _step == 1),
+      canPop: _sealed,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
@@ -212,12 +320,12 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
     child: Row(
       children: [
         IconButton(
-          tooltip: _step == 0 || _sealed ? 'Fechar' : 'Voltar',
+          tooltip: _first || _sealed ? 'Fechar' : 'Voltar',
           icon: Icon(
-            _step == 0 || _sealed || (widget.editing && _step == 1) ? Icons.close : Icons.arrow_back,
+            _first || _sealed ? Icons.close : Icons.arrow_back,
             color: Colors.white,
           ),
-          onPressed: _sealed ? () => Navigator.of(context).pop() : _back,
+          onPressed: _back,
         ),
         const SizedBox(width: 4),
         Expanded(
@@ -246,12 +354,13 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
 
   // ── passos ─────────────────────────────────────────────────────────────
 
+  /// A página já está dentro da área segura: a barra do celular não se desconta de novo.
   Widget _scroll(List<Widget> children, {Widget? bottom}) => Column(
     children: [
       Expanded(
-        child: _FadeBelow(child: ListView(padding: EdgeInsets.fromLTRB(24, 18, 24, bottomGap(context, 24)), children: children)),
+        child: _FadeBelow(child: ListView(padding: const EdgeInsets.fromLTRB(24, 18, 24, 24), children: children)),
       ),
-      if (bottom != null) Padding(padding: EdgeInsets.fromLTRB(24, 4, 24, bottomGap(context, 20)), child: bottom),
+      if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(24, 4, 24, 12), child: bottom),
     ],
   );
 
@@ -270,6 +379,16 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
       child: Text(label),
     ),
   );
+
+  /// O botão do passo e, embaixo, a saída que guarda tudo como está.
+  Widget _next(Widget button) => Column(mainAxisSize: MainAxisSize.min, children: [
+    button,
+    TextButton(
+      style: TextButton.styleFrom(foregroundColor: Colors.white),
+      onPressed: _later,
+      child: Text(_existing == null ? 'Salvar e continuar depois' : 'Salvar e sair'),
+    ),
+  ]);
 
   TextStyle get _h1 => context.display(const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w600, height: 1.15));
   TextStyle get _body => TextStyle(color: context.pal.soft, fontSize: 15, height: 1.4);
@@ -474,14 +593,16 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
     final plan = planFor(store.snap, _books, widget.year, store.goalSpeed, _days, _now, _list);
     final shelf = buildPlan(store.snap, YearGoal(year: widget.year, books: _books, bookIds: _list, days: _days), _now, pagesPerHour: store.goalSpeed);
     final max = (_books * 1.5).clamp(60, 500).toDouble();
-    void set(int v) => setState(() => _books = v.clamp(1, 999));
+    // Abaixo dos livros já escolhidos não há o que marcar: a meta é, no mínimo, a lista.
+    final least = math.max(1, _inList);
+    void set(int v) => _set(() => _base = v.clamp(least, 999));
     return _scroll([
       Text('Quantos livros você quer ler em ${widget.year}?', style: _h1),
       const SizedBox(height: 26),
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          RepeatButton(icon: Icons.remove, tooltip: 'Menos um', onStep: _books > 1 ? () => set(_books - 1) : null),
+          RepeatButton(icon: Icons.remove, tooltip: 'Menos um', onStep: _books > least ? () => set(_books - 1) : null),
           Expanded(
             child: Column(
               children: [
@@ -513,13 +634,24 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
         ),
         child: Slider(value: _books.toDouble().clamp(1, max), min: 1, max: max, onChanged: (v) => set(v.round())),
       ),
+      if (_inList > 0)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+          child: Text(
+            _base < _inList
+                ? 'Você tinha marcado $_base e já escolheu ${plural(_inList, 'livro', 'livros')}: a meta sobe junto com a lista.'
+                : '${plural(_inList, 'livro já escolhido', 'livros já escolhidos')}. Este número é só uma base: se a lista passar dele, a meta sobe junto.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: context.pal.soft, fontSize: 14, height: 1.35),
+          ),
+        ),
       // A prateleira ganha uma vaga a cada livro da meta.
       YearShelf(shelf, onDark: true, markers: false),
       const SizedBox(height: 14),
       Wrap(
         spacing: 10,
         runSpacing: 10,
-        children: [for (final g in _suggestions) _SuggestionChip(g: g, selected: g.value == _books, onTap: () => set(g.value))],
+        children: [for (final g in _suggestions) _SuggestionChip(g: g, selected: g.value == _books, onTap: g.value < least ? null : () => set(g.value))],
       ),
       const SizedBox(height: 22),
       Container(
@@ -545,7 +677,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
           ],
         ),
       ),
-    ], bottom: _primary('Continuar', () => _go(2)));
+    ], bottom: _next(_primary('Continuar', () => _go(2))));
   }
 
   /// De onde saem as páginas da conta: dos livros já escolhidos e, só para as vagas que
@@ -562,7 +694,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
   void _toggleDay(int d) {
     final now = _days.everyDay ? {1, 2, 3, 4, 5, 6, 7} : {..._days.week};
     now.contains(d) ? now.remove(d) : now.add(d);
-    if (now.isNotEmpty) setState(() => _days = ReadingDays(now.length == 7 ? const {} : now));
+    if (now.isNotEmpty) _set(() => _days = ReadingDays(now.length == 7 ? const {} : now));
   }
 
   /// Passo 2: os livros da meta, em ordem.
@@ -584,17 +716,14 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
           days: _days,
           lang: _langOn ? _lang : null,
           free: _free,
-          onFree: (v) => setState(() => _free = v),
+          onFree: (v) => _set(() => _free = v),
           onChanged: (l) {
             if (!mounted) return; // "Desfazer" depois de sair
-            setState(() {
-              _list = l;
-              if (l.length > _books) _books = l.length;
-            });
+            _set(() => _list = l);
           },
         ),
       ],
-      bottom: _primary(_list.isEmpty ? 'Continuar sem lista' : 'Continuar', () {
+      bottom: _next(_primary(_list.isEmpty ? 'Continuar sem lista' : 'Continuar', () {
         // As metas extras acompanham o plano enquanto estão desligadas.
         final store = context.read<LibraryStore>();
         final sum = summarizeSelection(store.snap, _list, _books, widget.year, store.goalSpeed, _days, _now);
@@ -604,7 +733,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
           if (!_langOn) _langBooks = (_books ~/ 4).clamp(1, _books);
         });
         _go(3);
-      }, quiet: _list.isEmpty),
+      }, quiet: _list.isEmpty)),
     );
   }
 
@@ -620,32 +749,32 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
         icon: Icons.menu_book_outlined,
         title: 'Páginas no ano',
         on: _pagesOn,
-        onToggle: (v) => setState(() => _pagesOn = v),
+        onToggle: (v) => _set(() => _pagesOn = v),
         value: '${_fmtN.format(_pages)} páginas',
-        onMinus: _pages > 500 ? () => setState(() => _pages -= 500) : null,
-        onPlus: () => setState(() => _pages += 500),
+        onMinus: _pages > 500 ? () => _set(() => _pages -= 500) : null,
+        onPlus: () => _set(() => _pages += 500),
       ),
       _ExtraTile(
         icon: Icons.timer_outlined,
         title: 'Horas de leitura',
         on: _hoursOn,
-        onToggle: (v) => setState(() => _hoursOn = v),
+        onToggle: (v) => _set(() => _hoursOn = v),
         value: '$_hours horas',
-        onMinus: _hours > 10 ? () => setState(() => _hours -= 10) : null,
-        onPlus: () => setState(() => _hours += 10),
+        onMinus: _hours > 10 ? () => _set(() => _hours -= 10) : null,
+        onPlus: () => _set(() => _hours += 10),
       ),
       _ExtraTile(
         icon: Icons.translate,
         title: 'Livros em outro idioma',
         on: _langOn,
-        onToggle: (v) => setState(() => _langOn = v),
+        onToggle: (v) => _set(() => _langOn = v),
         value: '$_langBooks em ${languageLabel(_lang).toLowerCase()}',
-        onMinus: _langBooks > 1 ? () => setState(() => _langBooks--) : null,
-        onPlus: _langBooks < _books ? () => setState(() => _langBooks++) : null,
+        onMinus: _langBooks > 1 ? () => _set(() => _langBooks--) : null,
+        onPlus: _langBooks < _books ? () => _set(() => _langBooks++) : null,
         extra: TextButton.icon(
           onPressed: () async {
             final r = await pickLanguage(context, current: _lang, title: 'Ler mais em qual idioma?', none: null);
-            if (r?.$1 case final l? when mounted) setState(() => _lang = l);
+            if (r?.$1 case final l? when mounted) _set(() => _lang = l);
           },
           style: TextButton.styleFrom(foregroundColor: Colors.white),
           icon: const Icon(Icons.expand_more),
@@ -659,10 +788,10 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
         subtitle: 'O plano pede cerca de ${plan.minutesPerDay} min ${_days.everyDay ? 'por dia' : 'em cada dia de leitura'}.${widget.year > _now.year ? ' A meta diária vale desde já.' : ''}',
         on: true,
         value: _daily == 0 ? 'sem meta diária' : '$_daily minutos por dia',
-        onMinus: _daily > 0 ? () => setState(() => _daily = (_daily - 5).clamp(0, 600)) : null,
-        onPlus: () => setState(() => _daily = _daily == 0 ? _round(plan.minutesPerDay, 5).clamp(5, 600) : (_daily + 5).clamp(0, 600)),
+        onMinus: _daily > 0 ? () => _set(() => _daily = (_daily - 5).clamp(0, 600)) : null,
+        onPlus: () => _set(() => _daily = _daily == 0 ? _round(plan.minutesPerDay, 5).clamp(5, 600) : (_daily + 5).clamp(0, 600)),
       ),
-    ], bottom: _primary('Continuar', () => _go(4)));
+    ], bottom: _next(_primary('Continuar', () => _go(4))));
   }
 
   Widget _ticket({bool stamped = false}) {
@@ -708,7 +837,7 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
         style: const TextStyle(color: Colors.white),
         textCapitalization: TextCapitalization.words,
         decoration: deco('Seu nome (opcional)', 'Como deve aparecer na ficha'),
-        onChanged: (_) => setState(() {}),
+        onChanged: (_) => _set(() {}),
       ),
       const SizedBox(height: 12),
       TextField(
@@ -717,9 +846,9 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
         maxLength: 70,
         textCapitalization: TextCapitalization.sentences,
         decoration: deco('Por que essa meta importa? (opcional)', 'Ex.: ler mais clássicos'),
-        onChanged: (_) => setState(() {}),
+        onChanged: (_) => _set(() {}),
       ),
-    ], bottom: HoldToConfirm(label: 'Segure para selar a meta', onConfirmed: _seal));
+    ], bottom: _next(HoldToConfirm(label: 'Segure para selar a meta', onConfirmed: _seal)));
   }
 
   Widget _celebration() {
@@ -779,10 +908,10 @@ class _GoalCeremonyPageState extends State<GoalCeremonyPage> {
 class _SuggestionChip extends StatelessWidget {
   final GoalSuggestion g;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   const _SuggestionChip({required this.g, required this.selected, required this.onTap});
   @override
-  Widget build(BuildContext context) => Material(
+  Widget build(BuildContext context) => Opacity(opacity: onTap == null ? .45 : 1, child: Material(
     color: selected ? GoalColors.gold : Colors.white.withValues(alpha: .1),
     borderRadius: BorderRadius.circular(16),
     child: InkWell(
@@ -818,7 +947,7 @@ class _SuggestionChip extends StatelessWidget {
         ),
       ),
     ),
-  );
+  ));
 }
 
 class _ExtraTile extends StatelessWidget {

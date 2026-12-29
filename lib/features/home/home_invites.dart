@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/cloth.dart';
+import '../../core/prefs.dart';
 import '../../core/text.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_database.dart';
 import '../../data/library_store.dart';
 import '../../domain/days.dart';
+import '../../domain/goals.dart';
 import '../../domain/snapshot.dart';
 import '../../services/catch_up.dart';
 import '../add_book/add_book_launcher.dart';
@@ -136,7 +138,12 @@ class GoalPromptCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final days = daysBetween(now, DateTime(year));
-    final text = days > 1
+    final store = context.watch<LibraryStore>();
+    final started = store.goalDraft(year, now: now) != null;
+    final chosen = parseIdList(store.setting(goalKey('list', year))).where((x) => store.snap.book(x) != null).length;
+    final text = started
+        ? '${chosen == 0 ? 'Sua meta está começada' : 'Você já escolheu ${plural(chosen, 'livro', 'livros')}'}. Continue de onde parou e sele quando estiver do seu jeito.'
+        : days > 1
         ? 'Faltam $days dias para $year. Escolha os livros, veja quantas páginas por dia eles pedem e sele o seu ano.'
         : days == 1
             ? 'Amanhã começa $year. Que tal selar sua meta hoje?'
@@ -157,7 +164,7 @@ class GoalPromptCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                   decoration: BoxDecoration(color: GoalColors.gold, borderRadius: BorderRadius.circular(22)),
-                  child: Text(days >= 1 ? 'Planejar $year' : 'Definir meta de $year',
+                  child: Text(started ? 'Continuar a meta' : days >= 1 ? 'Planejar $year' : 'Definir meta de $year',
                       style: const TextStyle(color: GoalColors.ink, fontWeight: FontWeight.w800)),
                 ),
               ]),

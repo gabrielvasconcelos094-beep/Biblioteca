@@ -323,8 +323,11 @@ class LibraryStore extends ChangeNotifier {
   Future<Undo> deleteBook(int id) => undoable(id, () => db.transaction(() async {
         await removeLocation(id); // fecha o espaço na prateleira
         final isbn = (await (db.select(db.books)..where((x) => x.id.equals(id))).getSingleOrNull())?.isbn13;
-        if (isbn != null) await (db.delete(db.pendingLookups)..where((x) => x.isbn13.equals(isbn))).go();
         await (db.delete(db.books)..where((x) => x.id.equals(id))).go();
+        // A consulta em espera continua valendo se há outro exemplar com o mesmo ISBN.
+        if (isbn != null && (await (db.select(db.books)..where((x) => x.isbn13.equals(isbn))..limit(1)).get()).isEmpty) {
+          await (db.delete(db.pendingLookups)..where((x) => x.isbn13.equals(isbn))).go();
+        }
       }));
 
   /// Apaga vários livros; desfazer devolve todos.

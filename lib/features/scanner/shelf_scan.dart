@@ -87,10 +87,11 @@ class ShelfScan extends ChangeNotifier {
   Iterable<ScannedBook> get fresh => items.where((b) => b.bookId == null);
 
   int? _ownedId(Isbn13 isbn) {
-    for (final b in store.snap.books) {
-      if (b.isbn13 == isbn.value) return b.id;
-    }
-    return null;
+    // Com mais de um exemplar, vale o que já está nesta prateleira; depois, um sem lugar.
+    final all = [for (final b in store.snap.books) if (b.isbn13 == isbn.value) b.id];
+    if (all.length < 2) return all.firstOrNull;
+    int? at(int id) => store.snap.locationOf(id)?.shelfId;
+    return all.where((id) => origin != null && at(id) == origin).firstOrNull ?? all.where((id) => at(id) == null).firstOrNull ?? all.first;
   }
 
   /// Anota o livro no fim. `null` = ele já estava na lista.

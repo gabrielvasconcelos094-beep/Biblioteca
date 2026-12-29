@@ -16,6 +16,7 @@ import '../../data/app_database.dart';
 import '../../data/book_repository.dart';
 import '../../data/cover_store.dart';
 import '../../data/library_store.dart';
+import '../../domain/copies.dart';
 import '../../domain/found_data.dart';
 import '../../domain/possession.dart';
 import '../../domain/snapshot.dart';
@@ -36,7 +37,7 @@ export 'entry_fields.dart' show AddAs;
 /// Folha de cadastro por ISBN: mostra o que as fontes acharam e grava só depois
 /// de o usuário confirmar. `null` = desistiu (ou, com [onAnother], salvou e quer
 /// ler outro código: o id vem por ali). [passing]: o cadastro é um passo de outra
-/// tarefa; mostra que salvou e volta sozinho para ela.
+/// tarefa; mostra que salvou e volta sozinho para ela. [copyOf]: outro exemplar deste.
 Future<AddOutcome?> showAddBookSheet(
   BuildContext context,
   Isbn13 isbn, {
@@ -44,9 +45,10 @@ Future<AddOutcome?> showAddBookSheet(
   AddAs addAs = AddAs.none,
   ValueChanged<int>? onAnother,
   bool passing = false,
+  BookRow? copyOf,
 }) async {
   final flow = context.read<AddBookFlow>();
-  unawaited(flow.start(isbn, seed: seed));
+  unawaited(flow.start(isbn, seed: seed, copyOf: copyOf));
   AddOutcome? saved; // vale também para quem fecha a folha arrastando
   final r = await showSheet<AddOutcome>(
     context: context,
@@ -326,10 +328,8 @@ class _DuplicateState extends State<_Duplicate> {
     final s = context.watch<LibraryStore>().snap;
     final b = s.book(widget.existing.id) ?? widget.existing;
     final p = context.pal;
-    final authors = s.authorsOf(b).join(', ');
     final st = s.statusOf(b);
     final code = s.locationCode(b.id);
-    final loan = s.openLoan(b.id);
     void go(AfterAdd next) => Navigator.pop(context, AddOutcome(b.id, added: false, next: next));
     final active = st == BookStatus.reading || st == BookStatus.paused;
     Widget action(IconData icon, String text, AfterAdd next) => ListTile(
@@ -339,7 +339,57 @@ class _DuplicateState extends State<_Duplicate> {
           onTap: () => go(next),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(s.onlyWished(b) ? 'Este livro já está em “Quero ler”' : atHand(b) ? 'Este livro já é seu' : 'Este livro já está na biblioteca', style: TextStyle(color: p.muted)),
+      AlreadyHere(b, asking: _asking, same: s.books.where((x) => x.isbn13 == widget.isbn.value).length),
+      const SizedBox(height: 10),
+      PossessionChips(b),
+      const SizedBox(height: 4),
+      if (active) action(Icons.menu_book, 'Atualizar o progresso (${s.percentOf(b) != null ? '${s.percentOf(b)}%' : 'página ${s.currentPage(b)}'})', AfterAdd.updatePage),
+      action(Icons.timer_outlined, active ? 'Continuar lendo com o cronômetro' : 'Ler agora com o cronômetro', AfterAdd.readNow),
+      action(Icons.place_outlined, code == null ? 'Definir o lugar na estante' : 'Mudar de lugar', AfterAdd.changePlace),
+      const SizedBox(height: 8),
+      FilledButton(onPressed: () => go(AfterAdd.open), child: const Text('Abrir a ficha')),
+      const SizedBox(height: 8),
+      // Outra capa, outra tradução: às vezes a editora repete o código numa edição nova.
+      OutlinedButton.icon(
+        onPressed: () => context.read<AddBookFlow>().addAnother(),
+        icon: const Icon(Icons.library_add_outlined),
+        label: const Text('Cadastrar outro exemplar'),
+      ),
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(widget.canContinue ? 'Ler outro código' : 'Fechar'),
+      ),
+    ]);
+  }
+}
+
+/// O livro que já está na biblioteca, com a capa e o que diz qual edição é.
+class AlreadyHere extends StatelessWidget {
+  final BookRow book;
+
+  /// As fontes ainda estão dizendo que livro é este.
+  final bool asking;
+
+  /// Quantos exemplares há com este ISBN.
+  final int same;
+  const AlreadyHere(this.book, {super.key, this.asking = false, this.same = 1});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<LibraryStore>().snap;
+    final p = context.pal, b = book;
+    final code = s.locationCode(b.id), loan = s.openLoan(b.id);
+    final authors = s.authorsOf(b).join(', '), edition = copyDetails(s, b, BookRepository.decodeList(b.translators));
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(
+          same > 1
+              ? 'Você já tem $same exemplares deste livro'
+              : s.onlyWished(b)
+                  ? 'Este livro já está em “Quero ler”'
+                  : atHand(b)
+                      ? 'Você já tem este livro'
+                      : 'Este livro já está na biblioteca',
+          style: TextStyle(color: p.muted)),
       const SizedBox(height: 8),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         CoverImage(b, width: 72, radius: 8),
@@ -354,33 +404,22 @@ class _DuplicateState extends State<_Duplicate> {
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  _asking ? 'Buscando título, autor e capa…' : 'Título, autor e capa entram sozinhos quando uma fonte responder.',
+                  asking ? 'Buscando título, autor e capa…' : 'Título, autor e capa entram sozinhos quando uma fonte responder.',
                   style: TextStyle(color: p.muted, height: 1.3),
                 ),
               )
             else if (authors.isNotEmpty)
               Text(authors, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted)),
+            if (edition.isNotEmpty) Text(toSentence(edition), style: TextStyle(color: p.muted, fontSize: 13, height: 1.35)),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              StatusChip(st),
+              StatusChip(s.statusOf(b)),
               if (code != null) Text(code, style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
               if (loan != null) Text('Emprestado para ${loan.person}', style: TextStyle(color: p.muted, fontSize: 13)),
             ]),
           ]),
         ),
       ]),
-      const SizedBox(height: 10),
-      PossessionChips(b),
-      const SizedBox(height: 4),
-      if (active) action(Icons.menu_book, 'Atualizar o progresso (${s.percentOf(b) != null ? '${s.percentOf(b)}%' : 'página ${s.currentPage(b)}'})', AfterAdd.updatePage),
-      action(Icons.timer_outlined, active ? 'Continuar lendo com o cronômetro' : 'Ler agora com o cronômetro', AfterAdd.readNow),
-      action(Icons.place_outlined, code == null ? 'Definir o lugar na estante' : 'Mudar de lugar', AfterAdd.changePlace),
-      const SizedBox(height: 8),
-      FilledButton(onPressed: () => go(AfterAdd.open), child: const Text('Abrir a ficha')),
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(widget.canContinue ? 'Ler outro código' : 'Fechar'),
-      ),
     ]);
   }
 }
@@ -528,6 +567,7 @@ class _DraftFormState extends State<_DraftForm> {
   final _publisher = TextEditingController();
   final _year = TextEditingController();
   final _pages = TextEditingController();
+  final _translators = TextEditingController();
   String? _lang;
   bool _langTouched = false;
   final _touched = <String>{};
@@ -539,7 +579,10 @@ class _DraftFormState extends State<_DraftForm> {
   bool _saving = false;
   late bool _editing = widget.manual;
   late final _entry = EntryChoice(widget.addAs);
-  late final _origin = switch (clubEditionByIsbn(widget.isbn)) { final e? => OriginChoice(e.country, e.written), _ => OriginChoice() };
+  late final _origin = switch (context.read<AddBookFlow>().copyOf) {
+    final b? when b.originCountry != null || b.originalYear != null => OriginChoice(b.originCountry, b.originalYear),
+    _ => switch (clubEditionByIsbn(widget.isbn)) { final e? => OriginChoice(e.country, e.written), _ => OriginChoice() },
+  };
   bool _failed = false;
 
   // Capa escolhida pelo usuário nesta folha (vence a automática); ou tirada.
@@ -571,6 +614,7 @@ class _DraftFormState extends State<_DraftForm> {
         'publisher': _publisher,
         'publishedYear': _year,
         'pageCount': _pages,
+        'translators': _translators,
       };
 
   @override
@@ -588,6 +632,7 @@ class _DraftFormState extends State<_DraftForm> {
         'publisher': m?.publisher ?? '',
         'publishedYear': m?.publishedYear?.toString() ?? '',
         'pageCount': m?.pageCount?.toString() ?? '',
+        'translators': m?.translators.join(', ') ?? '',
       };
 
   void _fill(BookMetadata? m) {
@@ -623,8 +668,8 @@ class _DraftFormState extends State<_DraftForm> {
     super.dispose();
   }
 
-  List<String> get _authorList =>
-      _authors.text.split(RegExp(r'[,;]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+  static List<String> _names(TextEditingController c) => c.text.split(RegExp(r'[,;]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+  List<String> get _authorList => _names(_authors);
 
   Future<void> _confirm({bool another = false}) async {
     final title = _title.text.trim();
@@ -665,7 +710,7 @@ class _DraftFormState extends State<_DraftForm> {
           : (m.isComplete ? MetadataStatus.complete : MetadataStatus.partial),
       userEditedFields: edited,
       originalLanguage: m?.originalLanguage,
-      translators: m?.translators ?? const [],
+      translators: _names(_translators),
       format: m?.format,
       seriesName: m?.seriesName,
       seriesIndex: m?.seriesIndex,
@@ -711,7 +756,7 @@ class _DraftFormState extends State<_DraftForm> {
         m?.originalLanguage != null && m!.originalLanguage != _lang
             ? '${languageLabel(_lang)}, traduzido do ${languageLabel(m.originalLanguage).toLowerCase()}'
             : languageLabel(_lang),
-      if (m != null && m.translators.isNotEmpty) '${helpersLabel(m.translators.length)} de ${joinWords(m.translators)}',
+      if (_names(_translators) case final t when t.isNotEmpty) '${helpersLabel(t.length)} de ${joinWords(t)}',
       if (m?.seriesName != null)
         '${m!.seriesName}${m.seriesIndex == null ? '' : ', volume ${m.seriesIndex! % 1 == 0 ? m.seriesIndex!.toInt() : m.seriesIndex}'}',
     ].where((x) => x.isNotEmpty).toList();
@@ -770,10 +815,17 @@ class _DraftFormState extends State<_DraftForm> {
         ),
       ]),
       const SizedBox(height: 10),
+      if (flow.copyOf != null) ...[
+        Text('Outro exemplar com o mesmo ISBN. As fontes descrevem uma edição só: confira a tradução e toque na capa para pôr a deste.',
+            style: TextStyle(color: p.text, height: 1.35)),
+        const SizedBox(height: 12),
+        if (!manual && !_editing) _field(_translators, 'Tradução deste exemplar', 'translators'),
+      ],
       if (manual || _editing) ...[
         _field(_title, 'Título', 'title', error: _titleError),
         _field(_subtitle, 'Subtítulo', 'subtitle'),
         _field(_authors, 'Autores, separados por vírgula', 'authors'),
+        _field(_translators, 'Tradução, se houver', 'translators'),
         _field(_publisher, 'Editora', 'publisher'),
         Row(children: [
           Expanded(child: _field(_year, 'Ano', 'publishedYear', number: true)),

@@ -106,12 +106,26 @@ class BookRepository {
   BookRepository(this.db, {this.cacheTtl = const Duration(days: 30)});
 
   // ── livros ────────────────────────────────────────────────────────────
-  Future<BookRow?> findByIsbn(Isbn13 isbn) => (db.select(db.books)
-        ..where((b) => b.isbn13.equals(isbn.value)))
-      .getSingleOrNull();
+  /// O livro com este ISBN; havendo mais de um exemplar, o primeiro que entrou.
+  Future<BookRow?> findByIsbn(Isbn13 isbn) async => (await allByIsbn(isbn)).firstOrNull;
+
+  /// Todos os exemplares com este ISBN, na ordem em que entraram.
+  Future<List<BookRow>> allByIsbn(Isbn13 isbn) => (db.select(db.books)
+        ..where((b) => b.isbn13.equals(isbn.value))
+        ..orderBy([(b) => OrderingTerm(expression: b.id)]))
+      .get();
 
   Future<BookRow?> byId(int id) =>
       (db.select(db.books)..where((b) => b.id.equals(id))).getSingleOrNull();
+
+  /// Gêneros, temas e o resto da classificação dizem respeito à obra: outro exemplar
+  /// nasce com os do primeiro. As tags livres ficam só nele.
+  Future<void> copyClasses(int from, int to) => db.customInsert(
+        'INSERT OR IGNORE INTO book_tags (book_id, tag_id) SELECT ?, bt.tag_id FROM book_tags bt '
+        'JOIN tags t ON t.id = bt.tag_id WHERE bt.book_id = ? AND t.category_id IS NOT NULL',
+        variables: [Variable.withInt(to), Variable.withInt(from)],
+        updates: {db.bookTags},
+      );
 
   Future<int> insert(BookDraft d, {DateTime? now}) {
     final t = now ?? DateTime.now();

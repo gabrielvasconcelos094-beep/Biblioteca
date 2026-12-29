@@ -265,7 +265,7 @@ void main() {
       notes.add(<String, dynamic>{...(notes.first as Map<String, dynamic>), 'id': 78, 'bookId': 999});
       await svc.restore(BackupContent(data, c.covers));
       await store.reload();
-      expect({for (final x in store.snap.books) x.title: x.isbn13}, {'Tudo preenchido': '9780140328721', 'Mesmo ISBN': null});
+      expect({for (final x in store.snap.books) x.title: x.isbn13}, {'Tudo preenchido': '9780140328721', 'Mesmo ISBN': '9780140328721'});
       expect((await db.select(db.notes).get()), hasLength(1));
     });
 

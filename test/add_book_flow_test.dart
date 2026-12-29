@@ -147,15 +147,31 @@ void main() {
     expect(provider.calls, 0);
   });
 
-  test('índice único parcial: mesmo ISBN não duplica; livros sem ISBN podem repetir', () async {
-    await repo.insert(BookDraft(isbn13: isbn.value, title: 'A', status: MetadataStatus.manual));
-    await expectLater(
-      repo.insert(BookDraft(isbn13: isbn.value, title: 'B', status: MetadataStatus.manual)),
-      throwsA(isA<Exception>()),
-    );
-    await repo.insert(const BookDraft(isbn13: null, title: 'Sem ISBN 1', status: MetadataStatus.manual));
-    await repo.insert(const BookDraft(isbn13: null, title: 'Sem ISBN 2', status: MetadataStatus.manual));
-    expect((await db.select(db.books).get()).length, 3);
+  test('outro exemplar com o mesmo ISBN: só depois do aviso, e cada um com o que é seu', () async {
+    final first = await repo.insert(BookDraft(
+        isbn13: isbn.value, title: 'O Sr. Raposo', authors: const ['Roald Dahl'], translators: const ['Fulana'], status: MetadataStatus.manual));
+    await flow.start(isbn);
+    await settle(AddPhase.duplicate);
+    expect(provider.calls, 0);
+    await flow.addAnother();
+    await settle(AddPhase.result);
+    expect(flow.copyOf?.id, first);
+    final id = await flow.confirm(BookDraft(
+        isbn13: isbn.value, title: 'O Sr. Raposo', authors: const ['Roald Dahl'], translators: const ['Beltrano'], status: MetadataStatus.partial, userEditedFields: const {'translators'}));
+    final all = await repo.allByIsbn(isbn);
+    expect([for (final b in all) b.id], [first, id]);
+    expect([for (final b in all) BookRepository.decodeList(b.translators).single], ['Fulana', 'Beltrano']);
+    expect((await repo.findByIsbn(isbn))!.id, first, reason: 'com dois, o primeiro responde pelo código');
+
+    // O que falta entra nos dois; o que cada um tem de seu fica.
+    await repo.addPending(isbn);
+    await flow.completePending(force: true);
+    for (final b in await repo.allByIsbn(isbn)) {
+      expect(b.pageCount, isNotNull, reason: b.title);
+    }
+    expect([for (final b in await repo.allByIsbn(isbn)) BookRepository.decodeList(b.translators).single], ['Fulana', 'Beltrano']);
+    await flow.reset();
+    expect(flow.copyOf, isNull);
   });
 
   test('cache completo evita a rede', () async {

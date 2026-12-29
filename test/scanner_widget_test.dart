@@ -78,7 +78,7 @@ void main() {
     for (var i = 0; i < 14; i++) {
       await see(t, s, '9788535914849', frames: 2);
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
-      expect(find.text('Este livro já é seu'), findsNothing);
+      expect(find.text('Você já tem este livro'), findsNothing);
       if (find.textContaining('já foi lido').evaluate().isNotEmpty) told++;
     }
     expect(told, inInclusiveRange(1, 13), reason: 'avisa uma vez, por alguns segundos');

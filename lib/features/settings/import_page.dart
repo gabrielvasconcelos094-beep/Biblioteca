@@ -177,7 +177,7 @@ class ImportReviewPage extends StatefulWidget {
 class _ImportReviewPageState extends State<ImportReviewPage> {
   IncomingLibrary get lib => widget.library;
   late var _plan = _planned();
-  ImportPlan _planned() => LibraryImporter.plan(context.read<LibraryStore>().snap, lib.books, join: _join);
+  ImportPlan _planned() => LibraryImporter.plan(context.read<LibraryStore>().snap, lib.books, join: _join, copies: LibraryImporter.copiesApart(lib.source));
   late final _shelf = [for (final (i, b) in lib.books.take(80).indexed) b.preview(i)];
 
   bool _complete = true, _owned = false, _join = true;
