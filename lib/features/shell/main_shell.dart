@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:provider/provider.dart';
 
+import '../../core/shown.dart';
 import '../../core/theme.dart';
 import '../../data/library_store.dart';
 import '../../domain/days.dart';
@@ -177,7 +178,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           },
           child: IndexedStack(index: _tab, children: [
             for (var i = 0; i < _pages.length; i++)
-              _seen.contains(i) ? TickerMode(enabled: i == _tab, child: _watched(i)) : const SizedBox.shrink(),
+              _seen.contains(i) ? TickerMode(enabled: i == _tab, child: WhenShown(child: _watched(i))) : const SizedBox.shrink(),
           ]),
         ),
         floatingActionButton: switch (_tab) {

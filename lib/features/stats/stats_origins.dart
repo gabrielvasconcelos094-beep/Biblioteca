@@ -309,17 +309,17 @@ class _Scale extends StatelessWidget {
     final steps = most < 5 ? [for (var i = 1; i <= most; i++) i] : [1, (most / 3).round(), (most * 2 / 3).round(), most];
     return Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: Row(children: [
-        for (final n in steps.toSet()) ...[
-          Container(
-            width: 14,
-            height: 14,
-            decoration: BoxDecoration(color: Color.lerp(land, p.mark, WorldMapView.strength(n, most)), borderRadius: BorderRadius.circular(4)),
-          ),
-          const SizedBox(width: 5),
-          Text(n == most ? plural(n, 'livro', 'livros') : '$n', style: TextStyle(color: p.muted, fontSize: 12.5), semanticsLabel: 'até $n livros'),
-          const SizedBox(width: 14),
-        ],
+      child: Wrap(spacing: 14, runSpacing: 6, children: [
+        for (final n in steps.toSet())
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(color: Color.lerp(land, p.mark, WorldMapView.strength(n, most)), borderRadius: BorderRadius.circular(4)),
+            ),
+            const SizedBox(width: 5),
+            Text(n == most ? plural(n, 'livro', 'livros') : '$n', style: TextStyle(color: p.muted, fontSize: 12.5), semanticsLabel: 'até $n livros'),
+          ]),
       ]),
     );
   }

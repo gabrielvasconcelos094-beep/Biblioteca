@@ -26,7 +26,7 @@ void main() {
           await BookRepository(db).insert(BookDraft(
               isbn13: null, title: 'L$i', authors: const ['A'], pageCount: i == 0 ? null : 60 + 50 * i, languageCode: 'pt', status: MetadataStatus.manual)),
       ];
-      await store.reload();
+      await store.start();
       var now = DateTime(2024, 1, 1, 9);
       final log = <String>[];
       final written = <String>{}, unknown = <int>{};
@@ -84,6 +84,7 @@ void main() {
         await store.reload();
         log.add('$step L${ids.indexOf(id)} $op $now ($was)');
         final s = store.snap;
+        if (step % 5 == 0) await _sameAsDisk(db, store, op);
         final why = 'semente $seed\n${log.where((l) => l.contains(' L${ids.indexOf(id)} ')).toList().reversed.take(8).join('\n')}';
         final rs = s.readsOf(id);
         expect(rs.where((r) => r.status == 'reading' || r.status == 'paused').length, lessThan(2), reason: why);
@@ -125,4 +126,20 @@ void main() {
       expect(activityYears(s), contains(2024));
     });
   }
+}
+
+/// O que se guardou de leituras anteriores tem de ser igual ao que está no banco.
+Future<void> _sameAsDisk(AppDatabase db, LibraryStore store, String op) async {
+  final fresh = LibraryStore(db);
+  await fresh.reload();
+  final a = store.snap, b = fresh.snap;
+  fresh.dispose();
+  expect(a.books, b.books, reason: op);
+  expect(a.reads, b.reads, reason: op);
+  expect(a.sessions, b.sessions, reason: op);
+  expect(a.marks, b.marks, reason: op);
+  expect(a.notes, b.notes, reason: op);
+  expect(a.allTags, b.allTags, reason: op);
+  expect(a.bookTags, b.bookTags, reason: op);
+  expect(a.settings, b.settings, reason: op);
 }

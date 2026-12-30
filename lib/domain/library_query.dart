@@ -278,7 +278,7 @@ class LibraryQuery {
       // Livro antigo traz o ISBN de 10 dígitos: o último muda no de 13.
       if (digits.length == 10 && b.isbn13!.startsWith('978${digits.substring(0, 9)}')) return true;
     }
-    final hay = fold([
+    final hay = s.once('busca', () => <int, String>{})[b.id] ??= fold([
       b.title,
       b.subtitle ?? '',
       ...s.authorsOf(b),
@@ -370,7 +370,7 @@ class LibraryQuery {
   /// Livros filtrados, em ordem e agrupados conforme o critério de ordenação.
   List<LibrarySection> sections(Snapshot s, List<BookRow> base) {
     final books = _filtered(s, base);
-    final titles = {for (final b in books) b.id: sortTitle(b.title, b.languageCode)};
+    final titles = s.once('titulos', () => {for (final b in s.books) b.id: sortTitle(b.title, b.languageCode)});
     int byTitle(BookRow a, BookRow b) {
       final c = titles[a.id]!.compareTo(titles[b.id]!);
       return c != 0 ? c : a.id.compareTo(b.id);

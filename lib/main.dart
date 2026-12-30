@@ -142,16 +142,16 @@ class BibliotecaApp extends StatelessWidget {
   const BibliotecaApp({super.key});
   @override
   Widget build(BuildContext context) {
-    final store = context.watch<LibraryStore>();
-    final palette = paletteById(store.themeId);
-    final auto = store.themeFollowSystem;
-    final serif = store.serifTitles;
+    // Só o que diz respeito ao tema: gravar uma página não refaz o app inteiro.
+    final (id, darkId, auto, serif) =
+        context.select<LibraryStore, (String, String, bool, bool)>((s) => (s.themeId, s.darkThemeId, s.themeFollowSystem, s.serifTitles));
+    final palette = paletteById(id);
     return MaterialApp(
       title: 'Biblio',
       debugShowCheckedModeBanner: false,
       // No automático, o tema de dia precisa ser claro; o escuro vem à parte.
       theme: buildTheme(auto && palette.dark ? kPalettes.first : palette, serif),
-      darkTheme: auto ? buildTheme(paletteById(store.darkThemeId), serif) : null,
+      darkTheme: auto ? buildTheme(paletteById(darkId), serif) : null,
       themeMode: auto ? ThemeMode.system : ThemeMode.light,
       themeAnimationDuration: const Duration(milliseconds: 380),
       themeAnimationCurve: Curves.easeOutCubic,

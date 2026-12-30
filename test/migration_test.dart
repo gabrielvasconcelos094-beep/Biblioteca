@@ -32,7 +32,8 @@ void main() {
     final fresh = AppDatabase(NativeDatabase.memory());
     expect(await columns(db), await columns(fresh), reason: 'atualizar tem de dar no mesmo esquema de instalar do zero');
     final idx = [for (final r in await db.customSelect("SELECT name FROM sqlite_master WHERE type='index' AND sql IS NOT NULL ORDER BY name").get()) r.read<String>('name')];
-    expect(idx, ['idx_books_isbn13', 'idx_location_slot']);
+    expect(idx, containsAll(['idx_books_isbn13', 'idx_location_slot', 'idx_page_marks_book_id', 'idx_reads_book_id']));
+    expect(idx, hasLength(12));
     await fresh.close();
   }
 

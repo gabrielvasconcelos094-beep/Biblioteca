@@ -91,7 +91,7 @@ void main() {
     await s.close(t);
   });
 
-  testWidgets('a meta no Início: os por ler na frente, os lidos arrastando para o outro lado; sem meta, some', (t) async {
+  testWidgets('a meta no Início: lendo, por ler e, no fim, os lidos; sem meta, some', (t) async {
     final s = await Screens.open(t);
     final today = DateTime.now(), free = [for (final b in s.store.snap.waiting) b.id];
     await t.runAsync(() async {
@@ -102,15 +102,20 @@ void main() {
     final read = goalRead(s.store.snap, plan);
     expect(read.length, greaterThan(1));
     await s.show(t, Scaffold(body: ListView(children: [YearCard(now: today)])));
-    double x(int id, String tag) => t.getTopLeft(find.byWidgetPredicate((w) => w is CoverFlight && w.tag == (tag, id), skipOffstage: false)).dx;
-    final first = x(free[0], 'próximo');
-    expect(first, inInclusiveRange(0, 120), reason: 'o próximo abre à vista');
-    expect(x(free[1], 'próximo'), greaterThan(first));
-    expect(x(read[0].id, 'lido'), lessThan(first), reason: 'o último lido é o vizinho');
-    await t.drag(find.byType(GoalStrip), const Offset(250, 0));
-    await s.settle(t, 6);
-    expect(x(read[1].id, 'lido'), lessThan(x(read[0].id, 'lido')));
-    expect(x(read[0].id, 'lido'), greaterThan(0));
+    final open = [for (final e in plan.entries) if (e.state == EntryState.reading) e.book.id];
+    final seen = <(String, int)>[];
+    for (var i = 0; i < 14; i++) {
+      for (final w in t.widgetList<CoverFlight>(find.descendant(of: find.byType(GoalStrip), matching: find.byType(CoverFlight)))) {
+        if (!seen.contains(w.tag)) seen.add(w.tag as (String, int));
+      }
+      await t.drag(find.byType(GoalStrip), const Offset(-200, 0));
+      await s.settle(t, 2);
+    }
+    expect(seen, [
+      for (final id in open) ('próximo', id),
+      for (final id in free.take(4)) ('próximo', id),
+      for (final b in read) ('lido', b.id),
+    ]);
 
     await t.runAsync(() async {
       await s.store.removeYearGoal(today.year);

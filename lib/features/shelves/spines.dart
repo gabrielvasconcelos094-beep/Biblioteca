@@ -439,7 +439,10 @@ class _ShelfStripState extends State<ShelfStrip> {
             label: '${b.title}, posição ${plan.blocks.length > 1 || lying ? s.spotName(b.id) : i + 1}',
             excludeSemantics: true,
             onTap: widget.onTap == null ? null : () => widget.onTap!(b),
-            child: _Held(
+            // Na miniatura não se toca nem se arrasta livro.
+            child: widget.onTap == null && widget.drag == BookDrag.off
+                ? Align(alignment: Alignment.bottomLeft, child: face)
+                : _Held(
               drag: widget.drag,
               bookId: b.id,
               onMove: _follow,

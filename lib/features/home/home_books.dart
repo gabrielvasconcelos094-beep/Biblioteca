@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -317,15 +316,14 @@ class _PickNext extends StatelessWidget {
   }
 }
 
-/// Os livros da meta numa fileira só: abre nos que esperam a vez, na ordem da lista, e
-/// arrastando para o outro lado vêm os já lidos, a começar pelo último.
+/// Os livros da meta numa fileira só: primeiro os que estão sendo lidos, depois os que
+/// esperam a vez, na ordem da lista, e por fim os já lidos, a começar pelo último.
 class GoalStrip extends StatelessWidget {
   final YearPlan plan;
   final DateTime now;
   const GoalStrip({super.key, required this.plan, required this.now});
 
   static const _cover = 84.0, _gap = 14.0, _side = 18.0;
-  static const _here = ValueKey('por ler');
 
   @override
   Widget build(BuildContext context) {
@@ -393,69 +391,44 @@ class GoalStrip extends StatelessWidget {
           ),
         ]),
       ),
-      if (books.isNotEmpty && read.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(_side, 0, _side, 4),
-          child: Text(
-            read.length == 1 ? 'O já lido está à esquerda.' : 'Os ${read.length} já lidos estão à esquerda.',
-            style: TextStyle(color: p.muted, height: 1.25, fontSize: 13),
-          ),
-        ),
       SizedBox(
         height: _cover * 1.46 + 18 + text * 2.6,
-        child: LayoutBuilder(builder: (_, box) {
-          const step = _cover + _gap;
-          final w = box.maxWidth;
-          final ahead = books.length * step + (draw ? step : 0) + _side - _gap, behind = read.length * step + _side - _gap;
-          // Uma ponta do último lido fica à vista; com poucos por ler, vêm mais lidos.
-          final start = read.isEmpty ? _side : math.min(math.max(w - ahead, _side + 24), behind + _gap);
-          return CustomScrollView(
-            scrollDirection: Axis.horizontal,
-            center: _here,
-            anchor: (start / w).clamp(0.0, 1.0),
-            slivers: [
-              if (read.isNotEmpty)
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(_side, 6, 0, 0),
-                  sliver: SliverList.builder(
-                    itemCount: read.length,
-                    itemBuilder: (_, i) => Padding(padding: const EdgeInsets.only(right: _gap), child: item(read[i], done: true)),
-                  ),
-                ),
-              SliverPadding(
-                key: _here,
-                padding: const EdgeInsets.fromLTRB(0, 6, _side - _gap, 0),
-                sliver: SliverList.builder(
-                  itemCount: books.length + (draw ? 1 : 0),
-                  itemBuilder: (_, i) => Padding(
-                    padding: const EdgeInsets.only(right: _gap),
-                    child: i < books.length
-                        ? item(books[i])
-                        : Align(
-                            alignment: Alignment.topCenter,
-                            child: InkWell(
-                              onTap: () => _open(context, const RandomDrawPage(goalFirst: true)),
-                              borderRadius: BorderRadius.circular(8),
-                              child: Container(
-                                width: _cover,
-                                height: _cover * 1.46,
-                                decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: p.muted.withValues(alpha: .6))),
-                                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  Icon(Icons.casino_outlined, color: p.text, size: 30),
-                                  const SizedBox(height: 6),
-                                  Text('Sortear', style: TextStyle(color: p.text, fontSize: 13)),
-                                ]),
-                              ),
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        }),
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(_side, 6, _side - _gap, 0),
+          itemCount: books.length + (draw ? 1 : 0) + read.length,
+          itemBuilder: (_, i) {
+            final after = i - books.length - (draw ? 1 : 0);
+            return Padding(
+              padding: const EdgeInsets.only(right: _gap),
+              child: i < books.length ? item(books[i]) : (after < 0 ? _draw(context) : item(read[after], done: true)),
+            );
+          },
+        ),
       ),
     ]);
+  }
+
+  /// Depois dos que esperam a vez, o sorteio entre eles.
+  Widget _draw(BuildContext context) {
+    final p = context.pal;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: InkWell(
+        onTap: () => _open(context, const RandomDrawPage(goalFirst: true)),
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          width: _cover,
+          height: _cover * 1.46,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: p.muted.withValues(alpha: .6))),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.casino_outlined, color: p.text, size: 30),
+            const SizedBox(height: 6),
+            Text('Sortear', style: TextStyle(color: p.text, fontSize: 13)),
+          ]),
+        ),
+      ),
+    );
   }
 }
 

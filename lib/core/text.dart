@@ -1,5 +1,16 @@
-/// Normaliza para busca e ordenação: minúsculas e sem acentos.
+/// Normaliza para busca e ordenação: minúsculas e sem acentos. Títulos, autores e
+/// tags passam por aqui a cada tela: os já vistos ficam guardados.
 String fold(String s) {
+  if (s.length > 160) return _fold(s);
+  final known = _folded[s];
+  if (known != null) return known;
+  if (_folded.length >= 30000) _folded.clear();
+  return _folded[s] = _fold(s);
+}
+
+final _folded = <String, String>{};
+
+String _fold(String s) {
   const from = 'áàâãäåāéèêëēěíìîïīóòôõöøōúùûüūůñńňçćčśšžźżýÿřłđðţť';
   const to = 'aaaaaaaeeeeeeiiiiiooooooouuuuuunnncccsszzzyyrlddtt';
   final b = StringBuffer();

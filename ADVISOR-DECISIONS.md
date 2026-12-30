@@ -962,3 +962,15 @@ O pacote da 1.30.0 só levava a capa a quem já tinha os livros. Eram três caus
 | Acima de 150 obras com ano, o PDF não as lista de novo | O catálogo já é a lista |
 | O idioma de que o livro foi traduzido saiu da linha dele | Pedido de quem usa; continua no quadro Traduções e na ficha |
 | O PDF também no alto do plano; no Retrato, o mapa vem primeiro | Pedido de quem usa |
+
+## v1.38.0: dez anos de uso e mais de dois mil livros (sem Advisor)
+
+| Decisão | Motivo |
+|---|---|
+| A faixa da meta no Início vai dos que estão sendo lidos aos por ler e, no fim, os já lidos; nada fica escondido à esquerda | Pedido de quem usa |
+| Guia escondida, ou coberta por outra página, não se refaz a cada gravação: atualiza-se de uma vez ao reaparecer (`WhenShown`) | Era o maior peso: marcar uma página refazia as cinco guias |
+| Depois de gravar, só as tabelas que mudaram são relidas, na mesma transação. Sem a escuta ligada, ou se a leitura falhar, lê-se tudo o que faltar | A biblioteca inteira era relida a cada toque |
+| As contas de cada cópia da biblioteca são feitas uma vez (`Snapshot.once`) | A cópia é imutável, e o resultado também. Um teste compara mês a mês com a conta feita livro a livro |
+| Índices por livro nas tabelas de registros, criados ao abrir, sem mudar a versão do banco | Não tocam em dado nenhum, e a versão anterior do app continua abrindo o banco |
+| Renumerar uma prateleira grava só os livros que mudaram de lugar | Mudar 300 livros de uma vez regravava a prateleira inteira a cada um |
+| Nenhuma função, tela ou limite novo | Pedido de quem usa: melhorar sem tirar nada |

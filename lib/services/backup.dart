@@ -51,28 +51,39 @@ class BackupService {
     'dev_mode',
   };
 
+  /// As linhas como vão para o arquivo. De mil em mil, deixa a tela respirar: a cópia de
+  /// rotina é feita com o app aberto.
+  static Future<List<Map<String, dynamic>>> _rows(List<DataClass> l) async {
+    final out = <Map<String, dynamic>>[];
+    for (final (i, r) in l.indexed) {
+      if (i > 0 && i % 1000 == 0) await Future<void>.delayed(Duration.zero);
+      out.add(r.toJson());
+    }
+    return out;
+  }
+
   Future<Map<String, Object?>> _data() => db.transaction(() async => {
         'format': format,
         'version': version,
         'exportedAt': DateTime.now().toIso8601String(),
-        'books': [for (final r in await db.select(db.books).get()) r.toJson()],
-        'reads': [for (final r in await db.select(db.reads).get()) r.toJson()],
-        'sessions': [for (final r in await db.select(db.readingSessions).get()) r.toJson()],
-        'pageMarks': [for (final r in await db.select(db.pageMarks).get()) r.toJson()],
-        'loans': [for (final r in await db.select(db.loans).get()) r.toJson()],
-        'notes': [for (final r in await db.select(db.notes).get()) r.toJson()],
-        'skoob': [for (final r in await db.select(db.skoobEntries).get()) r.toJson()],
-        'tags': [for (final r in await db.select(db.tags).get()) r.toJson()],
+        'books': await _rows(await db.select(db.books).get()),
+        'reads': await _rows(await db.select(db.reads).get()),
+        'sessions': await _rows(await db.select(db.readingSessions).get()),
+        'pageMarks': await _rows(await db.select(db.pageMarks).get()),
+        'loans': await _rows(await db.select(db.loans).get()),
+        'notes': await _rows(await db.select(db.notes).get()),
+        'skoob': await _rows(await db.select(db.skoobEntries).get()),
+        'tags': await _rows(await db.select(db.tags).get()),
         // Até onde o vocabulário tinha crescido quando a cópia foi feita.
         'vocabulary': 2,
-        'tagCategories': [for (final r in await db.select(db.tagCategories).get()) r.toJson()],
-        'bookTags': [for (final r in await db.select(db.bookTags).get()) r.toJson()],
-        'collections': [for (final r in await db.select(db.collections).get()) r.toJson()],
-        'collectionBooks': [for (final r in await db.select(db.collectionBooks).get()) r.toJson()],
-        'bookcases': [for (final r in await db.select(db.bookcases).get()) r.toJson()],
-        'shelves': [for (final r in await db.select(db.shelves).get()) r.toJson()],
-        'locations': [for (final r in await db.select(db.bookLocations).get()) r.toJson()],
-        'pending': [for (final r in await db.select(db.pendingLookups).get()) r.toJson()],
+        'tagCategories': await _rows(await db.select(db.tagCategories).get()),
+        'bookTags': await _rows(await db.select(db.bookTags).get()),
+        'collections': await _rows(await db.select(db.collections).get()),
+        'collectionBooks': await _rows(await db.select(db.collectionBooks).get()),
+        'bookcases': await _rows(await db.select(db.bookcases).get()),
+        'shelves': await _rows(await db.select(db.shelves).get()),
+        'locations': await _rows(await db.select(db.bookLocations).get()),
+        'pending': await _rows(await db.select(db.pendingLookups).get()),
         'settings': [
           for (final r in await db.select(db.appSettings).get())
             if (!deviceSettings.contains(r.key)) r.toJson(),

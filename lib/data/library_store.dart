@@ -37,18 +37,22 @@ class LibraryStore extends ChangeNotifier {
   bool get loaded => _loaded;
 
   Future<void> start() async {
-    await reload();
-    _sub = db.tableUpdates().listen((_) {
+    _sub = db.changed.listen((u) {
+      _changed.addAll([for (final x in u) x.table]);
       _debounce?.cancel();
       _debounce = Timer(const Duration(milliseconds: 40), reload);
     });
+    await reload();
   }
 
   Future<void>? _reloading;
   bool _again = false;
 
-  /// Relê o banco. Chamadas simultâneas são agrupadas: quem chama no meio de uma
-  /// leitura espera a PRÓXIMA (que já enxerga o que acabou de ser gravado).
+  /// O que mudou no banco desde a última leitura. Só vale enquanto [_sub] escuta.
+  final _changed = <String>{};
+
+  /// Relê do banco o que mudou. Chamadas simultâneas são agrupadas: quem chama no meio
+  /// de uma leitura espera a PRÓXIMA (que já enxerga o que acabou de ser gravado).
   Future<void> reload() {
     final running = _reloading;
     if (running != null) {
@@ -71,30 +75,46 @@ class LibraryStore extends ChangeNotifier {
     }();
   }
 
-  /// Numa transação só: nunca mistura o antes de uma tabela com o depois de outra.
-  Future<Snapshot> _load() => db.transaction(() async => Snapshot(
-        books: await (db.select(db.books)..orderBy([(b) => OrderingTerm.desc(b.createdAt), (b) => OrderingTerm.desc(b.id)])).get(),
-        reads: await db.select(db.reads).get(),
-        sessions: await db.select(db.readingSessions).get(),
-        marks: await db.select(db.pageMarks).get(),
-        loans: await (db.select(db.loans)..orderBy([(l) => OrderingTerm.desc(l.lentAt)])).get(),
-        notes: await (db.select(db.notes)..orderBy([(n) => OrderingTerm.desc(n.createdAt)])).get(),
-        skoob: await db.select(db.skoobEntries).get(),
-        tags: await db.select(db.tags).get(),
-        categories: await db.select(db.tagCategories).get(),
-        bookTags: await db.select(db.bookTags).get(),
-        // A dos favoritos primeiro.
-        collections: (await (db.select(db.collections)..orderBy([(c) => OrderingTerm.asc(c.kind.isNull()), (c) => OrderingTerm.asc(c.id)])).get()),
-        collectionBooks: await db.select(db.collectionBooks).get(),
-        bookcases: await (db.select(db.bookcases)
-              ..orderBy([(b) => OrderingTerm.asc(b.sortOrder), (b) => OrderingTerm.asc(b.id)]))
-            .get(),
-        shelves: await (db.select(db.shelves)
-              ..orderBy([(b) => OrderingTerm.asc(b.sortOrder), (b) => OrderingTerm.asc(b.label)]))
-            .get(),
-        locations: await db.select(db.bookLocations).get(),
-        settings: {for (final r in await db.select(db.appSettings).get()) r.key: r.value},
-      ));
+  /// Numa transação só: nunca mistura o antes de uma tabela com o depois de outra. As
+  /// que não mudaram não são lidas de novo: numa biblioteca grande, quase tudo.
+  Future<Snapshot> _load() => db.transaction(() async {
+        final old = _loaded && _sub != null ? _snap : null;
+        final news = {..._changed};
+        _changed.clear();
+        _debounce?.cancel();
+        Future<List<R>> read<R>(TableInfo<Table, R> t, List<R> Function(Snapshot) had, Future<List<R>> Function() get) async =>
+            old == null || news.contains(t.actualTableName) ? await get() : had(old);
+        try {
+          return Snapshot(
+            books: await read(db.books, (s) => s.books,
+                () => (db.select(db.books)..orderBy([(b) => OrderingTerm.desc(b.createdAt), (b) => OrderingTerm.desc(b.id)])).get()),
+            reads: await read(db.reads, (s) => s.reads, () => db.select(db.reads).get()),
+            sessions: await read(db.readingSessions, (s) => s.sessions, () => db.select(db.readingSessions).get()),
+            marks: await read(db.pageMarks, (s) => s.marks, () => db.select(db.pageMarks).get()),
+            loans: await read(db.loans, (s) => s.loans, () => (db.select(db.loans)..orderBy([(l) => OrderingTerm.desc(l.lentAt)])).get()),
+            notes: await read(db.notes, (s) => s.notes, () => (db.select(db.notes)..orderBy([(n) => OrderingTerm.desc(n.createdAt)])).get()),
+            skoob: await read(db.skoobEntries, (s) => s.skoob, () => db.select(db.skoobEntries).get()),
+            tags: await read(db.tags, (s) => s.allTags, () => db.select(db.tags).get()),
+            categories: await read(db.tagCategories, (s) => s.allCategories, () => db.select(db.tagCategories).get()),
+            bookTags: await read(db.bookTags, (s) => s.bookTags, () => db.select(db.bookTags).get()),
+            // A dos favoritos primeiro.
+            collections: await read(db.collections, (s) => s.collections,
+                () => (db.select(db.collections)..orderBy([(c) => OrderingTerm.asc(c.kind.isNull()), (c) => OrderingTerm.asc(c.id)])).get()),
+            collectionBooks: await read(db.collectionBooks, (s) => s.collectionBooks, () => db.select(db.collectionBooks).get()),
+            bookcases: await read(db.bookcases, (s) => s.bookcases,
+                () => (db.select(db.bookcases)..orderBy([(b) => OrderingTerm.asc(b.sortOrder), (b) => OrderingTerm.asc(b.id)])).get()),
+            shelves: await read(db.shelves, (s) => s.shelves,
+                () => (db.select(db.shelves)..orderBy([(b) => OrderingTerm.asc(b.sortOrder), (b) => OrderingTerm.asc(b.label)])).get()),
+            locations: await read(db.bookLocations, (s) => s.locations, () => db.select(db.bookLocations).get()),
+            settings: old == null || news.contains(db.appSettings.actualTableName)
+                ? {for (final r in await db.select(db.appSettings).get()) r.key: r.value}
+                : old.settings,
+          );
+        } on Object {
+          _changed.addAll(news); // não leu: continua por ler
+          rethrow;
+        }
+      });
 
   @override
   void dispose() {
@@ -807,9 +827,12 @@ class LibraryStore extends ChangeNotifier {
   /// A tag com este nome. Se só há uma classificação que difere no acento ou na
   /// maiúscula, é ela: "morte" não cria outra ao lado de Morte.
   Future<int> _tagId(String name) async {
+    // O nome é único: quase sempre é este, sem ler o vocabulário inteiro.
+    final same = await (db.select(db.tags)..where((t) => t.name.equals(name))).getSingleOrNull();
+    if (same != null) return same.id;
     final all = await db.select(db.tags).get();
     final f = fold(name);
-    final t = all.where((t) => t.name == name).firstOrNull ?? all.where((t) => t.categoryId != null && fold(t.name) == f).firstOrNull;
+    final t = all.where((t) => t.categoryId != null && fold(t.name) == f).firstOrNull;
     return t?.id ?? await db.into(db.tags).insert(TagsCompanion.insert(name: name));
   }
 
@@ -827,7 +850,8 @@ class LibraryStore extends ChangeNotifier {
               mode: InsertMode.insertOrIgnore);
         }
         // Tag livre sem livro nenhum some; classificação é vocabulário e fica.
-        await db.customStatement('DELETE FROM tags WHERE category_id IS NULL AND id NOT IN (SELECT tag_id FROM book_tags)');
+        await db.customUpdate('DELETE FROM tags WHERE category_id IS NULL AND NOT EXISTS (SELECT 1 FROM book_tags x WHERE x.tag_id = tags.id)',
+            updates: {db.tags}, updateKind: UpdateKind.delete);
       });
 
   /// Marca (ou desmarca) a vontade de reler com a etiqueta que a pessoa já usa
@@ -1394,14 +1418,14 @@ class LibraryStore extends ChangeNotifier {
 
   /// Reescreve as posições 1..n da prateleira na ordem dada. Duas fases
   /// (negativos primeiro) para nunca violar o índice único (prateleira, posição).
+  /// Só os que mudam de lugar são gravados.
   Future<void> _renumber(int shelfId, List<int> orderedBookIds) async {
-    for (var i = 0; i < orderedBookIds.length; i++) {
-      await (db.update(db.bookLocations)..where((l) => l.bookId.equals(orderedBookIds[i])))
-          .write(BookLocationsCompanion(position: Value(-(i + 1))));
-    }
-    for (var i = 0; i < orderedBookIds.length; i++) {
-      await (db.update(db.bookLocations)..where((l) => l.bookId.equals(orderedBookIds[i])))
-          .write(BookLocationsCompanion(position: Value(i + 1)));
+    final was = {for (final l in await _onShelf(shelfId)) l.bookId: l.position};
+    final moved = [for (final (i, id) in orderedBookIds.indexed) if (was[id] != i + 1) (id, i + 1)];
+    for (final sign in const [-1, 1]) {
+      for (final (id, at) in moved) {
+        await (db.update(db.bookLocations)..where((l) => l.bookId.equals(id))).write(BookLocationsCompanion(position: Value(sign * at)));
+      }
     }
   }
 

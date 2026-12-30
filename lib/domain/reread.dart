@@ -24,17 +24,19 @@ bool isRereadName(String name) => Reread.values.any((r) => r.named(name));
 
 /// O que está marcado no livro. Se houver as duas marcas, nenhuma vale: a pessoa
 /// ainda não se decidiu.
-Reread? rereadOf(Snapshot s, BookRow b) {
-  final names = [
-    ...s.tagNamesOf(b.id),
-    if (s.collections.any((c) => isRereadName(c.name)))
-      for (final id in s.collectionIdsOf(b.id))
-        for (final c in s.collections)
-          if (c.id == id) c.name,
-  ];
-  final found = [for (final r in Reread.values) if (names.any(r.named)) r];
-  return found.length == 1 ? found.single : null;
-}
+Reread? rereadOf(Snapshot s, BookRow b) => s.once('reread', () {
+      // Só os livros de alguma etiqueta (ou coleção) que quer dizer isto.
+      final marks = <int, Set<Reread>>{};
+      for (final r in Reread.values) {
+        for (final id in [
+          for (final t in s.tags) if (r.named(t.name)) ...s.bookIdsMarked(t.id),
+          for (final c in s.collections) if (r.named(c.name)) ...s.bookIdsIn(c.id),
+        ]) {
+          (marks[id] ??= {}).add(r);
+        }
+      }
+      return marks;
+    })[b.id]?.singleOrNull;
 
 /// O que as marcas contam juntas.
 class RereadPicture {

@@ -160,6 +160,11 @@ class Snapshot {
     }
   }
 
+  /// O resultado de [compute] para esta cópia, feito uma vez só. A cópia não muda: o
+  /// que se conta sobre ela também não. [key] diz qual conta é; quem recebe não altera.
+  T once<T extends Object>(Object key, T Function() compute) => (_once[key] ??= compute()) as T;
+  final Map<Object, Object> _once = {};
+
   // Índices: as listas chamam estes métodos uma vez por livro, então nada aqui
   // pode varrer a biblioteca inteira.
   final Map<int, BookRow> _byId = {};
@@ -384,11 +389,13 @@ class Snapshot {
   }
 
   /// O que foi marcado no livro, na ordem das dimensões.
-  List<TagRow> classesOf(int bookId) =>
-      [for (final id in _tagsByBook[bookId] ?? const <int>{}) ?_tagById[id]].where((t) => rootOf(t) != null).toList()..sort(_classOrder);
+  List<TagRow> classesOf(int bookId) => _classesByBook[bookId] ??= List.unmodifiable(
+      [for (final id in _tagsByBook[bookId] ?? const <int>{}) ?_tagById[id]].where((t) => rootOf(t) != null).toList()..sort(_classOrder));
+  final Map<int, List<TagRow>> _classesByBook = {};
 
   /// O mesmo, com as mais amplas: é o que vale nas contas.
-  Set<int> allClassesOf(int bookId) => {for (final t in classesOf(bookId)) ...withBroader(t.id)};
+  Set<int> allClassesOf(int bookId) => _allClassesByBook[bookId] ??= Set.unmodifiable({for (final t in classesOf(bookId)) ...withBroader(t.id)});
+  final Map<int, Set<int>> _allClassesByBook = {};
 
   List<TagRow> freeTagsOf(int bookId) =>
       [for (final id in _tagsByBook[bookId] ?? const <int>{}) ?_tagById[id]].where((t) => rootOf(t) == null).toList()
@@ -437,6 +444,10 @@ class Snapshot {
   /// Em quantos livros foi marcada, também se está desativada.
   int bookTagCount(int tagId) => _uses[tagId] ?? 0;
   Set<int> bookIdsWithTag(int tagId) => _booksByTag[tagId] ?? const {};
+
+  /// Os marcados com ela mesma, sem as que fazem parte dela.
+  Iterable<int> bookIdsMarked(int tagId) => bookIdsWithTag(tagId).where((id) => _tagsByBook[id]?.contains(tagId) ?? false);
+  Set<int> bookIdsIn(int collectionId) => _booksByCollection[collectionId] ?? const {};
 
   ShelfRow? shelf(int id) => _shelfById[id];
   BookcaseRow? bookcase(int id) => _caseById[id];

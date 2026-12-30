@@ -108,7 +108,12 @@ List<FeedItem> feed(Snapshot s, DateTime now, {FeedFilter only = FeedFilter.all}
 
   int rank(FeedItem i) => switch (i) { FeedBook(finished: true) => 0, FeedMedals() => 1, FeedBook(read: true) => 2, FeedBook() => 3, FeedAdded() => 4, FeedMonth() => -1 };
   final days = by.keys.toList()..sort((a, b) => b.compareTo(a));
-  final read = only == FeedFilter.all ? activeDays(s) : const <DateTime>{};
+  final readIn = <(int, int), int>{};
+  if (only == FeedFilter.all) {
+    for (final d in activeDays(s)) {
+      readIn.update((d.year, d.month), (n) => n + 1, ifAbsent: () => 1);
+    }
+  }
   final out = <FeedItem>[];
   (int, int)? month;
   for (final d in days) {
@@ -117,7 +122,7 @@ List<FeedItem> feed(Snapshot s, DateTime now, {FeedFilter only = FeedFilter.all}
       final past = d.year < now.year || d.month < now.month;
       final t = past ? totals(s, DateRange.month(d.year, d.month)) : null;
       if (t != null && (t.pages > 0 || t.books > 0 || t.seconds > 0)) {
-        out.add(FeedMonth(d, t, read.where((x) => x.year == d.year && x.month == d.month).length));
+        out.add(FeedMonth(d, t, readIn[month] ?? 0));
       }
     }
     final items = by[d]!;

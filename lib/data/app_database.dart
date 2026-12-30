@@ -417,6 +417,10 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ?? _openOnDevice());
 
+  /// As tabelas que mudaram, ditas na hora em que a gravação termina ([tableUpdates]
+  /// só avisa um pouco depois, e quem relê em seguida poderia não saber).
+  Stream<Set<TableUpdate>> get changed => streamQueries.updatesForSync(const TableUpdateQuery.any());
+
   /// SQLite embarcado (sqlite3_flutter_libs), em isolate de segundo plano:
   /// mesma versão do SQLite em todos os aparelhos, sem depender do SQLite do sistema.
   static QueryExecutor _openOnDevice() => LazyDatabase(() async {
@@ -458,6 +462,7 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
+          await _indexByBook();
         },
         onCreate: (m) => transaction(() async {
           await m.createAll();
@@ -644,6 +649,29 @@ class AppDatabase extends _$AppDatabase {
       "digital_price = price, digital_at = acquired_at, acquisition = 'none', price = NULL, acquired_at = NULL "
       'WHERE digital IS NOT NULL AND id NOT IN (SELECT book_id FROM book_locations) AND id NOT IN (SELECT book_id FROM loans)',
     );
+  }
+
+  /// Achar o que é de um livro sem percorrer a tabela inteira: com dez anos de
+  /// registros, mudar ou desfazer vários livros de uma vez levava segundos. Não mudam
+  /// dado nenhum; sem eles o app só fica mais lento, e por isso uma falha não impede
+  /// de abrir a biblioteca.
+  Future<void> _indexByBook() async {
+    try {
+      for (final (table, column) in const [
+        ('reads', 'book_id'),
+        ('reading_sessions', 'book_id'),
+        ('reading_sessions', 'read_id'),
+        ('page_marks', 'book_id'),
+        ('page_marks', 'read_id'),
+        ('notes', 'book_id'),
+        ('loans', 'book_id'),
+        ('skoob_entries', 'book_id'),
+        ('book_tags', 'tag_id'),
+        ('collection_books', 'book_id'),
+      ]) {
+        await customStatement('CREATE INDEX IF NOT EXISTS idx_${table}_$column ON $table($column)');
+      }
+    } on Object {/* fica como antes */}
   }
 
   Future<void> _createLocationIndex() => customStatement(

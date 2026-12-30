@@ -82,7 +82,7 @@ class _HomePageState extends State<HomePage> {
               'tags' => _Pills(title: 'Explorar por', items: [
                 if (classCounts(s, s.books).length case final n when n > 0) ('Classificações', '$n', () => _go(const ExplorePage())),
                 for (final k in LibraryIndex.values)
-                  if (indexEntries(k, s).length case final n when n > 0) (k.label, '$n', () => _go(IndexPage(start: k))),
+                  if (s.once(('indice', k), () => indexEntries(k, s).length) case final n when n > 0) (k.label, '$n', () => _go(IndexPage(start: k))),
               ]),
               'rewind' => RewindShelf(now: now),
               _ => null,

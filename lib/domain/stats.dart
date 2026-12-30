@@ -129,12 +129,39 @@ List<int> activityYears(Snapshot s) {
 }
 
 /// Totais gerais no período.
-Metrics totals(Snapshot s, DateRange r) {
-  var t = Metrics();
+Metrics totals(Snapshot s, DateRange r) => s.once(('totais', r.start, r.end), () {
+      if (r.start case final a? when r.end == DateTime(a.year, a.month + 1) && a == DateTime(a.year, a.month)) {
+        return s.once('por mês', () => _byMonth(s))[(a.year, a.month)] ?? Metrics();
+      }
+      var t = Metrics();
+      for (final b in s.books) {
+        t = t + bookMetrics(s, b, r);
+      }
+      return t;
+    });
+
+/// O mesmo que [totals] de cada mês, numa passada só: o Feed e a meta pedem dezenas deles.
+Map<(int, int), Metrics> _byMonth(Snapshot s) {
+  final out = <(int, int), Metrics>{};
+  Metrics at(DateTime d) => out[(d.year, d.month)] ??= Metrics();
   for (final b in s.books) {
-    t = t + bookMetrics(s, b, r);
+    final pages = <(int, int), int>{};
+    for (final read in s.readsOf(b.id)) {
+      if (read.status == 'done' && !read.yearOnly) {
+        if (read.finishedAt case final d?) at(d).books++;
+      }
+      for (final e in s.eventsOf(read)) {
+        if (!e.yearOnly) pages.update((e.at.year, e.at.month), (n) => n + e.pages, ifAbsent: () => e.pages);
+      }
+    }
+    for (final e in pages.entries) {
+      if (e.value > 0) (out[e.key] ??= Metrics()).pages += e.value;
+    }
+    for (final x in s.sessionsOf(b.id)) {
+      at(x.startedAt).seconds += x.seconds;
+    }
   }
-  return t;
+  return out;
 }
 
 /// Um avanço em % num livro de que não se sabe o número de páginas: o dia foi de
@@ -144,7 +171,9 @@ bool readWithoutPages(Snapshot s, BookRow b, PageMarkRow m) =>
 
 /// Dias com leitura: sessão, página registrada naquele dia ou livro concluído.
 /// Quem só anota "estou na página 142" também mantém a sequência.
-Set<DateTime> activeDays(Snapshot s) {
+Set<DateTime> activeDays(Snapshot s) => s.once('dias', () => Set.unmodifiable(_activeDays(s)));
+
+Set<DateTime> _activeDays(Snapshot s) {
   final d = <DateTime>{};
   for (final ses in s.sessions) {
     d.add(dayOf(ses.startedAt));

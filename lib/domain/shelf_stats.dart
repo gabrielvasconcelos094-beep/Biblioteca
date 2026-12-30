@@ -196,6 +196,14 @@ List<ShelfMatch> shelfMatches(Snapshot s, List<BookRow> owned, {int max = 3}) {
           if (s.rootOf(s.tag(id)!)?.code != kDimNature) id,
       });
   final loved = [for (final b in classified) if (s.wasRead(b) && ((b.rating ?? 0) >= 4 || rereadOf(s, b) == Reread.again)) (b, says(b))];
+  // Por classificação, quem dos queridos a tem: comparar cada livro com cada um deles
+  // ficaria lento num acervo grande.
+  final having = <int, List<int>>{};
+  for (final (i, (_, theirs)) in loved.indexed) {
+    for (final id in theirs) {
+      (having[id] ??= []).add(i);
+    }
+  }
   final out = <(double, ShelfMatch)>[];
   final read = {for (final b in s.books) if (s.wasRead(b)) ...workKeys(s, b)};
   for (final b in owned) {
@@ -203,13 +211,20 @@ List<ShelfMatch> shelfMatches(Snapshot s, List<BookRow> owned, {int max = 3}) {
     if (!s.isWaiting(b) || s.wasRead(b) || workKeys(s, b).any(read.contains)) continue;
     final mine = says(b);
     (double, ShelfMatch)? best;
-    for (final (x, theirs) in loved) {
-      final both = mine.intersection(theirs);
+    final count = List.filled(loved.length, 0), sum = List.filled(loved.length, 0.0);
+    for (final id in mine) {
+      final r = rare(id);
+      for (final i in having[id] ?? const <int>[]) {
+        count[i]++;
+        sum[i] += r;
+      }
+    }
+    for (final (i, (x, theirs)) in loved.indexed) {
       // Uma coisa só em comum é coincidência.
-      if (both.length < 2) continue;
-      final w = both.fold(0.0, (a, id) => a + rare(id)) * (.6 + (x.rating ?? 4) / 10);
+      if (count[i] < 2) continue;
+      final w = sum[i] * (.6 + (x.rating ?? 4) / 10);
       if (best == null || w > best.$1) {
-        final l = both.toList()..sort((p, q) => rare(p) != rare(q) ? rare(q).compareTo(rare(p)) : s.tag(p)!.name.compareTo(s.tag(q)!.name));
+        final l = mine.intersection(theirs).toList()..sort((p, q) => rare(p) != rare(q) ? rare(q).compareTo(rare(p)) : s.tag(p)!.name.compareTo(s.tag(q)!.name));
         best = (w, ShelfMatch(b, x, [for (final id in l) s.tag(id)!]));
       }
     }
