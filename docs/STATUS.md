@@ -211,7 +211,7 @@ A página "Fontes de dados" (Perfil, Configurações, Livros e leitor) testa cad
 - **1.35.1 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.36.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.37.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
-- **1.37.1 e 1.38.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados. A 1.38.0 não foi publicada na versão web.
+- **1.37.1 e 1.38.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados. A versão web da 1.38.0 foi conferida no WebKitGTK e publicada em 30/12/2026.
 - **Velocidade com biblioteca grande:** medida em teste, com dados inventados (2.332 livros, 523 leituras e 6 mil registros de página), nunca num celular. Os tempos servem para comparar o antes e o depois, não para prever o do aparelho. A contar da gravação de uma página até a tela pronta: cerca de 1,4 s antes e 0,25 s depois com as cinco guias já abertas. A folheada das estantes desenhadas ainda é o ponto mais pesado.
 - **1.34.0 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
 - **1.33.1 no Android:** testes automáticos e assinatura do APK. Nem emulador nem aparelho físico foram usados.
